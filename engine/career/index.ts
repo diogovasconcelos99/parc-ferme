@@ -13,6 +13,7 @@ export {
   advanceToSeasonEnd,
   createGameState,
   deserializeGameState,
+  raceAtStart,
   retirePlayer,
   runOffSeason,
   serializeGameState,

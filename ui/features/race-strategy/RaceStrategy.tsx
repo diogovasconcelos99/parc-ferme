@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Strategy, TyreCompound } from '../../../engine';
+import { COMPOUND_NAMES } from '../../shared/compounds';
 import { DriverLink } from '../../shared/components/DriverLink';
 import { Screen } from '../../shared/components/Screen';
 import { Table } from '../../shared/components/Table';
@@ -12,7 +13,6 @@ import {
   secondsBehind,
 } from '../../shared/format';
 import {
-  COMPOUND_NAMES,
   MOST_PLANNED_STOPS,
   withStartingCompound,
   withStopAdded,

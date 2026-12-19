@@ -49,10 +49,10 @@ export function secondsBehind(value: number | null): string {
 }
 
 /**
- * A gap behind the winner, to the tenth: "+12.3 s" under a minute, "+1:02.3" from a minute on, the
- * way race timing writes them.
+ * A gap in a race, behind the leader or the car ahead, to the tenth: "+12.3 s" under a minute,
+ * "+1:02.3" from a minute on, the way race timing writes them.
  */
-export function gapToLeader(seconds: number): string {
+export function raceGap(seconds: number): string {
   const tenths = Math.round(seconds * 10);
   if (tenths < 600) return `+${(tenths / 10).toFixed(1)} s`;
   const minutes = Math.floor(tenths / 600);

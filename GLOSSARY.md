@@ -79,6 +79,9 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
   window (box now, or stay out). `[racing]`
 - **Quick sim**: running a race to the flag with no decision points, every car on its strategy.
   `[racing]`
+- **Live race view**: the player's race played on screen on its **race clock**, at 1x (a second
+  on screen is a second of the race) up to 32x. **Sim to flag** leaves it at once, running the rest
+  of the race as a quick sim. `[racing]`
 
 ## Seasons
 

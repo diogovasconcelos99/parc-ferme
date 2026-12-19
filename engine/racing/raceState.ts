@@ -248,6 +248,21 @@ export function runToFlag(race: RaceState, balance: RaceBalance): RaceState {
 }
 
 /**
+ * Every state of a race from this one to the chequered flag: the race as it is, then the race after
+ * each lap still to run, each run as `stepLap` runs it, so the last one is the race `runToFlag`
+ * gives. Index i holds the race after i more laps. A race already over gives only itself.
+ */
+export function lapsToFlag(race: RaceState, balance: RaceBalance): RaceState[] {
+  const states = [race];
+  let latest = race;
+  while (!isRaceFinished(latest)) {
+    latest = stepLap(latest, balance);
+    states.push(latest);
+  }
+  return states;
+}
+
+/**
  * A finished race as its result. The grid is the cars by grid slot, the classified cars are the
  * running ones in the order of their race times, and the retired ones come in the order the race
  * state keeps them: the latest to retire first, and cars that retired on the same lap in their

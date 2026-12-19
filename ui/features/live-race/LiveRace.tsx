@@ -1,0 +1,97 @@
+import { Screen } from '../../shared/components/Screen';
+import { Table } from '../../shared/components/Table';
+import table from '../../shared/components/Table.module.css';
+import styles from './LiveRace.module.css';
+import type { LiveRaceView } from './liveRaceView';
+import { PLAYBACK_SPEEDS, useRaceClock } from './raceClock';
+import type { RaceTimeline } from './raceTimeline';
+
+interface LiveRaceProps {
+  readonly timeline: RaceTimeline;
+  /** The race as it stands at a time on the race clock, once started or still on the grid. */
+  readonly viewAt: (raceTimeInSeconds: number, started: boolean) => LiveRaceView;
+  /** Buttons that change the game are disabled while true. */
+  readonly busy?: boolean;
+  /** Records the race and opens its result: the only way off this screen. */
+  readonly onFinish: () => void;
+}
+
+/**
+ * The player's race, played on its race clock: every car in race order with its tyres, interval
+ * and gap. It starts paused on the grid, at 1x; the player can play, pause and pick a speed, and
+ * leaves only through Sim to flag or, at the flag, Race result. Both record the race as worked out
+ * before the start, so how it was watched never changes how it ends.
+ */
+export function LiveRace({ timeline, viewAt, busy = false, onFinish }: LiveRaceProps) {
+  const clock = useRaceClock(timeline.momentsInSeconds, timeline.finishInSeconds);
+  const view = viewAt(clock.shownTimeInSeconds, clock.started);
+
+  return (
+    <Screen
+      title={`Race: ${view.circuitName}`}
+      actions={
+        <button type="button" onClick={onFinish} disabled={busy}>
+          {view.finished ? 'Race result' : 'Sim to flag'}
+        </button>
+      }
+    >
+      <p>
+        {view.year}, round {view.round} of {view.rounds}, {view.country}
+      </p>
+      {!view.finished && (
+        <div className={styles.controls} role="toolbar" aria-label="Playback">
+          <button type="button" onClick={clock.playing ? clock.pause : clock.play}>
+            {clock.playing ? 'Pause' : 'Play'}
+          </button>
+          {PLAYBACK_SPEEDS.map((speed) => (
+            <button
+              key={speed}
+              type="button"
+              aria-pressed={clock.speed === speed}
+              disabled={clock.speed === speed}
+              onClick={() => clock.chooseSpeed(speed)}
+            >
+              {speed}x
+            </button>
+          ))}
+        </div>
+      )}
+      <p>{view.lapLine}</p>
+      {view.planLine !== null && <p>{view.planLine}</p>}
+      <Table>
+        <thead>
+          <tr>
+            <th scope="col">Pos</th>
+            <th scope="col">Driver</th>
+            <th scope="col">Team</th>
+            <th scope="col" title="Each set of tyres: its compound and the laps completed on it">
+              Tyres
+            </th>
+            <th scope="col" className={table.number} title="Behind the car ahead">
+              Interval
+            </th>
+            <th
+              scope="col"
+              className={table.number}
+              title="Behind the leader; for a car that broke down, the lap it broke down on"
+            >
+              Gap
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {view.rows.map((row) => (
+            <tr key={row.driverId} className={row.isPlayer ? table.highlight : undefined}>
+              <td>{row.position ?? 'DNF'}</td>
+              <td>{row.driverName}</td>
+              <td>{row.teamName}</td>
+              <td>{row.tyres}</td>
+              <td className={table.number}>{row.interval}</td>
+              <td className={table.number}>{row.gap}</td>
+            </tr>
+          ))}
+        </tbody>
+      </Table>
+    </Screen>
+  );
+}

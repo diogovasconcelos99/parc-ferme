@@ -12,6 +12,8 @@ import {
   aiStrategies,
   strategyOptions,
   strategyProblems,
+  type PlayerStrategy,
+  type RaceState,
   type Strategy,
   type StrategyOption,
 } from '../racing';
@@ -21,6 +23,7 @@ import {
   lastSeasonsRaced,
   prepareRaceWeekend,
   runNextRace,
+  startNextRace,
   teamOfDriver,
   type RaceWeekend,
 } from '../season';
@@ -129,19 +132,41 @@ export function upcomingRaceWeekend(state: GameState): UpcomingRaceWeekend | und
  */
 export function advanceRace(state: GameState, strategy?: Strategy): GameState {
   const career = careerOf(state);
-  const { world, season, playerDriverId } = career;
-  if (strategy) {
-    if (teamOfDriver(season, playerDriverId) === undefined) {
-      throw new RangeError('The player is not racing this season');
-    }
-    const circuit = byId(world.circuits, season.calendar[season.results.length] ?? '');
-    if (!circuit) throw new RangeError('There is no next race to plan');
-    const problems = strategyProblems(strategy, circuit, world.balance.pitRules);
-    if (problems.length > 0) throw new RangeError(problems.join('; '));
-  }
-  const playerStrategy = strategy && { driverId: playerDriverId, strategy };
-  const next = runNextRace(world, season, state.rng, playerStrategy);
+  const { world, season } = career;
+  const next = runNextRace(world, season, state.rng, playerStrategyOf(career, strategy));
   return { ...state, career: { ...career, season: next.season }, rng: next.rng };
+}
+
+/**
+ * The next race on its grid before the first lap, with the player's car on `strategy` if one is
+ * given: the race `advanceRace` runs with the same strategy, so running this state to the flag
+ * gives the very result `advanceRace` records. Nothing changes in the game state, and the career's
+ * random numbers do not move. Refuses as `advanceRace` does, and once the season is complete.
+ */
+export function raceAtStart(state: GameState, strategy?: Strategy): RaceState {
+  const career = careerOf(state);
+  const { world, season } = career;
+  return startNextRace(world, season, state.rng, playerStrategyOf(career, strategy)).race;
+}
+
+/*
+ * The player's plan for the next race, as the race takes it: undefined without a strategy. Throws
+ * when the player is not entered this season or the strategy breaks the pit rules at the next
+ * circuit.
+ */
+function playerStrategyOf(
+  { world, season, playerDriverId }: Career,
+  strategy: Strategy | undefined,
+): PlayerStrategy | undefined {
+  if (!strategy) return undefined;
+  if (teamOfDriver(season, playerDriverId) === undefined) {
+    throw new RangeError('The player is not racing this season');
+  }
+  const circuit = byId(world.circuits, season.calendar[season.results.length] ?? '');
+  if (!circuit) throw new RangeError('There is no next race to plan');
+  const problems = strategyProblems(strategy, circuit, world.balance.pitRules);
+  if (problems.length > 0) throw new RangeError(problems.join('; '));
+  return { driverId: playerDriverId, strategy };
 }
 
 /**

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { simulateQualifying, simulateRace } from '../racing';
+import { raceOnGrid, simulateQualifying, simulateRace, type RaceState } from '../racing';
 import { byId, createRng, nextUint32 } from '../shared';
 import { fakeWorld } from '../testing/fakeWorld';
 import {
@@ -11,6 +11,7 @@ import {
   prepareRaceWeekend,
   runNextRace,
   simulateSeason,
+  startNextRace,
   teamOfDriver,
   teamsOf,
 } from './season';
@@ -214,6 +215,45 @@ describe('runNextRace', () => {
 
     expect(() => runNextRace(world, done.season, done.rng)).toThrow(RangeError);
     expect(simulateRace).not.toHaveBeenCalled();
+  });
+});
+
+describe('startNextRace', () => {
+  const start = createSeason(world, 2026, createRng(1));
+  const startingRace = { lapsCompleted: 0 } as RaceState;
+
+  beforeEach(() => {
+    vi.mocked(raceOnGrid).mockReturnValue(startingRace);
+  });
+
+  it('starts the race on the weekend and input runNextRace races, recording nothing', () => {
+    const playerStrategy = {
+      driverId: start.season.entries[0]?.driverId ?? '',
+      strategy: {
+        startingCompound: 'soft' as const,
+        stops: [{ lap: 2, compound: 'hard' as const }],
+      },
+    };
+    const { weekend } = prepareRaceWeekend(world, start.season, start.rng);
+    const ran = runNextRace(world, start.season, start.rng, playerStrategy);
+
+    const started = startNextRace(world, start.season, start.rng, playerStrategy);
+
+    expect(started).toEqual({ race: startingRace, weekend, rng: ran.rng });
+    expect(vi.mocked(raceOnGrid).mock.calls[0]?.[0]).toEqual(
+      vi.mocked(simulateRace).mock.calls[0]?.[0],
+    );
+    expect(vi.mocked(raceOnGrid).mock.calls[0]?.[0].circuit).toBe(
+      world.circuits.find((c) => c.id === start.season.calendar[0]),
+    );
+    expect(start.season.results).toEqual([]);
+  });
+
+  it('refuses to start past the end of the calendar', () => {
+    const done = simulateSeason(world, 2026, createRng(1));
+
+    expect(() => startNextRace(world, done.season, done.rng)).toThrow(RangeError);
+    expect(raceOnGrid).not.toHaveBeenCalled();
   });
 });
 

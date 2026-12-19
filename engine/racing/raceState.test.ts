@@ -9,6 +9,7 @@ import {
   createRace,
   currentCompound,
   isRaceFinished,
+  lapsToFlag,
   raceResultOf,
   runToFlag,
   stepLap,
@@ -608,6 +609,40 @@ describe('runToFlag', () => {
     expect(isRaceFinished(finished)).toBe(true);
     expect(runToFlag(finished, noisy)).toEqual(finished);
     expect(runToFlag(finished, noisy)).not.toBe(finished);
+  });
+});
+
+describe('lapsToFlag', () => {
+  const noisy = { ...balance, raceNoise: 2, lapNoiseInSeconds: 0.3 };
+  const setup = setupOf({
+    paces: [84, 82, 86, 80],
+    reliability: 0.8,
+    balance: noisy,
+    strategies: { a: oneStop(4), b: oneStop(5), c: oneStop(6), d: oneStop(3) },
+  });
+
+  it('gives the race as it is, then the race after each lap, ending where runToFlag ends', () => {
+    for (let seed = 0; seed < 5; seed++) {
+      const race = createRace({ ...setup, seed });
+      const states = lapsToFlag(race, noisy);
+
+      expect(states).toHaveLength(circuit.laps + 1);
+      expect(states[0]).toBe(race);
+      states.forEach((state, lap) => {
+        expect(state).toEqual(stepLaps(race, lap, noisy));
+      });
+      expect(states.at(-1)).toEqual(runToFlag(race, noisy));
+    }
+  });
+
+  it('starts from a race under way, and gives a finished race only itself', () => {
+    const underWay = stepLaps(createRace(setup), 4, noisy);
+    const finished = runToFlag(underWay, noisy);
+
+    expect(lapsToFlag(underWay, noisy).map((state) => state.lapsCompleted)).toEqual([
+      4, 5, 6, 7, 8, 9, 10,
+    ]);
+    expect(lapsToFlag(finished, noisy)).toEqual([finished]);
   });
 });
 

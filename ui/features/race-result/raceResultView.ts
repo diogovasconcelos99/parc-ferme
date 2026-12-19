@@ -1,20 +1,7 @@
-import {
-  stintsOf,
-  strategyOfCode,
-  type Career,
-  type Season,
-  type Strategy,
-  type TyreCompound,
-} from '../../../engine';
-import { gapToLeader, NO_VALUE } from '../../shared/format';
+import { strategyOfCode, type Career, type Season } from '../../../engine';
+import { stintLine } from '../../shared/compounds';
+import { NO_VALUE, raceGap } from '../../shared/format';
 import { namesOf } from '../../shared/names';
-
-/** How the stint line names each compound. */
-const COMPOUND_LETTERS: Readonly<Record<TyreCompound, string>> = {
-  soft: 'S',
-  medium: 'M',
-  hard: 'H',
-};
 
 export interface ResultRow {
   /** Null for a car that did not finish. */
@@ -124,13 +111,6 @@ export function raceResultView(
   };
 }
 
-/* A strategy raced over `lapsCompleted` laps as its stints: "S 26 · M 32". */
-function stintLine(strategy: Strategy, lapsCompleted: number): string {
-  return stintsOf(strategy, lapsCompleted)
-    .map(({ compound, laps }) => `${COMPOUND_LETTERS[compound]} ${laps}`)
-    .join(' · ');
-}
-
 /*
  * What the Gap column shows for a car: the lap a retired car broke down on, the race distance for
  * the winner, the gap to the winner for the other finishers, or NO_VALUE when the result has no
@@ -149,5 +129,5 @@ function gapCell({
 }): string {
   if (retiredOnLap !== undefined) return `Lap ${retiredOnLap}`;
   if (gapInSeconds === undefined) return NO_VALUE;
-  return position === 1 ? `${laps} laps` : gapToLeader(gapInSeconds);
+  return position === 1 ? `${laps} laps` : raceGap(gapInSeconds);
 }

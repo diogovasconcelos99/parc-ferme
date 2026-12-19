@@ -1,11 +1,13 @@
 /**
  * A race from its grid to its result, with no decisions on the way: every car on an AI strategy,
- * except the player's car when the player has planned one of their own.
+ * except the player's car when the player has planned one of their own. `raceOnGrid` builds the
+ * race state at the start, and `simulateRace` runs it to the flag, so a race watched lap by lap
+ * starts from the very state the quick sim runs.
  */
 import type { Season } from '../season';
 import type { RaceBalance } from './balance';
 import { createRace, raceResultOf, runToFlag } from './raceState';
-import type { Circuit, Entry, RaceResult, Strategy } from './schema';
+import type { Circuit, Entry, RaceResult, RaceState, Strategy } from './schema';
 import { aiStrategies } from './strategyOptions';
 
 /** The strategy the player planned for their car, in place of its AI strategy. */
@@ -31,16 +33,18 @@ export interface RaceInput {
   readonly playerStrategy?: PlayerStrategy | undefined;
 }
 
+/** What a race needs to start: the race input without the qualifying failures, which only its result records. */
+export type RaceStartInput = Omit<RaceInput, 'qualifyingFailures'>;
+
 /**
- * The race: each car gets its AI strategy, the player's car the player's plan in its place if
- * there is one, the race state runs to the flag (the quick sim) and the finished race becomes the
- * result. AI strategies are drawn by grid slot, so the player's plan changes no other car's.
+ * The race on its grid before the first lap: each car gets its AI strategy, the player's car the
+ * player's plan in its place if there is one, and the race state starts with them (see
+ * `createRace`). AI strategies are drawn by grid slot, so the player's plan changes no other car's.
  * Throws when the grid does not hold every entry exactly once, when the player's car is not on
- * the grid, or when the player's plan breaks the pit rules (see `createRace`).
+ * the grid, or when the player's plan breaks the pit rules.
  */
-export function simulateRace(input: RaceInput): RaceResult {
-  const { seed, circuit, balance, entries, form, ratings, grid, qualifyingFailures } = input;
-  const { playerStrategy } = input;
+export function raceOnGrid(input: RaceStartInput): RaceState {
+  const { seed, circuit, balance, entries, form, ratings, grid, playerStrategy } = input;
   const gridIds = new Set(grid.map((entry) => entry.driverId));
   if (grid.length !== entries.length || entries.some((entry) => !gridIds.has(entry.driverId))) {
     throw new RangeError('The grid must hold every entry exactly once');
@@ -53,6 +57,13 @@ export function simulateRace(input: RaceInput): RaceResult {
   const strategies = playerStrategy
     ? { ...aiPicks, [playerStrategy.driverId]: playerStrategy.strategy }
     : aiPicks;
-  const race = createRace({ seed, circuit, grid, strategies, balance, form, ratings });
-  return raceResultOf(runToFlag(race, balance), qualifyingFailures);
+  return createRace({ seed, circuit, grid, strategies, balance, form, ratings });
+}
+
+/**
+ * The race: `raceOnGrid`, then the race state runs to the flag (the quick sim) and the finished
+ * race becomes the result. Throws as `raceOnGrid` does.
+ */
+export function simulateRace(input: RaceInput): RaceResult {
+  return raceResultOf(runToFlag(raceOnGrid(input), input.balance), input.qualifyingFailures);
 }

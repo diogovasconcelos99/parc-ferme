@@ -6,17 +6,11 @@ import {
   type TyreCompound,
   type UpcomingRaceWeekend,
 } from '../../../engine';
+import { COMPOUND_NAMES } from '../../shared/compounds';
 import { namesOf } from '../../shared/names';
 
 /** The most stops the player may plan. The AI never plans more than two. */
 export const MOST_PLANNED_STOPS = 3;
-
-/** How each compound is named on screen. */
-export const COMPOUND_NAMES: Readonly<Record<TyreCompound, string>> = {
-  soft: 'Soft',
-  medium: 'Medium',
-  hard: 'Hard',
-};
 
 export interface GridRow {
   /** 1-based starting position. */

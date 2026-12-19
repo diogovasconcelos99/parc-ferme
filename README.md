@@ -101,6 +101,17 @@ other car's strategy or luck. Next race is offered only while the player has a s
 the next race at once, and Sim to season end every race left; both, and every race the player is
 not in, keep the player's car on its AI strategy.
 
+Start race on the strategy screen opens the live race view (`ui/features/live-race/`): every car in
+race order with its stints so far, its interval to the car ahead and its gap to the leader, and the
+player's next planned stop. It opens paused on the grid and plays on a race clock, where at 1x a
+second on screen is a second of the race, up to 16x. Each car moves on as it crosses the line, and
+is measured there against the cars ahead's times at the same line. The race is worked out lap by
+lap before it starts, from the same starting state the quick sim runs (`raceAtStart`, then
+`lapsToFlag`), so the speed and pausing never change how it ends. Nothing is saved until the
+player leaves: Sim to flag, or Race result at the flag, records the race through `advanceRace` with
+the same plan, which runs the very race the player watched, and opens its result. A refresh mid-race
+starts the weekend again.
+
 `npm run simulate -- --strategy-metrics` measures how much those plans matter
 (`scripts/strategyMetrics.ts`). Every race of 20 independent seasons (or `--seasons`) is raced
 again once for each classified car and each strategy option, with that car on the option as a

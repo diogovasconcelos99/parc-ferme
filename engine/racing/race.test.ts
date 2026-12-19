@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Season } from '../season';
 import { fakeBalance } from '../testing/fakeWorld';
-import { simulateRace, type RaceInput } from './race';
+import { raceOnGrid, simulateRace, type RaceInput } from './race';
 import { createRace, raceResultOf, runToFlag } from './raceState';
 import type { Circuit, Entry, RaceResult, RaceState, Strategy } from './schema';
 import { aiStrategies } from './strategyOptions';
@@ -80,6 +80,30 @@ describe('simulateRace', () => {
     expect(raceResultOf).toHaveBeenCalledExactlyOnceWith(finishedRace, race.qualifyingFailures);
   });
 
+  it('raises what raceOnGrid raises, without running anything', () => {
+    expect(() => simulateRace(input({ grid: [] }))).toThrow(RangeError);
+    expect(runToFlag).not.toHaveBeenCalled();
+    expect(raceResultOf).not.toHaveBeenCalled();
+  });
+});
+
+describe('raceOnGrid', () => {
+  it('starts the race on the grid with AI strategies, without running a lap', () => {
+    const race = input();
+
+    expect(raceOnGrid(race)).toBe(startingRace);
+    expect(createRace).toHaveBeenCalledExactlyOnceWith({
+      seed: 7,
+      circuit,
+      grid: race.grid,
+      strategies,
+      balance: fakeBalance,
+      form,
+      ratings,
+    });
+    expect(runToFlag).not.toHaveBeenCalled();
+  });
+
   it("races the player's car on the player's plan, and every other car on its AI strategy", () => {
     const aiPicks: Record<string, Strategy> = {
       a: { startingCompound: 'soft', stops: [{ lap: 5, compound: 'hard' }] },
@@ -95,7 +119,7 @@ describe('simulateRace', () => {
       ],
     };
 
-    simulateRace(input({ playerStrategy: { driverId: 'b', strategy: playerPlan } }));
+    raceOnGrid(input({ playerStrategy: { driverId: 'b', strategy: playerPlan } }));
 
     expect(vi.mocked(createRace).mock.calls[0]?.[0].strategies).toEqual({
       a: aiPicks.a,
@@ -107,15 +131,15 @@ describe('simulateRace', () => {
   it("refuses a player's plan for a car that is not on the grid, without racing", () => {
     const playerStrategy = { driverId: 'nobody', strategy: strategies.a as Strategy };
 
-    expect(() => simulateRace(input({ playerStrategy }))).toThrow(RangeError);
+    expect(() => raceOnGrid(input({ playerStrategy }))).toThrow(RangeError);
     expect(createRace).not.toHaveBeenCalled();
   });
 
   it('refuses a grid that does not hold every entry once, without racing', () => {
     const [first, second] = entries as [Entry, Entry];
 
-    expect(() => simulateRace(input({ grid: [first, second] }))).toThrow(RangeError);
-    expect(() => simulateRace(input({ grid: [first, second, second] }))).toThrow(RangeError);
+    expect(() => raceOnGrid(input({ grid: [first, second] }))).toThrow(RangeError);
+    expect(() => raceOnGrid(input({ grid: [first, second, second] }))).toThrow(RangeError);
     expect(createRace).not.toHaveBeenCalled();
   });
 });

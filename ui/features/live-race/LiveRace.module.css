@@ -1,0 +1,7 @@
+/* The playback buttons above the table, in one row like the screen's actions. */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}

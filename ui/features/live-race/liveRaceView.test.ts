@@ -1,0 +1,107 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { stintLine } from '../../shared/compounds';
+import { namesOf } from '../../shared/names';
+import { fakeCareer, fakeNames } from '../../testing/fakeCareer';
+import { fakeRaceLaps } from '../../testing/fakeRaceLaps';
+import { liveRaceView } from './liveRaceView';
+import { raceTimelineOf } from './raceTimeline';
+
+vi.mock('../../../engine');
+vi.mock('../../shared/names');
+vi.mock('../../shared/compounds', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../shared/compounds')>()),
+  stintLine: vi.fn(),
+}));
+
+beforeEach(() => {
+  vi.mocked(namesOf).mockReturnValue(fakeNames);
+  /* A stand-in that says what it was given: the stops made and the laps completed. */
+  vi.mocked(stintLine).mockImplementation(
+    ({ startingCompound, stops }, lapsCompleted) =>
+      `${startingCompound}${stops.map((stop) => `>${stop.compound}@${stop.lap}`).join('')} ${lapsCompleted}`,
+  );
+});
+
+/* Bea, the fake career's player, two races into a season of three: this is round 3, at East. */
+const career = fakeCareer();
+const timeline = raceTimelineOf(fakeRaceLaps);
+const view = (raceTimeInSeconds: number, started = true) =>
+  liveRaceView(career, timeline, raceTimeInSeconds, started);
+const rowsAt = (raceTimeInSeconds: number) =>
+  view(raceTimeInSeconds).rows.map(({ driverId, position, tyres, interval, gap }) => [
+    driverId,
+    position,
+    tyres,
+    interval,
+    gap,
+  ]);
+
+describe('liveRaceView', () => {
+  it('names the race as the round still to run', () => {
+    expect(view(0, false)).toMatchObject({
+      year: 2027,
+      circuitName: 'Circuit east',
+      country: 'Country east',
+      round: 3,
+      rounds: 3,
+    });
+  });
+
+  it('shows the grid in starting order before the start, with the gaps the grid slots give', () => {
+    expect(view(0, false).lapLine).toBe('On the grid');
+    expect(rowsAt(0)).toEqual([
+      ['ana', 1, 'soft 0', '-', '-'],
+      ['bea', 2, 'soft 0', '+0.5 s', '+0.5 s'],
+      ['carl', 3, 'soft 0', '+0.5 s', '+1.0 s'],
+    ]);
+  });
+
+  it("measures each car at the line at the end of its last lap, against the cars ahead's times there", () => {
+    /* Bea is round lap 2; Ana and Carl have only completed lap 1, 1 s and 2 s after her. */
+    expect(rowsAt(199)).toEqual([
+      ['bea', 1, 'soft>hard@1 2', '-', '-'],
+      ['ana', 2, 'soft 1', '+1.0 s', '+1.0 s'],
+      ['carl', 3, 'soft 1', '+1.0 s', '+2.0 s'],
+    ]);
+  });
+
+  it('writes a car passed on the lap under way as ahead at the last line, with a minus sign', () => {
+    /* Bea crosses the end of lap 1 first, having passed Ana on it: Ana led at the grid's line. */
+    expect(rowsAt(99)).toEqual([
+      ['bea', 1, 'soft>hard@1 1', '-', '-'],
+      ['ana', 2, 'soft 0', '-0.5 s', '-0.5 s'],
+      ['carl', 3, 'soft 0', '+1.0 s', '+0.5 s'],
+    ]);
+  });
+
+  it('puts a car that broke down at the bottom, with its tyres up to then and its lap', () => {
+    expect(rowsAt(200)).toEqual([
+      ['bea', 1, 'soft>hard@1 2', '-', '-'],
+      ['ana', 2, 'soft 2', '+2.0 s', '+2.0 s'],
+      ['carl', null, 'soft 1', '-', 'Lap 2'],
+    ]);
+  });
+
+  it("follows the leader's lap, never past the last, and finishes once every car is home", () => {
+    expect([1, 99, 199].map((time) => view(time).lapLine)).toEqual([
+      'Lap 1 of 2',
+      'Lap 2 of 2',
+      'Lap 2 of 2',
+    ]);
+    expect(view(199).finished).toBe(false);
+    expect(view(200)).toMatchObject({ lapLine: 'Finished', finished: true });
+  });
+
+  it("marks the player's row and tells them their next planned stop, until it is made", () => {
+    expect(view(0).rows.map((row) => row.isPlayer)).toEqual([false, true, false]);
+    expect(view(0).rows[1]).toMatchObject({ driverName: 'Driver bea', teamName: 'Team team-bea' });
+    expect(view(0).planLine).toBe('Your next stop: pit on lap 1 for Hard.');
+    expect(view(99).planLine).toBe('No more stops planned.');
+  });
+
+  it("has no plan line once the player's car has broken down", () => {
+    expect(liveRaceView(fakeCareer({ playerDriverId: 'carl' }), timeline, 200, true).planLine).toBe(
+      null,
+    );
+  });
+});

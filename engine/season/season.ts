@@ -1,10 +1,13 @@
 import { isActive } from '../driver';
 import {
+  raceOnGrid,
   simulateQualifying,
   simulateRace,
   type Circuit,
   type Entry,
   type PlayerStrategy,
+  type RaceInput,
+  type RaceState,
 } from '../racing';
 import { byId, nextGaussian, nextUint32, type Rng } from '../shared';
 import type { World } from '../world';
@@ -162,16 +165,45 @@ export function runNextRace(
   playerStrategy?: PlayerStrategy,
 ): SeasonStep {
   const prepared = prepareRaceWeekend(world, season, rng);
-  /* The world's own balance, so each circuit's strategy options are worked out once. */
-  const result = simulateRace({
-    ...prepared.weekend,
+  const result = simulateRace(raceInputOf(world, season, prepared.weekend, playerStrategy));
+  return { season: { ...season, results: [...season.results, result] }, rng: prepared.rng };
+}
+
+/**
+ * The next race weekend of the calendar up to the green light: `prepareRaceWeekend`, then the race
+ * state on its grid before the first lap, built from the same input `runNextRace` races, so running
+ * it to the flag gives the result `runNextRace` records. Nothing is recorded, and the random numbers
+ * come back moved on as `runNextRace` moves them. Throws as `prepareRaceWeekend` and `raceOnGrid` do.
+ */
+export function startNextRace(
+  world: World,
+  season: Season,
+  rng: Rng,
+  playerStrategy?: PlayerStrategy,
+): { readonly race: RaceState; readonly weekend: RaceWeekend; readonly rng: Rng } {
+  const prepared = prepareRaceWeekend(world, season, rng);
+  const race = raceOnGrid(raceInputOf(world, season, prepared.weekend, playerStrategy));
+  return { race, weekend: prepared.weekend, rng: prepared.rng };
+}
+
+/*
+ * The race input of a weekend: its seed, circuit, grid and failures, and the season's entries,
+ * form and ratings. The world's own balance, so each circuit's strategy options are worked out once.
+ */
+function raceInputOf(
+  world: World,
+  season: Season,
+  weekend: RaceWeekend,
+  playerStrategy: PlayerStrategy | undefined,
+): RaceInput {
+  return {
+    ...weekend,
     balance: world.balance,
     entries: season.entries,
     form: season.form,
     ratings: season.ratings,
     playerStrategy,
-  });
-  return { season: { ...season, results: [...season.results, result] }, rng: prepared.rng };
+  };
 }
 
 /** A whole season, from form roll to last race. Standings derive from its results. */

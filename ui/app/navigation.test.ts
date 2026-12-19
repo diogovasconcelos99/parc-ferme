@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Strategy } from '../../engine';
 import { navigate, START, type Navigation, type NavigationAction } from './navigation';
 import type { Profile } from './profileStack';
 
@@ -17,6 +18,7 @@ describe('navigate', () => {
       viewedYear: null,
       offersOpenedFrom: 'standings',
       raceRound: null,
+      livePlan: null,
     });
   });
 
@@ -50,6 +52,24 @@ describe('navigate', () => {
       ]);
 
       expect(state).toMatchObject({ screen: 'race-result', viewedYear: null, raceRound: null });
+    });
+
+    it('plays the race on Live race with the plan from Start race, closing every profile', () => {
+      const plan: Strategy = { startingCompound: 'soft', stops: [{ lap: 20, compound: 'hard' }] };
+      const state = after([
+        { kind: 'show', screen: 'race-strategy' },
+        { kind: 'open-profile', profile: ana },
+        { kind: 'start-race', plan },
+      ]);
+
+      expect(state).toMatchObject({ screen: 'live-race', profiles: [], livePlan: plan });
+    });
+
+    it('lets go of the plan once the race is run', () => {
+      const plan: Strategy = { startingCompound: 'soft', stops: [{ lap: 20, compound: 'hard' }] };
+      const state = after([{ kind: 'start-race', plan }, { kind: 'race-run' }]);
+
+      expect(state).toMatchObject({ screen: 'race-result', livePlan: null });
     });
 
     it('opens a round of the season on view', () => {

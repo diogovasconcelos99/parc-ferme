@@ -102,6 +102,8 @@ race stops and lets the plan change; it does not rewrite the race model.
   The rule is data in the ruleset, so wet races (later) can lift it.
 - `RaceResult` keeps its shape. At most it gains an optional summary of stints and stops; laps are
   never stored, to keep saves small.
+- A race is never saved half-run. Nothing is saved between qualifying and the flag, so the live race
+  view offers no way out but Sim to flag, and a refresh mid-race starts the weekend again.
 - Left for later: safety car, weather, fuel load, qualifying tyre rules, thermal degradation,
   per-circuit lap times, and slower in- and out-laps (for now a stop's whole pit loss goes on the
   in-lap).
@@ -122,7 +124,8 @@ race stops and lets the plan change; it does not rewrite the race model.
 
 ### Phase B: decisions during the race
 
-- [ ] Race UI for the decision points: positions, gaps, compound and tyre age for each car
+- [ ] Live race view: every car in race order with its gap, interval, compound and tyre age (a table only, no event log yet), played at 1x, 2x, 4x, 8x or 16x, with pause and Sim to flag, and no way to leave the race before the flag
+- [ ] Circuit overview in the live race view: a simplified top-down outline of each circuit, kept as data in `circuits.json`, with a dot for each car placed by race time along its lap and showing its position (the player's filled). A car stopping goes through a pit lane off the main straight, and a retired car's dot is removed. Where the map sits against the table is decided later
 - [ ] Decision points: pit windows where the race stops (box now, or stay out), and room for events (safety car, weather) later
 - [ ] Changing the plan mid-race: a decision replaces the stops still planned
 - [ ] Strategy metrics again: planned-only against in-race calls, e.g. how often the undercut works, and tuning so strategy calls matter (a snapshot break in its own PR, with the balance targets checked again)

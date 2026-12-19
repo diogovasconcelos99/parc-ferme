@@ -14,6 +14,7 @@ export {
   prepareRaceWeekend,
   runNextRace,
   simulateSeason,
+  startNextRace,
   teamOfDriver,
   teamsOf,
   type RaceWeekend,

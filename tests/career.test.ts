@@ -12,6 +12,7 @@ import {
   createGameState,
   deserializeGameState,
   MAX_SAVE_LENGTH,
+  raceAtStart,
   retirePlayer,
   runOffSeason,
   SCHEMA_VERSION,
@@ -25,7 +26,13 @@ import {
 } from '../engine/career';
 import { isActive, isProspect, type Driver } from '../engine/driver';
 import { bestCarOffer, SIT_OUT, type Seat } from '../engine/market';
-import { aiStrategies, createRace, type Strategy } from '../engine/racing';
+import {
+  aiStrategies,
+  createRace,
+  lapsToFlag,
+  raceResultOf,
+  type Strategy,
+} from '../engine/racing';
 import { isSeasonComplete } from '../engine/season';
 import { nextFloat } from '../engine/shared';
 import type { Balance, World } from '../engine/world';
@@ -231,6 +238,39 @@ describe("the player's race strategy", () => {
       raceOn(strategy).cars.filter((car) => car.entry.driverId !== playerId);
 
     expect(others(otherPlan)).toEqual(others(teamStrategy));
+  });
+});
+
+describe('the race watched lap by lap', () => {
+  it('ends in the very result advanceRace records, for every round, on the team plan and another', () => {
+    let state = start(11);
+    while (state.career && !isSeasonComplete(state.career.season)) {
+      const upcoming = upcomingRaceWeekend(state);
+      if (!upcoming) throw new Error('The player is racing every weekend');
+      const { teamStrategy, options, weekend } = upcoming;
+      const otherPlan = options.find(
+        ({ strategy }) => JSON.stringify(strategy) !== JSON.stringify(teamStrategy),
+      )?.strategy;
+      const balance = state.career.world.balance;
+      for (const plan of [undefined, teamStrategy, otherPlan]) {
+        const watched = lapsToFlag(raceAtStart(state, plan), balance).at(-1);
+        if (!watched) throw new Error('The race has states');
+        const recorded = advanceRace(state, plan).career?.season.results.at(-1);
+
+        expect(raceResultOf(watched, weekend.qualifyingFailures)).toEqual(recorded);
+      }
+      state = advanceRace(state);
+    }
+  });
+
+  it('leaves the game state as it was', () => {
+    const state = advanceRace(start(3));
+    const before = structuredClone(state);
+
+    raceAtStart(state);
+
+    expect(state).toEqual(before);
+    expect(advanceRace(state)).toEqual(advanceRace(before));
   });
 });
 

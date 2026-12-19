@@ -11,12 +11,19 @@ export {
 } from './balance';
 export { carAndDriverPace } from './pace';
 export { simulateQualifying, type QualifyingInput, type QualifyingOutcome } from './qualifying';
-export { simulateRace, type PlayerStrategy, type RaceInput } from './race';
+export {
+  raceOnGrid,
+  simulateRace,
+  type PlayerStrategy,
+  type RaceInput,
+  type RaceStartInput,
+} from './race';
 export {
   applyRaceAction,
   createRace,
   currentCompound,
   isRaceFinished,
+  lapsToFlag,
   raceResultOf,
   runToFlag,
   stepLap,

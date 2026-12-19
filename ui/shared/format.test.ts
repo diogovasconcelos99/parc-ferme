@@ -4,13 +4,13 @@ import {
   championTitle,
   debutLine,
   decimal,
-  gapToLeader,
   NO_VALUE,
   ordinal,
   percent,
   placesChange,
   playerStatusLine,
   position,
+  raceGap,
   rating,
   RETIREMENT_DETAILS,
   RETIREMENT_REASON_LABELS,
@@ -135,8 +135,8 @@ describe('format', () => {
     });
   });
 
-  it('writes gaps to the winner in seconds under a minute, and in minutes from one on', () => {
-    expect([0, 0.04, 12.345, 59.94, 59.96, 62.349, 204.6, 600].map(gapToLeader)).toEqual([
+  it('writes race gaps in seconds under a minute, and in minutes from one on', () => {
+    expect([0, 0.04, 12.345, 59.94, 59.96, 62.349, 204.6, 600].map(raceGap)).toEqual([
       '+0.0 s',
       '+0.0 s',
       '+12.3 s',

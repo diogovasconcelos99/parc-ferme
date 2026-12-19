@@ -3,6 +3,7 @@
  * A plain reducer with no React and no game state, so every navigation rule can be tested on
  * its own. App dispatches these actions and renders whatever the state says.
  */
+import type { Strategy } from '../../engine';
 import { openProfile, type Profile } from './profileStack';
 
 export type ScreenName =
@@ -11,6 +12,7 @@ export type ScreenName =
   | 'choose-driver'
   | 'calendar'
   | 'race-strategy'
+  | 'live-race'
   | 'race-result'
   | 'standings'
   | 'offers'
@@ -34,6 +36,8 @@ export interface Navigation {
   readonly offersOpenedFrom: ScreenName;
   /** The round shown on Race result; null shows the latest race. */
   readonly raceRound: number | null;
+  /** The player's plan for the race on Live race, from Start race; null when none is being raced. */
+  readonly livePlan: Strategy | null;
 }
 
 export const START: Navigation = {
@@ -42,6 +46,7 @@ export const START: Navigation = {
   viewedYear: null,
   offersOpenedFrom: 'standings',
   raceRound: null,
+  livePlan: null,
 };
 
 export type NavigationAction =
@@ -49,6 +54,8 @@ export type NavigationAction =
   | { readonly kind: 'show'; readonly screen: ScreenName }
   /** Opens a screen after playing the game, which always returns to the current season. */
   | { readonly kind: 'play'; readonly screen: ScreenName }
+  /** Starts the next race on Live race, with the player's car on this plan. */
+  | { readonly kind: 'start-race'; readonly plan: Strategy }
   /** Shows the race just run, in the current season. */
   | { readonly kind: 'race-run' }
   /** Shows one round of the season on view. */
@@ -81,8 +88,16 @@ export function navigate(state: Navigation, action: NavigationAction): Navigatio
       return { ...state, screen: action.screen, profiles: [] };
     case 'play':
       return { ...state, screen: action.screen, viewedYear: null };
+    case 'start-race':
+      return { ...state, screen: 'live-race', profiles: [], livePlan: action.plan };
     case 'race-run':
-      return { ...state, screen: 'race-result', viewedYear: null, raceRound: null };
+      return {
+        ...state,
+        screen: 'race-result',
+        viewedYear: null,
+        raceRound: null,
+        livePlan: null,
+      };
     case 'open-race':
       return { ...state, screen: 'race-result', raceRound: action.round };
     case 'pick-year':

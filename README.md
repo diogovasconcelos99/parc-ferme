@@ -105,7 +105,14 @@ Start race on the strategy screen opens the live race view (`ui/features/live-ra
 race order with its stints so far, its time over the last lap it completed, its interval to the car
 ahead and its gap to the leader, and the player's next planned stop. It opens paused on the grid
 and plays on a race clock, where at 1x a second on screen is a second of the race, up to 32x. Each car moves on as it crosses the line, and
-is measured there against the cars ahead's times at the same line. The race is worked out lap by
+is measured there against the cars ahead's times at the same line. Beside the table, a map of the
+circuit (its outline from `circuitOutlines.json`) shows a dot for each running car, labelled with
+its position, the player's filled. A dot runs its lap at an even speed by distance, from line to
+line; on an in-lap it reaches the pit entry at the pace of a lap without the stop and spends the
+stop's time in the pit lane, and an out-lap starts there. A car leaves the map when it breaks down
+or takes the flag. The screen fills the window: the table scrolls in its own column and the map is
+drawn whole beside it. The table changes only as cars cross the line or break down, while the dots
+move on every frame. The race is worked out lap by
 lap before it starts, from the same starting state the quick sim runs (`raceAtStart`, then
 `lapsToFlag`), so the speed and pausing never change how it ends. Nothing is saved until the
 player leaves: Sim to flag, or Race result at the flag, records the race through `advanceRace` with

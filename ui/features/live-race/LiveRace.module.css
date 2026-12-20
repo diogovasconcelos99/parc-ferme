@@ -5,3 +5,43 @@
   gap: 0.5rem;
   margin-bottom: 1rem;
 }
+
+/*
+ * The table and the circuit map side by side, filling the window below the controls. The table
+ * keeps its natural width while there is room and scrolls inside its own column, down and, once
+ * the map is down to its narrowest, sideways. The map takes the rest and is drawn whole within it.
+ */
+.race {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(20rem, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+.tableColumn {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+/*
+ * The table's own wrapper scrolls it here, both ways, so its header row can stay in view. The room
+ * it usually leaves under a table would only push the scroll further.
+ */
+.tableColumn > * {
+  flex: 1;
+  max-height: 100%;
+  overflow: auto;
+  margin-bottom: 0;
+}
+
+.tableColumn thead th {
+  position: sticky;
+  top: 0;
+  background: #14161a;
+}
+
+.mapColumn {
+  min-width: 0;
+  min-height: 0;
+}

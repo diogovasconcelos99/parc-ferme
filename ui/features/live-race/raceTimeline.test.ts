@@ -38,6 +38,15 @@ describe('raceTimelineOf', () => {
     expect(timeline.finishInSeconds).toBe(200);
   });
 
+  it("keeps each car's in-laps, the laps it stopped at the end of, and the circuit's pit loss", () => {
+    expect(timeline.cars.map(({ entry, inLaps }) => [entry.driverId, inLaps])).toEqual([
+      ['bea', [1]],
+      ['ana', []],
+      ['carl', []],
+    ]);
+    expect(timeline.pitLossInSeconds).toBe(20);
+  });
+
   it('refuses a race with no states', () => {
     expect(() => raceTimelineOf([])).toThrow(RangeError);
   });

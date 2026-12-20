@@ -1,5 +1,11 @@
 import { useReducer } from 'react';
-import { careerSeason, careerSeasons, SIT_OUT, type Strategy } from '../../engine';
+import {
+  careerSeason,
+  careerSeasons,
+  circuitOutlineOf,
+  SIT_OUT,
+  type Strategy,
+} from '../../engine';
 import { Calendar, calendarView } from '../features/calendar';
 import { DriverProfile, driverProfileView } from '../features/driver-profile';
 import { FreeAgents, freeAgentsView } from '../features/free-agent';
@@ -260,10 +266,13 @@ export function App({ store, teams }: AppProps) {
         if (!game || !career || !livePlan || !upcomingRaceWeekendOf(game)) return null;
         const timeline = liveRaceTimelineOf(game, livePlan);
         const round = career.season.results.length + 1;
+        const circuitId = career.season.calendar[round - 1] ?? '';
         return (
           <LiveRace
             key={`${career.season.year}-${round}`}
             timeline={timeline}
+            outline={circuitOutlineOf(circuitId)}
+            playerDriverId={career.playerDriverId}
             viewAt={(raceTimeInSeconds, started) =>
               liveRaceView(career, timeline, raceTimeInSeconds, started)
             }

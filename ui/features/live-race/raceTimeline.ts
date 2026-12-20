@@ -20,11 +20,18 @@ export interface CarTimeline {
   readonly retiredOnLap: number | null;
   /** When the car breaks down, in seconds, or null if it finishes. */
   readonly retiresAtInSeconds: number | null;
+  /**
+   * The car's in-laps, in order: the laps at whose end it stopped, each of which carries the stop's
+   * whole pit loss. A stop planned for the lap a car broke down on was never made, so is not here.
+   */
+  readonly inLaps: readonly number[];
 }
 
 export interface RaceTimeline {
   /** The race's laps. */
   readonly laps: number;
+  /** The circuit's pit loss, in seconds: the time a stop adds to its in-lap. */
+  readonly pitLossInSeconds: number;
   /** Every car, in the order the finished race keeps them: the finishers, then the retirements. */
   readonly cars: readonly CarTimeline[];
   /**
@@ -89,6 +96,7 @@ export function raceTimelineOf(laps: readonly RaceState[]): RaceTimeline {
         retiredOnLap === null
           ? null
           : (lineTimesInSeconds.at(-1) ?? 0) + leaderLapInSeconds(laps, retiredOnLap),
+      inLaps: (lapStates.at(-1)?.stopsMade ?? []).map((stop) => stop.lap),
     };
   });
 
@@ -100,6 +108,7 @@ export function raceTimelineOf(laps: readonly RaceState[]): RaceTimeline {
   const momentsInSeconds = [...moments].sort((a, b) => a - b);
   return {
     laps: grid.circuit.laps,
+    pitLossInSeconds: grid.circuit.pitLossInSeconds,
     cars,
     momentsInSeconds,
     finishInSeconds: momentsInSeconds.at(-1) ?? 0,

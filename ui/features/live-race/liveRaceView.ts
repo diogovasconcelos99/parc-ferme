@@ -1,6 +1,6 @@
 import type { Career, CarState, Strategy } from '../../../engine';
 import { COMPOUND_NAMES, stintLine } from '../../shared/compounds';
-import { NO_VALUE, raceGap, secondsBehind } from '../../shared/format';
+import { lapTime, NO_VALUE, raceGap, secondsBehind } from '../../shared/format';
 import { namesOf } from '../../shared/names';
 import { raceAt, type CarTimeline, type RaceTimeline } from './raceTimeline';
 
@@ -16,6 +16,11 @@ export interface LiveRaceRow {
    * The last number is the age of the set it is on.
    */
   readonly tyres: string;
+  /**
+   * How long the car took over the last lap it completed, a stop's whole pit loss included:
+   * NO_VALUE on the grid and for a car that has broken down.
+   */
+  readonly lastLap: string;
   /**
    * Behind the car ahead, at the line at the end of the car's last lap: NO_VALUE for the leader.
    * Negative ("-1.4 s") for a car passed on the lap under way, which was still ahead at that line.
@@ -73,6 +78,7 @@ export function liveRaceView(
       ...namesOfCar(car),
       position: index + 1,
       tyres: tyresOf(car.lapStates[lapsCompleted], lapsCompleted),
+      lastLap: lastLapOf(car, lapsCompleted),
       interval: ahead ? liveGap(lineTimeInSeconds - timeAt(ahead.car)) : NO_VALUE,
       gap: leader && index > 0 ? liveGap(lineTimeInSeconds - timeAt(leader.car)) : NO_VALUE,
     };
@@ -81,6 +87,7 @@ export function liveRaceView(
     ...namesOfCar(car),
     position: null,
     tyres: tyresOf(car.lapStates.at(-1), car.lapStates.length - 1),
+    lastLap: NO_VALUE,
     interval: NO_VALUE,
     gap: `Lap ${car.retiredOnLap ?? 0}`,
   }));
@@ -119,6 +126,13 @@ export function liveRaceView(
  */
 function liveGap(seconds: number): string {
   return seconds < 0 ? secondsBehind(seconds) : raceGap(seconds);
+}
+
+/* How long a car took over its last completed lap: from the line before it to the line after. */
+function lastLapOf({ lineTimesInSeconds }: CarTimeline, lapsCompleted: number): string {
+  const start = lineTimesInSeconds[lapsCompleted - 1];
+  const end = lineTimesInSeconds[lapsCompleted];
+  return start === undefined || end === undefined ? NO_VALUE : lapTime(end - start);
 }
 
 /* A car's stints over the laps it has completed, from its starting compound and the stops it made. */

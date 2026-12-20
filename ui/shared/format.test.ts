@@ -3,6 +3,7 @@ import {
   championMark,
   championTitle,
   debutLine,
+  lapTime,
   decimal,
   NO_VALUE,
   ordinal,
@@ -133,6 +134,15 @@ describe('format', () => {
       seatless: ', after too many winters without a seat',
       voluntary: ', by choice',
     });
+  });
+
+  it('writes lap times to the thousandth, in minutes and seconds', () => {
+    expect([59.9994, 60, 92.4561, 125.05].map(lapTime)).toEqual([
+      '0:59.999',
+      '1:00.000',
+      '1:32.456',
+      '2:05.050',
+    ]);
   });
 
   it('writes race gaps in seconds under a minute, and in minutes from one on', () => {

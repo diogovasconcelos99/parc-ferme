@@ -17,8 +17,8 @@ interface LiveRaceProps {
 }
 
 /**
- * The player's race, played on its race clock: every car in race order with its tyres, interval
- * and gap. It starts paused on the grid, at 1x; the player can play, pause and pick a speed, and
+ * The player's race, played on its race clock: every car in race order with its tyres, last lap,
+ * interval and gap. It starts paused on the grid, at 1x; the player can play, pause and pick a speed, and
  * leaves only through Sim to flag or, at the flag, Race result. Both record the race as worked out
  * before the start, so how it was watched never changes how it ends.
  */
@@ -67,6 +67,13 @@ export function LiveRace({ timeline, viewAt, busy = false, onFinish }: LiveRaceP
             <th scope="col" title="Each set of tyres: its compound and the laps completed on it">
               Tyres
             </th>
+            <th
+              scope="col"
+              className={table.number}
+              title="The car's time over the last lap it completed, a stop's whole pit loss included"
+            >
+              Last lap
+            </th>
             <th scope="col" className={table.number} title="Behind the car ahead">
               Interval
             </th>
@@ -86,6 +93,7 @@ export function LiveRace({ timeline, viewAt, busy = false, onFinish }: LiveRaceP
               <td>{row.driverName}</td>
               <td>{row.teamName}</td>
               <td>{row.tyres}</td>
+              <td className={table.number}>{row.lastLap}</td>
               <td className={table.number}>{row.interval}</td>
               <td className={table.number}>{row.gap}</td>
             </tr>

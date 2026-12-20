@@ -74,6 +74,25 @@ describe('liveRaceView', () => {
     ]);
   });
 
+  it("gives each car's time over its last completed lap, from line to line, none on the grid", () => {
+    const lastLaps = (raceTimeInSeconds: number) =>
+      view(raceTimeInSeconds).rows.map(({ driverId, lastLap }) => [driverId, lastLap]);
+
+    expect(lastLaps(0)).toEqual([
+      ['ana', '-'],
+      ['bea', '-'],
+      ['carl', '-'],
+    ]);
+    /* Bea set off 0.5 s behind the line and crossed it at 99 s, then at 198 s. */
+    expect(lastLaps(199)).toEqual([
+      ['bea', '1:39.000'],
+      ['ana', '1:40.000'],
+      ['carl', '1:40.000'],
+    ]);
+    expect(lastLaps(99)[0]).toEqual(['bea', '1:38.500']);
+    expect(lastLaps(200)[2]).toEqual(['carl', '-']);
+  });
+
   it('puts a car that broke down at the bottom, with its tyres up to then and its lap', () => {
     expect(rowsAt(200)).toEqual([
       ['bea', 1, 'soft>hard@1 2', '-', '-'],

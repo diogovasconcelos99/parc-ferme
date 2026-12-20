@@ -48,6 +48,14 @@ export function secondsBehind(value: number | null): string {
   return `${tenths < 0 ? '-' : '+'}${(Math.abs(tenths) / 10).toFixed(1)} s`;
 }
 
+/** A lap time to the thousandth, in minutes and seconds: "1:32.456", "0:59.999". */
+export function lapTime(seconds: number): string {
+  const thousandths = Math.round(seconds * 1000);
+  const minutes = Math.floor(thousandths / 60_000);
+  const secondsPart = ((thousandths % 60_000) / 1000).toFixed(3).padStart(6, '0');
+  return `${minutes}:${secondsPart}`;
+}
+
 /**
  * A gap in a race, behind the leader or the car ahead, to the tenth: "+12.3 s" under a minute,
  * "+1:02.3" from a minute on, the way race timing writes them.

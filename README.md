@@ -102,9 +102,9 @@ the next race at once, and Sim to season end every race left; both, and every ra
 not in, keep the player's car on its AI strategy.
 
 Start race on the strategy screen opens the live race view (`ui/features/live-race/`): every car in
-race order with its stints so far, its interval to the car ahead and its gap to the leader, and the
-player's next planned stop. It opens paused on the grid and plays on a race clock, where at 1x a
-second on screen is a second of the race, up to 32x. Each car moves on as it crosses the line, and
+race order with its stints so far, its time over the last lap it completed, its interval to the car
+ahead and its gap to the leader, and the player's next planned stop. It opens paused on the grid
+and plays on a race clock, where at 1x a second on screen is a second of the race, up to 32x. Each car moves on as it crosses the line, and
 is measured there against the cars ahead's times at the same line. The race is worked out lap by
 lap before it starts, from the same starting state the quick sim runs (`raceAtStart`, then
 `lapsToFlag`), so the speed and pausing never change how it ends. Nothing is saved until the

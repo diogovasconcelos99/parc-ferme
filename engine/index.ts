@@ -91,4 +91,12 @@ export {
   type TeamSeason,
   type TeamStats,
 } from './stats';
-export { SEED_YEAR, loadSeedWorld, type World } from './world';
+export {
+  OUTLINE_GRID_SIZE,
+  SEED_YEAR,
+  circuitOutlineOf,
+  loadSeedWorld,
+  type CircuitOutline,
+  type OutlinePoint,
+  type World,
+} from './world';

@@ -55,6 +55,8 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
   stop or the flag. A race is a sequence of stints. `[racing]`
 - **Pit stop**: a car leaving the track to change tyres, which starts a new stint. It costs the
   circuit's **pit loss**, the time lost against staying out. `[racing]`
+- **In-lap** and **out-lap**: the lap a car ends by stopping, through the pit lane, and the lap
+  it starts there after the stop. For now the whole pit loss goes on the in-lap. `[racing]`
 - **Two-compound rule**: in a dry race every car must use at least two different compounds, so
   each makes at least one stop. Part of the ruleset. `[racing]`
 - **Strategy**: a car's plan for a race: its starting compound and its planned stops, each with

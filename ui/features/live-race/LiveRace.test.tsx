@@ -6,12 +6,13 @@ import type { LiveRaceView } from './liveRaceView';
 import type { RaceTimeline } from './raceTimeline';
 
 /* A race whose screen changes at 5 s, 10 s and 20 s on its clock, and ends at 20 s. */
-const timeline = {
+const timeline: RaceTimeline = {
   laps: 2,
+  pitLossInSeconds: 20,
   cars: [],
   momentsInSeconds: [5, 10, 20],
   finishInSeconds: 20,
-} as RaceTimeline;
+};
 
 /* A stand-in view that shows the clock it was asked for. */
 const viewAt = (raceTimeInSeconds: number, started: boolean): LiveRaceView => ({

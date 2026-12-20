@@ -49,9 +49,18 @@ const MOST_STOPS = STRATEGY_DRAWS_PER_CAR - 1;
 /* One stint of a plan while its laps are being shared out. */
 interface StintPlan {
   readonly compound: TyreCompound;
+  /** The tyre age the stint starts at: 0 for a new set, more for the set a car is already on. */
+  readonly startingTyreAge: number;
   laps: number;
-  /** The time the stint's next lap would take, at a tyre age of `laps`, in seconds. */
+  /** The time the stint's next lap would take, at a tyre age of `startingTyreAge + laps`, in seconds. */
   nextLapInSeconds: number;
+}
+
+/** The set a car is on, for planning the laps it has left. */
+export interface TyresOn {
+  readonly compound: TyreCompound;
+  /** The set's age at the start of the first lap to plan. */
+  readonly tyreAge: number;
 }
 
 /*
@@ -89,12 +98,19 @@ function workOutStrategyOptions(circuit: Circuit, balance: RaceBalance): Strateg
   const lapTimes = lapTimesByTyreAge(circuit, balance.tyres);
   const plans = compoundSets(balance.pitRules.minimumDryCompounds)
     .filter((compounds) => compounds.length <= circuit.laps)
-    .map((compounds) => fastestStints(compounds, circuit, lapTimes));
+    .map((compounds) =>
+      fastestStints(
+        compounds.map((compound) => ({ compound, startingTyreAge: 0 })),
+        circuit.laps,
+        circuit.pitLossInSeconds,
+        lapTimes,
+      ),
+    );
   const fastestInSeconds = Math.min(...plans.map((plan) => plan.timeInSeconds));
   return plans
     .sort((a, b) => a.timeInSeconds - b.timeInSeconds)
     .map(({ stints, timeInSeconds }) => ({
-      strategy: strategyOfStints(stints),
+      strategy: strategyOfStints(stints, 0),
       timeBehindFastestInSeconds: timeInSeconds - fastestInSeconds,
     }));
 }
@@ -156,6 +172,73 @@ export function aiStrategies({
   );
 }
 
+/**
+ * The team's plan for the laps a car has left, from `fromLap` to the flag, on the set it is on:
+ * the stops of the quickest plan in the tyre model with up to two more stops, each on new tyres,
+ * that uses enough compounds for the pit rules counting `usedCompounds`, the compounds the car
+ * has raced on so far. When no plan can meet the rules any more, the quickest plan at all. The
+ * set runs `fromLap` at least, so a stop on `fromLap` is its in-lap. Throws for a lap the race
+ * does not have.
+ */
+export function replanStops(
+  tyresOn: TyresOn,
+  fromLap: number,
+  usedCompounds: readonly TyreCompound[],
+  circuit: Circuit,
+  balance: RaceBalance,
+): PlannedStop[] {
+  if (!Number.isInteger(fromLap) || fromLap < 1 || fromLap > circuit.laps) {
+    throw new RangeError(`Lap ${fromLap} is not a lap of ${circuit.id}`);
+  }
+  const lapsLeft = circuit.laps - fromLap + 1;
+  const lapTimes = lapTimesByTyreAge(circuit, balance.tyres);
+  const plans = laterCompoundSets()
+    .filter((later) => later.length < lapsLeft)
+    .map((later) => {
+      const compounds = new Set([...usedCompounds, tyresOn.compound, ...later]);
+      const plan = fastestStints(
+        [
+          { compound: tyresOn.compound, startingTyreAge: tyresOn.tyreAge },
+          ...later.map((compound) => ({ compound, startingTyreAge: 0 })),
+        ],
+        lapsLeft,
+        circuit.pitLossInSeconds,
+        lapTimes,
+      );
+      return { ...plan, meetsRules: compounds.size >= balance.pitRules.minimumDryCompounds };
+    });
+  const allowed = plans.some((plan) => plan.meetsRules)
+    ? plans.filter((plan) => plan.meetsRules)
+    : plans;
+  let quickest = allowed[0];
+  for (const plan of allowed) {
+    if (quickest && plan.timeInSeconds < quickest.timeInSeconds) quickest = plan;
+  }
+  if (!quickest) throw new RangeError(`No plan fits ${circuit.id}`);
+  return [...strategyOfStints(quickest.stints, fromLap - 1).stops];
+}
+
+/*
+ * Every set of new compounds a car can stop for, up to `MOST_STOPS` of them, from the softest to
+ * the hardest within each set: no stop first, then one stop, then two, each group softest first.
+ */
+function laterCompoundSets(): TyreCompound[][] {
+  const compounds = tyreCompoundSchema.options;
+  const sets: TyreCompound[][] = [[]];
+  const extend = (set: TyreCompound[], from: number, stops: number) => {
+    if (set.length === stops) {
+      sets.push(set);
+      return;
+    }
+    for (let index = from; index < compounds.length; index++) {
+      const compound = compounds[index];
+      if (compound) extend([...set, compound], index, stops);
+    }
+  };
+  for (let stops = 1; stops <= MOST_STOPS; stops++) extend([], 0, stops);
+  return sets;
+}
+
 /*
  * Every set of compounds a one-stop or a two-stop plan can use, from the softest to the hardest
  * within each set, with at least `minimumDryCompounds` different ones: the one-stop sets first,
@@ -195,28 +278,32 @@ function lapTimesByTyreAge(circuit: Circuit, tyres: TyreBalance): LapTimesByTyre
 }
 
 /*
- * The quickest way to share the race's laps between stints on these compounds, and its time in
+ * The quickest way to share `laps` laps between stints on these sets, in order, and its time in
  * seconds with the pit losses. Every stint starts with one lap, then each lap left goes to the
  * stint whose next lap is quickest, the earlier stint on a tie. A stint's laps only get slower as
  * its tyres age, so this finds the quickest share.
  */
 function fastestStints(
-  compounds: readonly TyreCompound[],
-  circuit: Circuit,
+  sets: readonly { readonly compound: TyreCompound; readonly startingTyreAge: number }[],
+  laps: number,
+  pitLossInSeconds: number,
   lapTimes: LapTimesByTyreAge,
 ): { stints: StintPlan[]; timeInSeconds: number } {
-  /* A stint never reaches the last tyre age of the table: another stint holds at least a lap. */
+  /* A stint never reaches the last tyre age of the table: no set runs more laps than the race. */
   const lapInSeconds = (compound: TyreCompound, tyreAge: number) =>
     lapTimes[compound][tyreAge] ?? Infinity;
-  const stints = compounds.map((compound): StintPlan => ({
+  const stints = sets.map(({ compound, startingTyreAge }): StintPlan => ({
     compound,
+    startingTyreAge,
     laps: 1,
-    nextLapInSeconds: lapInSeconds(compound, 1),
+    nextLapInSeconds: lapInSeconds(compound, startingTyreAge + 1),
   }));
-  let timeInSeconds = (compounds.length - 1) * circuit.pitLossInSeconds;
-  for (const compound of compounds) timeInSeconds += lapInSeconds(compound, 0);
+  let timeInSeconds = (sets.length - 1) * pitLossInSeconds;
+  for (const { compound, startingTyreAge } of sets) {
+    timeInSeconds += lapInSeconds(compound, startingTyreAge);
+  }
 
-  for (let lapsLeft = circuit.laps - compounds.length; lapsLeft > 0; lapsLeft--) {
+  for (let lapsLeft = laps - sets.length; lapsLeft > 0; lapsLeft--) {
     let quickest: StintPlan | undefined;
     for (const stint of stints) {
       if (!quickest || stint.nextLapInSeconds < quickest.nextLapInSeconds) quickest = stint;
@@ -224,7 +311,10 @@ function fastestStints(
     if (!quickest) break;
     timeInSeconds += quickest.nextLapInSeconds;
     quickest.laps += 1;
-    quickest.nextLapInSeconds = lapInSeconds(quickest.compound, quickest.laps);
+    quickest.nextLapInSeconds = lapInSeconds(
+      quickest.compound,
+      quickest.startingTyreAge + quickest.laps,
+    );
   }
   return { stints, timeInSeconds };
 }
@@ -255,11 +345,14 @@ function strategyTimeInSeconds(
   return timeInSeconds;
 }
 
-/* Stints as a strategy: the first stint's compound, then a stop at the end of each other stint. */
-function strategyOfStints(stints: readonly StintPlan[]): Strategy {
+/*
+ * Stints as a strategy: the first stint's compound, then a stop at the end of each stint but the
+ * last, the first stint starting after `lapsBefore` laps.
+ */
+function strategyOfStints(stints: readonly StintPlan[], lapsBefore: number): Strategy {
   const [first, ...later] = stints;
   if (!first) throw new RangeError('A plan has at least one stint');
-  let lap = first.laps;
+  let lap = lapsBefore + first.laps;
   const stops = later.map(({ compound, laps }): PlannedStop => {
     const stop = { lap, compound };
     lap += laps;

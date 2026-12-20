@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_RATING } from '../shared';
+import { fakeBalance } from '../testing/fakeWorld';
 import type { TyreBalance } from './balance';
-import { lapTime, wearMultiplier, type LapInput } from './tyres';
+import type { CarState } from './schema';
+import { lapTime, lastLapBeforeCliff, wearMultiplier, type LapInput } from './tyres';
 
 /*
  * Round tyre values set here, so retuning balance.json cannot break these tests and each expected
@@ -116,5 +118,55 @@ describe('wearMultiplier', () => {
     expect([1, 2, 3, 4, 5].map((stress) => wearMultiplier(stress, tyres))).toEqual([
       0.25, 0.5, 1, 2, 4,
     ]);
+  });
+});
+
+/* Round values, so every cliff can be worked out by hand: softs reach theirs at 10 worn laps. */
+const cliffTyres: TyreBalance = {
+  ...fakeBalance.tyres,
+  stressWearFactor: 2,
+  compounds: {
+    soft: { ...fakeBalance.tyres.compounds.soft, cliffLap: 10 },
+    medium: { ...fakeBalance.tyres.compounds.medium, cliffLap: 20 },
+    hard: { ...fakeBalance.tyres.compounds.hard, cliffLap: 30 },
+  },
+};
+const cliffCircuit = { tyreStress: 3 };
+
+type CliffCar = Pick<CarState, 'startingCompound' | 'stopsMade' | 'tyreAge' | 'retiredOnLap'>;
+const onSofts = (tyreAge: number): CliffCar => ({
+  startingCompound: 'soft',
+  stopsMade: [],
+  tyreAge,
+  retiredOnLap: null,
+});
+
+describe('lastLapBeforeCliff', () => {
+  it('is the last lap the set starts before its cliff, wherever the race is', () => {
+    /* Age 10 at the start of lap 11 keeps that lap before the cliff; lap 12 starts past it. */
+    expect(lastLapBeforeCliff(onSofts(0), 0, cliffCircuit, cliffTyres)).toBe(11);
+    expect(lastLapBeforeCliff(onSofts(5), 5, cliffCircuit, cliffTyres)).toBe(11);
+    expect(lastLapBeforeCliff(onSofts(14), 14, cliffCircuit, cliffTyres)).toBe(11);
+  });
+
+  it('counts from the lap the set went on, on the compound of the latest stop', () => {
+    const car: CliffCar = {
+      startingCompound: 'soft',
+      stopsMade: [{ lap: 11, compound: 'medium' }],
+      tyreAge: 3,
+      retiredOnLap: null,
+    };
+    expect(lastLapBeforeCliff(car, 14, cliffCircuit, cliffTyres)).toBe(32);
+  });
+
+  it('brings the cliff sooner at a circuit harder on tyres, and later at a softer one', () => {
+    expect(lastLapBeforeCliff(onSofts(0), 0, { tyreStress: 4 }, cliffTyres)).toBe(6);
+    expect(lastLapBeforeCliff(onSofts(0), 0, { tyreStress: 2 }, cliffTyres)).toBe(21);
+  });
+
+  it('has no cliff for a car that has retired', () => {
+    expect(
+      lastLapBeforeCliff({ ...onSofts(3), retiredOnLap: 4 }, 3, cliffCircuit, cliffTyres),
+    ).toBeNull();
   });
 });

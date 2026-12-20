@@ -5,6 +5,7 @@ import { strategyProblems } from './raceState';
 import type { Circuit, Entry, Strategy } from './schema';
 import {
   aiStrategies,
+  replanStops,
   strategyOptions,
   strategyTimeBehindFastestInSeconds,
 } from './strategyOptions';
@@ -281,5 +282,48 @@ describe('aiStrategies', () => {
     expect(() =>
       aiStrategies({ seed: 1, circuit: { ...circuit, laps: 1 }, grid: gridOf(2), balance }),
     ).toThrow(RangeError);
+  });
+});
+
+describe('replanStops', () => {
+  it('plans a fresh set from the start as the fastest pre-race option on that compound', () => {
+    expect(replanStops({ compound: 'soft', tyreAge: 0 }, 1, [], circuit, balance)).toEqual(
+      softThenMedium.stops,
+    );
+  });
+
+  it('counts the laps the set has done, and may stop on the first lap it plans', () => {
+    /* Softs 4 laps old: lap 5 at 0.8 s, then mediums from 0.55 s beat the softs' 1.0 s. */
+    expect(replanStops({ compound: 'soft', tyreAge: 4 }, 5, ['soft'], circuit, balance)).toEqual([
+      { lap: 5, compound: 'medium' },
+    ]);
+  });
+
+  it('stops no more once the compounds used meet the pit rules and a stop costs more', () => {
+    expect(
+      replanStops({ compound: 'medium', tyreAge: 0 }, 6, ['soft', 'medium'], circuit, balance),
+    ).toEqual([]);
+  });
+
+  it('stops for the pit rules even when staying out would be quicker', () => {
+    /* Two soft laps left take 3.4 s; a stop for mediums costs 20 s more, but the rules ask for it. */
+    expect(replanStops({ compound: 'soft', tyreAge: 8 }, 9, ['soft'], circuit, balance)).toEqual([
+      { lap: 9, compound: 'medium' },
+    ]);
+  });
+
+  it('plans the quickest way home once no stop can meet the pit rules any more', () => {
+    expect(replanStops({ compound: 'soft', tyreAge: 9 }, 10, ['soft'], circuit, balance)).toEqual(
+      [],
+    );
+  });
+
+  it('refuses a lap the race does not have', () => {
+    expect(() => replanStops({ compound: 'soft', tyreAge: 0 }, 0, [], circuit, balance)).toThrow(
+      RangeError,
+    );
+    expect(() => replanStops({ compound: 'soft', tyreAge: 0 }, 11, [], circuit, balance)).toThrow(
+      RangeError,
+    );
   });
 });

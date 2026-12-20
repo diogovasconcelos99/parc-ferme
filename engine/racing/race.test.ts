@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Season } from '../season';
 import { fakeBalance } from '../testing/fakeWorld';
 import { raceOnGrid, simulateRace, type RaceInput } from './race';
+import { playerRaceOf, runRace, type PlayerRace } from './playerRace';
 import { createRace, raceResultOf, runToFlag } from './raceState';
 import type { Circuit, Entry, RaceResult, RaceState, Strategy } from './schema';
 import { aiStrategies } from './strategyOptions';
@@ -12,6 +13,7 @@ vi.mock('./raceState', () => ({
   raceResultOf: vi.fn(),
 }));
 vi.mock('./strategyOptions', () => ({ aiStrategies: vi.fn() }));
+vi.mock('./playerRace', () => ({ playerRaceOf: vi.fn(), runRace: vi.fn() }));
 
 const circuit: Circuit = {
   id: 'test-ring',
@@ -36,6 +38,7 @@ const strategies: Record<string, Strategy> = {
 const startingRace = { lapsCompleted: 0 } as RaceState;
 const finishedRace = { lapsCompleted: 10 } as RaceState;
 const result = { circuitId: 'test-ring' } as RaceResult;
+const playerRace = { playerDriverId: 'a' } as PlayerRace;
 
 const input = (overrides: Partial<RaceInput> = {}): RaceInput => ({
   seed: 7,
@@ -54,6 +57,8 @@ beforeEach(() => {
   vi.mocked(createRace).mockReset().mockReturnValue(startingRace);
   vi.mocked(runToFlag).mockReset().mockReturnValue(finishedRace);
   vi.mocked(raceResultOf).mockReset().mockReturnValue(result);
+  vi.mocked(playerRaceOf).mockReset().mockReturnValue(playerRace);
+  vi.mocked(runRace).mockReset().mockReturnValue(finishedRace);
 });
 
 describe('simulateRace', () => {
@@ -78,6 +83,27 @@ describe('simulateRace', () => {
     });
     expect(runToFlag).toHaveBeenCalledExactlyOnceWith(startingRace, fakeBalance);
     expect(raceResultOf).toHaveBeenCalledExactlyOnceWith(finishedRace, race.qualifyingFailures);
+  });
+
+  it('runs a race the player watched with their pit calls', () => {
+    const plan: Strategy = { startingCompound: 'medium', stops: [{ lap: 6, compound: 'hard' }] };
+    const calls = [{ lap: 5, boxFor: 'soft' } as const];
+    const race = input({ playerStrategy: { driverId: 'a', strategy: plan, calls } });
+
+    expect(simulateRace(race)).toBe(result);
+    expect(playerRaceOf).toHaveBeenCalledExactlyOnceWith(startingRace, 'a');
+    expect(runRace).toHaveBeenCalledExactlyOnceWith(playerRace, fakeBalance, calls);
+    expect(runToFlag).not.toHaveBeenCalled();
+    expect(raceResultOf).toHaveBeenCalledExactlyOnceWith(finishedRace, race.qualifyingFailures);
+  });
+
+  it('runs a planned race without calls straight to the flag, as a quick sim', () => {
+    const plan: Strategy = { startingCompound: 'medium', stops: [{ lap: 6, compound: 'hard' }] };
+
+    simulateRace(input({ playerStrategy: { driverId: 'a', strategy: plan } }));
+
+    expect(runToFlag).toHaveBeenCalledExactlyOnceWith(startingRace, fakeBalance);
+    expect(runRace).not.toHaveBeenCalled();
   });
 
   it('raises what raceOnGrid raises, without running anything', () => {

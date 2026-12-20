@@ -3,8 +3,11 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeCircuitOutline } from '../../testing/fakeCircuitOutline';
 import { LiveRace } from './LiveRace';
-import type { LiveRaceView } from './liveRaceView';
+import type { LiveRaceView, PitCallView } from './liveRaceView';
+import { callLapAt, playerPitEntriesInSeconds } from './pitCalls';
 import type { RaceTimeline } from './raceTimeline';
+
+vi.mock('./pitCalls');
 
 /* A race whose screen changes at 5 s, 10 s and 20 s on its clock, and ends at 20 s. */
 const timeline: RaceTimeline = {
@@ -28,6 +31,19 @@ const viewAt = (raceTimeInSeconds: number, started: boolean): LiveRaceView => ({
   finished: raceTimeInSeconds >= 20,
 });
 
+/* A stand-in pit panel: Hard selected on lap 7, the lap a call is for whenever there is one. */
+const pitCallAt = (_raceTimeInSeconds: number, callLap: number | null): PitCallView => ({
+  callLap,
+  tyres: [
+    { compound: 'soft', letter: 'S', label: 'Box for Soft', selected: false },
+    { compound: 'medium', letter: 'M', label: 'Box for Medium', selected: false },
+    { compound: 'hard', letter: 'H', label: 'Boxing for Hard', selected: true },
+  ],
+  callLine: 'Boxing this lap for Hard.',
+  tyresLine: 'On Soft, 6 laps old.',
+  warningLine: 'The plan races on fewer than 2 compounds.',
+});
+
 const button = (name: string) => screen.getByRole('button', { name });
 const afterMilliseconds = (milliseconds: number) =>
   act(() => {
@@ -35,6 +51,8 @@ const afterMilliseconds = (milliseconds: number) =>
   });
 
 beforeEach(() => {
+  vi.mocked(callLapAt).mockReturnValue(null);
+  vi.mocked(playerPitEntriesInSeconds).mockReturnValue([]);
   vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
 });
 afterEach(() => {
@@ -51,6 +69,8 @@ describe('LiveRace', () => {
         outline={fakeCircuitOutline}
         playerDriverId="ana"
         viewAt={viewAt}
+        pitCallAt={pitCallAt}
+        onCall={vi.fn()}
         onFinish={onFinish}
       />,
     );
@@ -69,6 +89,8 @@ describe('LiveRace', () => {
         outline={fakeCircuitOutline}
         playerDriverId="ana"
         viewAt={viewAt}
+        pitCallAt={pitCallAt}
+        onCall={vi.fn()}
         onFinish={vi.fn()}
       />,
     );
@@ -96,6 +118,8 @@ describe('LiveRace', () => {
         outline={fakeCircuitOutline}
         playerDriverId="ana"
         viewAt={viewAt}
+        pitCallAt={pitCallAt}
+        onCall={vi.fn()}
         onFinish={onFinish}
       />,
     );
@@ -116,6 +140,8 @@ describe('LiveRace', () => {
         outline={fakeCircuitOutline}
         playerDriverId="ana"
         viewAt={viewAt}
+        pitCallAt={pitCallAt}
+        onCall={vi.fn()}
         onFinish={vi.fn()}
       />,
     );
@@ -131,11 +157,73 @@ describe('LiveRace', () => {
         outline={fakeCircuitOutline}
         playerDriverId="ana"
         viewAt={viewAt}
+        pitCallAt={pitCallAt}
+        onCall={vi.fn()}
         busy
         onFinish={vi.fn()}
       />,
     );
 
     expect((button('Sim to flag') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('shows a circle per compound once a call can be made, the one the car boxes for pressed', () => {
+    const onCall = vi.fn();
+    vi.mocked(callLapAt).mockReturnValue(7);
+    render(
+      <LiveRace
+        timeline={timeline}
+        outline={fakeCircuitOutline}
+        playerDriverId="ana"
+        viewAt={viewAt}
+        pitCallAt={pitCallAt}
+        onCall={onCall}
+        onFinish={vi.fn()}
+      />,
+    );
+
+    expect(button('Boxing for Hard').getAttribute('aria-pressed')).toBe('true');
+    expect(button('Box for Soft').getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByText('Boxing this lap for Hard.')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe('The plan races on fewer than 2 compounds.');
+
+    fireEvent.click(button('Boxing for Hard'));
+    fireEvent.click(button('Box for Soft'));
+    expect(onCall.mock.calls).toEqual([[{ lap: 7, boxFor: null }], [{ lap: 7, boxFor: 'soft' }]]);
+  });
+
+  it('shows no circles when no call can be made', () => {
+    render(
+      <LiveRace
+        timeline={timeline}
+        outline={fakeCircuitOutline}
+        playerDriverId="ana"
+        viewAt={viewAt}
+        pitCallAt={pitCallAt}
+        onCall={vi.fn()}
+        onFinish={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole('region', { name: 'Pit call' })).toBeNull();
+  });
+
+  it('draws the screen again as the player reaches the pit entry, where a call moves on', () => {
+    vi.mocked(playerPitEntriesInSeconds).mockReturnValue([7]);
+    render(
+      <LiveRace
+        timeline={timeline}
+        outline={fakeCircuitOutline}
+        playerDriverId="ana"
+        viewAt={viewAt}
+        pitCallAt={pitCallAt}
+        onCall={vi.fn()}
+        onFinish={vi.fn()}
+      />,
+    );
+    fireEvent.click(button('Play'));
+    afterMilliseconds(8_000);
+
+    expect(screen.getByText('At 7 s')).toBeTruthy();
   });
 });

@@ -112,12 +112,23 @@ line; on an in-lap it reaches the pit entry at the pace of a lap without the sto
 stop's time in the pit lane, and an out-lap starts there. A car leaves the map when it breaks down
 or takes the flag. The screen fills the window: the table scrolls in its own column and the map is
 drawn whole beside it. The table changes only as cars cross the line or break down, while the dots
-move on every frame. The race is worked out lap by
-lap before it starts, from the same starting state the quick sim runs (`raceAtStart`, then
-`lapsToFlag`), so the speed and pausing never change how it ends. Nothing is saved until the
-player leaves: Sim to flag, or Race result at the flag, records the race through `advanceRace` with
-the same plan, which runs the very race the player watched, and opens its result. A refresh mid-race
-starts the weekend again.
+move on every frame.
+
+Above the table, a tyre circle for each compound (S, M, H) makes a **pit call** for the player's
+car: selecting one boxes for that compound, on the lap the car is on until it reaches the pit entry
+on the map and on the next lap after. On a lap the plan stops, the planned compound is already
+selected, and unselecting it stays out. After a call that changes the plan, the team re-plans the
+laps left on the best plan in the tyre model (`replanStops`). The panel shows the tyres' age and
+their cliff, and warns when the plan races on fewer compounds than the pit rules ask for, more
+strongly on the last lap a stop can be made. The race never stops by itself; AI cars keep their
+pre-race plans.
+
+The race is worked out lap by lap ahead of the clock, from the same starting state the quick sim
+runs (`raceAtStart`), with the player's calls (`playRace`), and again from the lap a new call is
+for, so the speed and pausing never change how it ends. Nothing is saved until the player leaves:
+Sim to flag, or Race result at the flag, records the race through `advanceRace` with the same plan
+and the calls made, which runs the very race the player watched, and opens its result. A refresh
+mid-race starts the weekend again.
 
 `npm run simulate -- --strategy-metrics` measures how much those plans matter
 (`scripts/strategyMetrics.ts`). Every race of 20 independent seasons (or `--seasons`) is raced

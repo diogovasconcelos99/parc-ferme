@@ -126,8 +126,10 @@ race stops and lets the plan change; it does not rewrite the race model.
 
 - [x] Live race view: every car in race order with its gap, interval, compound and tyre age (a table only, no event log yet), played at 1x, 2x, 4x, 8x, 16x or 32x, with pause and Sim to flag, and no way to leave the race before the flag
 - [x] Circuit overview in the live race view: a simplified top-down outline of each circuit, kept as data in `circuitOutlines.json` (outside the world and saves), with a dot for each car placed by race time along its lap and showing its position (the player's filled). A car stopping goes through a pit lane off the main straight, and a retired car's dot is removed. The map sits beside the table, and the screen fills the window, so every circuit is seen whole
-- [ ] Decision points: pit windows where the race stops (box now, or stay out), and room for events (safety car, weather) later
-- [ ] Changing the plan mid-race: a decision replaces the stops still planned
+- [x] Pit calls on any lap, in place of decision points that stop the race: a tyre circle per compound boxes the player's car, on the lap it is on until it reaches the pit entry and on the next lap after; the planned compound is already selected on a planned lap, and unselecting it stays out. The race never stops by itself
+- [x] Changing the plan mid-race: after each call that changes the plan, the team re-plans the laps left on the best plan in the tyre model (up to two more stops, meeting the pit rules while it still can). AI cars keep their pre-race plans
+- [ ] Disqualification for breaking the two-compound rule, after the flag (the live race already warns, more strongly on the last lap a stop can be made). It changes results, points and standings, so it needs its own design and snapshot check
+- [ ] Events during the race (safety car, weather), as more calls by lap
 - [ ] Strategy metrics again: planned-only against in-race calls, e.g. how often the undercut works, and tuning so strategy calls matter (a snapshot break in its own PR, with the balance targets checked again)
 
 **Done when:** the player's strategy calls visibly change race outcomes, the same seed and strategy give identical results, and a race can be skipped with a quick sim.

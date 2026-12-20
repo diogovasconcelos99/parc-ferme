@@ -6,9 +6,11 @@ interface ScreenProps {
   readonly children?: ReactNode;
   /** Buttons that leave the screen. */
   readonly actions: ReactNode;
+  /** Room for a table and a drawing side by side, such as the live race's table and map. */
+  readonly wide?: boolean;
 }
 
-export function Screen({ title, children, actions }: ScreenProps) {
+export function Screen({ title, children, actions, wide = false }: ScreenProps) {
   const heading = useRef<HTMLHeadingElement>(null);
 
   /*
@@ -21,7 +23,7 @@ export function Screen({ title, children, actions }: ScreenProps) {
   }, []);
 
   return (
-    <section className={styles.screen}>
+    <section className={wide ? `${styles.screen} ${styles.wide}` : styles.screen}>
       <h1 ref={heading} tabIndex={-1} className={styles.title}>
         {title}
       </h1>

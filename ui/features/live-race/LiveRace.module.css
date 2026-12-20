@@ -5,3 +5,20 @@
   gap: 0.5rem;
   margin-bottom: 1rem;
 }
+
+/*
+ * The table and the circuit map side by side, the map taking what the table leaves. The table
+ * keeps its natural width while there is room, and scrolls sideways in its column once the map is
+ * down to its narrowest.
+ */
+.race {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(20rem, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+/* Lets the table's column shrink below the table's width, so the table scrolls inside it. */
+.tableColumn {
+  min-width: 0;
+}

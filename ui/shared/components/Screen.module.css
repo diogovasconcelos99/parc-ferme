@@ -5,6 +5,10 @@
   padding: 2rem 1rem;
 }
 
+.screen.wide {
+  max-width: 96rem;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeCircuitOutline } from '../../testing/fakeCircuitOutline';
 import { LiveRace } from './LiveRace';
 import type { LiveRaceView } from './liveRaceView';
 import type { RaceTimeline } from './raceTimeline';
@@ -44,7 +45,15 @@ afterEach(() => {
 describe('LiveRace', () => {
   it('opens paused on the grid at 1x, and only Sim to flag leaves it', () => {
     const onFinish = vi.fn();
-    render(<LiveRace timeline={timeline} viewAt={viewAt} onFinish={onFinish} />);
+    render(
+      <LiveRace
+        timeline={timeline}
+        outline={fakeCircuitOutline}
+        playerDriverId="ana"
+        viewAt={viewAt}
+        onFinish={onFinish}
+      />,
+    );
     afterMilliseconds(10_000);
 
     expect(screen.getByText('On the grid')).toBeTruthy();
@@ -54,7 +63,15 @@ describe('LiveRace', () => {
   });
 
   it('plays the race in race seconds at the chosen speed, and holds it while paused', () => {
-    render(<LiveRace timeline={timeline} viewAt={viewAt} onFinish={vi.fn()} />);
+    render(
+      <LiveRace
+        timeline={timeline}
+        outline={fakeCircuitOutline}
+        playerDriverId="ana"
+        viewAt={viewAt}
+        onFinish={vi.fn()}
+      />,
+    );
 
     fireEvent.click(button('Play'));
     afterMilliseconds(6_000);
@@ -73,7 +90,15 @@ describe('LiveRace', () => {
 
   it('stops at the flag, where Race result takes the place of the playback buttons', () => {
     const onFinish = vi.fn();
-    render(<LiveRace timeline={timeline} viewAt={viewAt} onFinish={onFinish} />);
+    render(
+      <LiveRace
+        timeline={timeline}
+        outline={fakeCircuitOutline}
+        playerDriverId="ana"
+        viewAt={viewAt}
+        onFinish={onFinish}
+      />,
+    );
 
     fireEvent.click(button('32x'));
     fireEvent.click(button('Play'));
@@ -84,8 +109,32 @@ describe('LiveRace', () => {
     expect(onFinish).toHaveBeenCalledOnce();
   });
 
+  it('shows the circuit map beside the table', () => {
+    render(
+      <LiveRace
+        timeline={timeline}
+        outline={fakeCircuitOutline}
+        playerDriverId="ana"
+        viewAt={viewAt}
+        onFinish={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('img', { name: /Circuit map/ })).toBeTruthy();
+    expect(screen.getByRole('table')).toBeTruthy();
+  });
+
   it('disables leaving while the game is busy', () => {
-    render(<LiveRace timeline={timeline} viewAt={viewAt} busy onFinish={vi.fn()} />);
+    render(
+      <LiveRace
+        timeline={timeline}
+        outline={fakeCircuitOutline}
+        playerDriverId="ana"
+        viewAt={viewAt}
+        busy
+        onFinish={vi.fn()}
+      />,
+    );
 
     expect((button('Sim to flag') as HTMLButtonElement).disabled).toBe(true);
   });

@@ -9,7 +9,17 @@ export {
   type OvertakingBalance,
   type TyreBalance,
 } from './balance';
+export {
+  nextDecisionPoint,
+  planAnswer,
+  stopsAfterAnswer,
+  type DecisionAnswer,
+  type DecisionPoint,
+  type PlayerRace,
+  type RaceCall,
+} from './decisionPoints';
 export { carAndDriverPace } from './pace';
+export { DEFAULT_PIT_WINDOW_LAPS, pitWindowOf, type PitWindow } from './pitWindow';
 export { simulateQualifying, type QualifyingInput, type QualifyingOutcome } from './qualifying';
 export {
   raceOnGrid,
@@ -18,6 +28,15 @@ export {
   type RaceInput,
   type RaceStartInput,
 } from './race';
+export {
+  answerDecisionPoint,
+  playerRaceOf,
+  raceWithPlayerStops,
+  runDecisionLap,
+  runRace,
+  runToDecisionPoint,
+  type RacePiece,
+} from './raceInPieces';
 export {
   applyRaceAction,
   createRace,

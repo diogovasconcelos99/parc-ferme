@@ -205,12 +205,20 @@ describe('actions', () => {
       [
         'nextRace',
         (s) => s.nextRace(),
-        () => expect(advanceRace).toHaveBeenCalledWith(afterStart, undefined),
+        () => expect(advanceRace).toHaveBeenCalledWith(afterStart, undefined, undefined),
       ],
       [
         'nextRace with a plan',
         (s) => s.nextRace(playerPlan),
-        () => expect(advanceRace).toHaveBeenCalledWith(afterStart, playerPlan),
+        () => expect(advanceRace).toHaveBeenCalledWith(afterStart, playerPlan, undefined),
+      ],
+      [
+        'nextRace with a plan and calls',
+        (s) => s.nextRace(playerPlan, [{ lap: 12, answer: 'stayOut' }]),
+        () =>
+          expect(advanceRace).toHaveBeenCalledWith(afterStart, playerPlan, [
+            { lap: 12, answer: 'stayOut' },
+          ]),
       ],
       [
         'simToSeasonEnd',

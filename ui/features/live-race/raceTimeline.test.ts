@@ -47,6 +47,13 @@ describe('raceTimelineOf', () => {
     expect(timeline.pitLossInSeconds).toBe(20);
   });
 
+  it('lays out a race worked out only up to a decision, waiting where it is told to', () => {
+    expect(timeline.waitsAtInSeconds).toBeNull();
+    const upToLapOne = raceTimelineOf(fakeRaceLaps.slice(0, 2), 99);
+    expect(upToLapOne.waitsAtInSeconds).toBe(99);
+    expect(upToLapOne.cars.map((car) => car.lapStates.length)).toEqual([2, 2, 2]);
+  });
+
   it('refuses a race with no states', () => {
     expect(() => raceTimelineOf([])).toThrow(RangeError);
   });

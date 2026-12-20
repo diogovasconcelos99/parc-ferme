@@ -65,7 +65,8 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
 - **Team plan**: the strategy the player's car races when the player plans none: its own AI
   strategy, the plan the strategy screen offers first. `[racing]`
 - **Pit window**: the laps in which a planned stop makes sense, before the tyres fall off their
-  cliff. `[racing]`
+  cliff: it closes on the last lap a set starts before its cliff and opens a few laps before. It
+  only says when the player is asked; a car may still run past its cliff. `[racing]`
 - **Undercut**: stopping before the car ahead to gain time on fresh tyres and come out ahead of
   it once it stops. **Overcut**: staying out longer to the same end. `[racing]`
 - **Held up**: a car close behind the car ahead but not quick enough to pass it, so it ends the
@@ -80,8 +81,13 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
   (one draw a race) when the weekend starts. Qualifying, the AI strategies and the race take
   their randomness from it, in that order, so strategy choices never change later races.
   `[racing]`
-- **Decision point**: a moment in a race when it stops for the player to choose, such as a pit
-  window (box now, or stay out). `[racing]`
+- **Decision point**: a moment in a race when it stops for the player to choose, before the lap the
+  choice is for: for now when the player's pit window opens with its stop planned later, and on the
+  lap its stop is planned for. AI cars meet none. `[racing]`
+- **Box now** and **stay out**: the answers at a decision point. Boxing now moves the next stop to
+  this lap; staying out keeps the plan, and on the planned lap moves the stop a lap later. `[racing]`
+- **Call**: the answer the player gave at one decision point, by its lap. A race is recorded with
+  its plan and its calls, and a decision with no call keeps to the plan. `[racing]`
 - **Quick sim**: running a race to the flag with no decision points, every car on its strategy.
   `[racing]`
 - **Live race view**: the player's race played on screen on its **race clock**, at 1x (a second

@@ -1,4 +1,4 @@
-import type { Career, CarState, Strategy } from '../../../engine';
+import type { Career, CarState, DecisionAnswer, DecisionPoint, Strategy } from '../../../engine';
 import { COMPOUND_NAMES, stintLine } from '../../shared/compounds';
 import { lapTime, NO_VALUE, raceGap, secondsBehind } from '../../shared/format';
 import { namesOf } from '../../shared/names';
@@ -68,7 +68,8 @@ export function liveRaceView(
   const names = namesOf({ world, season });
   const circuitId = season.calendar[season.results.length] ?? '';
   const { running, retired } = raceAt(timeline, raceTimeInSeconds);
-  const finished = raceTimeInSeconds >= timeline.finishInSeconds;
+  const finished =
+    timeline.waitsAtInSeconds === null && raceTimeInSeconds >= timeline.finishInSeconds;
   const leader = running[0];
 
   const runningRows = running.map(({ car, lapsCompleted, lineTimeInSeconds }, index) => {
@@ -164,4 +165,42 @@ function planLineOf(car: CarState | undefined): string {
   const next = car?.plannedStops[0];
   if (!next) return 'No more stops planned.';
   return `Your next stop: pit on lap ${next.lap} for ${COMPOUND_NAMES[next.compound]}.`;
+}
+
+/** A decision the race waits on, as the prompt shows it. */
+export interface DecisionPromptView {
+  /** What the player is asked: "Pit window open: box this lap for Hard?" */
+  readonly question: string;
+  /** The car's tyres: "On Soft, 14 laps old." */
+  readonly tyresLine: string;
+  /** Where the cliff is: "Pit window: laps 18 to 22, before the cliff." or "Past the cliff." */
+  readonly cliffLine: string;
+  /** The stop the answer is about: "Planned stop: lap 24 for Hard." */
+  readonly planLine: string;
+  /** The answers the player may give, each with its button's label, boxing first. */
+  readonly answers: readonly { readonly answer: DecisionAnswer; readonly label: string }[];
+}
+
+const ANSWER_LABELS: Record<DecisionAnswer, string> = {
+  boxNow: 'Box now',
+  stayOut: 'Stay out',
+};
+
+/** The prompt for a decision the player's race waits on. */
+export function decisionPromptView(point: DecisionPoint): DecisionPromptView {
+  const { kind, lap, stop, pitWindow, compound, tyreAge } = point;
+  const newTyres = COMPOUND_NAMES[stop.compound];
+  const pastTheCliff = pitWindow === null || lap > pitWindow.closesOnLap;
+  return {
+    question:
+      kind === 'pitWindowOpens'
+        ? `Pit window open: box this lap for ${newTyres}?`
+        : `Planned stop: box this lap for ${newTyres}?`,
+    tyresLine: `On ${COMPOUND_NAMES[compound]}, ${tyreAge} ${tyreAge === 1 ? 'lap' : 'laps'} old.`,
+    cliffLine: pastTheCliff
+      ? 'Past the cliff: every lap now costs more.'
+      : `Pit window: laps ${pitWindow.opensOnLap} to ${pitWindow.closesOnLap}, before the cliff.`,
+    planLine: `Planned stop: lap ${stop.lap} for ${newTyres}.`,
+    answers: point.answers.map((answer) => ({ answer, label: ANSWER_LABELS[answer] })),
+  };
 }

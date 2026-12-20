@@ -1,7 +1,8 @@
 /**
  * The live race view's clock: how far into the race the screen is, in race seconds. At 1x a second
  * on screen is a second of the race. The clock only decides what is shown when: the race itself is
- * worked out before it starts, so neither the speed nor pausing can change how it ends.
+ * worked out ahead of it, up to the next decision the player makes, so neither the speed nor
+ * pausing can change how it ends. At a decision the clock waits until the race is worked out on.
  */
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
@@ -18,21 +19,27 @@ export const LONGEST_FRAME_IN_MILLISECONDS = 250;
 
 /**
  * The clock a frame later: `elapsedInMilliseconds` of screen time, at most a longest frame, at
- * `speed`, and never past the finish.
+ * `speed`, and never past the finish, nor past the time the race waits at for a decision.
  */
 export function advanceRaceTime({
   raceTimeInSeconds,
   elapsedInMilliseconds,
   speed,
   finishInSeconds,
+  waitsAtInSeconds = null,
 }: {
   readonly raceTimeInSeconds: number;
   readonly elapsedInMilliseconds: number;
   readonly speed: PlaybackSpeed;
   readonly finishInSeconds: number;
+  readonly waitsAtInSeconds?: number | null;
 }): number {
   const elapsed = Math.min(Math.max(elapsedInMilliseconds, 0), LONGEST_FRAME_IN_MILLISECONDS);
-  return Math.min(raceTimeInSeconds + (elapsed / 1000) * speed, finishInSeconds);
+  return Math.min(
+    raceTimeInSeconds + (elapsed / 1000) * speed,
+    finishInSeconds,
+    waitsAtInSeconds ?? Infinity,
+  );
 }
 
 /**
@@ -71,7 +78,13 @@ export interface RaceClock {
   readonly preciseTime: PreciseRaceTime;
   /** True once Play has been pressed. */
   readonly started: boolean;
+  /**
+   * True while the clock runs, or would run but for a decision it waits on: answering it plays
+   * on at the same speed.
+   */
   readonly playing: boolean;
+  /** True while the clock stands at the time the race waits at for a decision. */
+  readonly waiting: boolean;
   readonly speed: PlaybackSpeed;
   readonly play: () => void;
   readonly pause: () => void;
@@ -80,13 +93,16 @@ export interface RaceClock {
 
 /**
  * Runs the race clock from the start, paused, at 1x. While playing, each animation frame moves it
- * on by the screen time since the last frame, and it stops at the finish. The screen is drawn again
- * only when the clock passes one of `momentsInSeconds`, not on every frame; what reads
- * `preciseTime` through `usePreciseRaceTime` is drawn again on every frame.
+ * on by the screen time since the last frame, and it stops at the finish. At `waitsAtInSeconds`,
+ * a moment, it stands still but keeps playing, so once the race is worked out on and the wait
+ * moves later, it runs on at the speed it had. The screen is drawn again only when the clock
+ * passes one of `momentsInSeconds`, not on every frame; what reads `preciseTime` through
+ * `usePreciseRaceTime` is drawn again on every frame.
  */
 export function useRaceClock(
   momentsInSeconds: readonly number[],
   finishInSeconds: number,
+  waitsAtInSeconds: number | null = null,
 ): RaceClock {
   const [playing, setPlaying] = useState(false);
   const [started, setStarted] = useState(false);
@@ -107,9 +123,11 @@ export function useRaceClock(
         elapsedInMilliseconds,
         speed,
         finishInSeconds,
+        waitsAtInSeconds,
       });
       preciseClock.moveTo(raceTimeInSeconds);
       setShownTimeInSeconds(latestMoment(momentsInSeconds, raceTimeInSeconds));
+      if (waitsAtInSeconds !== null && raceTimeInSeconds >= waitsAtInSeconds) return;
       if (raceTimeInSeconds >= finishInSeconds) {
         setPlaying(false);
         return;
@@ -118,13 +136,14 @@ export function useRaceClock(
     };
     frame = requestAnimationFrame(onFrame);
     return () => cancelAnimationFrame(frame);
-  }, [playing, speed, momentsInSeconds, finishInSeconds, preciseClock]);
+  }, [playing, speed, momentsInSeconds, finishInSeconds, waitsAtInSeconds, preciseClock]);
 
   return {
     shownTimeInSeconds,
     preciseTime: preciseClock.time,
     started,
     playing,
+    waiting: waitsAtInSeconds !== null && shownTimeInSeconds >= waitsAtInSeconds,
     speed,
     play: () => {
       if (preciseClock.time.raceTimeInSeconds() >= finishInSeconds) return;

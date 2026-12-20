@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { CircuitOutline } from '../../../engine';
+import type { CircuitOutline, DecisionAnswer } from '../../../engine';
 import { Screen } from '../../shared/components/Screen';
 import screen from '../../shared/components/Screen.module.css';
 import { Table } from '../../shared/components/Table';
@@ -7,7 +7,7 @@ import table from '../../shared/components/Table.module.css';
 import { CircuitMap } from './CircuitMap';
 import { circuitPathsOf } from './circuitPaths';
 import styles from './LiveRace.module.css';
-import type { LiveRaceView } from './liveRaceView';
+import type { DecisionPromptView, LiveRaceView } from './liveRaceView';
 import { PLAYBACK_SPEEDS, useRaceClock } from './raceClock';
 import type { RaceTimeline } from './raceTimeline';
 
@@ -18,28 +18,47 @@ interface LiveRaceProps {
   readonly playerDriverId: string;
   /** The race as it stands at a time on the race clock, once started or still on the grid. */
   readonly viewAt: (raceTimeInSeconds: number, started: boolean) => LiveRaceView;
+  /**
+   * The decision the race waits on at the timeline's `waitsAtInSeconds`, or null when it runs to
+   * the flag. It is asked once the clock gets there.
+   */
+  readonly decision?: DecisionPromptView | null;
+  /** Answers the decision: the race is then worked out on, and the clock plays on. */
+  readonly onAnswer?: (answer: DecisionAnswer) => void;
   /** Buttons that change the game are disabled while true. */
   readonly busy?: boolean;
-  /** Records the race and opens its result: the only way off this screen. */
+  /**
+   * Records the race and opens its result: the only way off this screen. Before the flag the race
+   * runs on with the calls made so far, every later decision kept to the plan.
+   */
   readonly onFinish: () => void;
 }
 
 /**
  * The player's race, played on its race clock: every car in race order with its tyres, last lap,
  * interval and gap, beside a map of the circuit with a dot for each car. It starts paused on the
- * grid, at 1x; the player can play, pause and pick a speed, and
- * leaves only through Sim to flag or, at the flag, Race result. Both record the race as worked out
- * before the start, so how it was watched never changes how it ends.
+ * grid, at 1x; the player can play, pause and pick a speed. At a decision point the clock stops by
+ * itself and asks the player to box now or stay out, with play and the speeds held until they
+ * answer; then it plays on at the same speed. The player leaves only through Sim to flag or, at
+ * the flag, Race result. Both record the race with the calls made, so how it was watched never
+ * changes how it ends.
  */
 export function LiveRace({
   timeline,
   outline,
   playerDriverId,
   viewAt,
+  decision = null,
+  onAnswer,
   busy = false,
   onFinish,
 }: LiveRaceProps) {
-  const clock = useRaceClock(timeline.momentsInSeconds, timeline.finishInSeconds);
+  const clock = useRaceClock(
+    timeline.momentsInSeconds,
+    timeline.finishInSeconds,
+    timeline.waitsAtInSeconds,
+  );
+  const asking = clock.waiting && decision !== null;
   const view = viewAt(clock.shownTimeInSeconds, clock.started);
   const paths = useMemo(() => circuitPathsOf(outline), [outline]);
 
@@ -59,7 +78,11 @@ export function LiveRace({
       </p>
       {!view.finished && (
         <div className={styles.controls} role="toolbar" aria-label="Playback">
-          <button type="button" onClick={clock.playing ? clock.pause : clock.play}>
+          <button
+            type="button"
+            onClick={clock.playing ? clock.pause : clock.play}
+            disabled={clock.waiting}
+          >
             {clock.playing ? 'Pause' : 'Play'}
           </button>
           {PLAYBACK_SPEEDS.map((speed) => (
@@ -67,7 +90,7 @@ export function LiveRace({
               key={speed}
               type="button"
               aria-pressed={clock.speed === speed}
-              disabled={clock.speed === speed}
+              disabled={clock.speed === speed || clock.waiting}
               onClick={() => clock.chooseSpeed(speed)}
             >
               {speed}x
@@ -77,6 +100,23 @@ export function LiveRace({
       )}
       <p>{view.lapLine}</p>
       {view.planLine !== null && <p>{view.planLine}</p>}
+      {asking && (
+        <section className={styles.decision} aria-label="Decision">
+          <p>
+            <strong>{decision.question}</strong>
+          </p>
+          <p>
+            {decision.tyresLine} {decision.cliffLine} {decision.planLine}
+          </p>
+          <div className={styles.controls}>
+            {decision.answers.map(({ answer, label }) => (
+              <button key={answer} type="button" onClick={() => onAnswer?.(answer)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       <div className={`${styles.race} ${screen.fill}`}>
         <div className={styles.tableColumn}>
           <Table>

@@ -3,7 +3,8 @@ import { stintLine } from '../../shared/compounds';
 import { namesOf } from '../../shared/names';
 import { fakeCareer, fakeNames } from '../../testing/fakeCareer';
 import { fakeRaceLaps } from '../../testing/fakeRaceLaps';
-import { liveRaceView } from './liveRaceView';
+import type { DecisionPoint } from '../../../engine';
+import { decisionPromptView, liveRaceView } from './liveRaceView';
 import { raceTimelineOf } from './raceTimeline';
 
 vi.mock('../../../engine');
@@ -111,6 +112,11 @@ describe('liveRaceView', () => {
     expect(view(200)).toMatchObject({ lapLine: 'Finished', finished: true });
   });
 
+  it('never finishes a race that waits on a decision, even past the laps worked out', () => {
+    const waiting = raceTimelineOf(fakeRaceLaps, 99);
+    expect(liveRaceView(career, waiting, 200, true).finished).toBe(false);
+  });
+
   it("marks the player's row and tells them their next planned stop, until it is made", () => {
     expect(view(0).rows.map((row) => row.isPlayer)).toEqual([false, true, false]);
     expect(view(0).rows[1]).toMatchObject({ driverName: 'Driver bea', teamName: 'Team team-bea' });
@@ -122,5 +128,46 @@ describe('liveRaceView', () => {
     expect(liveRaceView(fakeCareer({ playerDriverId: 'carl' }), timeline, 200, true).planLine).toBe(
       null,
     );
+  });
+});
+
+describe('decisionPromptView', () => {
+  const point: DecisionPoint = {
+    kind: 'pitWindowOpens',
+    lap: 18,
+    stop: { lap: 22, compound: 'hard' },
+    pitWindow: { opensOnLap: 18, closesOnLap: 22 },
+    compound: 'soft',
+    tyreAge: 17,
+    answers: ['boxNow', 'stayOut'],
+  };
+
+  it('asks whether to box early as the window opens, with the tyres, the window and the plan', () => {
+    expect(decisionPromptView(point)).toEqual({
+      question: 'Pit window open: box this lap for Hard?',
+      tyresLine: 'On Soft, 17 laps old.',
+      cliffLine: 'Pit window: laps 18 to 22, before the cliff.',
+      planLine: 'Planned stop: lap 22 for Hard.',
+      answers: [
+        { answer: 'boxNow', label: 'Box now' },
+        { answer: 'stayOut', label: 'Stay out' },
+      ],
+    });
+  });
+
+  it('asks whether to box as planned, says when the cliff is passed and offers only allowed answers', () => {
+    const pastTheCliff: DecisionPoint = {
+      ...point,
+      kind: 'plannedStop',
+      lap: 24,
+      stop: { lap: 24, compound: 'hard' },
+      tyreAge: 23,
+      answers: ['boxNow'],
+    };
+    expect(decisionPromptView(pastTheCliff)).toMatchObject({
+      question: 'Planned stop: box this lap for Hard?',
+      cliffLine: 'Past the cliff: every lap now costs more.',
+      answers: [{ answer: 'boxNow', label: 'Box now' }],
+    });
   });
 });

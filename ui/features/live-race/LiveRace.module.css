@@ -6,6 +6,18 @@
   margin-bottom: 1rem;
 }
 
+/* The question the race stops on, set off from the lines around it. */
+.decision {
+  border: 1px solid #3a3f47;
+  border-radius: 4px;
+  padding: 0.75rem 1rem 0;
+  margin-bottom: 1rem;
+}
+
+.decision p {
+  margin: 0 0 0.5rem;
+}
+
 /*
  * The table and the circuit map side by side, filling the window below the controls. The table
  * keeps its natural width while there is room and scrolls inside its own column, down and, once

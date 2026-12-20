@@ -126,7 +126,7 @@ race stops and lets the plan change; it does not rewrite the race model.
 
 - [x] Live race view: every car in race order with its gap, interval, compound and tyre age (a table only, no event log yet), played at 1x, 2x, 4x, 8x, 16x or 32x, with pause and Sim to flag, and no way to leave the race before the flag
 - [x] Circuit overview in the live race view: a simplified top-down outline of each circuit, kept as data in `circuitOutlines.json` (outside the world and saves), with a dot for each car placed by race time along its lap and showing its position (the player's filled). A car stopping goes through a pit lane off the main straight, and a retired car's dot is removed. The map sits beside the table, and the screen fills the window, so every circuit is seen whole
-- [ ] Decision points: pit windows where the race stops (box now, or stay out), and room for events (safety car, weather) later
+- [x] Decision points: pit windows where the race stops (box now, or stay out), and room for events (safety car, weather) later
 - [ ] Changing the plan mid-race: a decision replaces the stops still planned
 - [ ] Strategy metrics again: planned-only against in-race calls, e.g. how often the undercut works, and tuning so strategy calls matter (a snapshot break in its own PR, with the balance targets checked again)
 

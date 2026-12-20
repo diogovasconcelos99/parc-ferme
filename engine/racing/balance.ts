@@ -51,6 +51,12 @@ export const pitRulesSchema = z
      * least once. Wet races can lift it later.
      */
     minimumDryCompounds: z.number().int().min(1),
+    /**
+     * How many laps a pit window lasts: it closes on the last lap before the tyres reach their
+     * cliff and opens this many laps before, that lap included. Optional, so saves made before it
+     * was kept still load: they use `DEFAULT_PIT_WINDOW_LAPS`.
+     */
+    pitWindowLaps: z.number().int().min(1).optional(),
   })
   .readonly();
 

@@ -41,7 +41,8 @@
     }
   },
   "pitRules": {
-    "minimumDryCompounds": 2
+    "minimumDryCompounds": 2,
+    "pitWindowLaps": 5
   },
   "aiStrategy": {
     "planWindowInSeconds": 2,

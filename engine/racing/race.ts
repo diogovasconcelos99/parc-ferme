@@ -1,11 +1,13 @@
 /**
- * A race from its grid to its result, with no decisions on the way: every car on an AI strategy,
- * except the player's car when the player has planned one of their own. `raceOnGrid` builds the
- * race state at the start, and `simulateRace` runs it to the flag, so a race watched lap by lap
- * starts from the very state the quick sim runs.
+ * A race from its grid to its result: every car on an AI strategy, except the player's car when
+ * the player has planned one of their own, with the calls the player made at decision points if
+ * they watched it. `raceOnGrid` builds the race state at the start, and `simulateRace` runs it to
+ * the flag, so a race watched lap by lap starts from the very state the quick sim runs.
  */
 import type { Season } from '../season';
 import type { RaceBalance } from './balance';
+import type { RaceCall } from './decisionPoints';
+import { playerRaceOf, runRace } from './raceInPieces';
 import { createRace, raceResultOf, runToFlag } from './raceState';
 import type { Circuit, Entry, RaceResult, RaceState, Strategy } from './schema';
 import { aiStrategies } from './strategyOptions';
@@ -14,6 +16,13 @@ import { aiStrategies } from './strategyOptions';
 export interface PlayerStrategy {
   readonly driverId: string;
   readonly strategy: Strategy;
+  /**
+   * The calls the player made at decision points, in lap order, for a race they watched. Without
+   * them the race runs as a quick sim, with no decision points; with them, even none, it runs
+   * piece by piece as the live race view runs it (see `runRace`), which gives the same race when
+   * every call keeps to the plan.
+   */
+  readonly calls?: readonly RaceCall[] | undefined;
 }
 
 export interface RaceInput {
@@ -61,9 +70,15 @@ export function raceOnGrid(input: RaceStartInput): RaceState {
 }
 
 /**
- * The race: `raceOnGrid`, then the race state runs to the flag (the quick sim) and the finished
- * race becomes the result. Throws as `raceOnGrid` does.
+ * The race: `raceOnGrid`, then the race state runs to the flag and the finished race becomes the
+ * result. With the player's calls it runs through their decision points (`runRace`); otherwise
+ * straight to the flag (the quick sim). Throws as `raceOnGrid` and `runRace` do.
  */
 export function simulateRace(input: RaceInput): RaceResult {
-  return raceResultOf(runToFlag(raceOnGrid(input), input.balance), input.qualifyingFailures);
+  const { balance, playerStrategy, qualifyingFailures } = input;
+  const start = raceOnGrid(input);
+  const atFlag = playerStrategy?.calls
+    ? runRace(playerRaceOf(start, playerStrategy.driverId), balance, playerStrategy.calls)
+    : runToFlag(start, balance);
+  return raceResultOf(atFlag, qualifyingFailures);
 }

@@ -29,6 +29,15 @@ describe('advanceRaceTime', () => {
       advanceRaceTime({ ...frame, raceTimeInSeconds: 99.99, elapsedInMilliseconds: 200 }),
     ).toBe(100);
   });
+
+  it('never passes the time the race waits at for a decision', () => {
+    expect(advanceRaceTime({ ...frame, waitsAtInSeconds: 10.05, elapsedInMilliseconds: 200 })).toBe(
+      10.05,
+    );
+    expect(
+      advanceRaceTime({ ...frame, waitsAtInSeconds: null, elapsedInMilliseconds: 100 }),
+    ).toBeCloseTo(10.1);
+  });
 });
 
 describe('latestMoment', () => {
@@ -105,5 +114,23 @@ describe('useRaceClock', () => {
     afterMilliseconds(3_000);
 
     expect(reader.result.current).toBeCloseTo(3, 1);
+  });
+
+  it('waits at a decision still playing, and plays on at its speed once the wait moves on', () => {
+    const { result, rerender } = renderHook(
+      ({ waitsAt }: { waitsAt: number | null }) => useRaceClock([5, 10], 10, waitsAt),
+      { initialProps: { waitsAt: 5 as number | null } },
+    );
+    act(() => result.current.chooseSpeed(2));
+    act(() => result.current.play());
+    afterMilliseconds(10_000);
+
+    expect(result.current).toMatchObject({ shownTimeInSeconds: 5, playing: true, waiting: true });
+
+    rerender({ waitsAt: null });
+    expect(result.current.waiting).toBe(false);
+    /* 2.5 s on screen at 2x: from 5 s to the flag at 10 s. */
+    afterMilliseconds(2_600);
+    expect(result.current).toMatchObject({ shownTimeInSeconds: 10, playing: false, speed: 2 });
   });
 });

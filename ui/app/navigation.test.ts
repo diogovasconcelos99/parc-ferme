@@ -19,6 +19,7 @@ describe('navigate', () => {
       offersOpenedFrom: 'standings',
       raceRound: null,
       livePlan: null,
+      liveCalls: [],
     });
   });
 
@@ -65,11 +66,30 @@ describe('navigate', () => {
       expect(state).toMatchObject({ screen: 'live-race', profiles: [], livePlan: plan });
     });
 
-    it('lets go of the plan once the race is run', () => {
+    it('lets go of the plan and the calls once the race is run', () => {
       const plan: Strategy = { startingCompound: 'soft', stops: [{ lap: 20, compound: 'hard' }] };
-      const state = after([{ kind: 'start-race', plan }, { kind: 'race-run' }]);
+      const state = after([
+        { kind: 'start-race', plan },
+        { kind: 'answer-decision', call: { lap: 16, answer: 'stayOut' } },
+        { kind: 'race-run' },
+      ]);
 
-      expect(state).toMatchObject({ screen: 'race-result', livePlan: null });
+      expect(state).toMatchObject({ screen: 'race-result', livePlan: null, liveCalls: [] });
+    });
+
+    it("keeps the player's calls on Live race in lap order, starting afresh with each race", () => {
+      const plan: Strategy = { startingCompound: 'soft', stops: [{ lap: 20, compound: 'hard' }] };
+      const playing = after([
+        { kind: 'start-race', plan },
+        { kind: 'answer-decision', call: { lap: 16, answer: 'stayOut' } },
+        { kind: 'answer-decision', call: { lap: 20, answer: 'boxNow' } },
+      ]);
+
+      expect(playing.liveCalls).toEqual([
+        { lap: 16, answer: 'stayOut' },
+        { lap: 20, answer: 'boxNow' },
+      ]);
+      expect(after([{ kind: 'start-race', plan }], playing).liveCalls).toEqual([]);
     });
 
     it('opens a round of the season on view', () => {

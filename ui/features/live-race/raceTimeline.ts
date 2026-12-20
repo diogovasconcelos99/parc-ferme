@@ -3,6 +3,8 @@
  * a time; on screen each car moves on when it crosses the line, so the order changes through the
  * lap as cars finish it. This works out, from the race's state after every lap, when each car
  * crosses the line and when a car breaks down, and which cars are where at any time on the clock.
+ * A race the player makes calls in is laid out as far as it has been worked out, up to the
+ * decision it waits on.
  */
 import type { CarState, Entry, RaceState } from '../../../engine';
 
@@ -39,8 +41,16 @@ export interface RaceTimeline {
    * crossing the line or breaking down. Ties are kept once.
    */
   readonly momentsInSeconds: readonly number[];
-  /** When the last car takes the flag or breaks down, in seconds: the end of the race on screen. */
+  /**
+   * When the last car takes the flag or breaks down, in seconds: the end of the race on screen.
+   * While the race waits on a decision, only the end of the laps worked out so far.
+   */
   readonly finishInSeconds: number;
+  /**
+   * The time the race stops at for the player's decision, in seconds: when their car crosses the
+   * line before the lap the decision is for. Null once the race runs to the flag.
+   */
+  readonly waitsAtInSeconds: number | null;
 }
 
 /** A running car where the clock has it: on the lap it has completed last. */
@@ -65,11 +75,15 @@ export interface RaceMoment {
 
 /**
  * A race on its clock, from its state after every lap: `laps[k]` is the race after k laps, from
- * the grid (k = 0) to the flag. A car crosses the line at the end of a lap at the race time it has
- * after that lap. A car that breaks down on lap L does so a lap after it crossed the line at the
- * end of lap L - 1, a lap being as long as the leader's lap L. Throws for an empty list.
+ * the grid (k = 0) to the flag, or to the last lap worked out so far for a race that waits on a
+ * decision at `waitsAtInSeconds`. A car crosses the line at the end of a lap at the race time it
+ * has after that lap. A car that breaks down on lap L does so a lap after it crossed the line at
+ * the end of lap L - 1, a lap being as long as the leader's lap L. Throws for an empty list.
  */
-export function raceTimelineOf(laps: readonly RaceState[]): RaceTimeline {
+export function raceTimelineOf(
+  laps: readonly RaceState[],
+  waitsAtInSeconds: number | null = null,
+): RaceTimeline {
   const [grid] = laps;
   const last = laps.at(-1);
   if (!grid || !last) throw new RangeError('A race timeline needs the race on its grid');
@@ -112,6 +126,7 @@ export function raceTimelineOf(laps: readonly RaceState[]): RaceTimeline {
     cars,
     momentsInSeconds,
     finishInSeconds: momentsInSeconds.at(-1) ?? 0,
+    waitsAtInSeconds,
   };
 }
 

@@ -13,6 +13,7 @@ import {
   strategyOptions,
   strategyProblems,
   type PlayerStrategy,
+  type RaceCall,
   type RaceState,
   type Strategy,
   type StrategyOption,
@@ -127,13 +128,27 @@ export function upcomingRaceWeekend(state: GameState): UpcomingRaceWeekend | und
 /**
  * Runs the next race. With a `strategy`, the player's car races that plan instead of its own AI
  * strategy, and no other car's strategy or luck changes; without one, the race runs as an AI-only
- * race. Refuses a strategy when the player is not entered this season or when the strategy breaks
- * the pit rules at the next circuit (see `strategyProblems`), without running anything.
+ * race. With `calls` too, the race runs through the player's decision points with the answers
+ * they gave, as the live race view ran it (see `runRace`); a decision with no call keeps to the
+ * plan. Refuses a strategy when the player is not entered this season or when the strategy breaks
+ * the pit rules at the next circuit (see `strategyProblems`), calls without a strategy, and calls
+ * that meet no decision point, without recording anything.
  */
-export function advanceRace(state: GameState, strategy?: Strategy): GameState {
+export function advanceRace(
+  state: GameState,
+  strategy?: Strategy,
+  calls?: readonly RaceCall[],
+): GameState {
   const career = careerOf(state);
   const { world, season } = career;
-  const next = runNextRace(world, season, state.rng, playerStrategyOf(career, strategy));
+  if (calls && !strategy) throw new RangeError('Calls need the plan they were made on');
+  const playerStrategy = playerStrategyOf(career, strategy);
+  const next = runNextRace(
+    world,
+    season,
+    state.rng,
+    playerStrategy && calls ? { ...playerStrategy, calls } : playerStrategy,
+  );
   return { ...state, career: { ...career, season: next.season }, rng: next.rng };
 }
 

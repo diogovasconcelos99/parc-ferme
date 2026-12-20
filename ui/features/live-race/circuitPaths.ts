@@ -5,9 +5,7 @@
  * along the path from its first point.
  */
 import type { CircuitOutline, OutlinePoint } from '../../../engine';
-
-/** A point on the map, as [x, y] in grid units. Unlike an outline's points, it may fall between them. */
-export type MapPoint = readonly [x: number, y: number];
+import { between, clamp, distanceBetween, shareAlongSegment, type MapPoint } from './geometry';
 
 /** Straight segments through a list of points, with how far along them each point is. */
 export interface MapPath {
@@ -85,9 +83,7 @@ export function mapPathOf(points: readonly (MapPoint | OutlinePoint)[], closed: 
 export function pointAtDistance(path: MapPath, distance: number): MapPoint {
   const { points, closed, distancesAlong, length } = path;
   if (length === 0) return pointOf(points, 0);
-  const along = closed
-    ? ((distance % length) + length) % length
-    : Math.min(Math.max(distance, 0), length);
+  const along = closed ? ((distance % length) + length) % length : clamp(distance, 0, length);
   const segment = segmentAt(distancesAlong, along);
   const start = pointOf(points, segment);
   const end = pointOf(points, (segment + 1) % points.length);
@@ -132,23 +128,6 @@ function segmentAt(distancesAlong: readonly number[], along: number): number {
     else high = middle;
   }
   return low;
-}
-
-/* How far along the segment, from 0 at its start to 1 at its end, its nearest point to `point` is. */
-function shareAlongSegment(start: MapPoint, end: MapPoint, point: MapPoint): number {
-  const [dx, dy] = [end[0] - start[0], end[1] - start[1]];
-  const squaredLength = dx * dx + dy * dy;
-  if (squaredLength === 0) return 0;
-  const share = ((point[0] - start[0]) * dx + (point[1] - start[1]) * dy) / squaredLength;
-  return Math.min(Math.max(share, 0), 1);
-}
-
-function between(start: MapPoint, end: MapPoint, share: number): MapPoint {
-  return [start[0] + (end[0] - start[0]) * share, start[1] + (end[1] - start[1]) * share];
-}
-
-function distanceBetween(a: MapPoint, b: MapPoint): number {
-  return Math.hypot(b[0] - a[0], b[1] - a[1]);
 }
 
 function endOf(path: MapPath, which: 'first' | 'last'): MapPoint {

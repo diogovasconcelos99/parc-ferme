@@ -1,0 +1,53 @@
+/*
+ * The circuit map, drawn in the outline's grid units and scaled by its viewBox to fill its column.
+ * Neutral on purpose: a track line, a thinner pit lane and a start/finish mark, no markings.
+ */
+.map {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.track,
+.pitLane {
+  fill: none;
+  stroke: #3a3f47;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.track {
+  stroke-width: 16;
+}
+
+.pitLane {
+  stroke-width: 7;
+}
+
+.startFinish {
+  stroke: #e8e9eb;
+  stroke-width: 6;
+}
+
+.dot circle {
+  fill: #14161a;
+  stroke: #e8e9eb;
+  stroke-width: 4;
+}
+
+.dot text {
+  fill: #e8e9eb;
+  font-size: 28px;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+/* The player's car: filled, so it stands out without a colour of its own. */
+.player circle {
+  fill: #e8e9eb;
+}
+
+.player text {
+  fill: #14161a;
+}

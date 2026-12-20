@@ -1,0 +1,274 @@
+import { describe, expect, it } from 'vitest';
+import type { Season } from '../season';
+import { floatAtDraw } from '../shared';
+import { fakeBalance } from '../testing/fakeWorld';
+import type { RaceBalance } from './balance';
+import {
+  compoundsUsed,
+  playRace,
+  playerRaceOf,
+  raceWithPlayerStops,
+  runRace,
+  stopsAfterCall,
+  type PlayerRace,
+  type RaceCall,
+} from './playerRace';
+import { createRace, raceResultOf, runToFlag, stepLap } from './raceState';
+import type { CarState, Circuit, Entry, RaceState, Strategy, TyreCompound } from './schema';
+import { replanStops } from './strategyOptions';
+
+/* A noisy race with breakdowns, so traffic, stops and failures all play their part. */
+const balance: RaceBalance = fakeBalance;
+const circuit: Circuit = {
+  id: 'test-ring',
+  name: 'Test Ring',
+  country: 'Nowhere',
+  laps: 40,
+  pitLossInSeconds: 21,
+  tyreStress: 4,
+};
+const CAR_COUNT = 10;
+const PLAYER = 'e';
+
+const grid: Entry[] = Array.from({ length: CAR_COUNT }, (_, i) => {
+  const id = String.fromCharCode(97 + i);
+  return { driverId: id, teamId: `team-${id}` };
+});
+const ratings: Season['ratings'] = {
+  cars: Object.fromEntries(
+    grid.map(({ teamId }, i) => [teamId, { carRating: 84 - i * 0.6, reliability: 0.85 }]),
+  ),
+  race: Object.fromEntries(grid.map(({ driverId }, i) => [driverId, 82 - i * 0.4])),
+  qualifying: Object.fromEntries(grid.map(({ driverId }) => [driverId, 80])),
+  freeAgents: {},
+};
+const aiPlan = (i: number): Strategy =>
+  i % 2 === 0
+    ? { startingCompound: 'medium', stops: [{ lap: 18 + (i % 3), compound: 'hard' }] }
+    : {
+        startingCompound: 'soft',
+        stops: [
+          { lap: 11 + (i % 3), compound: 'medium' },
+          { lap: 26 + (i % 2), compound: 'medium' },
+        ],
+      };
+const playerPlan: Strategy = {
+  startingCompound: 'soft',
+  stops: [
+    { lap: 12, compound: 'medium' },
+    { lap: 27, compound: 'hard' },
+  ],
+};
+
+const raceOn = (seed: number, plan: Strategy = playerPlan): RaceState =>
+  createRace({
+    seed,
+    circuit,
+    grid,
+    strategies: Object.fromEntries(
+      grid.map(({ driverId }, i) => [driverId, driverId === PLAYER ? plan : aiPlan(i)]),
+    ),
+    balance,
+    form: { drivers: {} },
+    ratings,
+  });
+
+const SEEDS = Array.from({ length: 25 }, (_, i) => 1000 + i * 7919);
+const CHOICES: readonly (TyreCompound | null)[] = ['soft', 'medium', 'hard', null];
+
+/* A few calls a player might make, drawn from the seed: on about one lap in six, any choice. */
+const callsFor = (seed: number): RaceCall[] =>
+  Array.from({ length: circuit.laps - 2 }, (_, i) => i + 2).flatMap((lap) => {
+    if (floatAtDraw(seed ^ 0x5bd1e995, lap) > 1 / 6) return [];
+    const boxFor = CHOICES[Math.floor(floatAtDraw(seed ^ 0x2545f491, lap) * CHOICES.length)];
+    return boxFor === undefined ? [] : [{ lap, boxFor }];
+  });
+
+/* What a finished race records, and how each car got there. */
+const outcomeOf = (race: RaceState) => ({
+  result: raceResultOf(race, []),
+  cars: race.cars.map(({ entry, raceTimeInSeconds, stopsMade, retiredOnLap }) => ({
+    driverId: entry.driverId,
+    raceTimeInSeconds,
+    stopsMade,
+    retiredOnLap,
+  })),
+});
+
+const playerOf = (race: RaceState): CarState => {
+  const car = race.cars.find(({ entry }) => entry.driverId === PLAYER);
+  if (!car) throw new Error('No player car');
+  return car;
+};
+
+describe('a race with pit calls', () => {
+  it('gives the race its plan gives with no calls', () => {
+    for (const seed of SEEDS) {
+      const planned = runToFlag(raceOn(seed), balance);
+      expect(outcomeOf(runRace(playerRaceOf(raceOn(seed), PLAYER), balance, []))).toEqual(
+        outcomeOf(planned),
+      );
+    }
+  });
+
+  it('gives the same race as the stops the calls leave, planned whole before the start', () => {
+    let racesTheCallsChanged = 0;
+    for (const seed of SEEDS) {
+      const atFlag = runRace(playerRaceOf(raceOn(seed), PLAYER), balance, callsFor(seed));
+      const player = playerOf(atFlag);
+      /*
+       * The plan put straight on the car, not through createRace: the calls may break the pit
+       * rules, which a plan made before the start may not.
+       */
+      const start = playerRaceOf(raceOn(seed), PLAYER);
+      const plannedWhole = raceWithPlayerStops({ ...start, playerStops: player.stopsMade });
+      expect(outcomeOf(atFlag)).toEqual(outcomeOf(runToFlag(plannedWhole, balance)));
+      const onThePlan = runToFlag(raceOn(seed), balance);
+      if (playerOf(onThePlan).raceTimeInSeconds !== player.raceTimeInSeconds) {
+        racesTheCallsChanged += 1;
+      }
+    }
+    /* The calls drawn above must change most races, or this test would prove nothing. */
+    expect(racesTheCallsChanged).toBeGreaterThan(SEEDS.length / 2);
+  });
+
+  it('gives the same race every time for the same seed, plan and calls', () => {
+    for (const seed of SEEDS.slice(0, 5)) {
+      const once = runRace(playerRaceOf(raceOn(seed), PLAYER), balance, callsFor(seed));
+      const again = runRace(playerRaceOf(raceOn(seed), PLAYER), balance, callsFor(seed));
+      expect(again).toEqual(once);
+    }
+  });
+
+  it("never changes any car's luck: race pace and breakdowns stay as the plan gives them", () => {
+    const luckOf = (race: RaceState) =>
+      [...race.cars]
+        .sort((a, b) => a.gridSlot - b.gridSlot)
+        .map(({ racePace, retiredOnLap }) => ({ racePace, retiredOnLap }));
+    for (const seed of SEEDS) {
+      const planned = runToFlag(raceOn(seed), balance);
+      const called = runRace(playerRaceOf(raceOn(seed), PLAYER), balance, callsFor(seed));
+      expect(luckOf(called)).toEqual(luckOf(planned));
+    }
+  });
+
+  it('leaves every car that finished a lap before the player started it as it was', () => {
+    for (const seed of SEEDS.slice(0, 10)) {
+      for (const playerRace of playRace(playerRaceOf(raceOn(seed), PLAYER), balance, [])) {
+        const { race } = playerRace;
+        const lap = race.lapsCompleted + 1;
+        const player = playerOf(race);
+        if (lap >= circuit.laps || player.retiredOnLap !== null) continue;
+        const after = (boxFor: TyreCompound | null) => {
+          const playerStops = stopsAfterCall(playerRace, { lap, boxFor }, balance);
+          return playRace({ ...playerRace, playerStops }, balance, []).at(0)?.race;
+        };
+        const [first, ...others] = CHOICES.map(after);
+        for (const car of first?.cars ?? []) {
+          if (car.retiredOnLap !== null || car.raceTimeInSeconds > player.raceTimeInSeconds)
+            continue;
+          for (const other of others) {
+            const same = other?.cars.find(({ entry }) => entry.driverId === car.entry.driverId);
+            expect(same?.raceTimeInSeconds).toBe(car.raceTimeInSeconds);
+          }
+        }
+      }
+    }
+  });
+
+  it('plays each lap from the grid, showing the stops still planned', () => {
+    const start = playerRaceOf(raceOn(SEEDS[0] ?? 1), PLAYER);
+    const laps = playRace(start, balance, []);
+    expect(laps).toHaveLength(circuit.laps);
+    expect(playerOf(start.race).plannedStops).toEqual([]);
+    expect(playerOf(raceWithPlayerStops(start)).plannedStops).toEqual(playerPlan.stops);
+  });
+
+  it('starts from a race already under way, leaving out the calls for laps already run', () => {
+    const start = playerRaceOf(raceOn(SEEDS[1] ?? 1), PLAYER);
+    const calls: RaceCall[] = [
+      { lap: 5, boxFor: 'hard' },
+      { lap: 20, boxFor: null },
+    ];
+    const whole = playRace(start, balance, calls);
+    const atLapTen = whole[9];
+    if (!atLapTen) throw new Error('The race runs 40 laps');
+    expect(playRace(atLapTen, balance, calls)).toEqual(whole.slice(10));
+  });
+
+  it('refuses calls out of lap order, two for one lap, or a stop on the last lap', () => {
+    const start = playerRaceOf(raceOn(SEEDS[0] ?? 1), PLAYER);
+    const twice: RaceCall[] = [
+      { lap: 5, boxFor: 'hard' },
+      { lap: 5, boxFor: null },
+    ];
+    expect(() => playRace(start, balance, twice)).toThrow(RangeError);
+    const backwards: RaceCall[] = [
+      { lap: 9, boxFor: 'hard' },
+      { lap: 5, boxFor: 'hard' },
+    ];
+    expect(() => playRace(start, balance, backwards)).toThrow(RangeError);
+    expect(() => playRace(start, balance, [{ lap: 40, boxFor: 'hard' }])).toThrow(RangeError);
+  });
+});
+
+describe('stopsAfterCall', () => {
+  /* The player's car after `lapsCompleted` laps on its starting softs, with the plan's stops. */
+  const playerRaceAt = (lapsCompleted: number): PlayerRace => {
+    let race = raceOn(SEEDS[2] ?? 1);
+    let playerRace = playerRaceOf(race, PLAYER);
+    while (race.lapsCompleted < lapsCompleted) {
+      race = stepLap(playerRace.race, balance);
+      playerRace = { ...playerRace, race };
+    }
+    return playerRace;
+  };
+
+  it('changes nothing for a call that keeps to the plan', () => {
+    const beforeStop = playerRaceAt(11);
+    expect(stopsAfterCall(beforeStop, { lap: 12, boxFor: 'medium' }, balance)).toBe(
+      beforeStop.playerStops,
+    );
+    const anotherLap = playerRaceAt(5);
+    expect(stopsAfterCall(anotherLap, { lap: 6, boxFor: null }, balance)).toBe(
+      anotherLap.playerStops,
+    );
+  });
+
+  it('boxes on the lap for the compound called, the team re-planning every lap after it', () => {
+    const playerRace = playerRaceAt(5);
+    expect(stopsAfterCall(playerRace, { lap: 6, boxFor: 'hard' }, balance)).toEqual([
+      { lap: 6, compound: 'hard' },
+      ...replanStops({ compound: 'hard', tyreAge: 0 }, 7, ['soft', 'hard'], circuit, balance),
+    ]);
+  });
+
+  it('drops a planned stop when staying out, the team re-planning from the next lap', () => {
+    const playerRace = playerRaceAt(11);
+    const car = playerOf(playerRace.race);
+    expect(stopsAfterCall(playerRace, { lap: 12, boxFor: null }, balance)).toEqual(
+      replanStops({ compound: 'soft', tyreAge: car.tyreAge + 1 }, 13, ['soft'], circuit, balance),
+    );
+  });
+
+  it('refuses a call for any lap but the next', () => {
+    expect(() => stopsAfterCall(playerRaceAt(5), { lap: 8, boxFor: 'hard' }, balance)).toThrow(
+      RangeError,
+    );
+  });
+});
+
+describe('compoundsUsed', () => {
+  it('lists the starting compound and each stop’s, once each', () => {
+    expect(
+      compoundsUsed({
+        startingCompound: 'soft',
+        stopsMade: [
+          { lap: 10, compound: 'medium' },
+          { lap: 20, compound: 'soft' },
+        ],
+      }),
+    ).toEqual(['soft', 'medium']);
+    expect(compoundsUsed({ startingCompound: null, stopsMade: [] })).toEqual([]);
+  });
+});

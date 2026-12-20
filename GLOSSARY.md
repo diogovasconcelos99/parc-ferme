@@ -66,6 +66,12 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
   strategy, the plan the strategy screen offers first. `[racing]`
 - **Pit window**: the laps in which a planned stop makes sense, before the tyres fall off their
   cliff. `[racing]`
+- **Pit call**: the player's choice for one lap of the race they watch: box on it for a compound,
+  or stay out. A race is recorded with its plan and its calls. `[racing]`
+- **Re-plan**: the team's new plan for the laps left after a pit call changes the plan: the best
+  plan in the tyre model from the set the car is on, with up to two more stops. `[racing]`
+- **Pit entry cutoff**: the moment the player's car reaches the pit entry on screen. A pit call
+  made before it is for the lap the car is on; one made after it, for the next lap. `[live-race]`
 - **Undercut**: stopping before the car ahead to gain time on fresh tyres and come out ahead of
   it once it stops. **Overcut**: staying out longer to the same end. `[racing]`
 - **Held up**: a car close behind the car ahead but not quick enough to pass it, so it ends the
@@ -80,8 +86,8 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
   (one draw a race) when the weekend starts. Qualifying, the AI strategies and the race take
   their randomness from it, in that order, so strategy choices never change later races.
   `[racing]`
-- **Decision point**: a moment in a race when it stops for the player to choose, such as a pit
-  window (box now, or stay out). `[racing]`
+- **Decision point**: a moment in a race when it stops for the player to choose. Not used yet: pit
+  calls never stop the race; events such as a safety car may. `[racing]`
 - **Quick sim**: running a race to the flag with no decision points, every car on its strategy.
   `[racing]`
 - **Live race view**: the player's race played on screen on its **race clock**, at 1x (a second

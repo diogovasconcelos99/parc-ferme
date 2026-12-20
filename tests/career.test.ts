@@ -30,7 +30,10 @@ import {
   aiStrategies,
   createRace,
   lapsToFlag,
+  playerRaceOf,
   raceResultOf,
+  runRace,
+  type RaceCall,
   type Strategy,
 } from '../engine/racing';
 import { isSeasonComplete } from '../engine/season';
@@ -649,5 +652,39 @@ describe('player contracts', () => {
     expect(upcomingPlayerMarket(retirePlayer(finished))).toBeUndefined();
     runOffSeason(underContract, choose);
     expect(choose).not.toHaveBeenCalled();
+  });
+});
+
+describe("the player's pit calls during the race", () => {
+  /* Max Verstappen's career three races in, so the next weekend is a mid-season one. */
+  const midSeason = advanceRace(advanceRace(advanceRace(start(11))));
+  const upcoming = upcomingRaceWeekend(midSeason);
+  if (!upcoming) throw new Error('The player is racing the next weekend');
+  const plan = upcoming.teamStrategy;
+  const balance = midSeason.career?.world.balance;
+  if (!balance) throw new Error('The career has started');
+  /* An early stop for hards, the team re-planning the laps after it. */
+  const calls: RaceCall[] = [{ lap: 6, boxFor: 'hard' }];
+
+  it('records with no calls exactly the race the plan gives as a quick sim', () => {
+    expect(advanceRace(midSeason, plan, [])).toEqual(advanceRace(midSeason, plan));
+  });
+
+  it('records with its calls the very race the live view plays, moving the career on by one draw', () => {
+    const played = runRace(
+      playerRaceOf(raceAtStart(midSeason, plan), 'max-verstappen'),
+      balance,
+      calls,
+    );
+    const recorded = advanceRace(midSeason, plan, calls);
+
+    expect(recorded.career?.season.results.at(-1)).toEqual(
+      raceResultOf(played, upcoming.weekend.qualifyingFailures),
+    );
+    expect(recorded.career?.season.results.at(-1)).not.toEqual(
+      advanceRace(midSeason, plan).career?.season.results.at(-1),
+    );
+    expect(recorded.rng).toEqual(advanceRace(midSeason).rng);
+    expect(advanceRace(midSeason, plan, calls)).toEqual(recorded);
   });
 });

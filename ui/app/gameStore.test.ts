@@ -139,7 +139,7 @@ describe('saving', () => {
   it('saves after every action', async () => {
     const { store, slot } = await playing();
 
-    await store.nextRace();
+    await store.recordRace();
 
     expect(serializeGameState).toHaveBeenLastCalledWith(afterRace);
     expect(slot.writes).toBe(2);
@@ -157,7 +157,7 @@ describe('saving', () => {
         finishSave = () => void save(json).then(resolve);
       });
 
-    const pending = store.nextRace();
+    const pending = store.recordRace();
 
     expect(store.getState()).toEqual({
       status: 'ready',
@@ -165,7 +165,7 @@ describe('saving', () => {
       saving: true,
       saveFailed: false,
     });
-    await expect(store.nextRace()).rejects.toThrow(RangeError);
+    await expect(store.recordRace()).rejects.toThrow(RangeError);
     await expect(store.startCareer('bea')).rejects.toThrow(RangeError);
     finishSave();
     await pending;
@@ -177,11 +177,11 @@ describe('saving', () => {
     const { store, slot } = await playing();
 
     slot.failing = true;
-    await store.nextRace();
+    await store.recordRace();
     expect(store.getState()).toMatchObject({ game: afterRace, saveFailed: true });
 
     slot.failing = false;
-    await store.nextRace();
+    await store.recordRace();
     expect(store.getState()).toMatchObject({ saveFailed: false });
   });
 
@@ -192,7 +192,7 @@ describe('saving', () => {
 
     await store.startCareer('ana');
     unsubscribe();
-    await store.nextRace();
+    await store.recordRace();
 
     /* Once when the game changes, once when its save finishes. */
     expect(listener).toHaveBeenCalledTimes(2);
@@ -203,14 +203,22 @@ describe('actions', () => {
   it('runs each action on the current game and keeps what the engine returns', async () => {
     const actions: [string, (store: GameStore) => Promise<void>, () => void][] = [
       [
-        'nextRace',
-        (s) => s.nextRace(),
-        () => expect(advanceRace).toHaveBeenCalledWith(afterStart, undefined),
+        'recordRace',
+        (s) => s.recordRace(),
+        () => expect(advanceRace).toHaveBeenCalledWith(afterStart, undefined, undefined),
       ],
       [
-        'nextRace with a plan',
-        (s) => s.nextRace(playerPlan),
-        () => expect(advanceRace).toHaveBeenCalledWith(afterStart, playerPlan),
+        'recordRace with a plan',
+        (s) => s.recordRace(playerPlan),
+        () => expect(advanceRace).toHaveBeenCalledWith(afterStart, playerPlan, undefined),
+      ],
+      [
+        'recordRace with a plan and calls',
+        (s) => s.recordRace(playerPlan, [{ lap: 12, boxFor: null }]),
+        () =>
+          expect(advanceRace).toHaveBeenCalledWith(afterStart, playerPlan, [
+            { lap: 12, boxFor: null },
+          ]),
       ],
       [
         'simToSeasonEnd',
@@ -273,7 +281,7 @@ describe('actions', () => {
   it('refuses to play without a career, without asking the engine', async () => {
     const { store, slot } = await loaded();
 
-    await expect(store.nextRace()).rejects.toThrow(RangeError);
+    await expect(store.recordRace()).rejects.toThrow(RangeError);
     await expect(store.simToSeasonEnd()).rejects.toThrow(RangeError);
     await expect(store.simSeasons(2)).rejects.toThrow(RangeError);
     await expect(store.nextSeason()).rejects.toThrow(RangeError);
@@ -287,7 +295,7 @@ describe('actions', () => {
     let refused: Promise<void> | undefined;
 
     expect(() => {
-      refused = store.nextRace();
+      refused = store.recordRace();
     }).not.toThrow();
     await expect(refused).rejects.toThrow(RangeError);
   });
@@ -300,7 +308,7 @@ describe('actions', () => {
       throw refusal;
     });
 
-    await expect(store.nextRace()).rejects.toBe(refusal);
+    await expect(store.recordRace()).rejects.toBe(refusal);
 
     expect(store.getState()).toBe(before);
     expect(slot.writes).toBe(1);

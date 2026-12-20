@@ -73,6 +73,44 @@ export function carPlacesAt(
   return places;
 }
 
+/**
+ * When a car reaches the pit entry on `lap`, on the race clock, in seconds, moving as the map
+ * moves it: on an in-lap at the pace of the lap without the stop, on any other lap at the lap's
+ * even pace. Null for a lap the timeline does not have for the car.
+ */
+export function pitEntryAtInSeconds(
+  timeline: RaceTimeline,
+  paths: CircuitPaths,
+  car: CarTimeline,
+  lap: number,
+): number | null {
+  const lapStartInSeconds = car.lineTimesInSeconds[lap - 1];
+  const lapEndInSeconds = car.lineTimesInSeconds[lap] ?? car.retiresAtInSeconds;
+  if (lapStartInSeconds === undefined || lapEndInSeconds === null) return null;
+  const lapInSeconds = lapEndInSeconds - lapStartInSeconds;
+  const stretches = stretchesOf(paths, car, lap);
+  const total = stretches.reduce((sum, stretch) => sum + lengthOf(stretch), 0);
+  const pitStretch = stretches.at(-1);
+  const lapWithoutStopInSeconds = lapInSeconds - timeline.pitLossInSeconds;
+  if (car.inLaps.includes(lap) && pitStretch && lapWithoutStopInSeconds > 0) {
+    const beforePit = total - lengthOf(pitStretch);
+    const skippedTrack = paths.track.length - paths.pitEntryAlongTrack;
+    const pacePerSecond = (beforePit + skippedTrack) / lapWithoutStopInSeconds;
+    return lapStartInSeconds + Math.min(beforePit / pacePerSecond, lapInSeconds);
+  }
+  /* Along the pit lane out of a stop, if any, then along the track from there to the pit entry. */
+  let toEntry = 0;
+  for (const stretch of stretches) {
+    if (stretch.inPitLane) {
+      toEntry += lengthOf(stretch);
+      continue;
+    }
+    toEntry += Math.max(paths.pitEntryAlongTrack - stretch.from, 0);
+    break;
+  }
+  return total > 0 ? lapStartInSeconds + (toEntry / total) * lapInSeconds : lapStartInSeconds;
+}
+
 /* A car's way round `lap`: out of the pit lane after a stop, and into it before one. */
 function stretchesOf(paths: CircuitPaths, car: CarTimeline, lap: number): readonly Stretch[] {
   const { track, pitLane, pitEntryAlongTrack, pitExitAlongTrack, lineAlongPitLane } = paths;

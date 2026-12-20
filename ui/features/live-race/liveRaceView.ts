@@ -1,5 +1,12 @@
-import type { Career, CarState, Strategy } from '../../../engine';
-import { COMPOUND_NAMES, stintLine } from '../../shared/compounds';
+import {
+  compoundsUsed,
+  lastLapBeforeCliff,
+  type Career,
+  type CarState,
+  type Strategy,
+  type TyreCompound,
+} from '../../../engine';
+import { COMPOUND_LETTERS, COMPOUND_NAMES, stintLine } from '../../shared/compounds';
 import { lapTime, NO_VALUE, raceGap, secondsBehind } from '../../shared/format';
 import { namesOf } from '../../shared/names';
 import { raceAt, type CarTimeline, type RaceTimeline } from './raceTimeline';
@@ -164,4 +171,95 @@ function planLineOf(car: CarState | undefined): string {
   const next = car?.plannedStops[0];
   if (!next) return 'No more stops planned.';
   return `Your next stop: pit on lap ${next.lap} for ${COMPOUND_NAMES[next.compound]}.`;
+}
+
+/** A tyre circle on the player's pit panel. */
+export interface PitTyreView {
+  readonly compound: TyreCompound;
+  /** "S", "M" or "H". */
+  readonly letter: string;
+  /** "Boxing for Soft" or "Box for Soft", for the button's accessible name. */
+  readonly label: string;
+  /** True when the car boxes for this compound on the lap a call is for. */
+  readonly selected: boolean;
+}
+
+/** The player's pit panel: what a call now is for, and what the car is on. */
+export interface PitCallView {
+  /** The lap a call made now is for, or null when no call can be made. */
+  readonly callLap: number | null;
+  readonly tyres: readonly PitTyreView[];
+  /** "Boxing this lap for Hard." or "Staying out next lap."; null when no call can be made. */
+  readonly callLine: string | null;
+  /** "On Soft, 14 laps old, before its cliff until lap 22." or that it is past its cliff. */
+  readonly tyresLine: string | null;
+  /** A warning when the plan no longer meets the pit rules' compounds; null when it does. */
+  readonly warningLine: string | null;
+}
+
+const PIT_COMPOUNDS: readonly TyreCompound[] = ['soft', 'medium', 'hard'];
+
+/**
+ * The player's pit panel at `raceTimeInSeconds`, for a call made now being for `callLap`: a circle
+ * for each compound, the one the car boxes for on that lap selected, as on a lap the plan stops.
+ * It warns when the compounds used and planned fall short of the pit rules, and more strongly on
+ * the last lap a stop can be made. Every circle is off once no call can be made.
+ */
+export function pitCallView(
+  career: Career,
+  timeline: RaceTimeline,
+  raceTimeInSeconds: number,
+  callLap: number | null,
+): PitCallView {
+  const { world, season, playerDriverId } = career;
+  const circuitId = season.calendar[season.results.length] ?? '';
+  const circuit = world.circuits.find(({ id }) => id === circuitId);
+  const player = raceAt(timeline, raceTimeInSeconds).running.find(
+    ({ car }) => car.entry.driverId === playerDriverId,
+  );
+  const car = player?.car.lapStates[player.lapsCompleted];
+  const boxFor =
+    callLap === null
+      ? null
+      : (car?.plannedStops.find((stop) => stop.lap === callLap)?.compound ?? null);
+  const tyres = PIT_COMPOUNDS.map((compound) => ({
+    compound,
+    letter: COMPOUND_LETTERS[compound],
+    label: `${compound === boxFor ? 'Boxing' : 'Box'} for ${COMPOUND_NAMES[compound]}`,
+    selected: compound === boxFor,
+  }));
+  if (!player || !car || callLap === null || !circuit) {
+    return { callLap: null, tyres, callLine: null, tyresLine: null, warningLine: null };
+  }
+
+  const when = callLap === player.lapsCompleted + 1 ? 'this lap' : 'next lap';
+  const compound = car.stopsMade.at(-1)?.compound ?? car.startingCompound;
+  const cliffLap = lastLapBeforeCliff(car, player.lapsCompleted, circuit, world.balance.tyres);
+  const age = `${car.tyreAge} ${car.tyreAge === 1 ? 'lap' : 'laps'} old`;
+  const tyresLine =
+    compound === null
+      ? null
+      : cliffLap !== null && cliffLap > player.lapsCompleted
+        ? `On ${COMPOUND_NAMES[compound]}, ${age}, before its cliff until lap ${cliffLap}.`
+        : `On ${COMPOUND_NAMES[compound]}, ${age}, past its cliff: every lap now costs more.`;
+
+  const required = world.balance.pitRules.minimumDryCompounds;
+  const used = compoundsUsed(car);
+  const planned = new Set([...used, ...car.plannedStops.map((stop) => stop.compound)]);
+  const lastLapToStop = timeline.laps - 1;
+  let warningLine: string | null = null;
+  if (used.length < required && callLap === lastLapToStop && boxFor === null) {
+    warningLine = `Last lap to stop: box now, or the race ends on fewer than ${required} compounds.`;
+  } else if (planned.size < required) {
+    warningLine = `The plan races on fewer than ${required} compounds, against the pit rules.`;
+  }
+
+  return {
+    callLap,
+    tyres,
+    callLine:
+      boxFor === null ? `Staying out ${when}.` : `Boxing ${when} for ${COMPOUND_NAMES[boxFor]}.`,
+    tyresLine,
+    warningLine,
+  };
 }

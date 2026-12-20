@@ -3,7 +3,7 @@
  * A plain reducer with no React and no game state, so every navigation rule can be tested on
  * its own. App dispatches these actions and renders whatever the state says.
  */
-import type { Strategy } from '../../engine';
+import type { RaceCall, Strategy } from '../../engine';
 import { openProfile, type Profile } from './profileStack';
 
 export type ScreenName =
@@ -38,6 +38,8 @@ export interface Navigation {
   readonly raceRound: number | null;
   /** The player's plan for the race on Live race, from Start race; null when none is being raced. */
   readonly livePlan: Strategy | null;
+  /** The player's pit calls in the race on Live race so far, one per lap at most, in lap order. */
+  readonly liveCalls: readonly RaceCall[];
 }
 
 export const START: Navigation = {
@@ -47,6 +49,7 @@ export const START: Navigation = {
   offersOpenedFrom: 'standings',
   raceRound: null,
   livePlan: null,
+  liveCalls: [],
 };
 
 export type NavigationAction =
@@ -56,6 +59,8 @@ export type NavigationAction =
   | { readonly kind: 'play'; readonly screen: ScreenName }
   /** Starts the next race on Live race, with the player's car on this plan. */
   | { readonly kind: 'start-race'; readonly plan: Strategy }
+  /** Makes a pit call in the race on Live race, in place of any call already made for its lap. */
+  | { readonly kind: 'pit-call'; readonly call: RaceCall }
   /** Shows the race just run, in the current season. */
   | { readonly kind: 'race-run' }
   /** Shows one round of the season on view. */
@@ -89,7 +94,15 @@ export function navigate(state: Navigation, action: NavigationAction): Navigatio
     case 'play':
       return { ...state, screen: action.screen, viewedYear: null };
     case 'start-race':
-      return { ...state, screen: 'live-race', profiles: [], livePlan: action.plan };
+      return { ...state, screen: 'live-race', profiles: [], livePlan: action.plan, liveCalls: [] };
+    case 'pit-call':
+      return {
+        ...state,
+        liveCalls: [
+          ...state.liveCalls.filter((call) => call.lap !== action.call.lap),
+          action.call,
+        ].sort((a, b) => a.lap - b.lap),
+      };
     case 'race-run':
       return {
         ...state,
@@ -97,6 +110,7 @@ export function navigate(state: Navigation, action: NavigationAction): Navigatio
         viewedYear: null,
         raceRound: null,
         livePlan: null,
+        liveCalls: [],
       };
     case 'open-race':
       return { ...state, screen: 'race-result', raceRound: action.round };

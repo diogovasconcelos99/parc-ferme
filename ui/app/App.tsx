@@ -4,12 +4,13 @@ import {
   careerSeasons,
   circuitOutlineOf,
   SIT_OUT,
+  type RaceCall,
   type Strategy,
 } from '../../engine';
 import { Calendar, calendarView } from '../features/calendar';
 import { DriverProfile, driverProfileView } from '../features/driver-profile';
 import { FreeAgents, freeAgentsView } from '../features/free-agent';
-import { LiveRace, liveRaceTimelineOf, liveRaceView } from '../features/live-race';
+import { LiveRace, liveRaceOf, liveRaceView, pitCallView } from '../features/live-race';
 import { History, historyView, Records, recordsView } from '../features/history';
 import type { TeamOption } from '../features/new-career';
 import { ChooseDriver, ConfirmNewGame, MainMenu } from '../features/new-career';
@@ -53,7 +54,7 @@ interface AppProps {
 export function App({ store, teams }: AppProps) {
   const state = useStoreState(store);
   const [navigation, dispatch] = useReducer(navigate, START);
-  const { screen, profiles, viewedYear, raceRound, livePlan } = navigation;
+  const { screen, profiles, viewedYear, raceRound, livePlan, liveCalls } = navigation;
 
   if (state.status === 'loading') return <Loading />;
   if (state.status === 'broken') {
@@ -135,17 +136,17 @@ export function App({ store, teams }: AppProps) {
     const simRace = () => {
       runAction(
         store,
-        () => store.nextRace(),
+        () => store.recordRace(),
         () => dispatch({ kind: 'race-run' }),
       );
     };
     // Start race plays the race on Live race; nothing is recorded until the player leaves it.
     const startRace = (plan: Strategy) => dispatch({ kind: 'start-race', plan });
-    // Leaving Live race records the race on the plan it was played with, and opens its result.
-    const finishRace = (plan: Strategy) => {
+    // Leaving Live race records the race on the plan and calls it was played with, and opens its result.
+    const finishRace = (plan: Strategy, calls: readonly RaceCall[]) => {
       runAction(
         store,
-        () => store.nextRace(plan),
+        () => store.recordRace(plan, calls),
         () => dispatch({ kind: 'race-run' }),
       );
     };
@@ -264,7 +265,7 @@ export function App({ store, teams }: AppProps) {
       case 'live-race': {
         /* No race to play once the career has moved on, such as in the render the result takes over. */
         if (!game || !career || !livePlan || !upcomingRaceWeekendOf(game)) return null;
-        const timeline = liveRaceTimelineOf(game, livePlan);
+        const timeline = liveRaceOf(game, livePlan, liveCalls);
         const round = career.season.results.length + 1;
         const circuitId = career.season.calendar[round - 1] ?? '';
         return (
@@ -276,8 +277,12 @@ export function App({ store, teams }: AppProps) {
             viewAt={(raceTimeInSeconds, started) =>
               liveRaceView(career, timeline, raceTimeInSeconds, started)
             }
+            pitCallAt={(raceTimeInSeconds, callLap) =>
+              pitCallView(career, timeline, raceTimeInSeconds, callLap)
+            }
+            onCall={(call) => dispatch({ kind: 'pit-call', call })}
             busy={saving}
-            onFinish={() => finishRace(livePlan)}
+            onFinish={() => finishRace(livePlan, liveCalls)}
           />
         );
       }

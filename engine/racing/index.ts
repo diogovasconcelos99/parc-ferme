@@ -19,6 +19,16 @@ export {
   type RaceStartInput,
 } from './race';
 export {
+  compoundsUsed,
+  playRace,
+  playerRaceOf,
+  raceWithPlayerStops,
+  runRace,
+  stopsAfterCall,
+  type PlayerRace,
+  type RaceCall,
+} from './playerRace';
+export {
   applyRaceAction,
   createRace,
   currentCompound,
@@ -59,6 +69,7 @@ export {
 } from './schema';
 export {
   aiStrategies,
+  replanStops,
   strategyOptions,
   strategyTimeBehindFastestInSeconds,
   type AiStrategySetup,
@@ -66,5 +77,5 @@ export {
 } from './strategyOptions';
 export { stintsOf, type Stint } from './stints';
 export { strategyCode, strategyOfCode } from './strategyCode';
-export { lapTime, wearMultiplier, type LapInput } from './tyres';
+export { lapTime, lastLapBeforeCliff, wearMultiplier, type LapInput } from './tyres';
 export { constructorStandings, driverStandings, type Standing } from './standings';

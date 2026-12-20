@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { CircuitOutline } from '../../../engine';
+import type { CircuitOutline, RaceCall } from '../../../engine';
 import { Screen } from '../../shared/components/Screen';
 import screen from '../../shared/components/Screen.module.css';
 import { Table } from '../../shared/components/Table';
@@ -7,7 +7,8 @@ import table from '../../shared/components/Table.module.css';
 import { CircuitMap } from './CircuitMap';
 import { circuitPathsOf } from './circuitPaths';
 import styles from './LiveRace.module.css';
-import type { LiveRaceView } from './liveRaceView';
+import type { LiveRaceView, PitCallView } from './liveRaceView';
+import { callLapAt, playerPitEntriesInSeconds } from './pitCalls';
 import { PLAYBACK_SPEEDS, useRaceClock } from './raceClock';
 import type { RaceTimeline } from './raceTimeline';
 
@@ -18,6 +19,10 @@ interface LiveRaceProps {
   readonly playerDriverId: string;
   /** The race as it stands at a time on the race clock, once started or still on the grid. */
   readonly viewAt: (raceTimeInSeconds: number, started: boolean) => LiveRaceView;
+  /** The player's pit panel at a time on the race clock, with the lap a call made then is for. */
+  readonly pitCallAt: (raceTimeInSeconds: number, callLap: number | null) => PitCallView;
+  /** Makes a pit call: the race is worked out again from the lap it is for. */
+  readonly onCall: (call: RaceCall) => void;
   /** Buttons that change the game are disabled while true. */
   readonly busy?: boolean;
   /** Records the race and opens its result: the only way off this screen. */
@@ -27,21 +32,41 @@ interface LiveRaceProps {
 /**
  * The player's race, played on its race clock: every car in race order with its tyres, last lap,
  * interval and gap, beside a map of the circuit with a dot for each car. It starts paused on the
- * grid, at 1x; the player can play, pause and pick a speed, and
- * leaves only through Sim to flag or, at the flag, Race result. Both record the race as worked out
- * before the start, so how it was watched never changes how it ends.
+ * grid, at 1x; the player can play, pause and pick a speed. A tyre circle for each compound boxes
+ * the player's car for it, on the lap it is on until it reaches the pit entry and on the next lap
+ * after; on a lap the plan stops, the planned compound is already selected, and unselecting it
+ * stays out. The player leaves only through Sim to flag or, at the flag, Race result. Both record
+ * the race with the calls made, so how it was watched never changes how it ends.
  */
 export function LiveRace({
   timeline,
   outline,
   playerDriverId,
   viewAt,
+  pitCallAt,
+  onCall,
   busy = false,
   onFinish,
 }: LiveRaceProps) {
-  const clock = useRaceClock(timeline.momentsInSeconds, timeline.finishInSeconds);
-  const view = viewAt(clock.shownTimeInSeconds, clock.started);
   const paths = useMemo(() => circuitPathsOf(outline), [outline]);
+  /* The screen is drawn again as the player's car reaches the pit entry, where a call moves on. */
+  const momentsInSeconds = useMemo(
+    () =>
+      [
+        ...new Set([
+          ...timeline.momentsInSeconds,
+          ...playerPitEntriesInSeconds(timeline, paths, playerDriverId),
+        ]),
+      ].sort((a, b) => a - b),
+    [timeline, paths, playerDriverId],
+  );
+  const clock = useRaceClock(momentsInSeconds, timeline.finishInSeconds);
+  const view = viewAt(clock.shownTimeInSeconds, clock.started);
+  const pitCall = pitCallAt(
+    clock.shownTimeInSeconds,
+    callLapAt(timeline, paths, playerDriverId, clock.shownTimeInSeconds),
+  );
+  const { callLap } = pitCall;
 
   return (
     <Screen
@@ -77,6 +102,34 @@ export function LiveRace({
       )}
       <p>{view.lapLine}</p>
       {view.planLine !== null && <p>{view.planLine}</p>}
+      {callLap !== null && (
+        <section className={styles.pitCall} aria-label="Pit call">
+          <div className={styles.circles} role="group" aria-label="Box for">
+            {pitCall.tyres.map(({ compound, letter, label, selected }) => (
+              <button
+                key={compound}
+                type="button"
+                className={`${styles.circle} ${styles[compound]}`}
+                aria-label={label}
+                aria-pressed={selected}
+                disabled={busy}
+                onClick={() => onCall({ lap: callLap, boxFor: selected ? null : compound })}
+              >
+                {letter}
+              </button>
+            ))}
+          </div>
+          <div>
+            <p>{pitCall.callLine}</p>
+            {pitCall.tyresLine !== null && <p>{pitCall.tyresLine}</p>}
+            {pitCall.warningLine !== null && (
+              <p className={styles.warning} role="alert">
+                {pitCall.warningLine}
+              </p>
+            )}
+          </div>
+        </section>
+      )}
       <div className={`${styles.race} ${screen.fill}`}>
         <div className={styles.tableColumn}>
           <Table>

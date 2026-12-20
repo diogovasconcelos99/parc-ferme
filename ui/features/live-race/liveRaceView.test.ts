@@ -3,7 +3,8 @@ import { stintLine } from '../../shared/compounds';
 import { namesOf } from '../../shared/names';
 import { fakeCareer, fakeNames } from '../../testing/fakeCareer';
 import { fakeRaceLaps } from '../../testing/fakeRaceLaps';
-import { liveRaceView } from './liveRaceView';
+import { compoundsUsed, lastLapBeforeCliff, type Career } from '../../../engine';
+import { liveRaceView, pitCallView } from './liveRaceView';
 import { raceTimelineOf } from './raceTimeline';
 
 vi.mock('../../../engine');
@@ -122,5 +123,76 @@ describe('liveRaceView', () => {
     expect(liveRaceView(fakeCareer({ playerDriverId: 'carl' }), timeline, 200, true).planLine).toBe(
       null,
     );
+  });
+});
+
+describe('pitCallView', () => {
+  /* The fake career with the pit rules set: its balance is otherwise left empty. */
+  const withRules = (minimumDryCompounds: number, playerDriverId = 'bea'): Career => ({
+    ...career,
+    playerDriverId,
+    world: {
+      ...career.world,
+      balance: { ...career.world.balance, pitRules: { minimumDryCompounds } },
+    },
+  });
+
+  beforeEach(() => {
+    vi.mocked(compoundsUsed).mockReturnValue(['soft']);
+    vi.mocked(lastLapBeforeCliff).mockReturnValue(12);
+  });
+
+  it("selects the compound the plan boxes for on the call's lap, as on Bea's planned lap 1", () => {
+    const panel = pitCallView(withRules(2), timeline, 50, 1);
+
+    expect(panel.tyres.map(({ letter, selected }) => [letter, selected])).toEqual([
+      ['S', false],
+      ['M', false],
+      ['H', true],
+    ]);
+    expect(panel).toMatchObject({
+      callLap: 1,
+      callLine: 'Boxing this lap for Hard.',
+      tyresLine: 'On Soft, 0 laps old, before its cliff until lap 12.',
+      warningLine: null,
+    });
+    expect(panel.tyres[2]?.label).toBe('Boxing for Hard');
+  });
+
+  it('selects nothing on a lap the plan does not stop, saying when the call is for', () => {
+    const panel = pitCallView(withRules(2), timeline, 50, 2);
+
+    expect(panel.tyres.every(({ selected }) => !selected)).toBe(true);
+    expect(panel.callLine).toBe('Staying out next lap.');
+    expect(panel.tyres[0]?.label).toBe('Box for Soft');
+  });
+
+  it('says when the tyres are past their cliff', () => {
+    vi.mocked(lastLapBeforeCliff).mockReturnValue(0);
+    expect(pitCallView(withRules(2), timeline, 50, 1).tyresLine).toBe(
+      'On Soft, 0 laps old, past its cliff: every lap now costs more.',
+    );
+  });
+
+  it('warns when the plan races on fewer compounds than the pit rules ask for', () => {
+    expect(pitCallView(withRules(3), timeline, 50, 2).warningLine).toBe(
+      'The plan races on fewer than 3 compounds, against the pit rules.',
+    );
+  });
+
+  it('warns more strongly on the last lap a stop can be made, with no stop called on it', () => {
+    /* Ana plans no stop, and lap 1 is the last lap of two a stop can be made on. */
+    expect(pitCallView(withRules(2, 'ana'), timeline, 50, 1).warningLine).toBe(
+      'Last lap to stop: box now, or the race ends on fewer than 2 compounds.',
+    );
+  });
+
+  it('leaves every circle off when no call can be made', () => {
+    expect(pitCallView(withRules(2), timeline, 50, null)).toMatchObject({
+      callLap: null,
+      callLine: null,
+      tyresLine: null,
+      warningLine: null,
+    });
   });
 });

@@ -19,6 +19,7 @@ describe('navigate', () => {
       offersOpenedFrom: 'standings',
       raceRound: null,
       livePlan: null,
+      liveCalls: [],
     });
   });
 
@@ -65,11 +66,31 @@ describe('navigate', () => {
       expect(state).toMatchObject({ screen: 'live-race', profiles: [], livePlan: plan });
     });
 
-    it('lets go of the plan once the race is run', () => {
+    it('lets go of the plan and the calls once the race is run', () => {
       const plan: Strategy = { startingCompound: 'soft', stops: [{ lap: 20, compound: 'hard' }] };
-      const state = after([{ kind: 'start-race', plan }, { kind: 'race-run' }]);
+      const state = after([
+        { kind: 'start-race', plan },
+        { kind: 'pit-call', call: { lap: 16, boxFor: 'hard' } },
+        { kind: 'race-run' },
+      ]);
 
-      expect(state).toMatchObject({ screen: 'race-result', livePlan: null });
+      expect(state).toMatchObject({ screen: 'race-result', livePlan: null, liveCalls: [] });
+    });
+
+    it('keeps one pit call per lap in lap order, the latest for a lap in place of the one before', () => {
+      const plan: Strategy = { startingCompound: 'soft', stops: [{ lap: 20, compound: 'hard' }] };
+      const playing = after([
+        { kind: 'start-race', plan },
+        { kind: 'pit-call', call: { lap: 20, boxFor: null } },
+        { kind: 'pit-call', call: { lap: 16, boxFor: 'medium' } },
+        { kind: 'pit-call', call: { lap: 20, boxFor: 'hard' } },
+      ]);
+
+      expect(playing.liveCalls).toEqual([
+        { lap: 16, boxFor: 'medium' },
+        { lap: 20, boxFor: 'hard' },
+      ]);
+      expect(after([{ kind: 'start-race', plan }], playing).liveCalls).toEqual([]);
     });
 
     it('opens a round of the season on view', () => {

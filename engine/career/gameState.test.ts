@@ -196,6 +196,28 @@ describe('advanceRace', () => {
     expect(next.rng).toEqual(rngAt(41));
   });
 
+  it("races the player's pit calls with their plan, as the live race view ran it", () => {
+    const season = seasonOf(2026, 1);
+    vi.mocked(strategyProblems).mockReturnValue([]);
+    const calls = [{ lap: 17, boxFor: null }];
+
+    advanceRace(stateWith(careerIn(season), rngAt(40)), playerPlan, calls);
+
+    expect(runNextRace).toHaveBeenCalledExactlyOnceWith(world, season, rngAt(40), {
+      driverId: PLAYER,
+      strategy: playerPlan,
+      calls,
+    });
+  });
+
+  it('refuses calls without the plan they were made on, running nothing', () => {
+    const calls = [{ lap: 17, boxFor: null }];
+    expect(() => advanceRace(stateWith(careerIn(seasonOf(2026))), undefined, calls)).toThrow(
+      RangeError,
+    );
+    expect(runNextRace).not.toHaveBeenCalled();
+  });
+
   it('refuses a plan that breaks the pit rules, or when the player is not racing, running nothing', () => {
     vi.mocked(strategyProblems).mockReturnValue(['It uses 1 dry compound(s)']);
     const seatless = { ...seasonOf(2026), entries: seasonOf(2026).entries.slice(1) };

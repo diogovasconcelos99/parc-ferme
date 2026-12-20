@@ -2,10 +2,11 @@
  * The circuit map, drawn in the outline's grid units and scaled by its viewBox to fill its column.
  * Neutral on purpose: a track line, a thinner pit lane and a start/finish mark, no markings.
  */
+/* As big as its box allows, whole and in shape: a tall circuit is as tall as the box, centred. */
 .map {
   display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
 }
 
 .track,

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { CircuitOutline } from '../../../engine';
 import { Screen } from '../../shared/components/Screen';
+import screen from '../../shared/components/Screen.module.css';
 import { Table } from '../../shared/components/Table';
 import table from '../../shared/components/Table.module.css';
 import { CircuitMap } from './CircuitMap';
@@ -45,6 +46,7 @@ export function LiveRace({
   return (
     <Screen
       wide
+      fillsWindow
       title={`Race: ${view.circuitName}`}
       actions={
         <button type="button" onClick={onFinish} disabled={busy}>
@@ -75,7 +77,7 @@ export function LiveRace({
       )}
       <p>{view.lapLine}</p>
       {view.planLine !== null && <p>{view.planLine}</p>}
-      <div className={styles.race}>
+      <div className={`${styles.race} ${screen.fill}`}>
         <div className={styles.tableColumn}>
           <Table>
             <thead>
@@ -123,12 +125,14 @@ export function LiveRace({
             </tbody>
           </Table>
         </div>
-        <CircuitMap
-          paths={paths}
-          timeline={timeline}
-          preciseTime={clock.preciseTime}
-          playerDriverId={playerDriverId}
-        />
+        <div className={styles.mapColumn}>
+          <CircuitMap
+            paths={paths}
+            timeline={timeline}
+            preciseTime={clock.preciseTime}
+            playerDriverId={playerDriverId}
+          />
+        </div>
       </div>
     </Screen>
   );

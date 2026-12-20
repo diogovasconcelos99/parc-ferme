@@ -26,7 +26,7 @@ export const circuitOutlineSchema = z
      * back to the first.
      */
     track: z.array(outlinePointSchema).min(3).readonly(),
-    /** The pit lane, alongside the main straight, from where it leaves the track to where it rejoins. */
+    /** The pit lane, alongside the track, from where it leaves the track to where it rejoins. */
     pitLane: z.array(outlinePointSchema).min(2).readonly(),
   })
   .readonly();

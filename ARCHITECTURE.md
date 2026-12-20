@@ -38,7 +38,7 @@ market needs the world). Their code stays off-limits to the contexts above them 
 | `team`   | The team and its car, car development, regulation cycles                   | shared                                       |
 | `market` | Seats and contracts, the winter driver market, the player's offers         | shared, driver                               |
 | `season` | The season: calendar, entries, form, ratings, running it race by race      | shared, racing, driver                       |
-| `world`  | The world aggregate, the composed balance, the seed data (`world/data/`)   | shared, racing, driver, team, market, season |
+| `world`  | World aggregate, composed balance, seed data (`world/data/`), outlines     | shared, racing, driver, team, market, season |
 | `stats`  | Career stats, records, head-to-heads, expected positions                   | shared, racing, season, world                |
 | `career` | A career's seasons, the game state, the off-season, free agents, saves     | everything above                             |
 

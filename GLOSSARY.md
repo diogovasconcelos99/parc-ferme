@@ -17,6 +17,9 @@ folder in brackets is the engine context that owns the term (see [ARCHITECTURE.m
   season. `[world]`
 - **Balance**: every tuning knob of the game, in `balance.json`. Each context owns its section.
   `[world]`
+- **Circuit outline**: a simplified top-down drawing of a circuit, its track and pit lane, for the
+  live race view only. Outlines are kept out of the world, so they never become part of a save.
+  `[world]`
 
 ## Racing
 

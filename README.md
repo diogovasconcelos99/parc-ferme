@@ -216,3 +216,5 @@ Parc Fermé is an independent project. It is not affiliated with or endorsed by 
 ## License
 
 Released under the [MIT License](./LICENSE). You're free to use, modify and distribute this software, provided the copyright notice and license text are included.
+
+The circuit outlines in `engine/world/data/circuitOutlines.json` are simplified from Tomislav Bacinger's circuit data, under the MIT License: see [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).

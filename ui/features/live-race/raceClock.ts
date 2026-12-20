@@ -3,7 +3,7 @@
  * on screen is a second of the race. The clock only decides what is shown when: the race itself is
  * worked out before it starts, so neither the speed nor pausing can change how it ends.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 
 /** The speeds the race can be watched at, as race seconds per second on screen. */
 export const PLAYBACK_SPEEDS = [1, 2, 4, 8, 16, 32] as const;
@@ -53,9 +53,22 @@ export function latestMoment(
   return low === 0 ? 0 : (momentsInSeconds[low - 1] ?? 0);
 }
 
+/**
+ * The clock to the millisecond, for what moves on every frame, such as the dots on the circuit map.
+ * Reading it draws nothing; only what subscribes is drawn again when it moves.
+ */
+export interface PreciseRaceTime {
+  /** The clock now, in race seconds. */
+  readonly raceTimeInSeconds: () => number;
+  /** Calls `onMove` each time the clock moves, until the function it returns is called. */
+  readonly subscribe: (onMove: () => void) => () => void;
+}
+
 export interface RaceClock {
   /** The time the screen shows, in race seconds: the latest moment the clock has passed. */
   readonly shownTimeInSeconds: number;
+  /** The same clock to the millisecond. The same object for as long as the clock runs. */
+  readonly preciseTime: PreciseRaceTime;
   /** True once Play has been pressed. */
   readonly started: boolean;
   readonly playing: boolean;
@@ -68,7 +81,8 @@ export interface RaceClock {
 /**
  * Runs the race clock from the start, paused, at 1x. While playing, each animation frame moves it
  * on by the screen time since the last frame, and it stops at the finish. The screen is drawn again
- * only when the clock passes one of `momentsInSeconds`, not on every frame.
+ * only when the clock passes one of `momentsInSeconds`, not on every frame; what reads
+ * `preciseTime` through `usePreciseRaceTime` is drawn again on every frame.
  */
 export function useRaceClock(
   momentsInSeconds: readonly number[],
@@ -79,7 +93,7 @@ export function useRaceClock(
   const [speed, setSpeed] = useState<PlaybackSpeed>(1);
   const [shownTimeInSeconds, setShownTimeInSeconds] = useState(0);
   /* The clock to the millisecond, which changes on every frame without drawing the screen. */
-  const raceTimeInSeconds = useRef(0);
+  const [preciseClock] = useState(preciseClockFromStart);
 
   useEffect(() => {
     if (!playing) return;
@@ -88,14 +102,15 @@ export function useRaceClock(
     const onFrame = (now: number) => {
       const elapsedInMilliseconds = lastFrameAt === null ? 0 : now - lastFrameAt;
       lastFrameAt = now;
-      raceTimeInSeconds.current = advanceRaceTime({
-        raceTimeInSeconds: raceTimeInSeconds.current,
+      const raceTimeInSeconds = advanceRaceTime({
+        raceTimeInSeconds: preciseClock.time.raceTimeInSeconds(),
         elapsedInMilliseconds,
         speed,
         finishInSeconds,
       });
-      setShownTimeInSeconds(latestMoment(momentsInSeconds, raceTimeInSeconds.current));
-      if (raceTimeInSeconds.current >= finishInSeconds) {
+      preciseClock.moveTo(raceTimeInSeconds);
+      setShownTimeInSeconds(latestMoment(momentsInSeconds, raceTimeInSeconds));
+      if (raceTimeInSeconds >= finishInSeconds) {
         setPlaying(false);
         return;
       }
@@ -103,19 +118,51 @@ export function useRaceClock(
     };
     frame = requestAnimationFrame(onFrame);
     return () => cancelAnimationFrame(frame);
-  }, [playing, speed, momentsInSeconds, finishInSeconds]);
+  }, [playing, speed, momentsInSeconds, finishInSeconds, preciseClock]);
 
   return {
     shownTimeInSeconds,
+    preciseTime: preciseClock.time,
     started,
     playing,
     speed,
     play: () => {
-      if (raceTimeInSeconds.current >= finishInSeconds) return;
+      if (preciseClock.time.raceTimeInSeconds() >= finishInSeconds) return;
       setStarted(true);
       setPlaying(true);
     },
     pause: () => setPlaying(false),
     chooseSpeed: setSpeed,
+  };
+}
+
+/**
+ * The clock to the millisecond, drawing the component that reads it again each time it moves: on
+ * every frame while the race plays.
+ */
+export function usePreciseRaceTime(time: PreciseRaceTime): number {
+  return useSyncExternalStore(time.subscribe, time.raceTimeInSeconds);
+}
+
+/* The clock to the millisecond at the start, with what is told when it moves. */
+function preciseClockFromStart(): {
+  readonly time: PreciseRaceTime;
+  readonly moveTo: (raceTimeInSeconds: number) => void;
+} {
+  let current = 0;
+  const listeners = new Set<() => void>();
+  return {
+    time: {
+      raceTimeInSeconds: () => current,
+      subscribe: (onMove) => {
+        listeners.add(onMove);
+        return () => listeners.delete(onMove);
+      },
+    },
+    moveTo: (raceTimeInSeconds) => {
+      if (raceTimeInSeconds === current) return;
+      current = raceTimeInSeconds;
+      listeners.forEach((onMove) => onMove());
+    },
   };
 }

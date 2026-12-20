@@ -1,0 +1,103 @@
+{
+  "weights": {
+    "car": 0.7,
+    "driver": 0.3
+  },
+  "raceNoise": 1.5,
+  "qualifyingNoise": 2,
+  "qualifyingFailureShare": 0.2,
+  "lapNoiseInSeconds": 0.15,
+  "start": {
+    "gapInSecondsPerGridSlot": 0.25
+  },
+  "overtaking": {
+    "gapThresholdInSeconds": 1,
+    "paceDeltaInSeconds": 0.4,
+    "followingGapInSeconds": 0.3
+  },
+  "tyres": {
+    "referenceLapInSeconds": 90,
+    "pacePointInSeconds": 0.12,
+    "stressWearFactor": 1.45,
+    "compounds": {
+      "soft": {
+        "paceOffsetInSeconds": 0,
+        "wearInSecondsPerLap": 0.12,
+        "cliffLap": 21,
+        "dropOffInSecondsPerLap": 0.6
+      },
+      "medium": {
+        "paceOffsetInSeconds": 0.55,
+        "wearInSecondsPerLap": 0.06,
+        "cliffLap": 34,
+        "dropOffInSecondsPerLap": 0.45
+      },
+      "hard": {
+        "paceOffsetInSeconds": 1,
+        "wearInSecondsPerLap": 0.035,
+        "cliffLap": 49,
+        "dropOffInSecondsPerLap": 0.35
+      }
+    }
+  },
+  "pitRules": {
+    "minimumDryCompounds": 2
+  },
+  "aiStrategy": {
+    "planWindowInSeconds": 2,
+    "maxStopLapShift": 1
+  },
+  "seasonForm": 2,
+  "development": {
+    "yearlySwing": 1,
+    "regulationSwing": 4,
+    "firstRegulationYear": 2031,
+    "regulationEvery": 5,
+    "catchUpRate": 0.1,
+    "newRegulationsAverage": 81.5,
+    "newRegulationsSpread": 9,
+    "newRegulationsMaxRating": 95,
+    "minCarRating": 60
+  },
+  "ageing": {
+    "growthReferenceAge": 18,
+    "growthAtReferenceAge": 3.5,
+    "peakFromAge": 29,
+    "declineFromAge": 33,
+    "declineReferenceAge": 48,
+    "declineAtReferenceAge": 2.5,
+    "growthReferenceGap": 20
+  },
+  "retirement": {
+    "fromAge": 33,
+    "referenceAge": 49,
+    "chanceAtReferenceAge": 0.8,
+    "alwaysFromAge": 50,
+    "skillHalvingGap": 2,
+    "maxChance": 0.95
+  },
+  "market": {
+    "projectionSeasons": 3,
+    "loyaltyBonus": 2.5,
+    "switchMargin": 2,
+    "candidateNoise": 1,
+    "prospectsPerYear": 4,
+    "seatlessOffSeasonsToRetire": 3
+  },
+  "contracts": {
+    "maxYears": 5,
+    "skillRange": 8,
+    "peakAge": 30,
+    "ageSpread": 5,
+    "lengthNoise": 0.4
+  },
+  "rookies": {
+    "youngestAge": 18,
+    "oldestAge": 21,
+    "oldestAgeOdds": 2.5,
+    "racePaceAverage": 64,
+    "racePaceSpread": 12.5,
+    "maxRacePace": 92,
+    "qualifyingPaceOffset": 3
+  }
+}

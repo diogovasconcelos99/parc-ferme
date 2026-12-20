@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest';
+import { fakeCircuitOutline } from '../../testing/fakeCircuitOutline';
+import { fakeCircuitRaceLaps } from '../../testing/fakeCircuitRaceLaps';
+import { carPlacesAt } from './carPlaces';
+import { circuitPathsOf } from './circuitPaths';
+import { raceTimelineOf, type RaceTimeline } from './raceTimeline';
+
+const fakeRaceTimeline = raceTimelineOf(fakeCircuitRaceLaps);
+const paths = circuitPathsOf(fakeCircuitOutline);
+const placesAt = (raceTimeInSeconds: number, timeline: RaceTimeline = fakeRaceTimeline) =>
+  carPlacesAt(timeline, paths, raceTimeInSeconds, 'bea');
+const placeOf = (driverId: string, raceTimeInSeconds: number, timeline?: RaceTimeline) =>
+  placesAt(raceTimeInSeconds, timeline).find((place) => place.driverId === driverId);
+
+/*
+ * The fake lap of 3200 from the line at (500, 100): along the top straight to (900, 100) at 400,
+ * down to (900, 900) at 1200, left to (100, 900) at 2000, up to (100, 100) at 2800, and back.
+ */
+describe('carPlacesAt', () => {
+  it('works on a race laid out as the fake race says', () => {
+    expect(
+      fakeRaceTimeline.cars.map(({ entry, retiresAtInSeconds, inLaps }) => [
+        entry.driverId,
+        retiresAtInSeconds,
+        inLaps,
+      ]),
+    ).toEqual([
+      ['ana', null, []],
+      ['bea', null, [2]],
+      ['carl', 204, []],
+    ]);
+    expect(fakeRaceTimeline.finishInSeconds).toBe(322);
+  });
+
+  it('puts every car behind the line on the grid, at its true grid offset', () => {
+    /* Bea is 2 s back and Carl 4 s, at 32 a second: 64 and 128 behind the line. */
+    expect(placesAt(0).map(({ driverId, point }) => [driverId, point])).toEqual([
+      ['ana', [500, 100]],
+      ['bea', [436, 100]],
+      ['carl', [372, 100]],
+    ]);
+  });
+
+  it('runs a lap without a stop at an even speed by distance', () => {
+    /* Halfway through their laps, 1600 round: halfway along the bottom straight. */
+    expect(placeOf('ana', 50)?.point).toEqual([500, 900]);
+    expect(placeOf('carl', 154)?.point).toEqual([500, 900]);
+    expect(placeOf('ana', 125)?.point).toEqual([900, 500]);
+  });
+
+  it('runs an in-lap at the pace of a lap without the stop up to the pit entry', () => {
+    /* Bea's in-lap starts at 102 s; the pit entry, 2900 round at 32 a second, comes 90.625 s in. */
+    expect(placeOf('bea', 152)).toMatchObject({ point: [500, 900], inPitLane: false });
+    expect(placeOf('bea', 192.625)?.point).toEqual([200, 100]);
+    expect(placeOf('bea', 192.624)?.inPitLane).toBe(false);
+    expect(placeOf('bea', 192.626)?.inPitLane).toBe(true);
+  });
+
+  it('spends the rest of an in-lap in the pit lane, up to its point beside the line', () => {
+    /* Halfway along the 310 to beside the line: 50 down the slip road, then 105 along from x = 240. */
+    const halfwayIn = 192.625 + (222 - 192.625) / 2;
+    expect(placeOf('bea', halfwayIn)?.inPitLane).toBe(true);
+    expect(placeOf('bea', halfwayIn)?.point[1]).toBe(130);
+    expect(placeOf('bea', halfwayIn)?.point[0]).toBeCloseTo(345);
+    expect(placeOf('bea', 221.999)?.point[0]).toBeCloseTo(500, 1);
+  });
+
+  it('starts an out-lap in the pit lane beside the line and rejoins the track at the pit exit', () => {
+    expect(placeOf('bea', 222)).toMatchObject({ point: [500, 130], inPitLane: true });
+    /* 310 of pit lane and 2900 of track, 3210 in all, over 100 s. */
+    const atPitExit = 222 + (310 / 3210) * 100;
+    expect(placeOf('bea', atPitExit - 0.001)?.inPitLane).toBe(true);
+    const rejoined = placeOf('bea', atPitExit + 0.001);
+    expect(rejoined?.inPitLane).toBe(false);
+    expect(rejoined?.point[0]).toBeCloseTo(800, 0);
+    expect(rejoined?.point[1]).toBeCloseTo(100);
+  });
+
+  it('runs an in-lap evenly when its stop would take up the whole lap', () => {
+    const slowStop = { ...fakeRaceTimeline, pitLossInSeconds: 500 };
+    /* 2900 of track and 310 of pit lane over 120 s: 1605 round, 60 s in. */
+    const halfway = placeOf('bea', 162, slowStop);
+    expect(halfway?.inPitLane).toBe(false);
+    expect(halfway?.point[0]).toBeCloseTo(495);
+    expect(halfway?.point[1]).toBeCloseTo(900);
+  });
+
+  it('takes a car that breaks down off the map when it does', () => {
+    expect(placeOf('carl', 203.999)).toBeDefined();
+    expect(placeOf('carl', 204)).toBeUndefined();
+  });
+
+  it('takes a car off the map at the flag, still counting it in the positions', () => {
+    expect(placesAt(300).map(({ driverId, position }) => [driverId, position])).toEqual([
+      ['bea', 2],
+    ]);
+  });
+
+  it('leaves the map empty once every car is home', () => {
+    expect(placesAt(fakeRaceTimeline.finishInSeconds)).toEqual([]);
+  });
+
+  it('numbers the cars in race order and marks the player', () => {
+    expect(
+      placesAt(150).map(({ driverId, position, isPlayer }) => [driverId, position, isPlayer]),
+    ).toEqual([
+      ['ana', 1, false],
+      ['bea', 2, true],
+      ['carl', 3, false],
+    ]);
+  });
+});

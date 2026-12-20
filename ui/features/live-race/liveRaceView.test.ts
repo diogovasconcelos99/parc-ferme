@@ -1,0 +1,198 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { stintLine } from '../../shared/compounds';
+import { namesOf } from '../../shared/names';
+import { fakeCareer, fakeNames } from '../../testing/fakeCareer';
+import { fakeRaceLaps } from '../../testing/fakeRaceLaps';
+import { compoundsUsed, lastLapBeforeCliff, type Career } from '../../../engine';
+import { liveRaceView, pitCallView } from './liveRaceView';
+import { raceTimelineOf } from './raceTimeline';
+
+vi.mock('../../../engine');
+vi.mock('../../shared/names');
+vi.mock('../../shared/compounds', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../shared/compounds')>()),
+  stintLine: vi.fn(),
+}));
+
+beforeEach(() => {
+  vi.mocked(namesOf).mockReturnValue(fakeNames);
+  /* A stand-in that says what it was given: the stops made and the laps completed. */
+  vi.mocked(stintLine).mockImplementation(
+    ({ startingCompound, stops }, lapsCompleted) =>
+      `${startingCompound}${stops.map((stop) => `>${stop.compound}@${stop.lap}`).join('')} ${lapsCompleted}`,
+  );
+});
+
+/* Bea, the fake career's player, two races into a season of three: this is round 3, at East. */
+const career = fakeCareer();
+const timeline = raceTimelineOf(fakeRaceLaps);
+const view = (raceTimeInSeconds: number, started = true) =>
+  liveRaceView(career, timeline, raceTimeInSeconds, started);
+const rowsAt = (raceTimeInSeconds: number) =>
+  view(raceTimeInSeconds).rows.map(({ driverId, position, tyres, interval, gap }) => [
+    driverId,
+    position,
+    tyres,
+    interval,
+    gap,
+  ]);
+
+describe('liveRaceView', () => {
+  it('names the race as the round still to run', () => {
+    expect(view(0, false)).toMatchObject({
+      year: 2027,
+      circuitName: 'Circuit east',
+      country: 'Country east',
+      round: 3,
+      rounds: 3,
+    });
+  });
+
+  it('shows the grid in starting order before the start, with the gaps the grid slots give', () => {
+    expect(view(0, false).lapLine).toBe('On the grid');
+    expect(rowsAt(0)).toEqual([
+      ['ana', 1, 'soft 0', '-', '-'],
+      ['bea', 2, 'soft 0', '+0.5 s', '+0.5 s'],
+      ['carl', 3, 'soft 0', '+0.5 s', '+1.0 s'],
+    ]);
+  });
+
+  it("measures each car at the line at the end of its last lap, against the cars ahead's times there", () => {
+    /* Bea is round lap 2; Ana and Carl have only completed lap 1, 1 s and 2 s after her. */
+    expect(rowsAt(199)).toEqual([
+      ['bea', 1, 'soft>hard@1 2', '-', '-'],
+      ['ana', 2, 'soft 1', '+1.0 s', '+1.0 s'],
+      ['carl', 3, 'soft 1', '+1.0 s', '+2.0 s'],
+    ]);
+  });
+
+  it('writes a car passed on the lap under way as ahead at the last line, with a minus sign', () => {
+    /* Bea crosses the end of lap 1 first, having passed Ana on it: Ana led at the grid's line. */
+    expect(rowsAt(99)).toEqual([
+      ['bea', 1, 'soft>hard@1 1', '-', '-'],
+      ['ana', 2, 'soft 0', '-0.5 s', '-0.5 s'],
+      ['carl', 3, 'soft 0', '+1.0 s', '+0.5 s'],
+    ]);
+  });
+
+  it("gives each car's time over its last completed lap, from line to line, none on the grid", () => {
+    const lastLaps = (raceTimeInSeconds: number) =>
+      view(raceTimeInSeconds).rows.map(({ driverId, lastLap }) => [driverId, lastLap]);
+
+    expect(lastLaps(0)).toEqual([
+      ['ana', '-'],
+      ['bea', '-'],
+      ['carl', '-'],
+    ]);
+    /* Bea set off 0.5 s behind the line and crossed it at 99 s, then at 198 s. */
+    expect(lastLaps(199)).toEqual([
+      ['bea', '1:39.000'],
+      ['ana', '1:40.000'],
+      ['carl', '1:40.000'],
+    ]);
+    expect(lastLaps(99)[0]).toEqual(['bea', '1:38.500']);
+    expect(lastLaps(200)[2]).toEqual(['carl', '-']);
+  });
+
+  it('puts a car that broke down at the bottom, with its tyres up to then and its lap', () => {
+    expect(rowsAt(200)).toEqual([
+      ['bea', 1, 'soft>hard@1 2', '-', '-'],
+      ['ana', 2, 'soft 2', '+2.0 s', '+2.0 s'],
+      ['carl', null, 'soft 1', '-', 'Lap 2'],
+    ]);
+  });
+
+  it("follows the leader's lap, never past the last, and finishes once every car is home", () => {
+    expect([1, 99, 199].map((time) => view(time).lapLine)).toEqual([
+      'Lap 1 of 2',
+      'Lap 2 of 2',
+      'Lap 2 of 2',
+    ]);
+    expect(view(199).finished).toBe(false);
+    expect(view(200)).toMatchObject({ lapLine: 'Finished', finished: true });
+  });
+
+  it("marks the player's row and tells them their next planned stop, until it is made", () => {
+    expect(view(0).rows.map((row) => row.isPlayer)).toEqual([false, true, false]);
+    expect(view(0).rows[1]).toMatchObject({ driverName: 'Driver bea', teamName: 'Team team-bea' });
+    expect(view(0).planLine).toBe('Your next stop: pit on lap 1 for Hard.');
+    expect(view(99).planLine).toBe('No more stops planned.');
+  });
+
+  it("has no plan line once the player's car has broken down", () => {
+    expect(liveRaceView(fakeCareer({ playerDriverId: 'carl' }), timeline, 200, true).planLine).toBe(
+      null,
+    );
+  });
+});
+
+describe('pitCallView', () => {
+  /* The fake career with the pit rules set: its balance is otherwise left empty. */
+  const withRules = (minimumDryCompounds: number, playerDriverId = 'bea'): Career => ({
+    ...career,
+    playerDriverId,
+    world: {
+      ...career.world,
+      balance: { ...career.world.balance, pitRules: { minimumDryCompounds } },
+    },
+  });
+
+  beforeEach(() => {
+    vi.mocked(compoundsUsed).mockReturnValue(['soft']);
+    vi.mocked(lastLapBeforeCliff).mockReturnValue(12);
+  });
+
+  it("selects the compound the plan boxes for on the call's lap, as on Bea's planned lap 1", () => {
+    const panel = pitCallView(withRules(2), timeline, 50, 1);
+
+    expect(panel.circles.map(({ letter, selected }) => [letter, selected])).toEqual([
+      ['S', false],
+      ['M', false],
+      ['H', true],
+    ]);
+    expect(panel).toMatchObject({
+      callLap: 1,
+      callLine: 'Boxing this lap for Hard.',
+      tyresLine: 'On Soft, 0 laps old, before its cliff until lap 12.',
+      warningLine: null,
+    });
+    expect(panel.circles[2]?.label).toBe('Boxing for Hard');
+  });
+
+  it('selects nothing on a lap the plan does not stop, saying when the call is for', () => {
+    const panel = pitCallView(withRules(2), timeline, 50, 2);
+
+    expect(panel.circles.every(({ selected }) => !selected)).toBe(true);
+    expect(panel.callLine).toBe('Staying out next lap.');
+    expect(panel.circles[0]?.label).toBe('Box for Soft');
+  });
+
+  it('says when the tyres are past their cliff', () => {
+    vi.mocked(lastLapBeforeCliff).mockReturnValue(0);
+    expect(pitCallView(withRules(2), timeline, 50, 1).tyresLine).toBe(
+      'On Soft, 0 laps old, past its cliff: every lap now costs more.',
+    );
+  });
+
+  it('warns when the plan races on fewer compounds than the pit rules ask for', () => {
+    expect(pitCallView(withRules(3), timeline, 50, 2).warningLine).toBe(
+      'The plan races on fewer than 3 compounds, against the pit rules.',
+    );
+  });
+
+  it('warns more strongly on the last lap a stop can be made, with no stop called on it', () => {
+    /* Ana plans no stop, and lap 1 is the last lap of two a stop can be made on. */
+    expect(pitCallView(withRules(2, 'ana'), timeline, 50, 1).warningLine).toBe(
+      'Last lap to stop: box now, or the race ends on fewer than 2 compounds.',
+    );
+  });
+
+  it('leaves every circle off when no call can be made', () => {
+    expect(pitCallView(withRules(2), timeline, 50, null)).toMatchObject({
+      callLap: null,
+      callLine: null,
+      tyresLine: null,
+      warningLine: null,
+    });
+  });
+});

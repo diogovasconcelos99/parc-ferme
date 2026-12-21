@@ -16,6 +16,7 @@ const race: RaceResultView = {
   rows: [
     {
       position: 1,
+      disqualified: false,
       grid: 3,
       placesGained: 2,
       driverId: 'ana',
@@ -27,9 +28,11 @@ const race: RaceResultView = {
       noQualifyingTime: false,
       tyres: 'S 20 · M 38',
       gap: '58 laps',
+      gapTitle: null,
     },
     {
       position: 2,
+      disqualified: false,
       grid: 2,
       placesGained: 0,
       driverId: 'bruno',
@@ -41,9 +44,11 @@ const race: RaceResultView = {
       noQualifyingTime: true,
       tyres: 'M 30 · H 28',
       gap: '+12.3 s',
+      gapTitle: null,
     },
     {
       position: null,
+      disqualified: false,
       grid: 1,
       placesGained: null,
       driverId: 'carla',
@@ -55,6 +60,23 @@ const race: RaceResultView = {
       noQualifyingTime: false,
       tyres: 'H 11',
       gap: 'Lap 12',
+      gapTitle: null,
+    },
+    {
+      position: null,
+      disqualified: true,
+      grid: 4,
+      placesGained: null,
+      driverId: 'dino',
+      driverName: 'Dino',
+      teamId: 'alpha',
+      teamName: 'Alpha',
+      points: 0,
+      isPlayer: false,
+      noQualifyingTime: false,
+      tyres: 'M 30 · M 28',
+      gap: 'Pit rules',
+      gapTitle: 'Disqualified: raced on 1 compound, fewer than the 2 the pit rules require.',
     },
   ],
 };
@@ -102,6 +124,24 @@ describe('RaceResult', () => {
       '18',
     ]);
     expect(rowCells('Carla')).toEqual(['DNF', 'Carla', 'Alpha', '1', '-', 'H 11', 'Lap 12', '0']);
+  });
+
+  it('marks a disqualified car DSQ, its Gap cell saying why', () => {
+    setup();
+
+    expect(rowCells('Dino')).toEqual([
+      'DSQ',
+      'Dino',
+      'Alpha',
+      '4',
+      '-',
+      'M 30 · M 28',
+      'Pit rules',
+      '0',
+    ]);
+    expect(screen.getByText('Pit rules').title).toBe(
+      'Disqualified: raced on 1 compound, fewer than the 2 the pit rules require.',
+    );
   });
 
   it('marks only the drivers who set no time in qualifying, explaining the mark', () => {

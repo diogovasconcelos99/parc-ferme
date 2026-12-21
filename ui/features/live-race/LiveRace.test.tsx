@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeCircuitOutline } from '../../testing/fakeCircuitOutline';
+import { rowCells } from '../../testing/tables';
 import { LiveRace } from './LiveRace';
 import type { LiveRaceView, PitCallView } from './liveRaceView';
 import { callLapAt, playerPitEntriesInSeconds } from './pitCalls';
@@ -27,6 +28,7 @@ const viewAt = (raceTimeInSeconds: number, started: boolean): LiveRaceView => ({
   rounds: 3,
   lapLine: started ? `At ${raceTimeInSeconds} s` : 'On the grid',
   planLine: null,
+  disqualifiedLine: null,
   rows: [],
   finished: raceTimeInSeconds >= 20,
 });
@@ -131,6 +133,44 @@ describe('LiveRace', () => {
     expect(screen.queryByRole('toolbar')).toBeNull();
     fireEvent.click(button('Race result'));
     expect(onFinish).toHaveBeenCalledOnce();
+  });
+
+  it('marks a disqualified car DSQ and tells the player why, as a status', () => {
+    const disqualifiedAt = (raceTimeInSeconds: number, started: boolean): LiveRaceView => ({
+      ...viewAt(raceTimeInSeconds, started),
+      disqualifiedLine:
+        'Disqualified: raced on 1 compound, fewer than the 2 the pit rules require.',
+      rows: [
+        {
+          position: null,
+          disqualified: true,
+          driverId: 'ana',
+          driverName: 'Ana',
+          teamName: 'Alpha',
+          isPlayer: true,
+          tyres: 'M 30 · M 28',
+          lastLap: '1:30.000',
+          interval: '-',
+          gap: 'Pit rules',
+        },
+      ],
+    });
+    render(
+      <LiveRace
+        timeline={timeline}
+        outline={fakeCircuitOutline}
+        playerDriverId="ana"
+        viewAt={disqualifiedAt}
+        pitCallAt={pitCallAt}
+        onCall={vi.fn()}
+        onFinish={vi.fn()}
+      />,
+    );
+
+    expect(rowCells('Ana')[0]).toBe('DSQ');
+    expect(screen.getByRole('status').textContent).toBe(
+      'Disqualified: raced on 1 compound, fewer than the 2 the pit rules require.',
+    );
   });
 
   it('shows the circuit map beside the table', () => {

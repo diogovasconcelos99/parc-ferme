@@ -74,7 +74,9 @@ export const seasonSchema = z
         cars.length === season.entries.length &&
         new Set(cars.map((car) => car.driverId)).size === cars.length &&
         cars.every((car) => teamByDriver.get(car.driverId) === car.teamId);
-      if (!listsEveryEntrantOnce([...result.classified, ...result.retired])) {
+      /* Results recorded before disqualifications were kept have none. */
+      const disqualified = result.disqualified ?? [];
+      if (!listsEveryEntrantOnce([...result.classified, ...result.retired, ...disqualified])) {
         report('Result must list every entry exactly once', ['results', round]);
       }
       if (!listsEveryEntrantOnce(result.grid)) {

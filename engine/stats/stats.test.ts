@@ -300,6 +300,19 @@ describe('careerStats', () => {
     expect(stats.teams.get('beta')).toMatchObject({ wins: 3, oneTwos: 1, dnfs: 2, titles: 1 });
   });
 
+  it('counts a disqualified car as a start that is no DNF, for its driver and its team', () => {
+    /* Carl wins from Dan, Bea breaks down, and Ana takes the flag but is disqualified. */
+    const withDisqualification: RaceResult = {
+      ...race(['carl', 'dan'], ['bea'], ['ana', 'bea', 'carl', 'dan']),
+      disqualified: [car('ana')],
+    };
+    const counted = careerStats([season(2026, [withDisqualification], 1)], points);
+
+    expect(counted.drivers.get('ana')).toMatchObject({ starts: 1, wins: 0, podiums: 0, dnfs: 0 });
+    expect(counted.drivers.get('bea')).toMatchObject({ starts: 1, dnfs: 1 });
+    expect(counted.teams.get('alpha')).toMatchObject({ starts: 2, wins: 0, dnfs: 1 });
+  });
+
   it('counts back-to-back titles', () => {
     /* A copy, so its stats are worked out under the tables below rather than reused. */
     const first = { ...(seasons[0] as Season) };

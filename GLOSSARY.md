@@ -59,6 +59,10 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
   it starts there after the stop. For now the whole pit loss goes on the in-lap. `[racing]`
 - **Two-compound rule**: in a dry race every car must use at least two different compounds, so
   each makes at least one stop. Part of the ruleset. `[racing]`
+- **Disqualified** (DSQ): a car that takes the chequered flag against the pit rules, such as on
+  one compound. It has no position and scores nothing, the cars behind it move up, and it is
+  listed after the retired cars. It counts as a start, not a DNF. A car that broke down is
+  retired, whatever compounds it used. `[racing]`
 - **Strategy**: a car's plan for a race: its starting compound and its planned stops, each with
   a lap and a compound. A **one-stop** or **two-stop** strategy by its number of stops.
   `[racing]`

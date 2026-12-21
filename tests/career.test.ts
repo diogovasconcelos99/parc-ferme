@@ -29,6 +29,7 @@ import { bestCarOffer, SIT_OUT, type Seat } from '../engine/market';
 import {
   aiStrategies,
   createRace,
+  driverStandings,
   lapsToFlag,
   playerRaceOf,
   raceResultOf,
@@ -260,7 +261,9 @@ describe('the race watched lap by lap', () => {
         if (!watched) throw new Error('The race has states');
         const recorded = advanceRace(state, plan).career?.season.results.at(-1);
 
-        expect(raceResultOf(watched, weekend.qualifyingFailures)).toEqual(recorded);
+        expect(raceResultOf(watched, weekend.qualifyingFailures, balance.pitRules)).toEqual(
+          recorded,
+        );
       }
       state = advanceRace(state);
     }
@@ -679,12 +682,31 @@ describe("the player's pit calls during the race", () => {
     const recorded = advanceRace(midSeason, plan, calls);
 
     expect(recorded.career?.season.results.at(-1)).toEqual(
-      raceResultOf(played, upcoming.weekend.qualifyingFailures),
+      raceResultOf(played, upcoming.weekend.qualifyingFailures, balance.pitRules),
     );
     expect(recorded.career?.season.results.at(-1)).not.toEqual(
       advanceRace(midSeason, plan).career?.season.results.at(-1),
     );
     expect(recorded.rng).toEqual(advanceRace(midSeason).rng);
     expect(advanceRace(midSeason, plan, calls)).toEqual(recorded);
+  });
+
+  it('disqualifies the player who stays out on every lap, scoring nothing for the race', () => {
+    const laps = raceAtStart(midSeason, plan).circuit.laps;
+    const stayingOut: RaceCall[] = Array.from({ length: laps - 1 }, (_, i) => ({
+      lap: i + 1,
+      boxFor: null,
+    }));
+    const recorded = advanceRace(midSeason, plan, stayingOut).career;
+    const result = recorded?.season.results.at(-1);
+    const before = midSeason.career;
+    if (!recorded || !result || !before) throw new Error('The race was recorded');
+    const pointsOf = (season: typeof recorded.season) =>
+      driverStandings(season, recorded.world.points).find((row) => row.id === 'max-verstappen')
+        ?.points;
+
+    expect(result.disqualified?.map((car) => car.driverId)).toEqual(['max-verstappen']);
+    expect(result.classified.map((car) => car.driverId)).not.toContain('max-verstappen');
+    expect(pointsOf(recorded.season)).toBe(pointsOf(before.season));
   });
 });

@@ -4,7 +4,6 @@ import { floatAtDraw } from '../shared';
 import { fakeBalance } from '../testing/fakeWorld';
 import type { RaceBalance } from './balance';
 import {
-  compoundsUsed,
   playRace,
   playerRaceOf,
   raceWithPlayerStops,
@@ -86,7 +85,7 @@ const callsFor = (seed: number): RaceCall[] =>
 
 /* What a finished race records, and how each car got there. */
 const outcomeOf = (race: RaceState) => ({
-  result: raceResultOf(race, []),
+  result: raceResultOf(race, [], balance.pitRules),
   cars: race.cars.map(({ entry, raceTimeInSeconds, stopsMade, retiredOnLap }) => ({
     driverId: entry.driverId,
     raceTimeInSeconds,
@@ -258,17 +257,45 @@ describe('stopsAfterCall', () => {
   });
 });
 
-describe('compoundsUsed', () => {
-  it('lists the starting compound and each stop’s, once each', () => {
-    expect(
-      compoundsUsed({
-        startingCompound: 'soft',
-        stopsMade: [
-          { lap: 10, compound: 'medium' },
-          { lap: 20, compound: 'soft' },
-        ],
-      }),
-    ).toEqual(['soft', 'medium']);
-    expect(compoundsUsed({ startingCompound: null, stopsMade: [] })).toEqual([]);
+describe('the two-compound rule at the flag', () => {
+  /* The player stays out on every lap a stop could be made: the car ends on the set it started on. */
+  const stayingOutEveryLap: RaceCall[] = Array.from({ length: circuit.laps - 1 }, (_, i) => ({
+    lap: i + 1,
+    boxFor: null,
+  }));
+
+  it('disqualifies no car in a race with no calls: the result is the one a one-compound rule gives', () => {
+    const oneCompound = { minimumDryCompounds: 1 };
+    for (const seed of SEEDS) {
+      for (const atFlag of [
+        runToFlag(raceOn(seed), balance),
+        runRace(playerRaceOf(raceOn(seed), PLAYER), balance, []),
+      ]) {
+        const result = raceResultOf(atFlag, [], balance.pitRules);
+        expect(result).not.toHaveProperty('disqualified');
+        expect(result).toEqual(raceResultOf(atFlag, [], oneCompound));
+      }
+    }
+  });
+
+  it('disqualifies the player who never stops, unless the car broke down first', () => {
+    let disqualifications = 0;
+    for (const seed of SEEDS) {
+      const atFlag = runRace(playerRaceOf(raceOn(seed), PLAYER), balance, stayingOutEveryLap);
+      const player = playerOf(atFlag);
+      const result = raceResultOf(atFlag, [], balance.pitRules);
+
+      expect(player.stopsMade).toEqual([]);
+      expect(result.classified).not.toContainEqual(player.entry);
+      if (player.retiredOnLap === null) {
+        expect(result.disqualified).toEqual([player.entry]);
+        disqualifications += 1;
+      } else {
+        expect(result.retired).toContainEqual(player.entry);
+        expect(result).not.toHaveProperty('disqualified');
+      }
+    }
+    /* Most of these races must see the player at the flag, or this test would prove little. */
+    expect(disqualifications).toBeGreaterThan(SEEDS.length / 2);
   });
 });

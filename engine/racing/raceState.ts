@@ -264,37 +264,68 @@ export function lapsToFlag(race: RaceState, balance: RaceBalance): RaceState[] {
 
 /**
  * A finished race as its result. The grid is the cars by grid slot, the classified cars are the
- * running ones in the order of their race times, and the retired ones come in the order the race
- * state keeps them: the latest to retire first, and cars that retired on the same lap in their
- * running order at the start of that lap. `qualifyingFailures` is recorded as given. The details
- * hold each car's starting compound and the stops it made, as a strategy code, each retired car's
- * lap of retirement, and each classified car's gap to the winner: the difference of their race
- * times, rounded to the thousandth. Throws before the flag, or when the qualifying failures are not
- * the back of the grid, in its order.
+ * running ones in the order of their race times, less those that break the pit rules
+ * (`breaksPitRules`), which are disqualified, in the same order, so the cars behind them move up.
+ * The retired ones come in the order the race state keeps them: the latest to retire first, and
+ * cars that retired on the same lap in their running order at the start of that lap. A car that
+ * broke down is retired whatever compounds it used. `disqualified` is left out when no car is.
+ * `qualifyingFailures` is recorded as given. The details hold each car's starting compound and
+ * the stops it made, as a strategy code, each retired car's lap of retirement, and each classified
+ * car's gap to the winner: the difference of their race times, rounded to the thousandth. Throws
+ * before the flag, or when the qualifying failures are not the back of the grid, in its order.
  */
-export function raceResultOf(race: RaceState, qualifyingFailures: readonly Entry[]): RaceResult {
+export function raceResultOf(
+  race: RaceState,
+  qualifyingFailures: readonly Entry[],
+  pitRules: RaceBalance['pitRules'],
+): RaceResult {
   if (!isRaceFinished(race)) throw new RangeError('The race is not over yet');
   const grid = [...race.cars].sort((a, b) => a.gridSlot - b.gridSlot).map((car) => car.entry);
   if (!failuresAreBackOfGrid({ grid, qualifyingFailures })) {
     throw new RangeError('The qualifying failures must be the back of the grid, in grid order');
   }
   const running = race.cars.filter((car) => car.retiredOnLap === null);
+  const classified = running.filter((car) => !breaksPitRules(car, pitRules));
+  const disqualified = running.filter((car) => breaksPitRules(car, pitRules));
   const retired = race.cars.filter((car) => car.retiredOnLap !== null);
-  const winnerTimeInSeconds = running[0]?.raceTimeInSeconds ?? 0;
+  const winnerTimeInSeconds = classified[0]?.raceTimeInSeconds ?? 0;
   return {
     circuitId: race.circuit.id,
     grid,
-    classified: running.map((car) => car.entry),
+    classified: classified.map((car) => car.entry),
     retired: retired.map((car) => car.entry),
+    ...(disqualified.length > 0 ? { disqualified: disqualified.map((car) => car.entry) } : {}),
     qualifyingFailures: [...qualifyingFailures],
     details: {
-      strategyCodes: [...running, ...retired].map(racedStrategyCode),
+      strategyCodes: [...classified, ...retired, ...disqualified].map(racedStrategyCode),
       retiredOnLaps: retired.map((car) => car.retiredOnLap ?? 0),
-      gapsToLeaderInSeconds: running.map(
+      gapsToLeaderInSeconds: classified.map(
         (car) => Math.round((car.raceTimeInSeconds - winnerTimeInSeconds) * 1000) / 1000,
       ),
     },
   };
+}
+
+/**
+ * Whether a car took the chequered flag against the pit rules: running at the flag on fewer
+ * different dry compounds than `minimumDryCompounds` (the two-compound rule), the one it is on
+ * included. A car that broke down breaks no rule, since it is not classified anyway.
+ */
+export function breaksPitRules(
+  car: Pick<CarState, 'retiredOnLap' | 'startingCompound' | 'stopsMade'>,
+  { minimumDryCompounds }: RaceBalance['pitRules'],
+): boolean {
+  return car.retiredOnLap === null && compoundsUsed(car).length < minimumDryCompounds;
+}
+
+/** The compounds a car has raced on so far, the one it is on included, each once. */
+export function compoundsUsed(
+  car: Pick<CarState, 'startingCompound' | 'stopsMade'>,
+): TyreCompound[] {
+  const compounds = new Set<TyreCompound>();
+  if (car.startingCompound !== null) compounds.add(car.startingCompound);
+  for (const stop of car.stopsMade) compounds.add(stop.compound);
+  return [...compounds];
 }
 
 /* A car's starting compound and the stops it made, as a strategy code. */

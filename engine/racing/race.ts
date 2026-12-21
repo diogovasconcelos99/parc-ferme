@@ -78,5 +78,5 @@ export function simulateRace(input: RaceInput): RaceResult {
   const atFlag = playerStrategy?.calls
     ? runRace(playerRaceOf(start, playerStrategy.driverId), balance, playerStrategy.calls)
     : runToFlag(start, balance);
-  return raceResultOf(atFlag, qualifyingFailures);
+  return raceResultOf(atFlag, qualifyingFailures, balance.pitRules);
 }

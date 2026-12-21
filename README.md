@@ -120,8 +120,9 @@ on the map and on the next lap after. On a lap the plan stops, the planned compo
 selected, and unselecting it stays out. After a call that changes the plan, the team re-plans the
 laps left on the best plan in the tyre model (`replanStops`). The panel shows the tyres' age and
 their cliff, and warns when the plan races on fewer compounds than the pit rules ask for, more
-strongly on the last lap a stop can be made. The race never stops by itself; AI cars keep their
-pre-race plans.
+strongly on the last lap a stop can be made: the player may still do it, and the car is then
+disqualified after the flag (`breaksPitRules`), marked DSQ in the table with the reason in the
+panel. The race never stops by itself; AI cars keep their pre-race plans.
 
 The race is worked out lap by lap ahead of the clock, from the same starting state the quick sim
 runs (`raceAtStart`), with the player's calls (`playRace`), and again from the lap a new call is
@@ -140,7 +141,11 @@ from that grid band in the even seasons, scored in the odd ones). It then counts
 raced at each circuit.
 
 The race result shows each car's stints (compound and laps completed, such as "S 26 · M 32") and
-each finisher's gap to the winner, or the lap a retired car broke down on. Results keep them in
+each finisher's gap to the winner, or the lap a retired car broke down on. A car that took the
+flag against the pit rules is disqualified (DSQ): `raceResultOf` lists it in the result's
+`disqualified` (missing when no car is, and in results saved before), after the retired cars, with
+no position or points, so the cars behind move up; its Gap reads "Pit rules", with the reason in
+its title, and it counts as a start but not a DNF. Results keep the stints and gaps in
 their `details`, written short to keep saves small: each car's strategy as raced as a strategy
 code (`engine/racing/strategyCode.ts`, "M27H" for medium, then hard from lap 28), each retired
 car's lap of retirement and each finisher's gap, to the thousandth. Laps are never stored, and

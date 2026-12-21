@@ -83,6 +83,18 @@ export function position(value: number | null, final = true): string {
   return final ? `P${value}` : `P${value} (running)`;
 }
 
+/** The Pos cell of a car in a race: its position, or why it has none. */
+export function finishCell({
+  position,
+  disqualified,
+}: {
+  readonly position: number | null;
+  readonly disqualified: boolean;
+}): string {
+  if (position !== null) return String(position);
+  return disqualified ? 'DSQ' : 'DNF';
+}
+
 /** Why a driver retired, in a word or two for a table cell. */
 export const RETIREMENT_REASON_LABELS: Readonly<Record<RetirementReason, string>> = {
   age: 'Age',

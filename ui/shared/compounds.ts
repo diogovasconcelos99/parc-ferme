@@ -24,3 +24,15 @@ export function stintLine(strategy: Strategy, lapsCompleted: number): string {
     .map(({ compound, laps }) => `${COMPOUND_LETTERS[compound]} ${laps}`)
     .join(' · ');
 }
+
+/** The Gap cell of a car disqualified under the pit rules, kept short so the cell never wraps. */
+export const PIT_RULES_GAP = 'Pit rules';
+
+/**
+ * Why a car is disqualified under the two-compound rule: "Disqualified: raced on 1 compound, fewer
+ * than the 2 the pit rules require."
+ */
+export function disqualifiedLine(compoundsRaced: number, required: number): string {
+  const compounds = compoundsRaced === 1 ? 'compound' : 'compounds';
+  return `Disqualified: raced on ${compoundsRaced} ${compounds}, fewer than the ${required} the pit rules require.`;
+}

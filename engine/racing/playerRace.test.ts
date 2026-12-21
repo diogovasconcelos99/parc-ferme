@@ -4,6 +4,7 @@ import { floatAtDraw } from '../shared';
 import { fakeBalance } from '../testing/fakeWorld';
 import type { RaceBalance } from './balance';
 import {
+  LAPS_TO_WAIT_PAST_CLIFF,
   playRace,
   playerRaceOf,
   raceWithPlayerStops,
@@ -15,6 +16,7 @@ import {
 import { createRace, raceResultOf, runToFlag, stepLap } from './raceState';
 import type { CarState, Circuit, Entry, RaceState, Strategy, TyreCompound } from './schema';
 import { replanStops } from './strategyOptions';
+import { lastLapBeforeCliff } from './tyres';
 
 /* A noisy race with breakdowns, so traffic, stops and failures all play their part. */
 const balance: RaceBalance = fakeBalance;
@@ -242,13 +244,82 @@ describe('stopsAfterCall', () => {
     ]);
   });
 
-  it('drops a planned stop when staying out, the team re-planning from the next lap', () => {
+  it('drops a planned stop when staying out, the team waiting for the tyres’ cliff', () => {
     const playerRace = playerRaceAt(11);
     const car = playerOf(playerRace.race);
-    expect(stopsAfterCall(playerRace, { lap: 12, boxFor: null }, balance)).toEqual(
-      replanStops({ compound: 'soft', tyreAge: car.tyreAge + 1 }, 13, ['soft'], circuit, balance),
+    const cliffLap = lastLapBeforeCliff(car, 11, circuit, balance.tyres) ?? 0;
+    /* The softs reach their cliff later than the next lap, so the team waits until then. */
+    expect(cliffLap).toBeGreaterThan(13);
+    const stops = stopsAfterCall(playerRace, { lap: 12, boxFor: null }, balance);
+
+    expect(stops).toEqual(
+      replanStops(
+        { compound: 'soft', tyreAge: car.tyreAge + 1 },
+        13,
+        ['soft'],
+        circuit,
+        balance,
+        cliffLap,
+      ),
+    );
+    expect(stops[0]?.lap).toBeGreaterThanOrEqual(cliffLap);
+  });
+
+  it('waits a few laps after staying out on tyres already past their cliff', () => {
+    const playerRace = stayingOutUntilPastTheCliff();
+    const { lapsCompleted } = playerRace.race;
+    const car = playerOf(playerRace.race);
+    const call = { lap: lapsCompleted + 1, boxFor: null };
+    const stops = stopsAfterCall(playerRace, call, balance);
+
+    expect(stops[0]?.lap).toBeGreaterThanOrEqual(call.lap + LAPS_TO_WAIT_PAST_CLIFF);
+    expect(stops).toEqual(
+      replanStops(
+        { compound: 'soft', tyreAge: car.tyreAge + 1 },
+        call.lap + 1,
+        ['soft'],
+        circuit,
+        balance,
+        call.lap + LAPS_TO_WAIT_PAST_CLIFF,
+      ),
     );
   });
+
+  it('asks again no sooner than the wait: staying out once moves the stop past the next lap', () => {
+    for (const seed of SEEDS) {
+      let race = raceOn(seed);
+      let playerRace = playerRaceOf(race, PLAYER);
+      while (race.lapsCompleted < 11) {
+        race = stepLap(playerRace.race, balance);
+        playerRace = { ...playerRace, race };
+      }
+      if (playerOf(race).retiredOnLap !== null) continue;
+      const stops = stopsAfterCall(playerRace, { lap: 12, boxFor: null }, balance);
+      expect(stops[0]?.lap ?? Infinity).toBeGreaterThan(13);
+    }
+  });
+
+  /*
+   * The player's race once its car is past the softs' cliff, having stayed out on every lap, with
+   * a stop planned on the next lap.
+   */
+  function stayingOutUntilPastTheCliff(): PlayerRace {
+    let playerRace = playerRaceAt(0);
+    for (;;) {
+      const { race } = playerRace;
+      const car = playerOf(race);
+      const cliffLap = lastLapBeforeCliff(car, race.lapsCompleted, circuit, balance.tyres) ?? 0;
+      if (cliffLap <= race.lapsCompleted + 1) {
+        /* A stop planned on the next lap, for the player to stay out on. */
+        return {
+          ...playerRace,
+          playerStops: [{ lap: race.lapsCompleted + 1, compound: 'medium' }],
+        };
+      }
+      const next = stepLap(race, balance);
+      playerRace = { ...playerRace, race: next, playerStops: [] };
+    }
+  }
 
   it('refuses a call for any lap but the next', () => {
     expect(() => stopsAfterCall(playerRaceAt(5), { lap: 8, boxFor: 'hard' }, balance)).toThrow(

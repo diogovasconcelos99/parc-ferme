@@ -129,7 +129,7 @@ race stops and lets the plan change; it does not rewrite the race model.
 - [x] Pit calls on any lap, in place of decision points that stop the race: a tyre circle per compound boxes the player's car, on the lap it is on until it reaches the pit entry and on the next lap after; the planned compound is already selected on a planned lap, and unselecting it stays out. The race never stops by itself
 - [x] Changing the plan mid-race: after each call that changes the plan, the team re-plans the laps left on the best plan in the tyre model (up to two more stops, meeting the pit rules while it still can). AI cars keep their pre-race plans
 - [x] Disqualification for breaking the two-compound rule, after the flag (the live race already warns, more strongly on the last lap a stop can be made). It changes results, points and standings, so it needs its own design and snapshot check
-- [ ] Events during the race (safety car, weather), as more calls by lap
+- [x] Staying out without being asked again every lap: after the player stays out on a planned stop, the team's re-plan waits until the tyres' cliff, or a few laps for tyres already past it, before the next stop (the pit rules still come first)
 - [ ] Strategy metrics again: planned-only against in-race calls, e.g. how often the undercut works, and tuning so strategy calls matter (a snapshot break in its own PR, with the balance targets checked again)
 
 **Done when:** the player's strategy calls visibly change race outcomes, the same seed and strategy give identical results, and a race can be skipped with a quick sim.
@@ -143,6 +143,7 @@ race stops and lets the plan change; it does not rewrite the race model.
 **Goal:** turn the simulation into a game with real trade-offs.
 
 - [ ] Qualifying, with a simple strategy choice (e.g. aggressive vs. conservative)
+- [ ] Events during the race (safety car, weather), as more calls by lap
 - [ ] Driver traits and driving style affecting different circuit types
 - [ ] Contract negotiation: the player negotiates the terms of the offers they get, starting with contract length
 - [ ] Crashes and injuries, with a realism toggle

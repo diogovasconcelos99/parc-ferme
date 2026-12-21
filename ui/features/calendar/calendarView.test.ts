@@ -1,6 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { namesOf } from '../../shared/names';
-import { fakeCareer, fakeNames, pastSeason } from '../../testing/fakeCareer';
+import {
+  ana,
+  bea,
+  carl,
+  dan,
+  fakeCareer,
+  fakeNames,
+  fakeRace,
+  fakeSeason,
+  pastSeason,
+} from '../../testing/fakeCareer';
 import { calendarView } from './calendarView';
 
 vi.mock('../../shared/names');
@@ -60,6 +70,16 @@ describe('calendarView', () => {
       expect(round.playerGrid).toBeNull();
       expect(round.playerFinish).toBeNull();
     }
+  });
+
+  it('shows DSQ for a race the player finished against the pit rules', () => {
+    const disqualifiedRace = {
+      ...fakeRace('north', [bea, ana, carl, dan], [ana, carl], [dan]),
+      disqualified: [bea],
+    };
+    const round = calendarView(fakeCareer({ season: fakeSeason(2027, [disqualifiedRace]) }))[0];
+
+    expect(round).toMatchObject({ winnerId: 'ana', playerGrid: 'P1', playerFinish: 'DSQ' });
   });
 
   it('marks only the first round next before any race, the rest upcoming', () => {

@@ -6,6 +6,8 @@ import type { RaceBalance } from './balance';
 import { carAndDriverPace } from './pace';
 import {
   applyRaceAction,
+  breaksPitRules,
+  compoundsUsed,
   createRace,
   currentCompound,
   isRaceFinished,
@@ -691,7 +693,7 @@ describe('raceResultOf', () => {
   };
 
   it('classifies the running cars in finishing order, and lists the grid by grid slot', () => {
-    const result = raceResultOf(atTheFlag, []);
+    const result = raceResultOf(atTheFlag, [], balance.pitRules);
 
     expect(result.circuitId).toBe('test-ring');
     expect(result.grid).toEqual([a, b, c, d]);
@@ -699,11 +701,11 @@ describe('raceResultOf', () => {
   });
 
   it('keeps the retired cars in the order of the race state, the latest to retire first', () => {
-    expect(raceResultOf(atTheFlag, []).retired).toEqual([d, b]);
+    expect(raceResultOf(atTheFlag, [], balance.pitRules).retired).toEqual([d, b]);
   });
 
   it('details each car in the order of the result: strategy codes, retirement laps and gaps', () => {
-    expect(raceResultOf(atTheFlag, []).details).toEqual({
+    expect(raceResultOf(atTheFlag, [], balance.pitRules).details).toEqual({
       strategyCodes: ['S5M', 'S3H6S', 'S4H', 'S'],
       retiredOnLaps: [7, 3],
       gapsToLeaderInSeconds: [0, 12.346],
@@ -716,7 +718,7 @@ describe('raceResultOf', () => {
       balance,
     );
 
-    const result = raceResultOf(race, []);
+    const result = raceResultOf(race, [], balance.pitRules);
     const codeByDriver = Object.fromEntries(
       result.classified.map((car, index) => [car.driverId, result.details?.strategyCodes[index]]),
     );
@@ -725,15 +727,131 @@ describe('raceResultOf', () => {
   });
 
   it('records the qualifying failures as given, in a result the schema accepts', () => {
-    const result = raceResultOf(atTheFlag, [d]);
+    const result = raceResultOf(atTheFlag, [d], balance.pitRules);
 
     expect(result.qualifyingFailures).toEqual([d]);
     expect(raceResultSchema.parse(result)).toEqual(result);
   });
 
+  describe('against the two-compound rule', () => {
+    /* At the flag: a, c and d running, in that order, b out on lap 3. Only c raced on one compound. */
+    const withOneCompoundFinisher: RaceState = {
+      ...atTheFlag,
+      cars: [
+        carAt(a, 0, {
+          raceTimeInSeconds: 900,
+          retiredOnLap: null,
+          stopsMade: [{ lap: 5, compound: 'medium' }],
+        }),
+        carAt(c, 2, {
+          raceTimeInSeconds: 904,
+          retiredOnLap: null,
+          stopsMade: [{ lap: 6, compound: 'soft' }],
+        }),
+        carAt(d, 3, {
+          raceTimeInSeconds: 910.5,
+          retiredOnLap: null,
+          stopsMade: [{ lap: 4, compound: 'hard' }],
+        }),
+        carAt(b, 1, { raceTimeInSeconds: 180, retiredOnLap: 3, stopsMade: [] }),
+      ],
+    };
+    const result = raceResultOf(withOneCompoundFinisher, [], balance.pitRules);
+
+    it('disqualifies a car that takes the flag on one compound, and moves the cars behind up', () => {
+      expect(result.classified).toEqual([a, d]);
+      expect(result.disqualified).toEqual([c]);
+      expect(result.retired).toEqual([b]);
+    });
+
+    it('details the disqualified cars last, with no gap, in a result the schema accepts', () => {
+      expect(result.details).toEqual({
+        strategyCodes: ['S5M', 'S4H', 'S', 'S6S'],
+        retiredOnLaps: [3],
+        gapsToLeaderInSeconds: [0, 10.5],
+      });
+      expect(raceResultSchema.parse(result)).toEqual(result);
+    });
+
+    it('keeps a car that broke down on one compound retired, not disqualified', () => {
+      expect(result.retired).toContainEqual(b);
+      expect(result.disqualified).not.toContainEqual(b);
+    });
+
+    it('lists no disqualified cars at all when every finisher meets the rule', () => {
+      expect(raceResultOf(atTheFlag, [], balance.pitRules)).not.toHaveProperty('disqualified');
+    });
+
+    it('disqualifies nobody when the pit rules ask for one compound', () => {
+      const lenient = raceResultOf(withOneCompoundFinisher, [], oneCompound.pitRules);
+
+      expect(lenient.classified).toEqual([a, c, d]);
+      expect(lenient).not.toHaveProperty('disqualified');
+    });
+
+    it('disqualifies every finisher in finishing order when none meets the rule', () => {
+      const allOnSofts: RaceState = {
+        ...withOneCompoundFinisher,
+        cars: withOneCompoundFinisher.cars.map((car) => ({ ...car, stopsMade: [] })),
+      };
+      const everyoneOut = raceResultOf(allOnSofts, [], balance.pitRules);
+
+      expect(everyoneOut.classified).toEqual([]);
+      expect(everyoneOut.disqualified).toEqual([a, c, d]);
+      expect(everyoneOut.details?.gapsToLeaderInSeconds).toEqual([]);
+    });
+  });
+
   it('refuses a race before the flag, or qualifying failures that are not the back of the grid', () => {
-    expect(() => raceResultOf({ ...atTheFlag, lapsCompleted: 9 }, [])).toThrow(/not over/);
-    expect(() => raceResultOf(atTheFlag, [a])).toThrow(/back of the grid/);
-    expect(() => raceResultOf(atTheFlag, [d, c])).toThrow(/back of the grid/);
+    expect(() => raceResultOf({ ...atTheFlag, lapsCompleted: 9 }, [], balance.pitRules)).toThrow(
+      /not over/,
+    );
+    expect(() => raceResultOf(atTheFlag, [a], balance.pitRules)).toThrow(/back of the grid/);
+    expect(() => raceResultOf(atTheFlag, [d, c], balance.pitRules)).toThrow(/back of the grid/);
+  });
+});
+
+describe('breaksPitRules', () => {
+  const twoCompounds = balance.pitRules;
+  const car = (
+    raced: Partial<Pick<CarState, 'retiredOnLap' | 'startingCompound' | 'stopsMade'>>,
+  ): Pick<CarState, 'retiredOnLap' | 'startingCompound' | 'stopsMade'> => ({
+    retiredOnLap: null,
+    startingCompound: 'medium',
+    stopsMade: [],
+    ...raced,
+  });
+
+  it('is broken by a running car on fewer compounds than the rules ask for', () => {
+    expect(breaksPitRules(car({}), twoCompounds)).toBe(true);
+    expect(breaksPitRules(car({ stopsMade: [{ lap: 4, compound: 'medium' }] }), twoCompounds)).toBe(
+      true,
+    );
+  });
+
+  it('is met once a stop puts the car on another compound, even for the last laps only', () => {
+    expect(breaksPitRules(car({ stopsMade: [{ lap: 9, compound: 'hard' }] }), twoCompounds)).toBe(
+      false,
+    );
+  });
+
+  it('is never broken by a car that broke down, or under a one-compound rule', () => {
+    expect(breaksPitRules(car({ retiredOnLap: 6 }), twoCompounds)).toBe(false);
+    expect(breaksPitRules(car({}), oneCompound.pitRules)).toBe(false);
+  });
+});
+
+describe('compoundsUsed', () => {
+  it('lists the starting compound and each stop’s, once each', () => {
+    expect(
+      compoundsUsed({
+        startingCompound: 'soft',
+        stopsMade: [
+          { lap: 10, compound: 'medium' },
+          { lap: 20, compound: 'soft' },
+        ],
+      }),
+    ).toEqual(['soft', 'medium']);
+    expect(compoundsUsed({ startingCompound: null, stopsMade: [] })).toEqual([]);
   });
 });

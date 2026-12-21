@@ -19,7 +19,6 @@ export {
   type RaceStartInput,
 } from './race';
 export {
-  compoundsUsed,
   playRace,
   playerRaceOf,
   raceWithPlayerStops,
@@ -30,6 +29,8 @@ export {
 } from './playerRace';
 export {
   applyRaceAction,
+  breaksPitRules,
+  compoundsUsed,
   createRace,
   currentCompound,
   isRaceFinished,

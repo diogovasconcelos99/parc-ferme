@@ -121,7 +121,12 @@ function replayedPasses(
     if (next.lapsCompleted === 1) onLapOne = passes;
     race = next;
   }
-  if (!isDeepStrictEqual(raceResultOf(race, result.qualifyingFailures ?? []), result)) {
+  if (
+    !isDeepStrictEqual(
+      raceResultOf(race, result.qualifyingFailures ?? [], world.balance.pitRules),
+      result,
+    )
+  ) {
     throw new Error(`The race at ${result.circuitId} did not replay as the season ran it`);
   }
   return { total, onLapOne };

@@ -51,6 +51,18 @@ describe('season schema', () => {
     expect(seasonSchema.parse(season)).toEqual(season);
   });
 
+  it('accepts a result with a disqualified car, and one recorded before disqualifications were kept', () => {
+    const withDisqualified = {
+      ...season,
+      results: [{ ...result([bruno]), disqualified: [alice] }],
+    };
+
+    expect(seasonSchema.safeParse(withDisqualified).success).toBe(true);
+    expect(seasonSchema.safeParse({ ...season, results: [result([alice, bruno])] }).success).toBe(
+      true,
+    );
+  });
+
   it.each([
     ['no qualifying failures', []],
     ['a car without a qualifying time at the back of the grid', [bruno]],
@@ -72,6 +84,14 @@ describe('season schema', () => {
     ],
     ['a missing car', { results: [result([alice])] }],
     ['a car listed twice', { results: [result([alice], [alice])] }],
+    [
+      'a car both classified and disqualified',
+      { results: [{ ...result([alice, bruno]), disqualified: [alice] }] },
+    ],
+    [
+      'a car missing beside a disqualified one',
+      { results: [{ ...result([]), disqualified: [alice] }] },
+    ],
     ['a driver in the wrong team', { results: [result([alice, { ...bruno, teamId: 'red' }])] }],
     ['a car missing from the grid', { results: [result([alice, bruno], [], [alice])] }],
     ['a car on the grid twice', { results: [result([alice, bruno], [], [alice, alice])] }],

@@ -37,6 +37,7 @@ export {
 } from './driver';
 export { SIT_OUT, type ContractOffer, type PlayerChoice, type PlayerMarket } from './market';
 export {
+  breaksPitRules,
   constructorStandings,
   compoundsUsed,
   currentCompound,

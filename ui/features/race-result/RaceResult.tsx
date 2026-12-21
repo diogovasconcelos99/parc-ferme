@@ -4,6 +4,7 @@ import { Table } from '../../shared/components/Table';
 import table from '../../shared/components/Table.module.css';
 import { TeamLink } from '../../shared/components/TeamLink';
 import {
+  finishCell,
   NO_QUALIFYING_TIME_MARK,
   NO_QUALIFYING_TIME_TITLE,
   placesChange,
@@ -56,7 +57,7 @@ export function RaceResult({ race, onCalendar, onStandings, onDriver, onTeam }: 
             <th
               scope="col"
               className={table.number}
-              title="Behind the winner; for a car that did not finish, the lap it broke down on"
+              title="Behind the winner; for a car that did not finish, the lap it broke down on; for a disqualified car, the rule it broke"
             >
               Gap
             </th>
@@ -66,7 +67,7 @@ export function RaceResult({ race, onCalendar, onStandings, onDriver, onTeam }: 
         <tbody>
           {race.rows.map((row) => (
             <tr key={row.driverId} className={row.isPlayer ? table.highlight : undefined}>
-              <td>{row.position ?? 'DNF'}</td>
+              <td>{finishCell(row)}</td>
               <td>
                 <DriverLink driverId={row.driverId} name={row.driverName} onDriver={onDriver} />
                 {row.noQualifyingTime && (
@@ -81,7 +82,9 @@ export function RaceResult({ race, onCalendar, onStandings, onDriver, onTeam }: 
               <td className={table.number}>{row.grid}</td>
               <td className={table.number}>{placesChange(row.placesGained)}</td>
               <td>{row.tyres}</td>
-              <td className={table.number}>{row.gap}</td>
+              <td className={table.number} title={row.gapTitle ?? undefined}>
+                {row.gap}
+              </td>
               <td>{row.points}</td>
             </tr>
           ))}

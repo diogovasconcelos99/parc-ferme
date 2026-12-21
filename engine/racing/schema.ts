@@ -138,13 +138,13 @@ export const strategyCodeSchema = z.string().regex(/^[SMH](?:[1-9]\d*[SMH])*$/);
 
 /**
  * How each car's race went, beyond its position, in the order of the result's own lists: the
- * classified cars, then the retired ones.
+ * classified cars, then the retired ones, then the disqualified ones.
  */
 export const raceDetailsSchema = z
   .strictObject({
     /**
      * Each car's strategy as raced, as a strategy code: the classified cars, then the retired ones,
-     * whose stops end where they broke down.
+     * whose stops end where they broke down, then the disqualified ones.
      */
     strategyCodes: z.array(strategyCodeSchema).readonly(),
     /** The lap each retired car broke down on, in `retired` order: it completed the ones before. */
@@ -167,6 +167,12 @@ export const raceResultSchema = z
     /** Cars that did not finish. They have no position. */
     retired: z.array(entrySchema).readonly(),
     /**
+     * Cars that took the chequered flag against the pit rules, in the order they finished: they
+     * have no position and score nothing, and the cars behind them move up. Missing when there are
+     * none, and in results recorded before it was kept.
+     */
+    disqualified: z.array(entrySchema).readonly().optional(),
+    /**
      * Cars whose qualifying ended in a mechanical failure, so they set no time: the back of the
      * grid, in grid order. Missing in results recorded before it was kept.
      */
@@ -178,9 +184,9 @@ export const raceResultSchema = z
     details: raceDetailsSchema.optional(),
   })
   .refine(
-    ({ classified, retired, details }) =>
+    ({ classified, retired, disqualified = [], details }) =>
       details === undefined ||
-      (details.strategyCodes.length === classified.length + retired.length &&
+      (details.strategyCodes.length === classified.length + retired.length + disqualified.length &&
         details.retiredOnLaps.length === retired.length &&
         details.gapsToLeaderInSeconds.length === classified.length),
     'The details must list every car of the result, in its order',

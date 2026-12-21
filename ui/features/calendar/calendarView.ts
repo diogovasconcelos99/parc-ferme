@@ -20,8 +20,8 @@ export interface CalendarRound {
    */
   readonly playerGrid: string | null;
   /**
-   * The player's finish, such as "P4" or "DNF". Null until the race is run, and for a race the
-   * player was not entered in.
+   * The player's finish, such as "P4", "DNF" or "DSQ". Null until the race is run, and for a race
+   * the player was not entered in.
    */
   readonly playerFinish: string | null;
 }
@@ -38,6 +38,8 @@ export function calendarView(career: Career, season: Season = career.season): Ca
     const winner = result?.classified[0];
     const pole = result?.grid[0];
     const grid = result?.grid.findIndex((e) => e.driverId === playerDriverId) ?? -1;
+    /* Results recorded before disqualifications were kept have none. */
+    const disqualified = (result?.disqualified ?? []).some((e) => e.driverId === playerDriverId);
     return {
       round: index + 1,
       circuitName: names.circuit(circuitId),
@@ -48,8 +50,13 @@ export function calendarView(career: Career, season: Season = career.season): Ca
       poleId: pole?.driverId ?? null,
       poleName: pole ? names.driver(pole.driverId) : null,
       playerGrid: result && grid >= 0 ? formatPosition(grid + 1) : null,
-      playerFinish:
-        result && grid >= 0 ? (position >= 0 ? formatPosition(position + 1) : 'DNF') : null,
+      playerFinish: result && grid >= 0 ? finishOf(position, disqualified) : null,
     };
   });
+}
+
+/* The player's finish from their index among the classified cars: -1 when they have no position. */
+function finishOf(classifiedIndex: number, disqualified: boolean): string {
+  if (classifiedIndex >= 0) return formatPosition(classifiedIndex + 1);
+  return disqualified ? 'DSQ' : 'DNF';
 }

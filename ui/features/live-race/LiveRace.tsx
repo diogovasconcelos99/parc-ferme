@@ -4,6 +4,7 @@ import { Screen } from '../../shared/components/Screen';
 import screen from '../../shared/components/Screen.module.css';
 import { Table } from '../../shared/components/Table';
 import table from '../../shared/components/Table.module.css';
+import { finishCell } from '../../shared/format';
 import { CircuitMap } from './CircuitMap';
 import { circuitPathsOf } from './circuitPaths';
 import styles from './LiveRace.module.css';
@@ -102,6 +103,11 @@ export function LiveRace({
       )}
       <p>{view.lapLine}</p>
       {view.planLine !== null && <p>{view.planLine}</p>}
+      {view.disqualifiedLine !== null && (
+        <p className={styles.warning} role="status">
+          {view.disqualifiedLine}
+        </p>
+      )}
       {callLap !== null && (
         <section className={styles.pitCall} aria-label="Pit call">
           <div className={styles.circles} role="group" aria-label="Box for">
@@ -157,7 +163,7 @@ export function LiveRace({
                 <th
                   scope="col"
                   className={table.number}
-                  title="Behind the leader; for a car that broke down, the lap it broke down on"
+                  title="Behind the leader; for a car that broke down, the lap it broke down on; for a disqualified car, the rule it broke"
                 >
                   Gap
                 </th>
@@ -166,7 +172,7 @@ export function LiveRace({
             <tbody>
               {view.rows.map((row) => (
                 <tr key={row.driverId} className={row.isPlayer ? table.highlight : undefined}>
-                  <td>{row.position ?? 'DNF'}</td>
+                  <td>{finishCell(row)}</td>
                   <td>{row.driverName}</td>
                   <td>{row.teamName}</td>
                   <td>{row.tyres}</td>

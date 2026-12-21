@@ -1,4 +1,5 @@
 import {
+  breaksPitRules,
   compoundsUsed,
   lastLapBeforeCliff,
   type Career,
@@ -6,14 +7,22 @@ import {
   type Strategy,
   type TyreCompound,
 } from '../../../engine';
-import { COMPOUND_LETTERS, COMPOUND_NAMES, stintLine } from '../../shared/compounds';
+import {
+  COMPOUND_LETTERS,
+  COMPOUND_NAMES,
+  disqualifiedLine,
+  PIT_RULES_GAP,
+  stintLine,
+} from '../../shared/compounds';
 import { lapTime, NO_VALUE, raceGap, secondsBehind } from '../../shared/format';
 import { namesOf } from '../../shared/names';
 import { raceAt, type CarTimeline, type RaceTimeline } from './raceTimeline';
 
 export interface LiveRaceRow {
-  /** Null for a car that has broken down. */
+  /** Null for a car that has broken down, or that took the flag against the pit rules. */
   readonly position: number | null;
+  /** True for a car that took the flag against the pit rules: it has no position. */
+  readonly disqualified: boolean;
   readonly driverId: string;
   readonly driverName: string;
   readonly teamName: string;
@@ -34,8 +43,8 @@ export interface LiveRaceRow {
    */
   readonly interval: string;
   /**
-   * Behind the leader, at the line at the end of the car's last lap: NO_VALUE for the leader, and
-   * the lap it broke down on for a car that has ("Lap 34").
+   * Behind the leader, at the line at the end of the car's last lap: NO_VALUE for the leader, the
+   * lap it broke down on for a car that has ("Lap 34"), and PIT_RULES_GAP for a disqualified car.
    */
   readonly gap: string;
 }
@@ -54,8 +63,17 @@ export interface LiveRaceView {
    * left. Null once their car has broken down.
    */
   readonly planLine: string | null;
-  /** Running cars in race order, then the cars that broke down, the latest first. */
+  /**
+   * Running cars in race order, then the cars that broke down, the latest first. At the flag, the
+   * cars that took it against the pit rules come last, disqualified, and the cars behind them
+   * move up.
+   */
   readonly rows: readonly LiveRaceRow[];
+  /**
+   * Why the player's car was disqualified, once it has taken the flag against the pit rules:
+   * "Disqualified: raced on 1 compound, fewer than the 2 the pit rules require." Null otherwise.
+   */
+  readonly disqualifiedLine: string | null;
   /** True once every car has taken the flag or broken down. */
   readonly finished: boolean;
 }
@@ -76,14 +94,23 @@ export function liveRaceView(
   const circuitId = season.calendar[season.results.length] ?? '';
   const { running, retired } = raceAt(timeline, raceTimeInSeconds);
   const finished = raceTimeInSeconds >= timeline.finishInSeconds;
-  const leader = running[0];
+  /* At the flag, a car that broke the pit rules is disqualified: the cars behind it move up. */
+  const { pitRules } = world.balance;
+  const isDisqualified = ({ car, lapsCompleted }: (typeof running)[number]) => {
+    const state = car.lapStates[lapsCompleted];
+    return finished && state !== undefined && breaksPitRules(state, pitRules);
+  };
+  const classified = running.filter((runner) => !isDisqualified(runner));
+  const disqualified = running.filter(isDisqualified);
+  const leader = classified[0];
 
-  const runningRows = running.map(({ car, lapsCompleted, lineTimeInSeconds }, index) => {
-    const ahead = running[index - 1];
+  const runningRows = classified.map(({ car, lapsCompleted, lineTimeInSeconds }, index) => {
+    const ahead = classified[index - 1];
     const timeAt = (other: CarTimeline) => other.lineTimesInSeconds[lapsCompleted] ?? 0;
     return {
       ...namesOfCar(car),
       position: index + 1,
+      disqualified: false,
       tyres: tyresOf(car.lapStates[lapsCompleted], lapsCompleted),
       lastLap: lastLapOf(car, lapsCompleted),
       interval: ahead ? liveGap(lineTimeInSeconds - timeAt(ahead.car)) : NO_VALUE,
@@ -93,10 +120,20 @@ export function liveRaceView(
   const retiredRows = retired.map((car) => ({
     ...namesOfCar(car),
     position: null,
+    disqualified: false,
     tyres: tyresOf(car.lapStates.at(-1), car.lapStates.length - 1),
     lastLap: NO_VALUE,
     interval: NO_VALUE,
     gap: `Lap ${car.retiredOnLap ?? 0}`,
+  }));
+  const disqualifiedRows = disqualified.map(({ car, lapsCompleted }) => ({
+    ...namesOfCar(car),
+    position: null,
+    disqualified: true,
+    tyres: tyresOf(car.lapStates[lapsCompleted], lapsCompleted),
+    lastLap: lastLapOf(car, lapsCompleted),
+    interval: NO_VALUE,
+    gap: PIT_RULES_GAP,
   }));
 
   const player = running.find(({ car }) => car.entry.driverId === playerDriverId);
@@ -113,9 +150,18 @@ export function liveRaceView(
       laps: timeline.laps,
     }),
     planLine: player ? planLineOf(player.car.lapStates[player.lapsCompleted]) : null,
-    rows: [...runningRows, ...retiredRows],
+    rows: [...runningRows, ...retiredRows, ...disqualifiedRows],
+    disqualifiedLine: disqualifiedLineOf(
+      disqualified.find(({ car }) => car.entry.driverId === playerDriverId),
+    ),
     finished,
   };
+
+  function disqualifiedLineOf(runner: (typeof running)[number] | undefined): string | null {
+    const state = runner?.car.lapStates[runner.lapsCompleted];
+    if (!state) return null;
+    return disqualifiedLine(compoundsUsed(state).length, pitRules.minimumDryCompounds);
+  }
 
   function namesOfCar({ entry }: CarTimeline) {
     return {
@@ -249,9 +295,9 @@ export function pitCallView(
   const lastLapToStop = timeline.laps - 1;
   let warningLine: string | null = null;
   if (used.length < required && callLap === lastLapToStop && boxFor === null) {
-    warningLine = `Last lap to stop: box now, or the race ends on fewer than ${required} compounds.`;
+    warningLine = 'Last lap to stop: box now, or the car is disqualified at the flag.';
   } else if (planned.size < required) {
-    warningLine = `The plan races on fewer than ${required} compounds, against the pit rules.`;
+    warningLine = `The plan races on fewer than ${required} compounds: the car will be disqualified at the flag.`;
   }
 
   return {

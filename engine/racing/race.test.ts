@@ -82,7 +82,11 @@ describe('simulateRace', () => {
       ratings,
     });
     expect(runToFlag).toHaveBeenCalledExactlyOnceWith(startingRace, fakeBalance);
-    expect(raceResultOf).toHaveBeenCalledExactlyOnceWith(finishedRace, race.qualifyingFailures);
+    expect(raceResultOf).toHaveBeenCalledExactlyOnceWith(
+      finishedRace,
+      race.qualifyingFailures,
+      race.balance.pitRules,
+    );
   });
 
   it('runs a race the player watched with their pit calls', () => {
@@ -94,7 +98,11 @@ describe('simulateRace', () => {
     expect(playerRaceOf).toHaveBeenCalledExactlyOnceWith(startingRace, 'a');
     expect(runRace).toHaveBeenCalledExactlyOnceWith(playerRace, fakeBalance, calls);
     expect(runToFlag).not.toHaveBeenCalled();
-    expect(raceResultOf).toHaveBeenCalledExactlyOnceWith(finishedRace, race.qualifyingFailures);
+    expect(raceResultOf).toHaveBeenCalledExactlyOnceWith(
+      finishedRace,
+      race.qualifyingFailures,
+      race.balance.pitRules,
+    );
   });
 
   it('runs a planned race without calls straight to the flag, as a quick sim', () => {

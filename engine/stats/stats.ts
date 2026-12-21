@@ -247,7 +247,9 @@ function driverSeason(
     if (gridIndex === 0 && index === 0) winsFromPole += 1;
     wonRace.push(index === 0);
     if (index < 0) {
-      dnfs += 1;
+      /* A disqualified car finished the race, so it is no DNF. Older results have none. */
+      const disqualified = (result.disqualified ?? []).some((car) => car.driverId === driverId);
+      if (!disqualified) dnfs += 1;
       continue;
     }
     finishes.push(index + 1);
@@ -324,6 +326,10 @@ function teamSeason(season: Season, teamId: string, standings: readonly Standing
       if (car.teamId !== teamId) continue;
       starts += 1;
       dnfs += 1;
+    }
+    /* A disqualified car started and finished, but has no position. Older results have none. */
+    for (const car of result.disqualified ?? []) {
+      if (car.teamId === teamId) starts += 1;
     }
     if (result.classified[0]?.teamId === teamId && result.classified[1]?.teamId === teamId) {
       oneTwos += 1;

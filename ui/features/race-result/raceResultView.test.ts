@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { stintsOf, strategyOfCode, type Strategy } from '../../../engine';
+import { compoundsUsed, stintsOf, strategyOfCode, type Strategy } from '../../../engine';
 import { namesOf } from '../../shared/names';
 import {
   ana,
@@ -34,6 +34,7 @@ describe('raceResultView', () => {
       rows: [
         {
           position: 1,
+          disqualified: false,
           grid: 1,
           placesGained: 0,
           driverId: 'carl',
@@ -45,9 +46,11 @@ describe('raceResultView', () => {
           noQualifyingTime: false,
           tyres: '-',
           gap: '-',
+          gapTitle: null,
         },
         {
           position: 2,
+          disqualified: false,
           grid: 4,
           placesGained: 2,
           driverId: 'ana',
@@ -59,9 +62,11 @@ describe('raceResultView', () => {
           noQualifyingTime: false,
           tyres: '-',
           gap: '-',
+          gapTitle: null,
         },
         {
           position: null,
+          disqualified: false,
           grid: 3,
           placesGained: null,
           driverId: 'bea',
@@ -73,9 +78,11 @@ describe('raceResultView', () => {
           noQualifyingTime: false,
           tyres: '-',
           gap: '-',
+          gapTitle: null,
         },
         {
           position: null,
+          disqualified: false,
           grid: 2,
           placesGained: null,
           driverId: 'dan',
@@ -87,6 +94,7 @@ describe('raceResultView', () => {
           noQualifyingTime: false,
           tyres: '-',
           gap: '-',
+          gapTitle: null,
         },
       ],
     });
@@ -166,6 +174,56 @@ describe('raceResultView', () => {
         [strategyOf('bea-code'), 29],
         [strategyOf('dan-code'), 3],
       ]);
+    });
+
+    describe('with a car disqualified', () => {
+      /* Ana takes the flag second but against the pit rules: Bea and Dan broke down, as above. */
+      const withDisqualified = {
+        ...race,
+        classified: [carl],
+        disqualified: [ana],
+        details: {
+          ...race.details,
+          strategyCodes: ['carl-code', 'bea-code', 'dan-code', 'ana-code'],
+          gapsToLeaderInSeconds: [0],
+        },
+      };
+      const world = {
+        ...fakeCareer().world,
+        balance: { ...fakeCareer().world.balance, pitRules: { minimumDryCompounds: 2 } },
+      };
+      const disqualifiedRows = () =>
+        raceResultView(fakeCareer({ world, season: fakeSeason(2027, [withDisqualified]) }), 1)
+          ?.rows ?? [];
+
+      beforeEach(() => {
+        vi.mocked(compoundsUsed).mockReturnValue(['medium']);
+      });
+
+      it('lists it after the retired cars as DSQ, with no position or points, and the cars behind moved up', () => {
+        const rows = disqualifiedRows();
+
+        expect(
+          rows.map((row) => [row.driverId, row.position, row.disqualified, row.points]),
+        ).toEqual([
+          ['carl', 1, false, 10],
+          ['bea', null, false, 0],
+          ['dan', null, false, 0],
+          ['ana', null, true, 0],
+        ]);
+      });
+
+      it('races it the whole distance on its own strategy, its Gap cell saying why it was disqualified', () => {
+        const ana = disqualifiedRows().find((row) => row.driverId === 'ana');
+
+        expect(ana).toMatchObject({
+          tyres: 'S 1 · H 51',
+          gap: 'Pit rules',
+          gapTitle: 'Disqualified: raced on 1 compound, fewer than the 2 the pit rules require.',
+        });
+        expect(vi.mocked(stintsOf)).toHaveBeenCalledWith(strategyOf('ana-code'), 52);
+        expect(disqualifiedRows().filter((row) => row.gapTitle !== null)).toHaveLength(1);
+      });
     });
 
     it('gives the race distance for the winner, gaps for the finishers and retirement laps', () => {

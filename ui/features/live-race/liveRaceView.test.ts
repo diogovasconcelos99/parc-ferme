@@ -3,7 +3,7 @@ import { stintLine } from '../../shared/compounds';
 import { namesOf } from '../../shared/names';
 import { fakeCareer, fakeNames } from '../../testing/fakeCareer';
 import { fakeRaceLaps } from '../../testing/fakeRaceLaps';
-import { compoundsUsed, lastLapBeforeCliff, type Career } from '../../../engine';
+import { breaksPitRules, compoundsUsed, lastLapBeforeCliff, type Career } from '../../../engine';
 import { liveRaceView, pitCallView } from './liveRaceView';
 import { raceTimelineOf } from './raceTimeline';
 
@@ -119,6 +119,66 @@ describe('liveRaceView', () => {
     expect(view(99).planLine).toBe('No more stops planned.');
   });
 
+  describe('at the flag, against the pit rules', () => {
+    const withPitRules: Career = {
+      ...career,
+      world: {
+        ...career.world,
+        balance: { ...career.world.balance, pitRules: { minimumDryCompounds: 2 } },
+      },
+    };
+    const disqualifying = (driverId: string) =>
+      vi
+        .mocked(breaksPitRules)
+        .mockImplementation(
+          (car) =>
+            'entry' in car && (car as { entry: { driverId: string } }).entry.driverId === driverId,
+        );
+
+    beforeEach(() => {
+      vi.mocked(compoundsUsed).mockReturnValue(['soft']);
+    });
+
+    it('marks a car that took the flag against them DSQ, last, and moves the cars behind it up', () => {
+      disqualifying('bea');
+      const rows = liveRaceView(withPitRules, timeline, 200, true).rows;
+
+      expect(
+        rows.map(({ driverId, position, disqualified, interval, gap }) => [
+          driverId,
+          position,
+          disqualified,
+          interval,
+          gap,
+        ]),
+      ).toEqual([
+        ['ana', 1, false, '-', '-'],
+        ['carl', null, false, '-', 'Lap 2'],
+        ['bea', null, true, '-', 'Pit rules'],
+      ]);
+      expect(rows[2]).toMatchObject({ tyres: 'soft>hard@1 2', lastLap: '1:39.000' });
+    });
+
+    it('disqualifies nobody before the flag, whatever the compounds', () => {
+      disqualifying('bea');
+
+      expect(
+        liveRaceView(withPitRules, timeline, 199, true).rows.map((row) => row.disqualified),
+      ).toEqual([false, false, false]);
+      expect(liveRaceView(withPitRules, timeline, 199, true).disqualifiedLine).toBeNull();
+    });
+
+    it("tells the player why their car was disqualified, and no one else's", () => {
+      disqualifying('bea');
+
+      expect(liveRaceView(withPitRules, timeline, 200, true).disqualifiedLine).toBe(
+        'Disqualified: raced on 1 compound, fewer than the 2 the pit rules require.',
+      );
+      disqualifying('ana');
+      expect(liveRaceView(withPitRules, timeline, 200, true).disqualifiedLine).toBeNull();
+    });
+  });
+
   it("has no plan line once the player's car has broken down", () => {
     expect(liveRaceView(fakeCareer({ playerDriverId: 'carl' }), timeline, 200, true).planLine).toBe(
       null,
@@ -176,14 +236,14 @@ describe('pitCallView', () => {
 
   it('warns when the plan races on fewer compounds than the pit rules ask for', () => {
     expect(pitCallView(withRules(3), timeline, 50, 2).warningLine).toBe(
-      'The plan races on fewer than 3 compounds, against the pit rules.',
+      'The plan races on fewer than 3 compounds: the car will be disqualified at the flag.',
     );
   });
 
   it('warns more strongly on the last lap a stop can be made, with no stop called on it', () => {
     /* Ana plans no stop, and lap 1 is the last lap of two a stop can be made on. */
     expect(pitCallView(withRules(2, 'ana'), timeline, 50, 1).warningLine).toBe(
-      'Last lap to stop: box now, or the race ends on fewer than 2 compounds.',
+      'Last lap to stop: box now, or the car is disqualified at the flag.',
     );
   });
 

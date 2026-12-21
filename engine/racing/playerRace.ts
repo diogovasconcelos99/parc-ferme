@@ -11,8 +11,14 @@
  * they started with.
  */
 import type { RaceBalance } from './balance';
-import { applyRaceAction, currentCompound, isRaceFinished, stepLap } from './raceState';
-import type { CarState, PlannedStop, RaceState, TyreCompound } from './schema';
+import {
+  applyRaceAction,
+  compoundsUsed,
+  currentCompound,
+  isRaceFinished,
+  stepLap,
+} from './raceState';
+import type { PlannedStop, RaceState, TyreCompound } from './schema';
 import { replanStops } from './strategyOptions';
 
 /** The race with the player's car, and its stops still to come held beside it. */
@@ -54,16 +60,6 @@ export function raceWithPlayerStops({ race, playerDriverId, playerStops }: Playe
       car.entry.driverId === playerDriverId ? { ...car, plannedStops: playerStops } : car,
     ),
   };
-}
-
-/** The compounds a car has raced on so far, the one it is on included, each once. */
-export function compoundsUsed(
-  car: Pick<CarState, 'startingCompound' | 'stopsMade'>,
-): TyreCompound[] {
-  const compounds = new Set<TyreCompound>();
-  if (car.startingCompound !== null) compounds.add(car.startingCompound);
-  for (const stop of car.stopsMade) compounds.add(stop.compound);
-  return [...compounds];
 }
 
 /**

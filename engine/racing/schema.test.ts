@@ -27,6 +27,21 @@ describe('race result schema', () => {
     expect(raceResultSchema.safeParse({ ...result, details }).success).toBe(true);
   });
 
+  it('accepts details that list a disqualified car last, with a strategy code and no gap', () => {
+    const withDisqualified = { ...result, classified: [ana], disqualified: [bea] };
+    const detailed = { ...details, strategyCodes: ['M30H', 'S', 'M'], gapsToLeaderInSeconds: [0] };
+
+    expect(raceResultSchema.safeParse({ ...withDisqualified, details: detailed }).success).toBe(
+      true,
+    );
+    expect(
+      raceResultSchema.safeParse({
+        ...withDisqualified,
+        details: { ...detailed, strategyCodes: ['M30H', 'S'] },
+      }).success,
+    ).toBe(false);
+  });
+
   it.each([
     ['a strategy code missing', { ...details, strategyCodes: ['M30H', 'S20M'] }],
     ['a retirement lap too many', { ...details, retiredOnLaps: [12, 3] }],

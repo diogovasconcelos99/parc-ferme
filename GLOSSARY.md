@@ -73,7 +73,9 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
 - **Pit call**: the player's choice for one lap of the race they watch: box on it for a compound,
   or stay out. A race is recorded with its plan and its calls. `[racing]`
 - **Re-plan**: the team's new plan for the laps left after a pit call changes the plan: the best
-  plan in the tyre model from the set the car is on, with up to two more stops. `[racing]`
+  plan in the tyre model from the set the car is on, with up to two more stops. After the player
+  stays out on a planned stop, it plans no stop before the tyres' cliff, or for a few laps on
+  tyres already past it, unless the pit rules need one sooner. `[racing]`
 - **Pit entry cutoff**: the moment the player's car reaches the pit entry on screen. A pit call
   made before it is for the lap the car is on; one made after it, for the next lap. `[live-race]`
 - **Undercut**: stopping before the car ahead to gain time on fresh tyres and come out ahead of

@@ -20,6 +20,7 @@ import {
 } from './raceState';
 import type { PlannedStop, RaceState, TyreCompound } from './schema';
 import { replanStops } from './strategyOptions';
+import { lastLapBeforeCliff } from './tyres';
 
 /** The race with the player's car, and its stops still to come held beside it. */
 export interface PlayerRace {
@@ -63,12 +64,20 @@ export function raceWithPlayerStops({ race, playerDriverId, playerStops }: Playe
 }
 
 /**
+ * How many laps the team waits, after the player stays out on tyres already past their cliff,
+ * before it plans the next stop: one lap after another would ask the player again on every lap.
+ */
+export const LAPS_TO_WAIT_PAST_CLIFF = 5;
+
+/**
  * The player's stops after a call for the race's next lap. A call that keeps to the plan (boxing
  * for the compound planned on that lap, or staying out on a lap with no stop) changes nothing.
  * Boxing on another lap or for another compound makes that lap a stop for it, and staying out on
  * a planned lap drops that stop; either way the team re-plans every lap after it (`replanStops`).
- * A car that has broken down takes no calls. Throws for a call that is not for the next lap, or
- * that boxes on the last lap, where no stop can be made.
+ * After staying out, the team plans no stop before the tyres' cliff (`lastLapBeforeCliff`), or,
+ * for tyres already past it, before `LAPS_TO_WAIT_PAST_CLIFF` laps have gone by: the pit rules
+ * still come first. A car that has broken down takes no calls. Throws for a call that is not for
+ * the next lap, or that boxes on the last lap, where no stop can be made.
  */
 export function stopsAfterCall(
   playerRace: PlayerRace,
@@ -99,7 +108,10 @@ export function stopsAfterCall(
   }
   if (nextLap > race.circuit.laps) return [];
   const tyresOn = { compound, tyreAge: car.tyreAge + 1 };
-  return replanStops(tyresOn, nextLap, used, race.circuit, balance);
+  const cliffLap = lastLapBeforeCliff(car, race.lapsCompleted, race.circuit, balance.tyres);
+  const earliestStopLap =
+    cliffLap !== null && cliffLap >= nextLap ? cliffLap : call.lap + LAPS_TO_WAIT_PAST_CLIFF;
+  return replanStops(tyresOn, nextLap, used, race.circuit, balance, earliestStopLap);
 }
 
 /**

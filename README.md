@@ -118,7 +118,9 @@ Above the table, a tyre circle for each compound (S, M, H) makes a **pit call** 
 car: selecting one boxes for that compound, on the lap the car is on until it reaches the pit entry
 on the map and on the next lap after. On a lap the plan stops, the planned compound is already
 selected, and unselecting it stays out. After a call that changes the plan, the team re-plans the
-laps left on the best plan in the tyre model (`replanStops`). The panel shows the tyres' age and
+laps left on the best plan in the tyre model (`replanStops`). After staying out, it plans no stop
+before the tyres' cliff, or for `LAPS_TO_WAIT_PAST_CLIFF` laps on tyres already past it, so the
+player isn't asked again every lap; the pit rules still come first. The panel shows the tyres' age and
 their cliff, and warns when the plan races on fewer compounds than the pit rules ask for, more
 strongly on the last lap a stop can be made: the player may still do it, and the car is then
 disqualified after the flag (`breaksPitRules`), marked DSQ in the table with the reason in the

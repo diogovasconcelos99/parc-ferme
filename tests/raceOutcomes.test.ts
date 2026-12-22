@@ -10,6 +10,7 @@ const car = (id: string, stops = 0, retiredOnLap: number | null = null): CarStat
   racePace: 80,
   failureChancePerLap: 0,
   raceTimeInSeconds: 0,
+  cleanAirLastLapInSeconds: null,
   startingCompound: 'medium',
   tyreAge: 0,
   stopsMade: Array.from({ length: stops }, () => ({ lap: 1, compound: 'hard' as const })),

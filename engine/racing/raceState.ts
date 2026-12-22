@@ -104,6 +104,7 @@ export function createRace(setup: RaceSetup): RaceState {
       raceTimeInSeconds: gridSlot * balance.start.gapInSecondsPerGridSlot,
       startingCompound: null,
       tyreAge: 0,
+      cleanAirLastLapInSeconds: null,
       stopsMade: [],
       plannedStops: [],
       retiredOnLap: null,
@@ -401,7 +402,9 @@ function advanceLap(race: WorkingRace, balance: RaceBalance): void {
   const finishers = [...settleTraffic(onTrack, balance.overtaking), ...pitting].sort(
     (a, b) => a.finishInSeconds - b.finishInSeconds,
   );
-  for (const { car, finishInSeconds, pitting: isPitting } of finishers) {
+  for (const run of finishers) {
+    const { car, finishInSeconds, pitting: isPitting } = run;
+    car.cleanAirLastLapInSeconds = run.cleanAirFinishInSeconds - run.startInSeconds;
     car.raceTimeInSeconds = finishInSeconds;
     const [stop, ...laterStops] = car.plannedStops;
     if (isPitting && stop) {

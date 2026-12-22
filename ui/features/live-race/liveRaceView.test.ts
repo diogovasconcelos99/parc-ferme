@@ -75,6 +75,19 @@ describe('liveRaceView', () => {
     ]);
   });
 
+  it('gives the lap each car would have run in clean air, none on the grid or once broken down', () => {
+    const cleanAirLaps = (raceTimeInSeconds: number) =>
+      view(raceTimeInSeconds).rows.map(({ driverId, cleanAirLap }) => [driverId, cleanAirLap]);
+
+    expect(cleanAirLaps(0)).toEqual([
+      ['ana', '-'],
+      ['bea', '-'],
+      ['carl', '-'],
+    ]);
+    expect(cleanAirLaps(100)).toContainEqual(['ana', '1:39.200']);
+    expect(cleanAirLaps(200)).toContainEqual(['carl', '-']);
+  });
+
   it("gives each car's time over its last completed lap, from line to line, none on the grid", () => {
     const lastLaps = (raceTimeInSeconds: number) =>
       view(raceTimeInSeconds).rows.map(({ driverId, lastLap }) => [driverId, lastLap]);

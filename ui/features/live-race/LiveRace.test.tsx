@@ -150,6 +150,7 @@ describe('LiveRace', () => {
           isPlayer: true,
           tyres: 'M 30 · M 28',
           lastLap: '1:30.000',
+          cleanAirLap: '1:29.500',
           interval: '-',
           gap: 'Pit rules',
         },

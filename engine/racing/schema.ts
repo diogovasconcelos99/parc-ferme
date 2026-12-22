@@ -77,6 +77,12 @@ export const carStateSchema = z
      * grid slot sits a little behind the one ahead. Gaps are differences between these.
      */
     raceTimeInSeconds: z.number().min(0),
+    /**
+     * The lap the car would have run last time round with nobody in its way, in seconds, its noise
+     * and any pit loss included, so it differs from the lap it ran only by traffic. Null before the
+     * first lap. Kept for showing: the race never reads it.
+     */
+    cleanAirLastLapInSeconds: z.number().min(0).nullable(),
     /** The compound the car starts on: none until it chooses one, before the first lap. */
     startingCompound: tyreCompoundSchema.nullable(),
     /** The laps done on the set the car is on: 0 when it is fresh. */

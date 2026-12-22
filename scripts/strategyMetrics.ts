@@ -10,18 +10,15 @@
  *
  * The stops per circuit are read from the seasons' results alone (`details.strategyCodes`).
  */
-import { isDeepStrictEqual } from 'node:util';
-import { createRng, SEED_YEAR, type World } from '../engine';
+import type { World } from '../engine';
 import {
-  aiStrategies,
   simulateRace,
   strategyOfCode,
   strategyOptions,
-  type RaceInput,
   type RaceResult,
   type Strategy,
 } from '../engine/racing';
-import { createSeason, prepareRaceWeekend, runNextRace } from '../engine/season';
+import { seasonRaces } from './seasonRaces';
 
 /** A range of grid slots, counted from 0 for pole, both ends included. */
 export interface GridBand {
@@ -102,47 +99,29 @@ export interface StrategyMetrics {
 
 /**
  * The metrics over every race of `seasons` independent seed-year seasons, from seeds `firstSeed`
- * on, the same seasons `summarise` and `raceOutcomes` read. Throws if a car racing its own AI
- * strategy as a player's plan does not give the race the season recorded.
+ * on (see `seasonRaces`, which also throws if a team plan does not replay).
  */
 export function strategyMetrics(world: World, seasons: number, firstSeed: number): StrategyMetrics {
   const samples: CarRaceSample[] = [];
   const results: RaceResult[] = [];
 
-  for (let seasonIndex = 0; seasonIndex < seasons; seasonIndex++) {
-    let step = createSeason(world, SEED_YEAR, createRng((firstSeed + seasonIndex) >>> 0));
-    while (step.season.results.length < step.season.calendar.length) {
-      const { season, rng } = step;
-      const { weekend } = prepareRaceWeekend(world, season, rng);
-      step = runNextRace(world, season, rng);
-      const teamPlanResult = step.season.results[season.results.length];
-      if (!teamPlanResult) throw new RangeError('The season recorded no result for the race');
-      results.push(teamPlanResult);
+  for (const { seasonIndex, raceInput, result } of seasonRaces(world, seasons, firstSeed)) {
+    results.push(result);
+    const finishOn = (driverId: string, strategy: Strategy) =>
+      simulateRace({ ...raceInput, playerStrategy: { driverId, strategy } }).classified.findIndex(
+        (entry) => entry.driverId === driverId,
+      );
 
-      const raceInput = {
-        ...weekend,
-        balance: world.balance,
-        entries: season.entries,
-        form: season.form,
-        ratings: season.ratings,
-      };
-      const finishOn = (driverId: string, strategy: Strategy) =>
-        simulateRace({ ...raceInput, playerStrategy: { driverId, strategy } }).classified.findIndex(
-          (entry) => entry.driverId === driverId,
-        );
-      checkTeamPlanReplays(raceInput, teamPlanResult);
-
-      const options = strategyOptions(weekend.circuit, world.balance);
-      teamPlanResult.classified.forEach(({ driverId }, teamPlanFinish) => {
-        samples.push({
-          seasonIndex,
-          circuitId: weekend.circuit.id,
-          gridSlot: weekend.grid.findIndex((entry) => entry.driverId === driverId),
-          teamPlanFinish,
-          optionFinishes: options.map((option) => finishOn(driverId, option.strategy)),
-        });
+    const options = strategyOptions(raceInput.circuit, world.balance);
+    result.classified.forEach(({ driverId }, teamPlanFinish) => {
+      samples.push({
+        seasonIndex,
+        circuitId: raceInput.circuit.id,
+        gridSlot: raceInput.grid.findIndex((entry) => entry.driverId === driverId),
+        teamPlanFinish,
+        optionFinishes: options.map((option) => finishOn(driverId, option.strategy)),
       });
-    }
+    });
   }
 
   return {
@@ -154,27 +133,6 @@ export function strategyMetrics(world: World, seasons: number, firstSeed: number
     })),
     stopsByCircuit: stopsByCircuit(results),
   };
-}
-
-/*
- * Throws unless the pole car, racing its own AI strategy as a player's plan, gives the race the
- * season recorded: a plan replaces only its car's strategy and changes nothing else.
- */
-function checkTeamPlanReplays(
-  raceInput: Omit<RaceInput, 'playerStrategy'>,
-  teamPlanResult: RaceResult,
-): void {
-  const pole = raceInput.grid[0];
-  if (!pole) throw new RangeError('The grid is empty');
-  const strategy = aiStrategies({ ...raceInput })[pole.driverId];
-  if (!strategy) throw new RangeError(`${pole.driverId} has no AI strategy`);
-  const replayed = simulateRace({
-    ...raceInput,
-    playerStrategy: { driverId: pole.driverId, strategy },
-  });
-  if (!isDeepStrictEqual(replayed, teamPlanResult)) {
-    throw new Error(`The race at ${raceInput.circuit.id} did not replay on the team plans`);
-  }
 }
 
 /** The grid band a grid slot falls in. */

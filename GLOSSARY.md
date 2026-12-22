@@ -72,6 +72,9 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
   cliff. `[racing]`
 - **Pit call**: the player's choice for one lap of the race they watch: box on it for a compound,
   or stay out. A race is recorded with its plan and its calls. `[racing]`
+- **Call policy**: a fixed rule that stands in for a player's pit calls in the metrics, such as
+  boxing a lap early when the car ahead is close. It sees only what the live race view shows.
+  `[racing]`
 - **Re-plan**: the team's new plan for the laps left after a pit call changes the plan: the best
   plan in the tyre model from the set the car is on, with up to two more stops. After the player
   stays out on a planned stop, it plans no stop before the tyres' cliff, or for a few laps on

@@ -11,7 +11,8 @@
  * --race-outcomes, the outcomes of the races of that many independent seasons are counted (see
  * raceOutcomes.ts). With --strategy-metrics, every classified car of the races of that many
  * independent seasons (20 unless --seasons says otherwise) is raced again on each strategy option,
- * and the stops the AI raced at each circuit are counted (see strategyMetrics.ts).
+ * and the stops the AI raced at each circuit are counted (see strategyMetrics.ts). It is then raced
+ * again with each policy of pit calls (see callMetrics.ts).
  */
 import { parseArgs, styleText } from 'node:util';
 import { byId, loadSeedWorld, type World } from '../engine';
@@ -24,6 +25,7 @@ import {
   type CareerSigning,
   type CareerSummary,
 } from './career';
+import { callMetrics } from './callMetrics';
 import { raceOutcomes } from './raceOutcomes';
 import { BALANCE_TARGET, summarise } from './stats';
 import {
@@ -637,6 +639,109 @@ function printStrategyMetrics(world: World) {
   });
 }
 
+function printCallMetrics(world: World) {
+  const metrics = callMetrics(world, seasons, seed);
+  console.log(
+    `\n${metrics.races} races of ${seasons} seasons from seed ${seed}: each classified car raced ` +
+      'again with each policy of pit calls, every other car on its AI strategy',
+  );
+  for (const line of [
+    'Against staying on the team plan. AI cars never react to a call.',
+    '  Best, Worst: the best and the worst policy in hindsight.',
+    '  Informed: the best policy for the circuit and grid band in the even seasons, scored in the odd ones.',
+  ]) {
+    console.log(line);
+  }
+
+  const gainsColumns = [
+    { header: 'Car races', align: 'right' as const },
+    { header: 'Spread', align: 'right' as const },
+    { header: 'Best', align: 'right' as const },
+    { header: 'Worst', align: 'right' as const },
+    { header: 'Informed', align: 'right' as const },
+    { header: 'Gains 1+', align: 'right' as const },
+    { header: 'Gains 3+', align: 'right' as const },
+  ];
+  const gainsCells = (gains: StrategyGains) => [
+    String(gains.carRaces),
+    gains.spreadInPlaces.toFixed(2),
+    signedPlaces(gains.bestGainInPlaces),
+    signedPlaces(gains.worstGainInPlaces),
+    gains.informedGainInPlaces === null ? NO_VALUE : signedPlaces(gains.informedGainInPlaces),
+    percent(gains.someOptionGainsAPlaceShare, 1),
+    percent(gains.someOptionGainsThreePlacesShare, 1),
+  ];
+  printTable('Pit calls by grid band', {
+    columns: [{ header: 'Grid' }, ...gainsColumns],
+    rows: [
+      ...metrics.byGridBand.map(({ band, gains }) => ({
+        cells: [band.label, ...gainsCells(gains)],
+      })),
+      { cells: ['All', ...gainsCells(metrics.all)] },
+    ],
+  });
+  printTable('Pit calls by circuit', {
+    columns: [{ header: 'Circuit' }, ...gainsColumns],
+    rows: metrics.byCircuit.map(({ circuitId, gains }) => ({
+      cells: [circuitId, ...gainsCells(gains)],
+    })),
+  });
+
+  console.log('\nFigures from Places on are over the car races where the policy made a call.');
+  printTable('Pit call policies', {
+    columns: [
+      { header: 'Policy' },
+      ...[
+        'Called',
+        'Places',
+        'Points',
+        'Gained',
+        'Lost',
+        'Places lost when losing',
+        'Wins +/-',
+        'Podiums +/-',
+        'DSQ',
+      ].map((header) => ({ header, align: 'right' as const })),
+    ],
+    rows: metrics.byPolicy.map(({ label, gains }) => ({
+      cells: [
+        label,
+        percent(gains.calledCarRaces / gains.carRaces, 1),
+        signedPlaces(gains.gainInPlaces),
+        signedPlaces(gains.gainInPoints),
+        percent(gains.gainedShare, 1),
+        percent(gains.lostShare, 1),
+        gains.placesLostWhenLosing.toFixed(2),
+        `${gains.winsGained}/${gains.winsLost}`,
+        `${gains.podiumsGained}/${gains.podiumsLost}`,
+        String(gains.disqualifications),
+      ],
+    })),
+  });
+
+  console.log(
+    "\nAhead of the car aimed at once both have stopped, or at the flag, with the call and without it: each car race's first call.",
+  );
+  printTable('Undercut and overcut', {
+    columns: [
+      { header: 'Policy' },
+      { header: 'Gap' },
+      { header: 'Attempts', align: 'right' },
+      { header: 'With call', align: 'right' },
+      { header: 'Without', align: 'right' },
+    ],
+    rows: metrics.attempts.map((attempt) => ({
+      cells: [
+        attempt.label,
+        attempt.gapBand,
+        String(attempt.attempts),
+        percent(attempt.successShare, 1),
+        percent(attempt.controlShare, 1),
+      ],
+    })),
+  });
+}
+
 const world = loadSeedWorld();
 const runs = values.runs === undefined ? undefined : Number(values.runs);
 if (runs !== undefined && (!values.career || !Number.isInteger(runs) || runs < 1)) {
@@ -650,6 +755,8 @@ if (values['strategy-metrics'] && (values.career || values['race-outcomes'])) {
 }
 if (runs !== undefined) printCareers(world, runs);
 else if (values['race-outcomes']) printRaceOutcomes(world);
-else if (values['strategy-metrics']) printStrategyMetrics(world);
-else if (values.career) printCareer(world);
+else if (values['strategy-metrics']) {
+  printStrategyMetrics(world);
+  printCallMetrics(world);
+} else if (values.career) printCareer(world);
 else printIndependentSeasons(world);

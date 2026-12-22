@@ -36,6 +36,7 @@ import {
   type StrategyGains,
 } from './strategyMetrics';
 import { renderTable, type Table } from './table';
+import { callTargetChecks, raceTargetChecks, targetsTable } from './targets';
 
 const { values } = parseArgs({
   options: {
@@ -584,6 +585,7 @@ function printRaceOutcomes(world: World) {
       ]),
     ].map((cells) => ({ cells })),
   });
+  printTable('Race targets', targetsTable(raceTargetChecks(outcomes)));
 }
 
 /** Places gained with two decimals and their sign: "+0.45", "-3.61". */
@@ -803,6 +805,7 @@ function printCallMetrics(world: World) {
       ],
     })),
   });
+  printTable('Pit call targets', targetsTable(callTargetChecks(metrics, seasons)));
 }
 
 const world = loadSeedWorld();

@@ -1,0 +1,152 @@
+/**
+ * What race and pit call results should look like, as ranges the reports check the simulation
+ * against. They guide tuning: nothing in the engine reads them, and no test fails on a miss.
+ */
+import { decimal, NO_VALUE, percent } from '../ui/shared/format';
+import type { CallMetrics } from './callMetrics';
+import { CALL_POLICIES } from './callPolicies';
+import { GAP_BANDS } from './pitstopBattles';
+import type { RaceOutcomes } from './raceOutcomes';
+import type { Table } from './table';
+
+/** A range with both ends included. A missing end is open. */
+export interface TargetRange {
+  readonly min?: number;
+  readonly max?: number;
+}
+
+export interface TargetCheck {
+  readonly label: string;
+  /** Null when there was nothing to measure, which never meets a target. */
+  readonly value: number | null;
+  readonly range: TargetRange;
+  /** How the value and the ends of the range are written. */
+  readonly format: (value: number) => string;
+}
+
+export const TARGETS = {
+  poleWinShare: { min: 0.45, max: 0.6 },
+  frontRowWinShare: { min: 0.7, max: 0.8 },
+  averagePlacesMoved: { min: 2.5, max: 3.2 },
+  overtakesPerRace: { min: 25, max: 35 },
+  aiUndercutSuccessShare: { min: 0.45, max: 0.55 },
+  closeUndercutSuccessShare: { min: 0.7, max: 0.8 },
+  bestPolicyGainInPlaces: { min: 0.3, max: 0.6 },
+  informedCallGainInPlaces: { min: 0.2, max: 0.4 },
+  undercutTitlesPer100Seasons: { max: 30 },
+} as const satisfies Record<string, TargetRange>;
+
+/** The undercut policy the close-gap target is read from: pitting two laps early. */
+export const CLOSE_UNDERCUT_LABEL = 'Undercut 2';
+
+const share = (value: number) => percent(value, 1);
+const places = (value: number) => value.toFixed(2);
+
+export function meetsTarget(value: number | null, { min, max }: TargetRange): boolean {
+  if (value === null) return false;
+  return (min === undefined || value >= min) && (max === undefined || value <= max);
+}
+
+export function raceTargetChecks(outcomes: RaceOutcomes): TargetCheck[] {
+  const attempts = outcomes.undercuts.reduce((total, band) => total + band.attempts, 0);
+  const successes = outcomes.undercuts.reduce(
+    (total, band) => total + band.attempts * band.successShare,
+    0,
+  );
+  return [
+    {
+      label: 'Won from pole',
+      value: outcomes.poleWinShare,
+      range: TARGETS.poleWinShare,
+      format: share,
+    },
+    {
+      label: 'Won from the front row',
+      value: outcomes.frontRowWinShare,
+      range: TARGETS.frontRowWinShare,
+      format: share,
+    },
+    {
+      label: 'Places moved per finisher',
+      value: outcomes.averagePlacesMoved,
+      range: TARGETS.averagePlacesMoved,
+      format: places,
+    },
+    {
+      label: 'Overtakes a race, from lap 2',
+      value: outcomes.overtakesPerRace,
+      range: TARGETS.overtakesPerRace,
+      format: decimal,
+    },
+    {
+      label: 'AI undercut success, all gaps',
+      value: attempts === 0 ? null : successes / attempts,
+      range: TARGETS.aiUndercutSuccessShare,
+      format: share,
+    },
+  ];
+}
+
+export function callTargetChecks(metrics: CallMetrics, seasons: number): TargetCheck[] {
+  const closeBand = GAP_BANDS[0]?.label;
+  const closeUndercut = metrics.attempts.find(
+    (attempt) => attempt.label === CLOSE_UNDERCUT_LABEL && attempt.gapBand === closeBand,
+  );
+  const undercutLabels = new Set(
+    CALL_POLICIES.filter((policy) => policy.kind === 'undercut').map((policy) => policy.label),
+  );
+  const undercutTitles = metrics.bySeason
+    .filter(({ label }) => undercutLabels.has(label))
+    .map(({ effect }) => (effect.titlesWon * 100) / seasons);
+  const policyGains = metrics.byPolicy.map(({ gains }) => gains.gainInPlaces);
+  return [
+    {
+      label: `${CLOSE_UNDERCUT_LABEL} success, ${closeBand} behind`,
+      value: closeUndercut?.successShare ?? null,
+      range: TARGETS.closeUndercutSuccessShare,
+      format: share,
+    },
+    {
+      label: 'Best policy, places gained when it calls',
+      value: policyGains.length === 0 ? null : Math.max(...policyGains),
+      range: TARGETS.bestPolicyGainInPlaces,
+      format: places,
+    },
+    {
+      label: 'Informed call, places gained',
+      value: metrics.all.informedGainInPlaces,
+      range: TARGETS.informedCallGainInPlaces,
+      format: places,
+    },
+    {
+      label: 'Titles won by one undercut policy, per 100 seasons',
+      value: undercutTitles.length === 0 ? null : Math.max(...undercutTitles),
+      range: TARGETS.undercutTitlesPer100Seasons,
+      format: decimal,
+    },
+  ];
+}
+
+function rangeLabel({ min, max }: TargetRange, format: (value: number) => string): string {
+  if (min === undefined) return max === undefined ? NO_VALUE : `at most ${format(max)}`;
+  return max === undefined ? `at least ${format(min)}` : `${format(min)} to ${format(max)}`;
+}
+
+export function targetsTable(checks: readonly TargetCheck[]): Table {
+  return {
+    columns: [
+      { header: 'Measure' },
+      { header: 'Sim', align: 'right' },
+      { header: 'Target', align: 'right' },
+      { header: 'Met' },
+    ],
+    rows: checks.map(({ label, value, range, format }) => ({
+      cells: [
+        label,
+        value === null ? NO_VALUE : format(value),
+        rangeLabel(range, format),
+        meetsTarget(value, range) ? 'yes' : 'no',
+      ],
+    })),
+  };
+}

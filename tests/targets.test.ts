@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import type { CallMetrics } from '../scripts/callMetrics';
+import type { RaceOutcomes } from '../scripts/raceOutcomes';
+import {
+  callTargetChecks,
+  meetsTarget,
+  raceTargetChecks,
+  targetsTable,
+  TARGETS,
+} from '../scripts/targets';
+
+const outcomes = (overrides: Partial<RaceOutcomes> = {}) =>
+  ({
+    poleWinShare: 0.5,
+    frontRowWinShare: 0.75,
+    averagePlacesMoved: 2.8,
+    overtakesPerRace: 30,
+    undercuts: [
+      { gapBand: '0-1s', attempts: 30, successShare: 0.6 },
+      { gapBand: '1-3s', attempts: 10, successShare: 0.2 },
+    ],
+    ...overrides,
+  }) as RaceOutcomes;
+
+const callMetricsWith = (titlesByLabel: Record<string, number>) =>
+  ({
+    all: { informedGainInPlaces: 0.3 },
+    byPolicy: [{ gains: { gainInPlaces: -0.4 } }, { gains: { gainInPlaces: 0.5 } }],
+    attempts: [
+      { label: 'Undercut 2', gapBand: '1-3s', successShare: 0.4 },
+      { label: 'Undercut 2', gapBand: '0-1s', successShare: 0.72 },
+    ],
+    bySeason: Object.entries(titlesByLabel).map(([label, titlesWon]) => ({
+      label,
+      effect: { titlesWon },
+    })),
+  }) as unknown as CallMetrics;
+
+describe('targets', () => {
+  it('includes both ends of a range, and leaves a missing end open', () => {
+    expect(meetsTarget(1, { min: 1, max: 2 })).toBe(true);
+    expect(meetsTarget(2, { min: 1, max: 2 })).toBe(true);
+    expect(meetsTarget(2.01, { min: 1, max: 2 })).toBe(false);
+    expect(meetsTarget(-5, { max: 2 })).toBe(true);
+  });
+
+  it('never counts a missing value as met', () => {
+    expect(meetsTarget(null, {})).toBe(false);
+  });
+
+  it("weighs the AI's undercut success by the attempts in each gap band", () => {
+    const undercut = raceTargetChecks(outcomes()).at(-1);
+
+    expect(undercut?.value).toBeCloseTo(0.5);
+  });
+
+  it('has no undercut success without an attempt', () => {
+    const undercut = raceTargetChecks(outcomes({ undercuts: [] })).at(-1);
+
+    expect(undercut?.value).toBeNull();
+  });
+
+  it('reads the close undercut, the best policy and the informed call', () => {
+    const [closeUndercut, bestPolicy, informed] = callTargetChecks(callMetricsWith({}), 100);
+
+    expect(closeUndercut?.value).toBe(0.72);
+    expect(bestPolicy?.value).toBe(0.5);
+    expect(informed?.value).toBe(0.3);
+  });
+
+  it('takes the titles of the best undercut policy alone, scaled to 100 seasons', () => {
+    const titles = callTargetChecks(
+      callMetricsWith({ 'Undercut 1': 4, 'Undercut 3': 9, Cover: 15 }),
+      20,
+    ).at(-1);
+
+    expect(titles?.value).toBe(45);
+  });
+
+  it('writes each check as a row saying whether it is met', () => {
+    const table = targetsTable([
+      { label: 'Pole', value: 0.7, range: TARGETS.poleWinShare, format: String },
+      { label: 'Titles', value: 10, range: { max: 30 }, format: String },
+      { label: 'Nothing', value: null, range: { min: 1 }, format: String },
+    ]);
+
+    expect(table.rows.map((row) => row.cells)).toEqual([
+      ['Pole', '0.7', '0.45 to 0.6', 'no'],
+      ['Titles', '10', 'at most 30', 'yes'],
+      ['Nothing', expect.any(String), 'at least 1', 'no'],
+    ]);
+  });
+});

@@ -15,16 +15,23 @@ import {
   raceResultOf,
   type PlayerRace,
   type PointsSystem,
+  type RaceResult,
 } from '../engine/racing';
 import {
   CALL_POLICIES,
-  playerCar,
   runPolicy,
   type AimedCall,
   type CallPolicy,
   type CallPolicyKind,
 } from './callPolicies';
-import { seasonRaces } from './seasonRaces';
+import {
+  driverSeasonEffect,
+  seasonEffect,
+  type DriverSeasonEffect,
+  type SeasonEffect,
+} from './seasonCallEffect';
+import { seasonRaces, type SeasonRace } from './seasonRaces';
+import { aheadOnceBothStopped, GAP_BANDS, gapBandOf } from './pitstopBattles';
 import {
   GRID_BANDS,
   gridBandOf,
@@ -33,12 +40,6 @@ import {
   type GridBand,
   type StrategyGains,
 } from './strategyMetrics';
-
-/** The gaps the undercut and overcut successes are broken down by, in seconds: up to each. */
-export const GAP_BANDS: readonly { readonly label: string; readonly upToInSeconds: number }[] = [
-  { label: '0-1s', upToInSeconds: 1 },
-  { label: '1-3s', upToInSeconds: Infinity },
-];
 
 /** Where one car finished with one policy. */
 export interface CallOutcome {
@@ -106,6 +107,8 @@ export interface CallMetrics {
   readonly byPolicy: readonly { readonly label: string; readonly gains: PolicyGains }[];
   /** The undercut and overcut policies, by gap to the target. */
   readonly attempts: readonly AttemptSuccess[];
+  /** Each policy followed by one driver for a whole season, over every driver and season. */
+  readonly bySeason: readonly { readonly label: string; readonly effect: SeasonEffect }[];
 }
 
 /**
@@ -121,14 +124,36 @@ export function callMetrics(
 ): CallMetrics {
   const samples: CallSample[] = [];
   const attempts: CallAttempt[] = [];
+  const seasonEffects: DriverSeasonEffect[][] = policies.map(() => []);
   let races = 0;
+  /* The season being raced: its results, and each driver's races that a policy changed. */
+  let season: SeasonSoFar | undefined;
+  const countSeason = () => {
+    if (!season) return;
+    const { entries, results, called } = season;
+    policies.forEach((_, index) => {
+      for (const { driverId } of entries) {
+        const calledResults = called.get(calledKey(index, driverId)) ?? new Map();
+        seasonEffects[index]?.push(
+          driverSeasonEffect({ entries, results }, driverId, calledResults, world.points),
+        );
+      }
+    });
+  };
 
-  for (const { seasonIndex, raceInput, result } of seasonRaces(world, seasons, firstSeed)) {
+  for (const race of seasonRaces(world, seasons, firstSeed)) {
+    const { seasonIndex, raceInput, result } = race;
+    if (season?.seasonIndex !== seasonIndex) {
+      countSeason();
+      season = { seasonIndex, entries: race.season.entries, results: [], called: new Map() };
+    }
+    const { called, results } = season;
+    const raceIndex = results.push(result) - 1;
     races += 1;
     const plannedStates = lapsToFlag(raceOnGrid(raceInput), world.balance);
     result.classified.forEach(({ driverId }, teamPlanFinish) => {
       const plannedLaps = plannedStates.map((state) => playerRaceOf(state, driverId));
-      const outcomes = policies.map((policy) => {
+      const outcomes = policies.map((policy, policyIndex) => {
         const run = runPolicy(plannedLaps, world.balance, policy);
         const atFlag = run.laps.at(-1);
         if (!atFlag) throw new RangeError('A race has at least its start');
@@ -142,6 +167,11 @@ export function callMetrics(
           raceInput.qualifyingFailures,
           world.balance.pitRules,
         );
+        if (run.calls.length > 0) {
+          const key = calledKey(policyIndex, driverId);
+          const changed = called.get(key) ?? new Map<number, RaceResult>();
+          called.set(key, changed.set(raceIndex, finished));
+        }
         return outcomeOf(
           finished.classified,
           finished.disqualified ?? [],
@@ -164,6 +194,7 @@ export function callMetrics(
     });
   }
 
+  countSeason();
   const circuitIds = [...new Set(samples.map((sample) => sample.circuitId))];
   return {
     races,
@@ -181,8 +212,22 @@ export function callMetrics(
       gains: policyGains(samples, index, world.points),
     })),
     attempts: attemptSuccesses(attempts),
+    bySeason: policies.map((policy, index) => ({
+      label: policy.label,
+      effect: seasonEffect(seasonEffects[index] ?? []),
+    })),
   };
 }
+
+/* One season's races so far, and the results a policy changed, by policy and driver. */
+interface SeasonSoFar {
+  readonly seasonIndex: number;
+  readonly entries: SeasonRace['season']['entries'];
+  readonly results: RaceResult[];
+  readonly called: Map<string, Map<number, RaceResult>>;
+}
+
+const calledKey = (policyIndex: number, driverId: string) => `${policyIndex} ${driverId}`;
 
 /* A car's outcome from a race's classified and disqualified cars. */
 function outcomeOf(
@@ -213,37 +258,16 @@ function attemptOf(
   calledLaps: readonly PlayerRace[],
   plannedLaps: readonly PlayerRace[],
 ): CallAttempt | null {
-  const aheadWithCall = aheadOnceBothStopped(calledLaps, lap, targetDriverId);
-  const aheadWithoutCall = aheadOnceBothStopped(plannedLaps, lap, targetDriverId);
+  const ahead = (laps: readonly PlayerRace[]) => {
+    const [start] = laps;
+    if (!start) throw new RangeError('A race has at least its start');
+    const states = laps.map((playerRace) => playerRace.race);
+    return aheadOnceBothStopped(states, lap, start.playerDriverId, targetDriverId);
+  };
+  const aheadWithCall = ahead(calledLaps);
+  const aheadWithoutCall = ahead(plannedLaps);
   if (aheadWithCall === null || aheadWithoutCall === null) return null;
   return { kind, label, gapInSeconds, aheadWithCall, aheadWithoutCall };
-}
-
-/**
- * Whether the player's car is ahead of the target at the end of the first lap, from `callLap` on,
- * by which both have made one more stop than the player had before it. If they never both do, it
- * is judged at the flag. Null when either car breaks down first. `laps[i]` is the race after i
- * laps.
- */
-export function aheadOnceBothStopped(
-  laps: readonly PlayerRace[],
-  callLap: number,
-  targetDriverId: string,
-): boolean | null {
-  const before = laps[callLap - 1];
-  if (!before) throw new RangeError(`The race has no lap ${callLap}`);
-  const stopsBefore = playerCar(before).stopsMade.length;
-  let ahead: boolean | null = null;
-  for (const playerRace of laps.slice(callLap)) {
-    const { cars } = playerRace.race;
-    const player = playerCar(playerRace);
-    const target = cars.find((car) => car.entry.driverId === targetDriverId);
-    if (!target) throw new RangeError(`${targetDriverId} is not in this race`);
-    if (player.retiredOnLap !== null || target.retiredOnLap !== null) return null;
-    ahead = cars.indexOf(player) < cars.indexOf(target);
-    if (player.stopsMade.length > stopsBefore && target.stopsMade.length > stopsBefore) break;
-  }
-  return ahead;
 }
 
 /** One policy's gains over these car races. All 0 for none where it made a call. */
@@ -309,9 +333,7 @@ export function attemptSuccesses(attempts: readonly CallAttempt[]): AttemptSucce
   return labels.flatMap((label) =>
     GAP_BANDS.flatMap(({ label: gapBand }) => {
       const inBand = attempts.filter(
-        (attempt) =>
-          attempt.label === label &&
-          GAP_BANDS.find((band) => attempt.gapInSeconds <= band.upToInSeconds)?.label === gapBand,
+        (attempt) => attempt.label === label && gapBandOf(attempt.gapInSeconds) === gapBand,
       );
       if (inBand.length === 0) return [];
       const share = (ahead: (attempt: CallAttempt) => boolean) =>

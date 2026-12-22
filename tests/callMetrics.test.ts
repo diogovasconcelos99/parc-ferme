@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadSeedWorld } from '../engine';
-import type { CarState, PlayerRace, TyreCompound } from '../engine/racing';
 import {
-  aheadOnceBothStopped,
   attemptSuccesses,
   callMetrics,
   policyGains,
@@ -72,47 +70,6 @@ describe('policyGains', () => {
   });
 });
 
-/* A car that has made this many stops. */
-const car = (driverId: string, stops: number, retiredOnLap: number | null = null) =>
-  ({
-    entry: { driverId, teamId: driverId },
-    stopsMade: Array.from({ length: stops }, (_, lap) => ({
-      lap,
-      compound: 'hard' as TyreCompound,
-    })),
-    retiredOnLap,
-  }) as unknown as CarState;
-
-const lap = (...cars: CarState[]) =>
-  ({ race: { cars }, playerDriverId: 'me' }) as unknown as PlayerRace;
-
-describe('aheadOnceBothStopped', () => {
-  const start = lap(car('rival', 0), car('me', 0));
-
-  it('judges the first lap by which both have stopped', () => {
-    const laps = [
-      start,
-      lap(car('rival', 0), car('me', 1)),
-      lap(car('me', 1), car('rival', 1)),
-      lap(car('rival', 1), car('me', 1)),
-    ];
-
-    expect(aheadOnceBothStopped(laps, 1, 'rival')).toBe(true);
-  });
-
-  it('judges at the flag when the target never stops', () => {
-    expect(aheadOnceBothStopped([start, lap(car('rival', 0), car('me', 1))], 1, 'rival')).toBe(
-      false,
-    );
-  });
-
-  it('gives null when a car breaks down first', () => {
-    expect(aheadOnceBothStopped([start, lap(car('me', 1), car('rival', 0, 1))], 1, 'rival')).toBe(
-      null,
-    );
-  });
-});
-
 describe('attemptSuccesses', () => {
   it('gives the share with and without the call by policy and gap', () => {
     const attempt = (gapInSeconds: number, ahead: boolean): CallAttempt => ({
@@ -147,6 +104,13 @@ describe('callMetrics', () => {
       expect(metrics.byCircuit.map(({ circuitId }) => circuitId)).toEqual(
         world.circuits.map(({ id }) => id),
       );
+      expect(metrics.bySeason[0]?.effect).toMatchObject({
+        driverSeasons: 2 * world.entries.length,
+        gainInPoints: 0,
+        gainInPlaces: 0,
+        titlesWon: 0,
+        titlesLost: 0,
+      });
       expect(callMetrics(world, 2, 1)).toEqual(metrics);
     },
   );

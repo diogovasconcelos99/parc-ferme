@@ -3,7 +3,7 @@
  *   [--career [--runs 20] | --race-outcomes | --strategy-metrics]
  *
  * By default every season is an independent run of the seed year, reported as a drivers' table and
- * a constructors' table, averaged per season. With --career, one career is
+ * a constructors' table, averaged per season, with how the seasons play out (see seasonMetrics.ts). With --career, one career is
  * played for that many seasons in a row and reported season by season: driver race pace, driver
  * qualifying pace, car ratings, the grid, retirements and rookies. Every season gets a column, and
  * seasons under new regulations are highlighted. With --runs as well, that many careers are played
@@ -26,6 +26,7 @@ import {
   type CareerSummary,
 } from './career';
 import { callMetrics } from './callMetrics';
+import { seasonMetrics } from './seasonMetrics';
 import { raceOutcomes } from './raceOutcomes';
 import { BALANCE_TARGET, summarise } from './stats';
 import {
@@ -174,6 +175,18 @@ function printIndependentSeasons(world: World) {
       `(${champions} driver champions, ${constructorChampions} constructor champions, ` +
       `top driver share ${percent(top, 1)})`,
   );
+
+  const shape = seasonMetrics(world, seasons, seed);
+  printTable('Seasons', {
+    columns: [{ header: 'Measure' }, { header: 'Sim', align: 'right' }],
+    rows: [
+      ['Race winners a season', decimal(shape.raceWinners)],
+      ['Podium finishers a season', decimal(shape.podiumFinishers)],
+      ["Drivers' title margin, median points", String(shape.driverTitleMargin)],
+      ["Constructors' title margin, median points", String(shape.teamTitleMargin)],
+      ["Drivers' title decided, median round", `${shape.decidingRound} of ${shape.rounds}`],
+    ].map((cells) => ({ cells })),
+  });
 }
 
 function printCareer(seedWorld: World) {
@@ -551,6 +564,24 @@ function printRaceOutcomes(world: World) {
       ['Starters not classified', percent(outcomes.notClassifiedShare, 1)],
       ['Overtakes a race, from lap 2', decimal(outcomes.overtakesPerRace)],
       ['Overtakes a race, lap 1 included', decimal(outcomes.overtakesPerRaceWithLapOne)],
+      ['Car laps held up', percent(outcomes.heldUpShare, 1)],
+      ['Lead changes a race, from lap 2', outcomes.leadChangesPerRace.toFixed(2)],
+      ['Winning margin, median seconds', decimal(outcomes.winningMarginInSeconds)],
+      ['Gap to 10th, median seconds', decimal(outcomes.gapToTenthInSeconds)],
+      [
+        'Winners on 1, 2, 3+ stops',
+        [
+          outcomes.winnersByStops.one,
+          outcomes.winnersByStops.two,
+          outcomes.winnersByStops.threeOrMore,
+        ]
+          .map((wins) => percent(wins / outcomes.races))
+          .join(' / '),
+      ],
+      ...outcomes.undercuts.map((undercut) => [
+        `AI undercuts ${undercut.gapBand} behind: success`,
+        `${percent(undercut.successShare, 1)} of ${undercut.attempts}`,
+      ]),
     ].map((cells) => ({ cells })),
   });
 }
@@ -715,6 +746,38 @@ function printCallMetrics(world: World) {
         `${gains.winsGained}/${gains.winsLost}`,
         `${gains.podiumsGained}/${gains.podiumsLost}`,
         String(gains.disqualifications),
+      ],
+    })),
+  });
+
+  console.log(
+    '\nOne driver follows the policy all season, every other car its plan: per driver and season.',
+  );
+  printTable('Season effect of calls', {
+    columns: [
+      { header: 'Policy' },
+      ...[
+        'Points',
+        'Places',
+        'Moved up',
+        'Moved down',
+        'Titles won',
+        'Titles lost',
+        'Lowest title winner',
+      ].map((header) => ({ header, align: 'right' as const })),
+    ],
+    rows: metrics.bySeason.map(({ label, effect }) => ({
+      cells: [
+        label,
+        signedPlaces(effect.gainInPoints),
+        signedPlaces(effect.gainInPlaces),
+        percent(effect.movedUpShare, 1),
+        percent(effect.movedDownShare, 1),
+        String(effect.titlesWon),
+        String(effect.titlesLost),
+        effect.lowestTitleWinnerPosition === null
+          ? NO_VALUE
+          : `P${effect.lowestTitleWinnerPosition}`,
       ],
     })),
   });

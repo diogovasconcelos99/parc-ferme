@@ -11,6 +11,14 @@ export const BALANCE_TARGET = {
   maxTitleShare: 0.666,
 } as const;
 
+/** The middle value, or the mean of the two middle ones. 0 for none. */
+export function median(values: readonly number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const upper = sorted[Math.floor(sorted.length / 2)];
+  const lower = sorted[Math.ceil(sorted.length / 2) - 1];
+  return upper === undefined || lower === undefined ? 0 : (lower + upper) / 2;
+}
+
 export interface DriverStats {
   readonly id: string;
   readonly titleShare: number;

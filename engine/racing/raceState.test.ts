@@ -415,6 +415,18 @@ describe('stepLap', () => {
     expect(carOf(race, 'a').raceTimeInSeconds).toBeCloseTo(softLap(80));
   });
 
+  it('keeps the lap each car would have run in clean air, whatever traffic did to it', () => {
+    /* b is quicker, but not by enough to pass, so it is held up behind a. */
+    const grid = createRace(setupOf({ paces: [80, 83] }));
+    const race = stepLap(grid, oneCompound);
+    const held = carOf(race, 'b');
+
+    expect(grid.cars.map((car) => car.cleanAirLastLapInSeconds)).toEqual([null, null]);
+    expect(carOf(race, 'a').cleanAirLastLapInSeconds).toBeCloseTo(softLap(80));
+    expect(held.cleanAirLastLapInSeconds).toBeCloseTo(softLap(83));
+    expect(held.raceTimeInSeconds - 0.5).toBeGreaterThan(softLap(83));
+  });
+
   it('keeps a quicker car too far behind from passing, so it is held up when it catches up', () => {
     const farApart = { ...oneCompound, start: { gapInSecondsPerGridSlot: 1.5 } };
     const race = stepLap(createRace(setupOf({ paces: [80, 90], balance: farApart })), farApart);

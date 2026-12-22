@@ -38,6 +38,11 @@ export interface LiveRaceRow {
    */
   readonly lastLap: string;
   /**
+   * Debug: what that lap would have been with nobody ahead, so what traffic cost is the difference.
+   * NO_VALUE where `lastLap` is.
+   */
+  readonly cleanAirLap: string;
+  /**
    * Behind the car ahead, at the line at the end of the car's last lap: NO_VALUE for the leader.
    * Negative ("-1.4 s") for a car passed on the lap under way, which was still ahead at that line.
    */
@@ -113,6 +118,7 @@ export function liveRaceView(
       disqualified: false,
       tyres: tyresOf(car.lapStates[lapsCompleted], lapsCompleted),
       lastLap: lastLapOf(car, lapsCompleted),
+      cleanAirLap: cleanAirLapOf(car.lapStates[lapsCompleted]),
       interval: ahead ? liveGap(lineTimeInSeconds - timeAt(ahead.car)) : NO_VALUE,
       gap: leader && index > 0 ? liveGap(lineTimeInSeconds - timeAt(leader.car)) : NO_VALUE,
     };
@@ -123,6 +129,7 @@ export function liveRaceView(
     disqualified: false,
     tyres: tyresOf(car.lapStates.at(-1), car.lapStates.length - 1),
     lastLap: NO_VALUE,
+    cleanAirLap: NO_VALUE,
     interval: NO_VALUE,
     gap: `Lap ${car.retiredOnLap ?? 0}`,
   }));
@@ -132,6 +139,7 @@ export function liveRaceView(
     disqualified: true,
     tyres: tyresOf(car.lapStates[lapsCompleted], lapsCompleted),
     lastLap: lastLapOf(car, lapsCompleted),
+    cleanAirLap: cleanAirLapOf(car.lapStates[lapsCompleted]),
     interval: NO_VALUE,
     gap: PIT_RULES_GAP,
   }));
@@ -186,6 +194,12 @@ function lastLapOf({ lineTimesInSeconds }: CarTimeline, lapsCompleted: number): 
   const start = lineTimesInSeconds[lapsCompleted - 1];
   const end = lineTimesInSeconds[lapsCompleted];
   return start === undefined || end === undefined ? NO_VALUE : lapTime(end - start);
+}
+
+/* The lap a car would have run in clean air last time round: none on the grid. */
+function cleanAirLapOf(car: CarState | undefined): string {
+  const seconds = car?.cleanAirLastLapInSeconds ?? null;
+  return seconds === null ? NO_VALUE : lapTime(seconds);
 }
 
 /* A car's stints over the laps it has completed, from its starting compound and the stops it made. */

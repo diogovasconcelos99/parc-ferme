@@ -157,6 +157,13 @@ export function LiveRace({
                 >
                   Last lap
                 </th>
+                <th
+                  scope="col"
+                  className={table.debug}
+                  title="Debug: what the last lap would have been with nobody ahead"
+                >
+                  Clean air
+                </th>
                 <th scope="col" className={table.number} title="Behind the car ahead">
                   Interval
                 </th>
@@ -177,6 +184,7 @@ export function LiveRace({
                   <td>{row.teamName}</td>
                   <td>{row.tyres}</td>
                   <td className={table.number}>{row.lastLap}</td>
+                  <td className={table.debug}>{row.cleanAirLap}</td>
                   <td className={table.number}>{row.interval}</td>
                   <td className={table.number}>{row.gap}</td>
                 </tr>

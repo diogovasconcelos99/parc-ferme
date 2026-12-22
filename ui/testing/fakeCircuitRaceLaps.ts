@@ -20,6 +20,7 @@ const car = (driverId: string, gridSlot: number, overrides: Partial<CarState>): 
   racePace: 80,
   failureChancePerLap: 0,
   raceTimeInSeconds: 0,
+  cleanAirLastLapInSeconds: null,
   startingCompound: 'soft',
   tyreAge: 0,
   stopsMade: [],

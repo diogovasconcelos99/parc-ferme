@@ -16,6 +16,7 @@ const car = (driverId: string, gridSlot: number, overrides: Partial<CarState>): 
   racePace: 80,
   failureChancePerLap: 0,
   raceTimeInSeconds: 0,
+  cleanAirLastLapInSeconds: null,
   startingCompound: 'soft',
   tyreAge: 0,
   stopsMade: [],
@@ -48,7 +49,7 @@ export const fakeRaceLaps: RaceState[] = [
   ]),
   state(1, [
     car('bea', 1, { raceTimeInSeconds: 99, stopsMade: [stop] }),
-    car('ana', 0, { raceTimeInSeconds: 100, tyreAge: 1 }),
+    car('ana', 0, { raceTimeInSeconds: 100, tyreAge: 1, cleanAirLastLapInSeconds: 99.2 }),
     car('carl', 2, { raceTimeInSeconds: 101, tyreAge: 1 }),
   ]),
   state(2, [

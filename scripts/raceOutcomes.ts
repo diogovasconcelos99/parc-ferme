@@ -1,9 +1,10 @@
 /**
- * How the races of simulated seasons play out: wins from pole and from the front row, places moved from the grid, cars not classified and overtakes.
+ * How the races of simulated seasons play out: wins from pole and from the front row, places moved
+ * from the grid, cars not classified, overtakes, traffic, gaps and the AI's undercuts.
  *
- * Everything but the overtakes is read from the seasons' results. Overtakes need the laps, which a
- * result does not keep, so each race is run again from its race seed, lap by lap, and must end in
- * the very result the season recorded.
+ * What a result does not keep (overtakes, cars held up, lead changes and undercuts) needs the laps,
+ * so each race is run again from its race seed, lap by lap, and must end in the very result the
+ * season recorded.
  */
 import { isDeepStrictEqual } from 'node:util';
 import { byId, createRng, SEED_YEAR, simulateSeason, type World } from '../engine';
@@ -13,10 +14,14 @@ import {
   isRaceFinished,
   raceResultOf,
   stepLap,
+  strategyOfCode,
   type RaceResult,
   type RaceState,
 } from '../engine/racing';
 import { createSeason, drawRaceSeed, type Season } from '../engine/season';
+import { CLOSE_GAP_IN_SECONDS } from './callPolicies';
+import { median } from './stats';
+import { aheadOnceBothStopped, GAP_BANDS, gapBandOf } from './pitstopBattles';
 
 export interface RaceOutcomes {
   readonly races: number;
@@ -32,6 +37,25 @@ export interface RaceOutcomes {
   readonly overtakesPerRace: number;
   /** On-track passes a race, lap 1 included. */
   readonly overtakesPerRaceWithLapOne: number;
+  /** Share of the running cars' laps that ended held up behind the car ahead. */
+  readonly heldUpShare: number;
+  /** Changes of leader a race from lap 2 on, on track or through stops. */
+  readonly leadChangesPerRace: number;
+  /** Medians over the races, from the winner, in seconds. */
+  readonly winningMarginInSeconds: number;
+  readonly gapToTenthInSeconds: number;
+  /** Races won by the number of stops the winner made. */
+  readonly winnersByStops: {
+    readonly one: number;
+    readonly two: number;
+    readonly threeOrMore: number;
+  };
+  /** The AI cars' undercuts (see `undercutsOf`), by gap to the target. */
+  readonly undercuts: readonly {
+    readonly gapBand: string;
+    readonly attempts: number;
+    readonly successShare: number;
+  }[];
 }
 
 /**
@@ -48,6 +72,13 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
   let notClassified = 0;
   let overtakes = 0;
   let overtakesOnLapOne = 0;
+  let heldUp = 0;
+  let runningCarLaps = 0;
+  let leadChanges = 0;
+  const winningMargins: number[] = [];
+  const gapsToTenth: number[] = [];
+  const winnersByStops = { one: 0, two: 0, threeOrMore: 0 };
+  const undercuts: Undercut[] = [];
 
   for (let i = 0; i < seasons; i++) {
     const seasonSeed = createRng((firstSeed + i) >>> 0);
@@ -58,9 +89,29 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
     for (const result of season.results) {
       const raceSeed = drawRaceSeed(rng);
       rng = raceSeed.rng;
-      const passes = replayedPasses(world, season, result, raceSeed.seed);
-      overtakes += passes.total;
-      overtakesOnLapOne += passes.onLapOne;
+      const laps = replayedLaps(world, season, result, raceSeed.seed);
+      laps.slice(1).forEach((after, index) => {
+        const before = laps[index];
+        if (!before) return;
+        const passes = onTrackPasses(before, after);
+        overtakes += passes;
+        if (after.lapsCompleted === 1) overtakesOnLapOne += passes;
+        else if (before.cars[0]?.entry.driverId !== after.cars[0]?.entry.driverId) leadChanges += 1;
+        heldUp += heldUpCars(after, world.balance.overtaking.followingGapInSeconds);
+        runningCarLaps += after.cars.filter((car) => car.retiredOnLap === null).length;
+      });
+      undercuts.push(...undercutsOf(laps));
+
+      const [, secondGap, ...laterGaps] = result.details?.gapsToLeaderInSeconds ?? [];
+      if (secondGap !== undefined) winningMargins.push(secondGap);
+      /* The tenth car's gap: the eighth after the first two. */
+      const tenthGap = laterGaps[7];
+      if (tenthGap !== undefined) gapsToTenth.push(tenthGap);
+      const winnerCode = result.details?.strategyCodes[0];
+      if (winnerCode !== undefined) {
+        const { length } = strategyOfCode(winnerCode).stops;
+        winnersByStops[length <= 1 ? 'one' : length === 2 ? 'two' : 'threeOrMore'] += 1;
+      }
 
       races += 1;
       const winnerStart = result.grid.findIndex(
@@ -86,20 +137,29 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
     notClassifiedShare: notClassified / starters,
     overtakesPerRace: (overtakes - overtakesOnLapOne) / races,
     overtakesPerRaceWithLapOne: overtakes / races,
+    heldUpShare: heldUp / runningCarLaps,
+    leadChangesPerRace: leadChanges / races,
+    winningMarginInSeconds: median(winningMargins),
+    gapToTenthInSeconds: median(gapsToTenth),
+    winnersByStops,
+    undercuts: GAP_BANDS.map(({ label }) => {
+      const inBand = undercuts.filter((undercut) => gapBandOf(undercut.gapInSeconds) === label);
+      const successes = inBand.filter((undercut) => undercut.succeeded).length;
+      return {
+        gapBand: label,
+        attempts: inBand.length,
+        successShare: inBand.length === 0 ? 0 : successes / inBand.length,
+      };
+    }),
   };
 }
 
-/**
- * The race of `result` run again from its race seed, lap by lap, as the season ran it: on its grid,
- * with the AI strategies. Its passes on track, in all and on lap 1. Throws unless it ends in the
- * result the season recorded.
+/*
+ * The race of `result` run again from its race seed, as the season ran it: on its grid, with the
+ * AI strategies. The race after each lap, the start first. Throws unless it ends in the result the
+ * season recorded.
  */
-function replayedPasses(
-  world: World,
-  season: Season,
-  result: RaceResult,
-  seed: number,
-): { total: number; onLapOne: number } {
+function replayedLaps(world: World, season: Season, result: RaceResult, seed: number): RaceState[] {
   const circuit = byId(world.circuits, result.circuitId);
   if (!circuit) throw new RangeError(`No circuit ${result.circuitId}`);
   const { grid } = result;
@@ -112,14 +172,10 @@ function replayedPasses(
     form: season.form,
     ratings: season.ratings,
   });
-  let total = 0;
-  let onLapOne = 0;
+  const laps = [race];
   while (!isRaceFinished(race)) {
-    const next = stepLap(race, world.balance);
-    const passes = onTrackPasses(race, next);
-    total += passes;
-    if (next.lapsCompleted === 1) onLapOne = passes;
-    race = next;
+    race = stepLap(race, world.balance);
+    laps.push(race);
   }
   if (
     !isDeepStrictEqual(
@@ -129,7 +185,56 @@ function replayedPasses(
   ) {
     throw new Error(`The race at ${result.circuitId} did not replay as the season ran it`);
   }
-  return { total, onLapOne };
+  return laps;
+}
+
+/** The running cars that ended the lap held up: exactly the following gap behind the car ahead. */
+export function heldUpCars(race: RaceState, followingGapInSeconds: number): number {
+  const running = race.cars.filter((car) => car.retiredOnLap === null);
+  return running.filter((car, place) => {
+    const ahead = running[place - 1];
+    if (!ahead) return false;
+    const gapInSeconds = car.raceTimeInSeconds - ahead.raceTimeInSeconds;
+    /* Leeway for the rounding of adding the gap to a race time. */
+    return Math.abs(gapInSeconds - followingGapInSeconds) < 1e-6;
+  }).length;
+}
+
+/** One car stopping while the car directly ahead of it stays out. */
+export interface Undercut {
+  /** The gap to the car ahead at the start of the in-lap, in seconds. */
+  readonly gapInSeconds: number;
+  /** Whether the car was ahead once both had stopped. */
+  readonly succeeded: boolean;
+}
+
+/**
+ * Every undercut of a race: a car stops while the car directly ahead, close enough for a call
+ * policy to aim at and with as many stops made, stays out and stops on a later lap. Left out when
+ * either car breaks down before both have stopped. `laps[i]` is the race after i laps.
+ */
+export function undercutsOf(laps: readonly RaceState[]): Undercut[] {
+  return laps.slice(1).flatMap((after, index) => {
+    const before = laps[index];
+    if (!before) return [];
+    const lap = index + 1;
+    const stopsIn = (race: RaceState, driverId: string) =>
+      race.cars.find((car) => car.entry.driverId === driverId)?.stopsMade.length ?? 0;
+    return before.cars.flatMap((car, place) => {
+      const target = before.cars[place - 1];
+      if (!target || car.retiredOnLap !== null || target.retiredOnLap !== null) return [];
+      const { driverId } = car.entry;
+      const targetDriverId = target.entry.driverId;
+      const gapInSeconds = car.raceTimeInSeconds - target.raceTimeInSeconds;
+      const stops = car.stopsMade.length;
+      if (gapInSeconds > CLOSE_GAP_IN_SECONDS || target.stopsMade.length !== stops) return [];
+      if (stopsIn(after, driverId) === stops || stopsIn(after, targetDriverId) !== stops) return [];
+      const last = laps.at(-1);
+      if (!last || stopsIn(last, targetDriverId) === stops) return [];
+      const succeeded = aheadOnceBothStopped(laps, lap, driverId, targetDriverId);
+      return succeeded === null ? [] : [{ gapInSeconds, succeeded }];
+    });
+  });
 }
 
 /**

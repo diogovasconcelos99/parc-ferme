@@ -74,5 +74,12 @@ describe('raceOutcomes', () => {
     expect(outcomes.averagePlacesMoved).toBeGreaterThan(0);
     expect(outcomes.overtakesPerRace).toBeGreaterThan(0);
     expect(outcomes.overtakesPerRaceWithLapOne).toBeGreaterThanOrEqual(outcomes.overtakesPerRace);
+    expect(outcomes.heldUpShare).toBeGreaterThan(0);
+    expect(outcomes.heldUpShare).toBeLessThan(1);
+    expect(outcomes.leadChangesPerRace).toBeGreaterThan(0);
+    expect(outcomes.gapToTenthInSeconds).toBeGreaterThan(outcomes.winningMarginInSeconds);
+    const { one, two, threeOrMore } = outcomes.winnersByStops;
+    expect(one + two + threeOrMore).toBe(outcomes.races);
+    expect(outcomes.undercuts.map(({ gapBand }) => gapBand)).toEqual(['0-1s', '1-3s']);
   });
 });

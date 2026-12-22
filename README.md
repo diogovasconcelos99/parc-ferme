@@ -89,7 +89,8 @@ gets past the one ahead when it starts the lap close behind and is quicker on pa
 more than the pace delta, so qualifying matters: pole wins a little over half of the races. Tuning
 lives in `engine/world/data/balance.json` (`qualifyingNoise`, `raceNoise`, `overtaking`, `tyres`),
 and `npm run simulate -- --race-outcomes` counts the races' outcomes: wins from pole and the front
-row, places moved, cars not classified and overtakes.
+row, places moved, cars not classified, overtakes, cars held up, lead changes, the winner's margin
+and gap to 10th, the winners' stops and how often the AI's undercuts work.
 
 Every AI car races a strategy picked around the circuit's fastest plans
 (`engine/racing/strategyOptions.ts`). The player plans their own after qualifying: Next race opens
@@ -141,6 +142,20 @@ the places each car could gain or lose against its team plan: the best and worst
 hindsight, the fastest option, and the informed pick (the option that did best at that circuit
 from that grid band in the even seasons, scored in the odd ones). It then counts the stops the AI
 raced at each circuit.
+
+The same command then measures pit calls (`scripts/callMetrics.ts`). Each classified car is raced
+again with each of the policies standing in for a player (`scripts/callPolicies.ts`): the undercut
+and overcut by 1 to 3 laps on a car within 3 seconds, boxing at the tyres' cliff, and covering a
+close rival's stop. A policy sees only what the live race view shows. The report compares each with
+staying on the team plan, by grid band, circuit and policy, and gives how often the undercut and
+overcut get ahead of the car they aim at, against the same race with no call. It also gives the
+season effect: one driver follows a policy in every race and the championship is counted again, for
+the points, places and titles it wins or loses. AI cars never react to a call, so these gains are
+the most a player could make against them.
+
+The default `npm run simulate` report ends with how the seasons play out
+(`scripts/seasonMetrics.ts`): race winners and podium finishers a season, the title margins and the
+round that decides the drivers' title.
 
 The race result shows each car's stints (compound and laps completed, such as "S 26 · M 32") and
 each finisher's gap to the winner, or the lap a retired car broke down on. A car that took the

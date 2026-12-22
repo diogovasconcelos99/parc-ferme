@@ -81,8 +81,8 @@ Component tests check this contract (what is shown, which callback fires), not l
 
 Each race weekend has a qualifying session (`engine/racing/qualifying.ts`) and a race
 (`engine/racing/race.ts`), both run on the weekend's race seed: one draw from the career's random
-numbers. Qualifying ranks the cars by their car rating and the drivers' qualifying pace, plus
-noise large enough to mix the grid up; a car can fail to set a time and start at the back. The race then
+numbers. Qualifying ranks the cars by their car rating and the drivers' qualifying pace, plus a
+little noise, to set the grid; a car can fail to set a time and start at the back. The race then
 runs lap by lap (`engine/racing/raceState.ts`): every car on a tyre strategy, its lap times from
 its pace and its tyres (`engine/racing/tyres.ts`), pit stops and mechanical failures. A car only
 gets past the one ahead when it starts the lap close behind and is quicker on pace and tyres by

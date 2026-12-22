@@ -4,9 +4,9 @@
     "driver": 0.3
   },
   "raceNoise": 1.5,
-  "qualifyingNoise": 5.5,
+  "qualifyingNoise": 2,
   "qualifyingFailureShare": 0.2,
-  "lapNoiseInSeconds": 1.2,
+  "lapNoiseInSeconds": 0.15,
   "start": {
     "gapInSecondsPerGridSlot": 0.25
   },

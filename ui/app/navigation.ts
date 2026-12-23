@@ -23,6 +23,22 @@ export type ScreenName =
   | 'rookies'
   | 'transfers';
 
+/* The screens between races. The rest are a step the player finishes or cancels first. */
+const SIDEBAR_SCREENS: ReadonlySet<ScreenName> = new Set([
+  'calendar',
+  'race-result',
+  'standings',
+  'history',
+  'records',
+  'free-agents',
+  'retired-drivers',
+  'rookies',
+  'transfers',
+]);
+
+/** Whether the sidebar is shown on a screen, and on the profiles opened over it. */
+export const hasSidebar = (screen: ScreenName) => SIDEBAR_SCREENS.has(screen);
+
 export interface Navigation {
   readonly screen: ScreenName;
   /**

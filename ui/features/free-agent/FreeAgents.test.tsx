@@ -47,7 +47,7 @@ const view: FreeAgentsView = {
 };
 
 const renderView = (shown: FreeAgentsView = view) => {
-  const handlers = { onDriver: vi.fn(), onTeam: vi.fn(), onBack: vi.fn() };
+  const handlers = { onDriver: vi.fn(), onTeam: vi.fn() };
   render(<FreeAgents view={shown} {...handlers} />);
   return handlers;
 };
@@ -89,15 +89,13 @@ describe('FreeAgents', () => {
     expect(widths).toEqual(widths.map(() => headerWidth));
   });
 
-  it('opens drivers and teams, and goes back', () => {
-    const { onDriver, onTeam, onBack } = renderView();
+  it('opens drivers and teams', () => {
+    const { onDriver, onTeam } = renderView();
 
     fireEvent.click(screen.getByRole('button', { name: 'Pia' }));
     fireEvent.click(screen.getByRole('button', { name: 'Beta' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 
     expect(onDriver).toHaveBeenCalledExactlyOnceWith('pia');
     expect(onTeam).toHaveBeenCalledExactlyOnceWith('beta');
-    expect(onBack).toHaveBeenCalledOnce();
   });
 });

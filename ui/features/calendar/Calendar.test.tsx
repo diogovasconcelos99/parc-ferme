@@ -64,15 +64,6 @@ const callbackMocks = () => ({
   onNextRace: vi.fn(),
   onSimRace: vi.fn(),
   onSimToSeasonEnd: vi.fn(),
-  onStandings: vi.fn(),
-  onHistory: vi.fn(),
-  onRecords: vi.fn(),
-  onFreeAgents: vi.fn(),
-  onRetiredDrivers: vi.fn(),
-  onRookies: vi.fn(),
-  onTransfers: vi.fn(),
-  onSimSeasons: vi.fn(),
-  onMenu: vi.fn(),
   onRace: vi.fn(),
   onDriver: vi.fn(),
   onNextSeason: vi.fn(),
@@ -110,15 +101,6 @@ describe('Calendar', () => {
     ['Next race', 'onNextRace'],
     ['Sim race', 'onSimRace'],
     ['Sim to season end', 'onSimToSeasonEnd'],
-    ['Standings', 'onStandings'],
-    ['History', 'onHistory'],
-    ['Records', 'onRecords'],
-    ['Free agents', 'onFreeAgents'],
-    ['Retired drivers', 'onRetiredDrivers'],
-    ['Rookies', 'onRookies'],
-    ['Transfers', 'onTransfers'],
-    ['Sim 10 seasons (debug)', 'onSimSeasons'],
-    ['Main menu', 'onMenu'],
   ] as const)('%s calls %s and nothing else', (button, expected) => {
     const callbacks = setup();
 
@@ -169,8 +151,6 @@ describe('Calendar', () => {
     expect(callbacks.onSimRace).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Sim to season end' }));
     expect(callbacks.onSimToSeasonEnd).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Sim 10 seasons (debug)' }));
-    expect(callbacks.onSimSeasons).not.toHaveBeenCalled();
   });
 
   it('disables Next season while busy', () => {
@@ -221,16 +201,9 @@ describe('Calendar', () => {
     setup(complete, false, false);
 
     expect(screen.queryByText('Raced as Ana for Alpha.')).not.toBeNull();
-    for (const name of [
-      'Next race',
-      'Sim race',
-      'Sim to season end',
-      'Next season',
-      'Sim 10 seasons (debug)',
-    ]) {
+    for (const name of ['Next race', 'Sim race', 'Sim to season end', 'Next season']) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
-    expect(screen.queryByRole('button', { name: 'Standings' })).not.toBeNull();
   });
 
   it("shows the player's status line for the season", () => {
@@ -249,7 +222,7 @@ describe('Calendar', () => {
   it('keeps simulating on once the player has retired, without Next race to plan a race', () => {
     setup(midSeason, false, true, { teamName: null, retiredAfter: 2025 });
 
-    for (const name of ['Sim race', 'Sim to season end', 'Sim 10 seasons (debug)']) {
+    for (const name of ['Sim race', 'Sim to season end']) {
       expect(screen.getByRole('button', { name })).toHaveProperty('disabled', false);
     }
     expect(screen.queryByRole('button', { name: 'Next race' })).toBeNull();

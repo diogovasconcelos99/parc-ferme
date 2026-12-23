@@ -56,7 +56,7 @@ const rows = [
 ];
 
 const renderRows = (shown: readonly TransferRow[] = rows) => {
-  const handlers = { onDriver: vi.fn(), onTeam: vi.fn(), onBack: vi.fn() };
+  const handlers = { onDriver: vi.fn(), onTeam: vi.fn() };
   render(<Transfers rows={shown} {...handlers} />);
   return handlers;
 };
@@ -101,16 +101,14 @@ describe('Transfers', () => {
     expect(widths).toEqual(widths.map(() => headerWidth));
   });
 
-  it('opens drivers and both teams, and goes back', () => {
-    const { onDriver, onTeam, onBack } = renderRows([rows[0] as TransferRow]);
+  it('opens drivers and both teams', () => {
+    const { onDriver, onTeam } = renderRows([rows[0] as TransferRow]);
 
     fireEvent.click(screen.getByRole('button', { name: 'Gen' }));
     fireEvent.click(screen.getByRole('button', { name: 'Alpha' }));
     fireEvent.click(screen.getByRole('button', { name: 'Beta' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 
     expect(onDriver).toHaveBeenCalledExactlyOnceWith('gen');
     expect(onTeam.mock.calls).toEqual([['alpha'], ['beta']]);
-    expect(onBack).toHaveBeenCalledOnce();
   });
 });

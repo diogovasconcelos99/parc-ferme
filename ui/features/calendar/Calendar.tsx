@@ -40,20 +40,6 @@ interface CalendarProps {
   readonly onSimRace: () => void;
   /** Runs every remaining race at once. Offered alongside Sim race. */
   readonly onSimToSeasonEnd: () => void;
-  readonly onStandings: () => void;
-  readonly onHistory: () => void;
-  readonly onRecords: () => void;
-  /** Shows the drivers without a seat this season. */
-  readonly onFreeAgents: () => void;
-  /** Shows every driver who has retired. */
-  readonly onRetiredDrivers: () => void;
-  /** Shows every driver who debuted in the career, and the prospects still waiting. */
-  readonly onRookies: () => void;
-  /** Shows every driver who moved to a new team in the career. */
-  readonly onTransfers: () => void;
-  /** Debug: completes the next ten seasons at once. */
-  readonly onSimSeasons: () => void;
-  readonly onMenu: () => void;
   /** Opens the result of a round already run, by its 1-based number. */
   readonly onRace: (round: number) => void;
   /** Opens a driver's profile. */
@@ -77,15 +63,6 @@ export function Calendar({
   onNextRace,
   onSimRace,
   onSimToSeasonEnd,
-  onStandings,
-  onHistory,
-  onRecords,
-  onFreeAgents,
-  onRetiredDrivers,
-  onRookies,
-  onTransfers,
-  onSimSeasons,
-  onMenu,
   onRace,
   onDriver,
   onNextSeason,
@@ -94,45 +71,30 @@ export function Calendar({
   return (
     <Screen
       title={`${year} calendar`}
-      actions={
-        <>
-          <Button onClick={onMenu}>Main menu</Button>
-          <Button onClick={onStandings}>Standings</Button>
-          <Button onClick={onHistory}>History</Button>
-          <Button onClick={onRecords}>Records</Button>
-          <Button onClick={onFreeAgents}>Free agents</Button>
-          <Button onClick={onRetiredDrivers}>Retired drivers</Button>
-          <Button onClick={onRookies}>Rookies</Button>
-          <Button onClick={onTransfers}>Transfers</Button>
-          {currentYear && (
-            <Button variant="debug" onClick={onSimSeasons} disabled={busy}>
-              Sim 10 seasons (debug)
+      headerActions={
+        !currentYear ? null : next ? (
+          <>
+            <Button onClick={onSimToSeasonEnd} disabled={busy}>
+              Sim to season end
             </Button>
-          )}
-          {!currentYear ? null : next ? (
-            <>
-              <Button onClick={onSimToSeasonEnd} disabled={busy}>
-                Sim to season end
+            <Button onClick={onSimRace} disabled={busy}>
+              Sim race
+            </Button>
+            {teamName !== null && (
+              <Button variant="primary" onClick={onNextRace} disabled={busy}>
+                Next race
               </Button>
-              <Button onClick={onSimRace} disabled={busy}>
-                Sim race
-              </Button>
-              {teamName !== null && (
-                <Button variant="primary" onClick={onNextRace} disabled={busy}>
-                  Next race
-                </Button>
-              )}
-            </>
-          ) : (
-            <SeasonEndActions
-              driverName={driverName}
-              canRetire={canRetire}
-              onRetire={onRetire}
-              onNextSeason={onNextSeason}
-              busy={busy}
-            />
-          )}
-        </>
+            )}
+          </>
+        ) : (
+          <SeasonEndActions
+            driverName={driverName}
+            canRetire={canRetire}
+            onRetire={onRetire}
+            onNextSeason={onNextSeason}
+            busy={busy}
+          />
+        )
       }
     >
       <p>

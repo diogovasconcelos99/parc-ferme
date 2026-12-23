@@ -10,7 +10,6 @@ import { Table } from '../../shared/components/Table';
 import { TeamLink } from '../../shared/components/TeamLink';
 import { rating, RETIREMENT_REASON_LABELS } from '../../shared/format';
 import type { RetiredDriverRow } from './retiredDriversView';
-import { Button } from '../../shared/components/Button';
 import {
   CellDetail,
   DebugCell,
@@ -25,12 +24,11 @@ interface RetiredDriversProps {
   readonly rows: readonly RetiredDriverRow[];
   readonly onDriver: (driverId: string) => void;
   readonly onTeam: (teamId: string) => void;
-  readonly onBack: () => void;
 }
 
-export function RetiredDrivers({ rows, onDriver, onTeam, onBack }: RetiredDriversProps) {
+export function RetiredDrivers({ rows, onDriver, onTeam }: RetiredDriversProps) {
   return (
-    <Screen title="Retired drivers" actions={<Button onClick={onBack}>Back</Button>}>
+    <Screen title="Retired drivers">
       <p>Most recent retirements first. Totals count this career&apos;s seasons only.</p>
       <Table>
         <caption>Retired</caption>

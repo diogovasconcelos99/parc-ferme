@@ -6,7 +6,6 @@ import { Table } from '../../shared/components/Table';
 import { TeamLink } from '../../shared/components/TeamLink';
 import { ordinal, rating } from '../../shared/format';
 import type { TransferRow } from './transfersView';
-import { Button } from '../../shared/components/Button';
 import {
   CellDetail,
   DebugCell,
@@ -22,7 +21,6 @@ interface TransfersProps {
   readonly rows: readonly TransferRow[];
   readonly onDriver: (driverId: string) => void;
   readonly onTeam: (teamId: string) => void;
-  readonly onBack: () => void;
 }
 
 /** The note under the transfer for a driver who sat seasons out before the move. */
@@ -30,9 +28,9 @@ function timeOut({ fromYear, seasonsOut }: TransferRow): string {
   return `last raced ${fromYear}, ${seasonsOut} ${seasonsOut === 1 ? 'season' : 'seasons'} out`;
 }
 
-export function Transfers({ rows, onDriver, onTeam, onBack }: TransfersProps) {
+export function Transfers({ rows, onDriver, onTeam }: TransfersProps) {
   return (
-    <Screen title="Transfers" actions={<Button onClick={onBack}>Back</Button>}>
+    <Screen title="Transfers">
       <p>
         Every driver who moved to a new team in this career, most recent first, including drivers
         coming back after time out. Debuts and renewals are not listed.

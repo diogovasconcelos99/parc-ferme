@@ -26,7 +26,7 @@ const tables: RecordTable[] = [
 
 describe('Records', () => {
   it('ranks each table, with a placeholder when empty', () => {
-    render(<Records tables={tables} onDriver={vi.fn()} onTeam={vi.fn()} onBack={vi.fn()} />);
+    render(<Records tables={tables} onDriver={vi.fn()} onTeam={vi.fn()} />);
 
     expect(tableRows('Wins')).toEqual([
       ['1', 'Ana', '12'],
@@ -38,17 +38,14 @@ describe('Records', () => {
     expect(rowWidths('Consecutive titles')).toEqual([rowWidths('Wins')[0]]);
   });
 
-  it('opens drivers and teams, and goes back', () => {
+  it('opens drivers and teams', () => {
     const onDriver = vi.fn();
-    const onBack = vi.fn();
     const onTeam = vi.fn();
-    render(<Records tables={tables} onDriver={onDriver} onTeam={onTeam} onBack={onBack} />);
+    render(<Records tables={tables} onDriver={onDriver} onTeam={onTeam} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Ana' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 
     expect(onDriver).toHaveBeenCalledExactlyOnceWith('ana');
-    expect(onBack).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole('button', { name: 'Alpha' }));
     expect(onTeam).toHaveBeenCalledExactlyOnceWith('alpha');
   });

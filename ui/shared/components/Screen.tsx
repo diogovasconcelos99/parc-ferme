@@ -4,8 +4,10 @@ import styles from './Screen.module.css';
 interface ScreenProps {
   readonly title: string;
   readonly children?: ReactNode;
-  /** Buttons that leave the screen. */
-  readonly actions: ReactNode;
+  /** Buttons below the content, such as Back and Close on a profile. */
+  readonly actions?: ReactNode;
+  /** Buttons that play the game, beside the title. */
+  readonly headerActions?: ReactNode;
   /** Room for a table and a drawing side by side, such as the live race's table and map. */
   readonly wide?: boolean;
   /**
@@ -19,6 +21,7 @@ export function Screen({
   title,
   children,
   actions,
+  headerActions,
   wide = false,
   fillsWindow = false,
 }: ScreenProps) {
@@ -39,11 +42,14 @@ export function Screen({
         .filter(Boolean)
         .join(' ')}
     >
-      <h1 ref={heading} tabIndex={-1} className={styles.title}>
-        {title}
-      </h1>
+      <div className={styles.header}>
+        <h1 ref={heading} tabIndex={-1} className={styles.title}>
+          {title}
+        </h1>
+        {headerActions && <div className={styles.headerActions}>{headerActions}</div>}
+      </div>
       {children}
-      <nav className={styles.actions}>{actions}</nav>
+      {actions && <nav className={styles.actions}>{actions}</nav>}
     </section>
   );
 }

@@ -3,8 +3,10 @@ import {
   compoundsUsed,
   lastLapBeforeCliff,
   passOddsOnNextLap,
+  stintsOf,
   type Career,
   type CarState,
+  type Stint,
   type Strategy,
   type TyreCompound,
 } from '../../../engine';
@@ -42,6 +44,10 @@ export interface LiveRaceRow {
    * The last number is the age of the set it is on.
    */
   readonly tyres: string;
+  /** The compound the car is on, or ended on. Null when it has none to show. */
+  readonly compound: TyreCompound | null;
+  /** The laps completed on that set. */
+  readonly tyreAge: number;
   /**
    * How long the car took over the last lap it completed, a stop's whole pit loss included:
    * NO_VALUE on the grid and for a car that has broken down.
@@ -81,6 +87,14 @@ export interface LiveRaceView {
   readonly rounds: number;
   /** Where the race is: "On the grid", "Lap 12 of 57", or "Finished" once every car is home. */
   readonly lapLine: string;
+  /** The lap the leader is on, for the progress bar: 0 on the grid, never past `laps`. */
+  readonly lap: number;
+  readonly laps: number;
+  /**
+   * The player's race as stints: the sets used so far and the stops still planned. Null once their
+   * car has broken down.
+   */
+  readonly playerStints: readonly Stint[] | null;
   /**
    * The player's next planned stop, "Your next stop: pit on lap 24 for Hard", or that none is
    * left. Null once their car has broken down.
@@ -137,6 +151,7 @@ export function liveRaceView(
       placesGained: (car.lapStates[lapsCompleted]?.gridSlot ?? index) - index,
       disqualified: false,
       tyres: tyresOf(car.lapStates[lapsCompleted], lapsCompleted),
+      ...tyreSetOf(car.lapStates[lapsCompleted]),
       lastLap: lastLapOf(car, lapsCompleted),
       cleanAirLap: cleanAirLapOf(car.lapStates[lapsCompleted]),
       passChance: passChanceOf(car, lapsCompleted),
@@ -150,6 +165,7 @@ export function liveRaceView(
     placesGained: null,
     disqualified: false,
     tyres: tyresOf(car.lapStates.at(-1), car.lapStates.length - 1),
+    ...tyreSetOf(car.lapStates.at(-1)),
     lastLap: NO_VALUE,
     cleanAirLap: NO_VALUE,
     passChance: NO_VALUE,
@@ -162,6 +178,7 @@ export function liveRaceView(
     placesGained: null,
     disqualified: true,
     tyres: tyresOf(car.lapStates[lapsCompleted], lapsCompleted),
+    ...tyreSetOf(car.lapStates[lapsCompleted]),
     lastLap: lastLapOf(car, lapsCompleted),
     cleanAirLap: cleanAirLapOf(car.lapStates[lapsCompleted]),
     passChance: NO_VALUE,
@@ -183,6 +200,13 @@ export function liveRaceView(
       laps: timeline.laps,
     }),
     planLine: player ? planLineOf(player.car.lapStates[player.lapsCompleted]) : null,
+    lap: finished
+      ? timeline.laps
+      : started
+        ? Math.min((leader?.lapsCompleted ?? 0) + 1, timeline.laps)
+        : 0,
+    laps: timeline.laps,
+    playerStints: playerStintsOf(player?.car.lapStates[player.lapsCompleted], timeline.laps),
     rows: [...runningRows, ...retiredRows, ...disqualifiedRows],
     disqualifiedLine: disqualifiedLineOf(
       disqualified.find(({ car }) => car.entry.driverId === playerDriverId),
@@ -248,6 +272,21 @@ function tyresOf(car: CarState | undefined, lapsCompleted: number): string {
   if (!car?.startingCompound) return NO_VALUE;
   const raced: Strategy = { startingCompound: car.startingCompound, stops: car.stopsMade };
   return stintLine(raced, lapsCompleted);
+}
+
+/* The set of tyres a car is on. */
+function tyreSetOf(car: CarState | undefined): Pick<LiveRaceRow, 'compound' | 'tyreAge'> {
+  return {
+    compound: car?.stopsMade.at(-1)?.compound ?? car?.startingCompound ?? null,
+    tyreAge: car?.tyreAge ?? 0,
+  };
+}
+
+/* A car's whole race as stints: the stops it has made, then the ones it still plans. */
+function playerStintsOf(car: CarState | undefined, laps: number): readonly Stint[] | null {
+  if (!car?.startingCompound) return null;
+  const { startingCompound, stopsMade, plannedStops } = car;
+  return stintsOf({ startingCompound, stops: [...stopsMade, ...plannedStops] }, laps);
 }
 
 /* Where the race is, from the leader's laps: the lap it is on, never past the last. */

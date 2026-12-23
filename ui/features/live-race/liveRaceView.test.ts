@@ -8,6 +8,7 @@ import {
   compoundsUsed,
   lastLapBeforeCliff,
   passOddsOnNextLap,
+  stintsOf,
   type Career,
 } from '../../../engine';
 import { liveRaceView, pitCallView } from './liveRaceView';
@@ -53,6 +54,25 @@ describe('liveRaceView', () => {
       round: 3,
       rounds: 3,
     });
+  });
+
+  it("gives the leader's lap for the progress bar, from 0 on the grid to the last", () => {
+    expect([view(0, false), view(150), view(10_000)].map(({ lap, laps }) => [lap, laps])).toEqual([
+      [0, timeline.laps],
+      [2, timeline.laps],
+      [timeline.laps, timeline.laps],
+    ]);
+  });
+
+  it("gives each car's current set, and the player's race as the stops made and still planned", () => {
+    const stints = [{ compound: 'soft' as const, laps: 1 }];
+    vi.mocked(stintsOf).mockReturnValue(stints);
+    /* Bea has stopped for Hard on lap 1. */
+    const shown = view(199);
+
+    expect(shown.rows[0]).toMatchObject({ driverId: 'bea', compound: 'hard' });
+    expect(shown.playerStints).toBe(stints);
+    expect(vi.mocked(stintsOf).mock.lastCall?.[1]).toBe(timeline.laps);
   });
 
   it('shows the grid in starting order before the start, with the gaps the grid slots give', () => {

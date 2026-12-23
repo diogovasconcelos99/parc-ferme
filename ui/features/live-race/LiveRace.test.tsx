@@ -27,7 +27,10 @@ const viewAt = (raceTimeInSeconds: number, started: boolean): LiveRaceView => ({
   round: 3,
   rounds: 3,
   lapLine: started ? `At ${raceTimeInSeconds} s` : 'On the grid',
+  lap: started ? 1 : 0,
+  laps: 2,
   planLine: null,
+  playerStints: null,
   disqualifiedLine: null,
   rows: [],
   finished: raceTimeInSeconds >= 20,
@@ -150,6 +153,8 @@ describe('LiveRace', () => {
           teamName: 'Alpha',
           isPlayer: true,
           tyres: 'M 30 · M 28',
+          compound: 'medium',
+          tyreAge: 28,
           lastLap: '1:30.000',
           cleanAirLap: '1:29.500',
           passChance: '12.5% (-0.25 s)',
@@ -170,6 +175,8 @@ describe('LiveRace', () => {
       />,
     );
 
+    expect(rowCells('Ana')).toEqual(['DSQ', 'Ana', 'M 28', 'Pit rules']);
+    fireEvent.click(button('All columns and debug'));
     expect(rowCells('Ana')[0]).toBe('DSQ');
     expect(rowCells('Ana')).toContain('12.5% (-0.25 s)');
     expect(screen.getByRole('status').textContent).toBe(
@@ -187,6 +194,8 @@ describe('LiveRace', () => {
       teamName: 'Alpha',
       isPlayer: false,
       tyres: 'M 5',
+      compound: 'medium' as const,
+      tyreAge: 5,
       lastLap: '1:30.000',
       cleanAirLap: '1:30.000',
       passChance: '-',
@@ -208,6 +217,7 @@ describe('LiveRace', () => {
       />,
     );
 
+    fireEvent.click(button('All columns and debug'));
     expect(['Bea', 'Ana', 'Carl', 'Dan'].map((name) => rowCells(name).slice(0, 2))).toEqual([
       ['1', '+2'],
       ['2', '0'],
@@ -231,6 +241,27 @@ describe('LiveRace', () => {
 
     expect(screen.getByRole('img', { name: /Circuit map/ })).toBeTruthy();
     expect(screen.getByRole('table')).toBeTruthy();
+  });
+
+  it('keeps the debug columns back until asked for all of them', () => {
+    render(
+      <LiveRace
+        timeline={timeline}
+        outline={fakeCircuitOutline}
+        playerDriverId="ana"
+        viewAt={viewAt}
+        pitCallAt={pitCallAt}
+        onCall={vi.fn()}
+        onFinish={vi.fn()}
+      />,
+    );
+    const header = (name: string) => screen.queryByRole('columnheader', { name });
+
+    expect(header('Pass chance')).toBeNull();
+    fireEvent.click(button('All columns and debug'));
+    expect(header('Pass chance')).not.toBeNull();
+    fireEvent.click(button('Fewer columns'));
+    expect(header('Pass chance')).toBeNull();
   });
 
   it('disables leaving while the game is busy', () => {

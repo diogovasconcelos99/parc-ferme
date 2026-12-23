@@ -3,22 +3,24 @@
     "car": 0.7,
     "driver": 0.3
   },
-  "raceNoise": 1.5,
+  "raceNoise": 1,
   "qualifyingNoise": 2,
   "qualifyingFailureShare": 0.2,
   "lapNoiseInSeconds": 0.15,
   "start": {
-    "gapInSecondsPerGridSlot": 0.25
+    "gapInSecondsPerGridSlot": 0.35
   },
   "overtaking": {
     "gapThresholdInSeconds": 1,
-    "paceDeltaInSeconds": 0.4,
-    "followingGapInSeconds": 0.3
+    "paceDeltaInSeconds": 0.3,
+    "passChanceDeltaInSeconds": 1.25,
+    "followingGapInSeconds": 0.35
   },
   "tyres": {
     "referenceLapInSeconds": 90,
     "pacePointInSeconds": 0.12,
     "stressWearFactor": 1.45,
+    "outLapLossInSeconds": 0.75,
     "compounds": {
       "soft": {
         "paceOffsetInSeconds": 0,

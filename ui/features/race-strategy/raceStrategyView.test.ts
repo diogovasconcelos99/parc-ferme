@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  stopCostInSeconds,
   strategyProblems,
   strategyTimeBehindFastestInSeconds,
   type Circuit,
@@ -57,6 +58,8 @@ beforeEach(() => {
 
 describe('raceStrategyView', () => {
   it('describes the round and its circuit, and where the player starts', () => {
+    vi.mocked(stopCostInSeconds).mockReturnValue(18.75);
+
     expect(raceStrategyView(career, upcoming)).toMatchObject({
       year: 2027,
       round: 3,
@@ -64,11 +67,12 @@ describe('raceStrategyView', () => {
       circuitName: 'East Bay',
       country: 'Estland',
       laps: 70,
-      pitLossInSeconds: 18,
+      stopCostInSeconds: 18.75,
       tyreStress: 1,
       driverName: 'Driver bea',
       gridPosition: 3,
     });
+    expect(stopCostInSeconds).toHaveBeenCalledWith(circuit, career.world.balance.tyres);
   });
 
   it('lists the grid in starting order, marking the player and the cars without a time', () => {

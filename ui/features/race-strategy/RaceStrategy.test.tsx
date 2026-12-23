@@ -23,7 +23,7 @@ const view: RaceStrategyView = {
   circuitName: 'East Bay',
   country: 'Estland',
   laps: 70,
-  pitLossInSeconds: 18,
+  stopCostInSeconds: 18.75,
   tyreStress: 1,
   driverName: 'Bea',
   gridPosition: 2,

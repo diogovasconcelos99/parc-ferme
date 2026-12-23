@@ -10,6 +10,10 @@
   line-height: 1.5;
 }
 
+.wide {
+  width: min(62rem, 95vw);
+}
+
 .dialog::backdrop {
   background: rgb(0 0 0 / 70%);
 }

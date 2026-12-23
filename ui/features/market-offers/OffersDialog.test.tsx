@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { tableRows } from '../../testing/tables';
-import { Offers } from './Offers';
+import '../../testing/dialog';
+import { OffersDialog } from './OffersDialog';
 import type { OfferRow, OffersView } from './offersView';
 
 afterEach(cleanup);
@@ -47,39 +47,31 @@ const renderView = (shown: OffersView, busy = false) => {
   const handlers = {
     onSign: vi.fn(),
     onSitOut: vi.fn(),
-    onBack: vi.fn(),
+    onClose: vi.fn(),
     onDriver: vi.fn(),
     onTeam: vi.fn(),
   };
-  render(<Offers view={shown} busy={busy} {...handlers} />);
+  render(<OffersDialog open view={shown} busy={busy} {...handlers} />);
   return handlers;
 };
 
-describe('Offers', () => {
+const offerTexts = () => screen.getAllByRole('listitem').map((item) => item.textContent);
+
+describe('OffersDialog', () => {
   it('lists every offer in the order given, with the team info and the contract', () => {
     renderView(offers);
 
     expect(screen.queryByRole('heading', { name: 'Offers for 2027' })).not.toBeNull();
-    expect(tableRows('Offers')).toEqual([
-      ['Car', 'Team', 'Rating', 'Rel', 'Last season', 'Teammate', 'Contract', ''],
-      ['1st', 'Alpha', '91.4', '90%', '2nd', 'Ana89.0', '1 seasonto 2027', 'Sign'],
-      [
-        '3rd',
-        'BetaCurrent team',
-        '80.0',
-        '85%',
-        '1st',
-        'Not signed yet',
-        '3 seasonsto 2029',
-        'Sign',
-      ],
+    expect(offerTexts()).toEqual([
+      'Car1stAlphaTeammateAna 89.0Contract1 season · to 2027Last season2ndDebug91.4 · 90% relSign',
+      'Car3rdBetaCurrent teamTeammateNot signed yetContract3 seasons · to 2029Last season1stDebug80.0 · 85% relSign',
     ]);
   });
 
   it('shows no last position for a team that did not race the finished season', () => {
     renderView(view([row({ lastPosition: null })]));
 
-    expect(tableRows('Offers')[1]?.[4]).toBe('-');
+    expect(offerTexts()[0]).toContain('Last season-');
   });
 
   it('signs the offer picked, or sits the year out', () => {
@@ -92,25 +84,28 @@ describe('Offers', () => {
     expect(onSitOut).toHaveBeenCalledOnce();
   });
 
-  it('says so when no team made an offer, and continues as a free agent', () => {
-    const { onSitOut } = renderView(view([]));
+  it('says so when no team made an offer, and sits the year out or waits', () => {
+    const { onSitOut, onClose } = renderView(view([]));
 
-    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByRole('list')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'No offers for 2027' })).not.toBeNull();
     expect(screen.queryByText(/No team has offered Bea a seat for 2027/)).not.toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Decide later' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sit out the year' }));
+    expect(onClose).toHaveBeenCalledOnce();
     expect(onSitOut).toHaveBeenCalledOnce();
   });
 
-  it('opens teams and teammates, and goes back without deciding', () => {
-    const { onTeam, onDriver, onBack, onSign, onSitOut } = renderView(offers);
+  it('opens teams and teammates, and closes without deciding', () => {
+    const { onTeam, onDriver, onClose, onSign, onSitOut } = renderView(offers);
 
     fireEvent.click(screen.getByRole('button', { name: 'Alpha' }));
     fireEvent.click(screen.getByRole('button', { name: 'Ana' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Decide later' }));
 
     expect(onTeam).toHaveBeenCalledExactlyOnceWith('alpha');
     expect(onDriver).toHaveBeenCalledExactlyOnceWith('ana');
-    expect(onBack).toHaveBeenCalledOnce();
+    expect(onClose).toHaveBeenCalledOnce();
     expect(onSign).not.toHaveBeenCalled();
     expect(onSitOut).not.toHaveBeenCalled();
   });
@@ -118,7 +113,7 @@ describe('Offers', () => {
   it('disables every decision while a save is being written', () => {
     renderView(offers, true);
 
-    for (const name of ['Sign for Alpha', 'Sign for Beta', 'Sit out the year', 'Back']) {
+    for (const name of ['Sign for Alpha', 'Sign for Beta', 'Sit out the year', 'Decide later']) {
       expect(screen.getByRole('button', { name }).hasAttribute('disabled')).toBe(true);
     }
   });
@@ -133,12 +128,14 @@ describe('Offers', () => {
       expect(onSitOut).toHaveBeenCalledOnce();
     });
 
-    it('says the player retires when no team made an offer', () => {
-      renderView(view([], true));
+    it('says the career is over when no team made an offer, with one way on', () => {
+      const { onSitOut } = renderView(view([], true));
 
+      expect(screen.queryByRole('heading', { name: 'Your career is over' })).not.toBeNull();
       expect(screen.queryByText(/They retire, and the career goes on without them/)).not.toBeNull();
-      expect(screen.queryByText(/try again next winter/)).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeNull();
+      expect(screen.queryByRole('button', { name: 'Decide later' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+      expect(onSitOut).toHaveBeenCalledOnce();
     });
   });
 });

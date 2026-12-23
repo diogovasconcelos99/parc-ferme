@@ -15,7 +15,7 @@ import { LiveRace, liveRaceOf, liveRaceView, pitCallView } from '../features/liv
 import { History, historyView, Records, recordsView } from '../features/history';
 import type { TeamOption } from '../features/new-career';
 import { ChooseDriver, ConfirmNewGame, MainMenu } from '../features/new-career';
-import { Offers, offersView, playerMarketOf } from '../features/market-offers';
+import { OffersDialog, offersView, playerMarketOf } from '../features/market-offers';
 import { RaceResult, raceResultView } from '../features/race-result';
 import {
   checkPlan,
@@ -56,7 +56,7 @@ interface AppProps {
 export function App({ store, teams }: AppProps) {
   const state = useStoreState(store);
   const [navigation, dispatch] = useReducer(navigate, START);
-  const { screen, profiles, viewedYear, raceRound, livePlan, liveCalls } = navigation;
+  const { screen, profiles, viewedYear, raceRound, offersOpen, livePlan, liveCalls } = navigation;
 
   if (state.status === 'loading') return <Loading />;
   if (state.status === 'broken') {
@@ -326,21 +326,6 @@ export function App({ store, teams }: AppProps) {
             />
           );
         }
-        case 'offers': {
-          const playerMarket = game && playerMarketOf(game);
-          if (!career || !playerMarket) return null;
-          return (
-            <Offers
-              view={offersView(career, playerMarket)}
-              busy={saving}
-              onSign={sign}
-              onSitOut={sitOut}
-              onBack={() => dispatch({ kind: 'leave-offers' })}
-              onDriver={openDriver}
-              onTeam={openTeam}
-            />
-          );
-        }
         case 'history':
           if (!career) return null;
           return (
@@ -377,17 +362,41 @@ export function App({ store, teams }: AppProps) {
       }
     };
 
+    /* Mounted whenever there are offers, open or not, so that closing it gives focus back. */
+    const renderOffers = () => {
+      const playerMarket = toOffers() && game ? playerMarketOf(game) : undefined;
+      if (!career || !playerMarket) return null;
+      return (
+        <OffersDialog
+          open={offersOpen && profiles.length === 0}
+          view={offersView(career, playerMarket)}
+          busy={saving}
+          onSign={sign}
+          onSitOut={sitOut}
+          onClose={() => dispatch({ kind: 'close-offers' })}
+          onDriver={openDriver}
+          onTeam={openTeam}
+        />
+      );
+    };
+
     const content = renderContent();
-    if (!hasSidebar(screen)) return content;
     return (
-      <SidebarLayout
-        current={screen}
-        onShow={(next) => dispatch({ kind: 'show', screen: next })}
-        onSimSeasons={isCurrent ? simSeasons : undefined}
-        busy={saving}
-      >
-        {content}
-      </SidebarLayout>
+      <>
+        {hasSidebar(screen) ? (
+          <SidebarLayout
+            current={screen}
+            onShow={(next) => dispatch({ kind: 'show', screen: next })}
+            onSimSeasons={isCurrent ? simSeasons : undefined}
+            busy={saving}
+          >
+            {content}
+          </SidebarLayout>
+        ) : (
+          content
+        )}
+        {renderOffers()}
+      </>
     );
   }
 }

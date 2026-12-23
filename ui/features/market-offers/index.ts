@@ -3,6 +3,6 @@
  *
  * The player's contract offers in the winter.
  */
-export { Offers } from './Offers';
+export { OffersDialog } from './OffersDialog';
 export { offersView } from './offersView';
 export { playerMarketOf } from './playerMarketCache';

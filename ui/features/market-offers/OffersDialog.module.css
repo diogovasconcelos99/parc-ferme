@@ -1,0 +1,50 @@
+.offers {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+
+  /* Many offers scroll here, so the dialog's buttons stay in view. */
+  max-height: calc(100vh - 18rem);
+  overflow-y: auto;
+}
+
+/* The same columns on every offer, so that the facts line up to be compared. */
+.offer {
+  display: grid;
+  grid-template-columns: 3.5rem 1.2fr 1.4fr 1.2fr 0.8fr 1fr auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-button);
+  background: var(--color-row-stripe);
+}
+
+.label {
+  display: block;
+  font-size: var(--font-size-detail);
+  opacity: 0.7;
+}
+
+.carRank {
+  font-size: var(--font-size-title);
+  font-weight: var(--font-weight-strong);
+}
+
+.teammate {
+  display: block;
+}
+
+.debug {
+  color: var(--color-text-debug);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Turning every offer down is kept apart from closing the dialog, and quieter. */
+button.sitOut[data-variant] {
+  margin-right: auto;
+  padding-inline: 0;
+  background: none;
+  color: var(--color-text-debug);
+}

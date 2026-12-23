@@ -1,26 +1,60 @@
-/* The playback buttons above the table, in one row like the screen's actions. */
+/* How far the race has run, beside the playback buttons. */
+.progress {
+  display: grid;
+  gap: var(--space-1);
+  width: 11rem;
+}
+
+.progress progress {
+  width: 100%;
+  height: 0.375rem;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: var(--color-surface);
+  appearance: none;
+}
+
+.progress progress::-webkit-progress-bar {
+  background: var(--color-surface);
+}
+
+.progress progress::-webkit-progress-value {
+  background: var(--color-accent-tint);
+}
+
+.progress progress::-moz-progress-bar {
+  background: var(--color-accent-tint);
+}
+
 .controls {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-bottom: var(--space-4);
+  gap: var(--space-1);
 }
 
 /*
- * The table and the circuit map side by side, filling the window below the controls. The table
- * keeps its natural width while there is room and scrolls inside its own column, down and, once
- * the map is down to its narrowest, sideways. The map takes the rest and is drawn whole within it.
+ * The timing tower and the map side by side, filling the window below the header. The tower keeps
+ * its natural width while there is room and scrolls inside its own column, down and, once the map
+ * is down to its narrowest, sideways. The map takes the rest and is drawn whole within it.
  */
 .race {
   display: grid;
   grid-template-columns: minmax(0, max-content) minmax(20rem, 1fr);
   grid-template-rows: minmax(0, 1fr);
-  gap: var(--space-6);
+  gap: var(--space-4);
+}
+
+.tower {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  min-height: 0;
+  font-size: 0.875rem;
 }
 
 .tableColumn {
   display: flex;
-  min-width: 0;
+  align-self: stretch;
   min-height: 0;
 }
 
@@ -35,15 +69,110 @@
   margin-bottom: 0;
 }
 
+/* Tight rows, so that the whole field fits a laptop's window, opening up in a taller one. */
+.tableColumn th,
+.tableColumn td {
+  padding-block: clamp(0.15rem, calc((100dvh - 50rem) / 60), 0.5rem);
+}
+
 .tableColumn thead th {
   position: sticky;
   top: 0;
+  z-index: 1;
   background: var(--color-background);
 }
 
-.mapColumn {
+/* The map over the pit wall. */
+.stage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
   min-width: 0;
   min-height: 0;
+}
+
+.map {
+  flex: 1;
+  min-height: 0;
+}
+
+.pitWall {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-6);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-button);
+  background: var(--color-row-stripe);
+}
+
+.pitWall p {
+  margin: 0;
+}
+
+.figures {
+  display: flex;
+  gap: var(--space-6);
+  margin: 0;
+  white-space: nowrap;
+}
+
+.figures dt {
+  color: var(--color-text-debug);
+  font-size: var(--font-size-detail);
+}
+
+.figures dd {
+  margin: 0;
+  font-size: var(--font-size-title);
+  font-weight: var(--font-weight-bold);
+}
+
+.stints {
+  flex: 1;
+  min-width: 14rem;
+}
+
+.stints p {
+  margin-top: var(--space-1);
+  color: var(--color-text-debug);
+  font-size: var(--font-size-detail);
+}
+
+.pitCall {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.tyre {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  vertical-align: middle;
+}
+
+.badge {
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 2px solid;
+  border-radius: var(--radius-round);
+  font-size: var(--font-size-marker);
+  font-weight: var(--font-weight-bold);
+}
+
+.soft {
+  color: var(--color-compound-soft);
+}
+
+.medium {
+  color: var(--color-compound-medium);
+}
+
+.hard {
+  color: var(--color-compound-hard);
 }
 
 /* Places gained and lost from the grid. The sign says it too, so nothing hangs on the colour. */
@@ -55,18 +184,10 @@
   color: var(--color-negative);
 }
 
-/* The player's pit call: a circle per compound beside what the call does. */
-.pitCall {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  margin-bottom: var(--space-4);
-}
-
-.pitCall p {
-  margin: 0 0 var(--space-1);
-}
-
-.warning {
-  color: var(--color-warning);
+/* A warning takes a line of the pit wall to itself. */
+.pitWall .warning {
+  flex-basis: 100%;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-button);
+  background: var(--color-warning-surface);
 }

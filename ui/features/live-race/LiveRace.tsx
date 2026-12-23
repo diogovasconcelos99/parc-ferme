@@ -1,14 +1,16 @@
-import { useMemo } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { CircuitOutline, RaceCall } from '../../../engine';
 import { Screen } from '../../shared/components/Screen';
 import screen from '../../shared/components/Screen.module.css';
 import { Table } from '../../shared/components/Table';
+import { COMPOUND_LETTERS, COMPOUND_NAMES } from '../../shared/compounds';
+import { StintBar } from '../../shared/components/StintBar';
 import { finishCell, placesChange } from '../../shared/format';
 import { CircuitMap } from './CircuitMap';
 import { circuitPathsOf } from './circuitPaths';
 import { CompoundButtons } from '../../shared/components/CompoundButtons';
 import styles from './LiveRace.module.css';
-import type { LiveRaceView, PitCallView } from './liveRaceView';
+import type { LiveRaceRow, LiveRaceView, PitCallView } from './liveRaceView';
 import { callLapAt, playerPitEntriesInSeconds } from './pitCalls';
 import { PLAYBACK_SPEEDS, useRaceClock } from './raceClock';
 import type { RaceTimeline } from './raceTimeline';
@@ -39,9 +41,10 @@ interface LiveRaceProps {
 }
 
 /**
- * The player's race, played on its race clock: every car in race order with its tyres, last lap,
- * interval and gap, beside a map of the circuit with a dot for each car. It starts paused on the
- * grid, at 1x; the player can play, pause and pick a speed. A tyre circle for each compound boxes
+ * The player's race, played on its race clock: a map of the circuit with a dot for each car, beside
+ * a timing tower of every car in race order, with the player's pit wall under the map. The tower
+ * shows position, driver, tyre and interval until asked for all its columns, debug ones included.
+ * It starts paused on the grid, at 1x; the player can play, pause and pick a speed. A tyre circle for each compound boxes
  * the player's car for it, on the lap it is on until it reaches the pit entry and on the next lap
  * after; on a lap the plan stops, the planned compound is already selected, and unselecting it
  * stays out. The player leaves only through Sim to flag or, at the flag, Race result. Both record
@@ -76,131 +79,225 @@ export function LiveRace({
     callLapAt(timeline, paths, playerDriverId, clock.shownTimeInSeconds),
   );
   const { callLap } = pitCall;
+  const [allColumns, setAllColumns] = useState(false);
+  const player = view.rows.find((row) => row.isPlayer);
 
   return (
     <Screen
       wide
       fillsWindow
-      title={`Race: ${view.circuitName}`}
-      actions={
-        <Button onClick={onFinish} disabled={busy}>
-          {view.finished ? 'Race result' : 'Sim to flag'}
-        </Button>
+      title={view.circuitName}
+      subtitle={`${view.year} · Round ${view.round} of ${view.rounds} · ${view.country}`}
+      headerActions={
+        <>
+          <label className={styles.progress}>
+            <strong>{view.lapLine}</strong>
+            <progress value={view.lap} max={view.laps} />
+          </label>
+          {!view.finished && (
+            <div className={styles.controls} role="toolbar" aria-label="Playback">
+              <Button onClick={clock.playing ? clock.pause : clock.play}>
+                {clock.playing ? 'Pause' : 'Play'}
+              </Button>
+              {PLAYBACK_SPEEDS.map((speed) => (
+                <Button
+                  key={speed}
+                  aria-pressed={clock.speed === speed}
+                  disabled={clock.speed === speed}
+                  onClick={() => clock.chooseSpeed(speed)}
+                >
+                  {speed}x
+                </Button>
+              ))}
+            </div>
+          )}
+          <Button
+            variant={view.finished ? 'primary' : 'secondary'}
+            onClick={onFinish}
+            disabled={busy}
+          >
+            {view.finished ? 'Race result' : 'Sim to flag'}
+          </Button>
+        </>
       }
     >
-      <p>
-        {view.year}, round {view.round} of {view.rounds}, {view.country}
-      </p>
-      {!view.finished && (
-        <div className={styles.controls} role="toolbar" aria-label="Playback">
-          <Button onClick={clock.playing ? clock.pause : clock.play}>
-            {clock.playing ? 'Pause' : 'Play'}
+      <div className={`${styles.race} ${screen.fill}`}>
+        <div className={styles.tower}>
+          <div className={styles.tableColumn}>
+            {allColumns ? <FullTable rows={view.rows} /> : <CompactTable rows={view.rows} />}
+          </div>
+          <Button variant="link" onClick={() => setAllColumns(!allColumns)}>
+            {allColumns ? 'Fewer columns' : 'All columns and debug'}
           </Button>
-          {PLAYBACK_SPEEDS.map((speed) => (
-            <Button
-              key={speed}
-              aria-pressed={clock.speed === speed}
-              disabled={clock.speed === speed}
-              onClick={() => clock.chooseSpeed(speed)}
-            >
-              {speed}x
-            </Button>
-          ))}
         </div>
-      )}
-      <p>{view.lapLine}</p>
-      {view.planLine !== null && <p>{view.planLine}</p>}
-      {view.disqualifiedLine !== null && (
-        <p className={styles.warning} role="status">
-          {view.disqualifiedLine}
-        </p>
-      )}
-      {callLap !== null && (
-        <section className={styles.pitCall} aria-label="Pit call">
-          <CompoundButtons
-            groupLabel="Box for"
-            options={pitCall.tyres}
-            disabled={busy}
-            onPick={(compound) => {
-              const selected = pitCall.tyres.some(
-                (tyre) => tyre.compound === compound && tyre.selected,
-              );
-              onCall({ lap: callLap, boxFor: selected ? null : compound });
-            }}
-          />
-          <div>
-            <p>{pitCall.callLine}</p>
-            {pitCall.tyresLine !== null && <p>{pitCall.tyresLine}</p>}
-            {pitCall.warningLine !== null && (
+        <div className={styles.stage}>
+          <div className={styles.map}>
+            <CircuitMap
+              paths={paths}
+              timeline={timeline}
+              preciseTime={clock.preciseTime}
+              playerDriverId={playerDriverId}
+            />
+          </div>
+          <section className={styles.pitWall} aria-label="Pit wall">
+            {player && (
+              <dl className={styles.figures}>
+                <Figure label="Position">
+                  {player.position === null ? finishCell(player) : `P${player.position}`}
+                </Figure>
+                <Figure label="Gap ahead">{player.interval}</Figure>
+                <Figure label="Tyres">
+                  <Tyre row={player} />
+                </Figure>
+              </dl>
+            )}
+            {view.playerStints && (
+              <div className={styles.stints}>
+                <StintBar stints={view.playerStints} />
+                {view.planLine !== null && <p>{view.planLine}</p>}
+              </div>
+            )}
+            {callLap !== null && (
+              <section className={styles.pitCall} aria-label="Pit call">
+                <CompoundButtons
+                  groupLabel="Box for"
+                  options={pitCall.tyres}
+                  disabled={busy}
+                  onPick={(compound) => {
+                    const selected = pitCall.tyres.some(
+                      (tyre) => tyre.compound === compound && tyre.selected,
+                    );
+                    onCall({ lap: callLap, boxFor: selected ? null : compound });
+                  }}
+                />
+                <div>
+                  <p>
+                    <strong>{pitCall.callLine}</strong>
+                  </p>
+                  {pitCall.tyresLine !== null && <p>{pitCall.tyresLine}</p>}
+                </div>
+              </section>
+            )}
+            {callLap !== null && pitCall.warningLine !== null && (
               <p className={styles.warning} role="alert">
                 {pitCall.warningLine}
               </p>
             )}
-          </div>
-        </section>
-      )}
-      <div className={`${styles.race} ${screen.fill}`}>
-        <div className={styles.tableColumn}>
-          <Table>
-            <thead>
-              <tr>
-                <th scope="col">Pos</th>
-                <NumberHeader title="Places gained from the grid so far, or lost with a minus">
-                  +/-
-                </NumberHeader>
-                <th scope="col">Driver</th>
-                <th scope="col">Team</th>
-                <th
-                  scope="col"
-                  title="Each set of tyres: its compound and the laps completed on it"
-                >
-                  Tyres
-                </th>
-                <NumberHeader title="The car's time over the last lap it completed, a stop's whole pit loss included">
-                  Last lap
-                </NumberHeader>
-                <DebugHeader title="Debug: what the last lap would have been with nobody ahead">
-                  Clean air
-                </DebugHeader>
-                <DebugHeader title="Debug: the chance of passing the car ahead on the lap the car is on, if neither stops, and how its lap compares to that car's without lap noise: minus is quicker">
-                  Pass chance
-                </DebugHeader>
-                <NumberHeader title="Behind the car ahead">Interval</NumberHeader>
-                <NumberHeader title="Behind the leader; for a car that broke down, the lap it broke down on; for a disqualified car, the rule it broke">
-                  Gap
-                </NumberHeader>
-              </tr>
-            </thead>
-            <tbody>
-              {view.rows.map((row) => (
-                <TableRow key={row.driverId} highlighted={row.isPlayer}>
-                  <td>{finishCell(row)}</td>
-                  <NumberCell className={placesClass(row.placesGained)}>
-                    {placesChange(row.placesGained)}
-                  </NumberCell>
-                  <td>{row.driverName}</td>
-                  <td>{row.teamName}</td>
-                  <td>{row.tyres}</td>
-                  <NumberCell>{row.lastLap}</NumberCell>
-                  <DebugCell>{row.cleanAirLap}</DebugCell>
-                  <DebugCell>{row.passChance}</DebugCell>
-                  <NumberCell>{row.interval}</NumberCell>
-                  <NumberCell>{row.gap}</NumberCell>
-                </TableRow>
-              ))}
-            </tbody>
-          </Table>
-        </div>
-        <div className={styles.mapColumn}>
-          <CircuitMap
-            paths={paths}
-            timeline={timeline}
-            preciseTime={clock.preciseTime}
-            playerDriverId={playerDriverId}
-          />
+            {view.disqualifiedLine !== null && (
+              <p className={styles.warning} role="status">
+                {view.disqualifiedLine}
+              </p>
+            )}
+          </section>
         </div>
       </div>
     </Screen>
+  );
+}
+
+/* The tower as it opens: who is where, on what, and how far behind the car ahead. */
+function CompactTable({ rows }: { readonly rows: readonly LiveRaceRow[] }) {
+  return (
+    <Table>
+      <thead>
+        <tr>
+          <th scope="col">Pos</th>
+          <th scope="col">Driver</th>
+          <th scope="col">Tyre</th>
+          <NumberHeader title="Behind the car ahead">Int.</NumberHeader>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <TableRow key={row.driverId} highlighted={row.isPlayer}>
+            <td>{finishCell(row)}</td>
+            <td>{row.driverName}</td>
+            <td>
+              <Tyre row={row} />
+            </td>
+            {/* A car out of the order says why in its place. */}
+            <NumberCell>{row.position === null ? row.gap : row.interval}</NumberCell>
+          </TableRow>
+        ))}
+      </tbody>
+    </Table>
+  );
+}
+
+function FullTable({ rows }: { readonly rows: readonly LiveRaceRow[] }) {
+  return (
+    <Table variant="dense">
+      <thead>
+        <tr>
+          <th scope="col">Pos</th>
+          <NumberHeader title="Places gained from the grid so far, or lost with a minus">
+            +/-
+          </NumberHeader>
+          <th scope="col">Driver</th>
+          <th scope="col">Team</th>
+          <th scope="col" title="Each set of tyres: its compound and the laps completed on it">
+            Tyres
+          </th>
+          <NumberHeader title="The car's time over the last lap it completed, a stop's whole pit loss included">
+            Last lap
+          </NumberHeader>
+          <DebugHeader title="Debug: what the last lap would have been with nobody ahead">
+            Clean air
+          </DebugHeader>
+          <DebugHeader title="Debug: the chance of passing the car ahead on the lap the car is on, if neither stops, and how its lap compares to that car's without lap noise: minus is quicker">
+            Pass chance
+          </DebugHeader>
+          <NumberHeader title="Behind the car ahead">Interval</NumberHeader>
+          <NumberHeader title="Behind the leader; for a car that broke down, the lap it broke down on; for a disqualified car, the rule it broke">
+            Gap
+          </NumberHeader>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <TableRow key={row.driverId} highlighted={row.isPlayer}>
+            <td>{finishCell(row)}</td>
+            <NumberCell className={placesClass(row.placesGained)}>
+              {placesChange(row.placesGained)}
+            </NumberCell>
+            <td>{row.driverName}</td>
+            <td>{row.teamName}</td>
+            <td>{row.tyres}</td>
+            <NumberCell>{row.lastLap}</NumberCell>
+            <DebugCell>{row.cleanAirLap}</DebugCell>
+            <DebugCell>{row.passChance}</DebugCell>
+            <NumberCell>{row.interval}</NumberCell>
+            <NumberCell>{row.gap}</NumberCell>
+          </TableRow>
+        ))}
+      </tbody>
+    </Table>
+  );
+}
+
+/* A car's current set: the compound's letter ringed in its colour, then the laps on it. */
+function Tyre({ row: { compound, tyreAge } }: { readonly row: LiveRaceRow }) {
+  if (!compound) return '-';
+  return (
+    <span className={styles.tyre}>
+      <span
+        className={`${styles.badge} ${styles[compound]}`}
+        role="img"
+        aria-label={COMPOUND_NAMES[compound]}
+      >
+        {COMPOUND_LETTERS[compound]}
+      </span>{' '}
+      {tyreAge}
+    </span>
+  );
+}
+
+function Figure({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </div>
   );
 }
 

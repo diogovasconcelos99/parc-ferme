@@ -75,7 +75,7 @@ export function RaceStrategy({
     >
       <p>
         {view.year}, round {view.round} of {view.rounds}, {view.country}: {view.laps} laps, a pit
-        stop costs {view.pitLossInSeconds} s, tyre stress {view.tyreStress} of 5.
+        stop costs {view.stopCostInSeconds.toFixed(2)} s, tyre stress {view.tyreStress} of 5.
       </p>
       <p>
         {view.driverName} starts {ordinal(view.gridPosition)}. Team plan: {view.teamStrategySummary}

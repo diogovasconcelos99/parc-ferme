@@ -49,6 +49,7 @@ export {
   playerRaceOf,
   raceWithPlayerStops,
   stintsOf,
+  stopCostInSeconds,
   stopsAfterCall,
   strategyOfCode,
   strategyProblems,

@@ -78,5 +78,11 @@ export {
 } from './strategyOptions';
 export { stintsOf, type Stint } from './stints';
 export { strategyCode, strategyOfCode } from './strategyCode';
-export { lapTime, lastLapBeforeCliff, wearMultiplier, type LapInput } from './tyres';
+export {
+  lapTime,
+  lastLapBeforeCliff,
+  stopCostInSeconds,
+  wearMultiplier,
+  type LapInput,
+} from './tyres';
 export { constructorStandings, driverStandings, type Standing } from './standings';

@@ -1,4 +1,5 @@
 import {
+  stopCostInSeconds,
   strategyProblems,
   strategyTimeBehindFastestInSeconds,
   type Career,
@@ -41,7 +42,8 @@ export interface RaceStrategyView {
   readonly circuitName: string;
   readonly country: string;
   readonly laps: number;
-  readonly pitLossInSeconds: number;
+  /** What each stop costs over the race: the pit loss and the out-lap on cold tyres, in seconds. */
+  readonly stopCostInSeconds: number;
   /** How hard the circuit is on tyres, from 1 (gentle) to 5 (severe). */
   readonly tyreStress: number;
   readonly driverName: string;
@@ -69,7 +71,7 @@ export function raceStrategyView(
   career: Career,
   { round, weekend, playerGridSlot, teamStrategy, options }: UpcomingRaceWeekend,
 ): RaceStrategyView {
-  const { season, playerDriverId } = career;
+  const { world, season, playerDriverId } = career;
   const names = namesOf(career);
   const { circuit, grid, qualifyingFailures } = weekend;
   const withoutTime = new Set(qualifyingFailures.map((car) => car.driverId));
@@ -80,7 +82,7 @@ export function raceStrategyView(
     circuitName: circuit.name,
     country: circuit.country,
     laps: circuit.laps,
-    pitLossInSeconds: circuit.pitLossInSeconds,
+    stopCostInSeconds: stopCostInSeconds(circuit, world.balance.tyres),
     tyreStress: circuit.tyreStress,
     driverName: names.driver(playerDriverId),
     gridPosition: playerGridSlot + 1,

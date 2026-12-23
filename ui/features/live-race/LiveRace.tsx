@@ -167,7 +167,7 @@ export function LiveRace({
                 <th
                   scope="col"
                   className={table.debug}
-                  title="Debug: the chance of passing the car ahead on the lap the car is on, if neither stops, and how much quicker it is than that car without lap noise"
+                  title="Debug: the chance of passing the car ahead on the lap the car is on, if neither stops, and how its lap compares to that car's without lap noise: minus is quicker"
                 >
                   Pass chance
                 </th>

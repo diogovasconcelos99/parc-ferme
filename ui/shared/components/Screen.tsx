@@ -19,6 +19,8 @@ interface ScreenProps {
    * `fill` class from Screen.module.css takes the height left, and scrolls inside itself.
    */
   readonly fillsWindow?: boolean;
+  /** The title and buttons in the middle of the window, such as the main menu. */
+  readonly centred?: boolean;
 }
 
 export function Screen({
@@ -30,6 +32,7 @@ export function Screen({
   headerActions,
   wide = false,
   fillsWindow = false,
+  centred = false,
 }: ScreenProps) {
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -44,7 +47,12 @@ export function Screen({
 
   return (
     <section
-      className={[styles.screen, wide && styles.wide, fillsWindow && styles.fillsWindow]
+      className={[
+        styles.screen,
+        wide && styles.wide,
+        fillsWindow && styles.fillsWindow,
+        centred && styles.centred,
+      ]
         .filter(Boolean)
         .join(' ')}
     >

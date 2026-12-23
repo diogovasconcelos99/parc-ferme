@@ -170,25 +170,44 @@ describe('driverProfileView', () => {
     expect(isRookieIn).toHaveBeenCalledWith(expect.objectContaining({ id: 'bea' }), 2027);
   });
 
-  it('writes the career totals in display order', () => {
-    expect(driverProfileView(career, 'bea')?.totals).toEqual([
-      ['Seasons', '2'],
+  it('picks out the headline figures and groups the rest of the career totals', () => {
+    const profile = driverProfileView(career, 'bea');
+
+    expect(profile?.headlines).toEqual([
       ['Titles', '1'],
-      ['Starts', '5'],
       ['Wins', '1'],
       ['Podiums', '3'],
-      ['Points finishes', '4'],
-      ['DNFs', '2'],
-      ['Points', '40'],
-      ['Win rate', '20.0%'],
       ['Poles', '2'],
-      ['Front rows', '3'],
-      ['Wins from pole', '1 of 2 (50.0%)'],
-      ['Average grid', '2.4'],
-      ['Best finish', 'P1'],
-      ['Average finish', '2.2'],
-      ['Longest win streak', '1'],
-      ['Teams', 'Team alpha'],
+    ]);
+    expect(profile?.statGroups).toEqual([
+      {
+        caption: 'Career',
+        rows: [
+          ['Seasons', '2'],
+          ['Starts', '5'],
+          ['Points finishes', '4'],
+          ['DNFs', '2'],
+          ['Points', '40'],
+          ['Teams', 'Team alpha'],
+        ],
+      },
+      {
+        caption: 'Race form',
+        rows: [
+          ['Win rate', '20.0%'],
+          ['Best finish', 'P1'],
+          ['Average finish', '2.2'],
+          ['Longest win streak', '1'],
+        ],
+      },
+      {
+        caption: 'Qualifying',
+        rows: [
+          ['Average grid', '2.4'],
+          ['Front rows', '3'],
+          ['Wins from pole', '1 of 2 (50.0%)'],
+        ],
+      },
     ]);
   });
 
@@ -281,7 +300,9 @@ describe('driverProfileView', () => {
 
   it('shows no rates for a driver without starts or poles', () => {
     vi.mocked(statsOf).mockReturnValue(fakeCareerStats({ drivers: [fakeDriverStats('dan')] }));
-    const totals = Object.fromEntries(driverProfileView(career, 'dan')?.totals ?? []);
+    const totals = Object.fromEntries(
+      driverProfileView(career, 'dan')?.statGroups.flatMap(({ rows }) => rows) ?? [],
+    );
 
     expect(totals).toMatchObject({
       'Win rate': '-',
@@ -310,7 +331,9 @@ describe('driverProfileView', () => {
       expect(noDriverStats).toHaveBeenCalledWith('dan');
       expect(isProspect).toHaveBeenCalledWith(expect.objectContaining({ id: 'dan' }));
       expect(profile).toMatchObject({ prospect: true });
-      expect(Object.fromEntries(profile?.totals ?? [])).toMatchObject({ Seasons: '0' });
+      expect(Object.fromEntries(profile?.statGroups[0]?.rows ?? [])).toMatchObject({
+        Seasons: '0',
+      });
     });
 
     it('lists every career season without a seat, from the first to the current one', () => {

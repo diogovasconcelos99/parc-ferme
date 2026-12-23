@@ -10,6 +10,7 @@ interface MainMenuProps {
 export function MainMenu({ onNewGame, onContinue }: MainMenuProps) {
   return (
     <Screen
+      centred
       title="Parc Fermé"
       actions={
         <>

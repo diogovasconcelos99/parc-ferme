@@ -2,9 +2,16 @@ import { DriverListLink } from '../../shared/components/DriverListLink';
 import { FactsTable } from '../../shared/components/FactsTable';
 import { Screen } from '../../shared/components/Screen';
 import { Table } from '../../shared/components/Table';
-import table from '../../shared/components/Table.module.css';
 import { ordinal, percent, position, rating } from '../../shared/format';
 import type { TeamProfileView } from './teamProfileView';
+import { Button } from '../../shared/components/Button';
+import {
+  DebugCell,
+  DebugHeader,
+  NumberCell,
+  NumberHeader,
+  Rank,
+} from '../../shared/components/TableCells';
 
 interface TeamProfileProps {
   readonly profile: TeamProfileView;
@@ -21,12 +28,8 @@ export function TeamProfile({ profile, onDriver, onBack, onClose }: TeamProfileP
       title={profile.name}
       actions={
         <>
-          <button type="button" onClick={onBack}>
-            Back
-          </button>
-          <button type="button" onClick={onClose}>
-            Close
-          </button>
+          <Button onClick={onBack}>Back</Button>
+          <Button onClick={onClose}>Close</Button>
         </>
       }
     >
@@ -50,37 +53,17 @@ export function TeamProfile({ profile, onDriver, onBack, onClose }: TeamProfileP
           <tr>
             <th scope="col">Year</th>
             <th scope="col">Drivers</th>
-            <th scope="col" className={table.number}>
-              Pos
-            </th>
-            <th scope="col" className={table.number}>
-              Wins
-            </th>
-            <th scope="col" className={table.number}>
-              Pod
-            </th>
-            <th scope="col" className={table.number}>
-              1-2
-            </th>
-            <th scope="col" className={table.number}>
-              DNF
-            </th>
-            <th scope="col" className={table.number}>
-              Poles
-            </th>
-            <th
-              scope="col"
-              className={table.debug}
-              title="Debug: car rating that season, and its rank among that season's cars"
-            >
+            <NumberHeader>Pos</NumberHeader>
+            <NumberHeader>Wins</NumberHeader>
+            <NumberHeader>Pod</NumberHeader>
+            <NumberHeader>1-2</NumberHeader>
+            <NumberHeader>DNF</NumberHeader>
+            <NumberHeader>Poles</NumberHeader>
+            <DebugHeader title="Debug: car rating that season, and its rank among that season's cars">
               Car
-            </th>
-            <th scope="col" className={table.debug} title="Debug: chance a car finishes">
-              Rel
-            </th>
-            <th scope="col" className={table.debug} title="Debug: position on pace alone">
-              Exp
-            </th>
+            </DebugHeader>
+            <DebugHeader title="Debug: chance a car finishes">Rel</DebugHeader>
+            <DebugHeader title="Debug: position on pace alone">Exp</DebugHeader>
             <th scope="col">Pts</th>
           </tr>
         </thead>
@@ -91,17 +74,17 @@ export function TeamProfile({ profile, onDriver, onBack, onClose }: TeamProfileP
               <td>
                 <DriverListLink drivers={s.drivers} onDriver={onDriver} />
               </td>
-              <td className={table.number}>{position(s.position, s.complete)}</td>
-              <td className={table.number}>{s.wins}</td>
-              <td className={table.number}>{s.podiums}</td>
-              <td className={table.number}>{s.oneTwos}</td>
-              <td className={table.number}>{s.dnfs}</td>
-              <td className={table.number}>{s.poles}</td>
-              <td className={table.debug}>
-                {rating(s.carRating)} <span className={table.rank}>({ordinal(s.carRank)})</span>
-              </td>
-              <td className={table.debug}>{percent(s.reliability)}</td>
-              <td className={table.debug}>{s.expected}</td>
+              <NumberCell>{position(s.position, s.complete)}</NumberCell>
+              <NumberCell>{s.wins}</NumberCell>
+              <NumberCell>{s.podiums}</NumberCell>
+              <NumberCell>{s.oneTwos}</NumberCell>
+              <NumberCell>{s.dnfs}</NumberCell>
+              <NumberCell>{s.poles}</NumberCell>
+              <DebugCell>
+                {rating(s.carRating)} <Rank>({ordinal(s.carRank)})</Rank>
+              </DebugCell>
+              <DebugCell>{percent(s.reliability)}</DebugCell>
+              <DebugCell>{s.expected}</DebugCell>
               <td>{s.points}</td>
             </tr>
           ))}

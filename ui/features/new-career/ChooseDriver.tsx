@@ -2,6 +2,7 @@ import { Screen } from '../../shared/components/Screen';
 import { rating } from '../../shared/format';
 import styles from './ChooseDriver.module.css';
 import type { TeamOption } from './driverOptions';
+import { Button } from '../../shared/components/Button';
 
 interface ChooseDriverProps {
   readonly teams: readonly TeamOption[];
@@ -11,14 +12,7 @@ interface ChooseDriverProps {
 
 export function ChooseDriver({ teams, onChoose, onBack }: ChooseDriverProps) {
   return (
-    <Screen
-      title="Choose driver"
-      actions={
-        <button type="button" onClick={onBack}>
-          Back
-        </button>
-      }
-    >
+    <Screen title="Choose driver" actions={<Button onClick={onBack}>Back</Button>}>
       {teams.map((team) => (
         <section key={team.teamId}>
           <h2>{team.teamName}</h2>
@@ -26,9 +20,7 @@ export function ChooseDriver({ teams, onChoose, onBack }: ChooseDriverProps) {
           <ul className={styles.drivers}>
             {team.drivers.map((driver) => (
               <li key={driver.driverId}>
-                <button type="button" onClick={() => onChoose(driver.driverId)}>
-                  {driver.driverName}
-                </button>
+                <Button onClick={() => onChoose(driver.driverId)}>{driver.driverName}</Button>
                 <span>Age {driver.age}</span>
                 <span>Quali {rating(driver.qualifyingPace)}</span>
                 <span>Race {rating(driver.racePace)}</span>

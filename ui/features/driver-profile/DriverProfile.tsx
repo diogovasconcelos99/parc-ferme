@@ -2,7 +2,6 @@ import { DriverListLink } from '../../shared/components/DriverListLink';
 import { FactsTable } from '../../shared/components/FactsTable';
 import { Screen } from '../../shared/components/Screen';
 import { Table } from '../../shared/components/Table';
-import table from '../../shared/components/Table.module.css';
 import { TeamLink } from '../../shared/components/TeamLink';
 import {
   championTitle,
@@ -14,6 +13,16 @@ import {
   RETIREMENT_DETAILS,
 } from '../../shared/format';
 import type { DriverProfileView } from './driverProfileView';
+import { Button } from '../../shared/components/Button';
+import {
+  CellDetail,
+  DebugCell,
+  DebugHeader,
+  EmptyCell,
+  NumberCell,
+  NumberHeader,
+  Rank,
+} from '../../shared/components/TableCells';
 
 interface DriverProfileProps {
   readonly profile: DriverProfileView;
@@ -39,21 +48,17 @@ export function DriverProfile({
 }: DriverProfileProps) {
   const { headToHead: h2h } = profile;
   const yearLink = (year: number) => (
-    <button type="button" className={table.link} onClick={() => onYear(year)}>
+    <Button variant="link" onClick={() => onYear(year)}>
       {year}
-    </button>
+    </Button>
   );
   return (
     <Screen
       title={profile.name}
       actions={
         <>
-          <button type="button" onClick={onBack}>
-            Back
-          </button>
-          <button type="button" onClick={onClose}>
-            Close
-          </button>
+          <Button onClick={onBack}>Back</Button>
+          <Button onClick={onClose}>Close</Button>
         </>
       }
     >
@@ -77,11 +82,11 @@ export function DriverProfile({
           ? `${championTitle(profile.titleYears.length)} (${profile.titleYears.join(', ')}). `
           : ''}
         Age {profile.age} (born {profile.birthYear}).{' '}
-        <span className={table.detail}>
+        <CellDetail>
           Debug: race pace {profile.racePace === null ? NO_VALUE : rating(profile.racePace)},
           qualifying pace{' '}
           {profile.qualifyingPace === null ? NO_VALUE : rating(profile.qualifyingPace)}
-        </span>
+        </CellDetail>
       </p>
 
       <FactsTable caption="Career" rows={profile.totals} />
@@ -91,26 +96,24 @@ export function DriverProfile({
         <thead>
           <tr>
             <th scope="col">Compared by</th>
-            <th scope="col" className={table.number}>
-              Ahead
-            </th>
+            <NumberHeader>Ahead</NumberHeader>
             <th scope="col">Behind</th>
           </tr>
         </thead>
         <tbody>
           <tr>
             <th scope="row">Races (both finished)</th>
-            <td className={table.number}>{h2h.racesAhead}</td>
+            <NumberCell>{h2h.racesAhead}</NumberCell>
             <td>{h2h.racesBehind}</td>
           </tr>
           <tr>
             <th scope="row">Qualifying</th>
-            <td className={table.number}>{h2h.qualifyingAhead}</td>
+            <NumberCell>{h2h.qualifyingAhead}</NumberCell>
             <td>{h2h.qualifyingBehind}</td>
           </tr>
           <tr>
             <th scope="row">Seasons (standings)</th>
-            <td className={table.number}>{h2h.seasonsAhead}</td>
+            <NumberCell>{h2h.seasonsAhead}</NumberCell>
             <td>{h2h.seasonsBehind}</td>
           </tr>
         </tbody>
@@ -121,53 +124,25 @@ export function DriverProfile({
         <thead>
           <tr>
             <th scope="col">Year</th>
-            <th scope="col" className={table.number}>
-              Age
-            </th>
+            <NumberHeader>Age</NumberHeader>
             <th scope="col">Team</th>
-            <th
-              scope="col"
-              className={table.debug}
-              title="Debug: car rating that season, and its rank among that season's cars"
-            >
+            <DebugHeader title="Debug: car rating that season, and its rank among that season's cars">
               Car
-            </th>
+            </DebugHeader>
             <th scope="col">Teammate</th>
-            <th
-              scope="col"
-              className={table.number}
-              title="Against teammates on the starting grid: ahead - behind"
-            >
+            <NumberHeader title="Against teammates on the starting grid: ahead - behind">
               Quali H2H
-            </th>
-            <th
-              scope="col"
-              className={table.number}
-              title="Against teammates in races where both finished: ahead - behind"
-            >
+            </NumberHeader>
+            <NumberHeader title="Against teammates in races where both finished: ahead - behind">
               Race H2H
-            </th>
-            <th scope="col" className={table.number}>
-              Pos
-            </th>
-            <th scope="col" className={table.number}>
-              Poles
-            </th>
-            <th scope="col" className={table.number}>
-              Wins
-            </th>
-            <th scope="col" className={table.number}>
-              Pod
-            </th>
-            <th scope="col" className={table.number}>
-              DNF
-            </th>
-            <th scope="col" className={table.debug} title="Debug: race pace that season">
-              Race
-            </th>
-            <th scope="col" className={table.debug} title="Debug: qualifying pace that season">
-              Quali
-            </th>
+            </NumberHeader>
+            <NumberHeader>Pos</NumberHeader>
+            <NumberHeader>Poles</NumberHeader>
+            <NumberHeader>Wins</NumberHeader>
+            <NumberHeader>Pod</NumberHeader>
+            <NumberHeader>DNF</NumberHeader>
+            <DebugHeader title="Debug: race pace that season">Race</DebugHeader>
+            <DebugHeader title="Debug: qualifying pace that season">Quali</DebugHeader>
             <th scope="col">Pts</th>
           </tr>
         </thead>
@@ -176,40 +151,36 @@ export function DriverProfile({
             s.kind === 'seatless' ? (
               <tr key={s.year}>
                 <td>{yearLink(s.year)}</td>
-                <td className={table.number}>{s.age}</td>
-                <td colSpan={10} className={table.empty}>
-                  No team
-                </td>
-                <td className={table.debug}>
-                  {s.racePace === null ? NO_VALUE : rating(s.racePace)}
-                </td>
-                <td className={table.debug}>
+                <NumberCell>{s.age}</NumberCell>
+                <EmptyCell colSpan={10}>No team</EmptyCell>
+                <DebugCell>{s.racePace === null ? NO_VALUE : rating(s.racePace)}</DebugCell>
+                <DebugCell>
                   {s.qualifyingPace === null ? NO_VALUE : rating(s.qualifyingPace)}
-                </td>
+                </DebugCell>
                 <td />
               </tr>
             ) : (
               <tr key={s.year}>
                 <td>{yearLink(s.year)}</td>
-                <td className={table.number}>{s.age}</td>
+                <NumberCell>{s.age}</NumberCell>
                 <td>
                   <TeamLink teamId={s.teamId} name={s.teamName} onTeam={onTeam} />
                 </td>
-                <td className={table.debug}>
-                  {rating(s.carRating)} <span className={table.rank}>({ordinal(s.carRank)})</span>
-                </td>
+                <DebugCell>
+                  {rating(s.carRating)} <Rank>({ordinal(s.carRank)})</Rank>
+                </DebugCell>
                 <td>
                   <DriverListLink drivers={s.teammates} onDriver={onDriver} />
                 </td>
-                <td className={table.number}>{s.qualifyingHeadToHead}</td>
-                <td className={table.number}>{s.raceHeadToHead}</td>
-                <td className={table.number}>{position(s.position, s.complete)}</td>
-                <td className={table.number}>{s.poles}</td>
-                <td className={table.number}>{s.wins}</td>
-                <td className={table.number}>{s.podiums}</td>
-                <td className={table.number}>{s.dnfs}</td>
-                <td className={table.debug}>{rating(s.racePace)}</td>
-                <td className={table.debug}>{rating(s.qualifyingPace)}</td>
+                <NumberCell>{s.qualifyingHeadToHead}</NumberCell>
+                <NumberCell>{s.raceHeadToHead}</NumberCell>
+                <NumberCell>{position(s.position, s.complete)}</NumberCell>
+                <NumberCell>{s.poles}</NumberCell>
+                <NumberCell>{s.wins}</NumberCell>
+                <NumberCell>{s.podiums}</NumberCell>
+                <NumberCell>{s.dnfs}</NumberCell>
+                <DebugCell>{rating(s.racePace)}</DebugCell>
+                <DebugCell>{rating(s.qualifyingPace)}</DebugCell>
                 <td>{s.points}</td>
               </tr>
             ),

@@ -1,5 +1,5 @@
 import { championMark, championTitle, ROOKIE_MARK } from '../format';
-import table from './Table.module.css';
+import { Marker } from './TableCells';
 
 interface DriverMarkersProps {
   /** True in the driver's first season. */
@@ -12,16 +12,8 @@ interface DriverMarkersProps {
 export function DriverMarkers({ rookie, titles }: DriverMarkersProps) {
   return (
     <>
-      {rookie && (
-        <span className={table.marker} title="Rookie">
-          {ROOKIE_MARK}
-        </span>
-      )}
-      {titles > 0 && (
-        <span className={table.marker} title={championTitle(titles)}>
-          {championMark(titles)}
-        </span>
-      )}
+      {rookie && <Marker title="Rookie">{ROOKIE_MARK}</Marker>}
+      {titles > 0 && <Marker title={championTitle(titles)}>{championMark(titles)}</Marker>}
     </>
   );
 }

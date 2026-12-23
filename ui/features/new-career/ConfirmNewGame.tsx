@@ -1,4 +1,5 @@
 import { Screen } from '../../shared/components/Screen';
+import { Button } from '../../shared/components/Button';
 
 interface ConfirmNewGameProps {
   /** The career that would be replaced, and where it stands. */
@@ -23,12 +24,8 @@ export function ConfirmNewGame({
       title="Start a new game?"
       actions={
         <>
-          <button type="button" onClick={onCancel}>
-            Cancel
-          </button>
-          <button type="button" onClick={onConfirm}>
-            Start new game
-          </button>
+          <Button onClick={onCancel}>Cancel</Button>
+          <Button onClick={onConfirm}>Start new game</Button>
         </>
       }
     >

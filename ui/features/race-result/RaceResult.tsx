@@ -1,7 +1,6 @@
 import { DriverLink } from '../../shared/components/DriverLink';
 import { Screen } from '../../shared/components/Screen';
 import { Table } from '../../shared/components/Table';
-import table from '../../shared/components/Table.module.css';
 import { TeamLink } from '../../shared/components/TeamLink';
 import {
   finishCell,
@@ -10,6 +9,8 @@ import {
   placesChange,
 } from '../../shared/format';
 import type { RaceResultView } from './raceResultView';
+import { Button } from '../../shared/components/Button';
+import { Marker, NumberCell, NumberHeader, TableRow } from '../../shared/components/TableCells';
 
 interface RaceResultProps {
   readonly race: RaceResultView;
@@ -27,12 +28,8 @@ export function RaceResult({ race, onCalendar, onStandings, onDriver, onTeam }: 
       title={race.circuitName}
       actions={
         <>
-          <button type="button" onClick={onCalendar}>
-            Calendar
-          </button>
-          <button type="button" onClick={onStandings}>
-            Standings
-          </button>
+          <Button onClick={onCalendar}>Calendar</Button>
+          <Button onClick={onStandings}>Standings</Button>
         </>
       }
     >
@@ -45,48 +42,36 @@ export function RaceResult({ race, onCalendar, onStandings, onDriver, onTeam }: 
             <th scope="col">Pos</th>
             <th scope="col">Driver</th>
             <th scope="col">Team</th>
-            <th scope="col" className={table.number}>
-              Grid
-            </th>
-            <th scope="col" className={table.number} title="Places gained from the grid">
-              +/-
-            </th>
+            <NumberHeader>Grid</NumberHeader>
+            <NumberHeader title="Places gained from the grid">+/-</NumberHeader>
             <th scope="col" title="Each set of tyres: its compound and the laps completed on it">
               Tyres
             </th>
-            <th
-              scope="col"
-              className={table.number}
-              title="Behind the winner; for a car that did not finish, the lap it broke down on; for a disqualified car, the rule it broke"
-            >
+            <NumberHeader title="Behind the winner; for a car that did not finish, the lap it broke down on; for a disqualified car, the rule it broke">
               Gap
-            </th>
+            </NumberHeader>
             <th scope="col">Pts</th>
           </tr>
         </thead>
         <tbody>
           {race.rows.map((row) => (
-            <tr key={row.driverId} className={row.isPlayer ? table.highlight : undefined}>
+            <TableRow key={row.driverId} highlighted={row.isPlayer}>
               <td>{finishCell(row)}</td>
               <td>
                 <DriverLink driverId={row.driverId} name={row.driverName} onDriver={onDriver} />
                 {row.noQualifyingTime && (
-                  <span className={table.marker} title={NO_QUALIFYING_TIME_TITLE}>
-                    {NO_QUALIFYING_TIME_MARK}
-                  </span>
+                  <Marker title={NO_QUALIFYING_TIME_TITLE}>{NO_QUALIFYING_TIME_MARK}</Marker>
                 )}
               </td>
               <td>
                 <TeamLink teamId={row.teamId} name={row.teamName} onTeam={onTeam} />
               </td>
-              <td className={table.number}>{row.grid}</td>
-              <td className={table.number}>{placesChange(row.placesGained)}</td>
+              <NumberCell>{row.grid}</NumberCell>
+              <NumberCell>{placesChange(row.placesGained)}</NumberCell>
               <td>{row.tyres}</td>
-              <td className={table.number} title={row.gapTitle ?? undefined}>
-                {row.gap}
-              </td>
+              <NumberCell title={row.gapTitle ?? undefined}>{row.gap}</NumberCell>
               <td>{row.points}</td>
-            </tr>
+            </TableRow>
           ))}
         </tbody>
       </Table>

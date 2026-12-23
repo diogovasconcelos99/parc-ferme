@@ -1,4 +1,5 @@
 import { RetireButton } from './RetireButton';
+import { Button } from './Button';
 
 interface SeasonEndActionsProps {
   readonly driverName: string;
@@ -25,9 +26,9 @@ export function SeasonEndActions({
   return (
     <>
       {canRetire && <RetireButton driverName={driverName} onRetire={onRetire} busy={busy} />}
-      <button type="button" onClick={onNextSeason} disabled={busy}>
+      <Button variant="primary" onClick={onNextSeason} disabled={busy}>
         Next season
-      </button>
+      </Button>
     </>
   );
 }

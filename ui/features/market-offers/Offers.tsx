@@ -1,10 +1,11 @@
 import { DriverLink } from '../../shared/components/DriverLink';
 import { Screen } from '../../shared/components/Screen';
 import { Table } from '../../shared/components/Table';
-import table from '../../shared/components/Table.module.css';
 import { TeamLink } from '../../shared/components/TeamLink';
 import { NO_VALUE, ordinal, percent, rating } from '../../shared/format';
 import type { OffersView } from './offersView';
+import { Button } from '../../shared/components/Button';
+import { CellDetail, DebugCell, DebugHeader } from '../../shared/components/TableCells';
 
 interface OffersProps {
   readonly view: OffersView;
@@ -45,12 +46,12 @@ export function Offers({
       title={`Offers for ${year}`}
       actions={
         <>
-          <button type="button" onClick={onBack} disabled={busy}>
+          <Button onClick={onBack} disabled={busy}>
             Back
-          </button>
-          <button type="button" onClick={onSitOut} disabled={busy}>
+          </Button>
+          <Button onClick={onSitOut} disabled={busy}>
             {sitOutLabel}
-          </button>
+          </Button>
         </>
       }
     >
@@ -75,16 +76,8 @@ export function Offers({
                   Car
                 </th>
                 <th scope="col">Team</th>
-                <th
-                  scope="col"
-                  className={table.debug}
-                  title="Debug: car rating for the new season"
-                >
-                  Rating
-                </th>
-                <th scope="col" className={table.debug} title="Debug: chance a car finishes">
-                  Rel
-                </th>
+                <DebugHeader title="Debug: car rating for the new season">Rating</DebugHeader>
+                <DebugHeader title="Debug: chance a car finishes">Rel</DebugHeader>
                 <th scope="col" title="Position in last season's constructors' standings">
                   Last season
                 </th>
@@ -101,10 +94,10 @@ export function Offers({
                   <td>{ordinal(row.carRank)}</td>
                   <td>
                     <TeamLink teamId={row.teamId} name={row.teamName} onTeam={onTeam} />
-                    {row.isCurrentTeam && <span className={table.detail}>Current team</span>}
+                    {row.isCurrentTeam && <CellDetail>Current team</CellDetail>}
                   </td>
-                  <td className={table.debug}>{rating(row.carRating)}</td>
-                  <td className={table.debug}>{percent(row.reliability)}</td>
+                  <DebugCell>{rating(row.carRating)}</DebugCell>
+                  <DebugCell>{percent(row.reliability)}</DebugCell>
                   <td>{row.lastPosition === null ? NO_VALUE : ordinal(row.lastPosition)}</td>
                   <td>
                     {row.teammates.length === 0
@@ -116,25 +109,23 @@ export function Offers({
                               name={mate.name}
                               onDriver={onDriver}
                             />
-                            <span className={`${table.detail} ${table.debug}`}>
-                              {rating(mate.overallPace)}
-                            </span>
+                            <CellDetail debug>{rating(mate.overallPace)}</CellDetail>
                           </span>
                         ))}
                   </td>
                   <td>
                     {row.seasons === 1 ? '1 season' : `${row.seasons} seasons`}
-                    <span className={table.detail}>to {row.contractUntil}</span>
+                    <CellDetail>to {row.contractUntil}</CellDetail>
                   </td>
                   <td>
-                    <button
-                      type="button"
+                    <Button
+                      variant="primary"
                       onClick={() => onSign(row.teamId)}
                       disabled={busy}
                       aria-label={`Sign for ${row.teamName}`}
                     >
                       Sign
-                    </button>
+                    </Button>
                   </td>
                 </tr>
               ))}

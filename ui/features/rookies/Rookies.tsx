@@ -6,10 +6,18 @@ import {
 import { DriverLink } from '../../shared/components/DriverLink';
 import { Screen } from '../../shared/components/Screen';
 import { Table } from '../../shared/components/Table';
-import table from '../../shared/components/Table.module.css';
 import { TeamLink } from '../../shared/components/TeamLink';
 import { rating } from '../../shared/format';
 import type { RookieRow } from './rookiesView';
+import { Button } from '../../shared/components/Button';
+import {
+  CellDetail,
+  DebugCell,
+  DebugHeader,
+  EmptyCell,
+  NumberCell,
+  NumberHeader,
+} from '../../shared/components/TableCells';
 
 interface RookiesProps {
   readonly rows: readonly RookieRow[];
@@ -20,14 +28,7 @@ interface RookiesProps {
 
 export function Rookies({ rows, onDriver, onTeam, onBack }: RookiesProps) {
   return (
-    <Screen
-      title="Rookies"
-      actions={
-        <button type="button" onClick={onBack}>
-          Back
-        </button>
-      }
-    >
+    <Screen title="Rookies" actions={<Button onClick={onBack}>Back</Button>}>
       <p>
         Every driver who debuted in this career, newest first, after the prospects still waiting for
         a seat. Totals count this career&apos;s seasons only.
@@ -40,37 +41,19 @@ export function Rookies({ rows, onDriver, onTeam, onBack }: RookiesProps) {
               Debut
             </th>
             <th scope="col">Driver</th>
-            <th
-              scope="col"
-              className={table.number}
-              title="Age in the debut season, or now while waiting"
-            >
-              Age
-            </th>
+            <NumberHeader title="Age in the debut season, or now while waiting">Age</NumberHeader>
             <th scope="col">Debut team</th>
-            <th
-              scope="col"
-              className={table.debug}
-              title="Debug: race pace at debut, or now while waiting"
-            >
-              Race
-            </th>
-            <th
-              scope="col"
-              className={table.debug}
-              title="Debug: qualifying pace at debut, or now while waiting"
-            >
+            <DebugHeader title="Debug: race pace at debut, or now while waiting">Race</DebugHeader>
+            <DebugHeader title="Debug: qualifying pace at debut, or now while waiting">
               Quali
-            </th>
+            </DebugHeader>
             <CareerTotalsHeaders />
           </tr>
         </thead>
         <tbody>
           {rows.length === 0 ? (
             <tr>
-              <td colSpan={6 + CAREER_TOTALS_COLUMNS} className={table.empty}>
-                No rookies yet
-              </td>
+              <EmptyCell colSpan={6 + CAREER_TOTALS_COLUMNS}>No rookies yet</EmptyCell>
             </tr>
           ) : (
             rows.map((row) => (
@@ -78,19 +61,19 @@ export function Rookies({ rows, onDriver, onTeam, onBack }: RookiesProps) {
                 <td>{row.debutYear ?? 'Waiting'}</td>
                 <td>
                   <DriverLink driverId={row.driverId} name={row.name} onDriver={onDriver} />
-                  <span className={table.detail}>
+                  <CellDetail>
                     {row.nationality}
                     {row.retiredAfter !== null && `, retired after ${row.retiredAfter}`}
-                  </span>
+                  </CellDetail>
                 </td>
-                <td className={table.number}>{row.age}</td>
+                <NumberCell>{row.age}</NumberCell>
                 <td>
                   {row.debutTeamId && (
                     <TeamLink teamId={row.debutTeamId} name={row.debutTeamName} onTeam={onTeam} />
                   )}
                 </td>
-                <td className={table.debug}>{rating(row.racePace)}</td>
-                <td className={table.debug}>{rating(row.qualifyingPace)}</td>
+                <DebugCell>{rating(row.racePace)}</DebugCell>
+                <DebugCell>{rating(row.qualifyingPace)}</DebugCell>
                 <CareerTotalsCells totals={row} />
               </tr>
             ))

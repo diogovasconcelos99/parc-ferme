@@ -85,9 +85,9 @@ numbers. Qualifying ranks the cars by their car rating and the drivers' qualifyi
 little noise, to set the grid; a car can fail to set a time and start at the back. The race then
 runs lap by lap (`engine/racing/raceState.ts`): every car on a tyre strategy, its lap times from
 its pace and its tyres (`engine/racing/tyres.ts`), pit stops and mechanical failures. A car only
-gets past the one ahead when it starts the lap close behind and is quicker on pace and tyres: by
-more than the pace delta it always passes, and by less it has a small chance each lap, so qualifying
-matters: pole wins a little under half of the races. New tyres are cold on the lap after a stop, so
+gets past the one ahead when it starts the lap close behind and is quicker on pace and tyres: the
+quicker it is, the better its chance each lap, so qualifying matters: pole wins about two in five
+races. New tyres are cold on the lap after a stop, so
 stopping early does not always pay. Tuning
 lives in `engine/world/data/balance.json` (`qualifyingNoise`, `raceNoise`, `overtaking`, `tyres`),
 and `npm run simulate -- --race-outcomes` counts the races' outcomes: wins from pole and the front

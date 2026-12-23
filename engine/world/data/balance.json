@@ -12,8 +12,7 @@
   },
   "overtaking": {
     "gapThresholdInSeconds": 1,
-    "paceDeltaInSeconds": 0.3,
-    "passChanceDeltaInSeconds": 1.25,
+    "evenPassChanceDeltaInSeconds": 0.5,
     "followingGapInSeconds": 0.35
   },
   "tyres": {

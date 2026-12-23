@@ -33,8 +33,6 @@ folder in brackets is the engine context that owns the term (see [ARCHITECTURE.m
 - **Classified**: the cars that finished a race, in finishing order. `[racing]`
 - **Retired from a race**: a car that did not finish (a DNF) and gets no position. Not to be
   confused with a driver retiring from the sport. `[racing]`
-- **Overtaking margin**: how much faster a car must be than the one ahead to pass it. Closer
-  cars keep their grid order. `[racing]`
 - **Points system**: the points each finishing position scores. `[racing]`
 - **Standings**: drivers' and constructors' tables, by points. `[racing]`
 
@@ -88,8 +86,11 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
 - **Held up**: a car close behind the car ahead but not quick enough to pass it, so it ends the
   lap the **following gap** behind. To pass, a car must start the lap within the **gap
   threshold** of the car ahead and be quicker on the lap, judged on both cars' pace and tyres in
-  clean air, without the lap's noise. More than the **pace delta** quicker, it always passes. Up to
-  that, it passes only with a **pass chance**, which grows the quicker it is. `[racing]`
+  clean air, without the lap's noise. `[racing]`
+- **Pass chance**: how likely a car is to pass the car ahead on a lap. It grows smoothly with how
+  much quicker the car is, through an even chance at the **even pass chance delta**, and a car that
+  is no quicker has none. Older saves keep the **pace delta** instead: a car quicker by more always
+  passes. `[racing]`
 - **Race state**: a race in progress: lap, gaps, each car's tyres and its strategy. It moves on
   only through race actions, so the same seed and actions always give the same race. `[racing]`
 - **Race action**: a choice that changes a race state, such as choosing the starting compound or

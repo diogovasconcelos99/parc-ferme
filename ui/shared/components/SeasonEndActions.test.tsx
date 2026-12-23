@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import '../../testing/dialog';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SeasonEndActions } from './SeasonEndActions';
 
@@ -26,6 +27,14 @@ describe('SeasonEndActions', () => {
     const { onNextSeason } = renderActions();
 
     fireEvent.click(screen.getByRole('button', { name: 'Next season' }));
+
+    expect(onNextSeason).toHaveBeenCalledOnce();
+  });
+
+  it('says See offers when going on leads to them', () => {
+    const { onNextSeason } = renderActions({ toOffers: true });
+
+    fireEvent.click(screen.getByRole('button', { name: 'See offers' }));
 
     expect(onNextSeason).toHaveBeenCalledOnce();
   });

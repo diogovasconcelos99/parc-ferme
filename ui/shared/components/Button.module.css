@@ -11,6 +11,18 @@
   color: var(--color-text-debug);
 }
 
+/* Something that cannot be undone: outlined where it is offered, filled where it is confirmed. */
+.danger-outline {
+  border: 1px solid var(--color-danger);
+  background: none;
+  color: var(--color-negative);
+}
+
+.danger {
+  background: var(--color-danger);
+  font-weight: var(--font-weight-strong);
+}
+
 /* A name that opens a profile: a real button, styled to read as text. Underlined only on hover. */
 .link {
   padding: 0;

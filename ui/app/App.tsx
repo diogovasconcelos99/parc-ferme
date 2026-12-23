@@ -3,11 +3,12 @@ import {
   careerSeason,
   careerSeasons,
   circuitOutlineOf,
+  isSeasonComplete,
   SIT_OUT,
   type RaceCall,
   type Strategy,
 } from '../../engine';
-import { Calendar, calendarView } from '../features/calendar';
+import { Calendar, calendarView, seasonSummaryView } from '../features/calendar';
 import { DriverProfile, driverProfileView } from '../features/driver-profile';
 import { FreeAgents, freeAgentsView } from '../features/free-agent';
 import { LiveRace, liveRaceOf, liveRaceView, pitCallView } from '../features/live-race';
@@ -165,6 +166,10 @@ export function App({ store, teams }: AppProps) {
     // Retiring keeps the current screen: the season is over and Next season goes on from there.
     const retire = () => runAction(store, () => store.retire());
 
+    /* Whether going on from the finished season leads to the player's offers. */
+    const toOffers = () =>
+      !!game && !!career && isSeasonComplete(career.season) && playerMarketOf(game) !== undefined;
+
     const renderContent = () => {
       const top = profiles.at(-1);
       if (career && top?.kind === 'driver') {
@@ -229,6 +234,12 @@ export function App({ store, teams }: AppProps) {
               onYear={pickYear}
               {...playerSeat(career, viewedSeason)}
               rounds={calendarView(career, viewedSeason)}
+              summary={
+                isSeasonComplete(viewedSeason) ? seasonSummaryView(career, viewedSeason) : null
+              }
+              toOffers={isCurrent && toOffers()}
+              onStandings={show('standings')}
+              onTeam={openTeam}
               busy={saving}
               onNextRace={nextRace}
               onSimRace={simRace}
@@ -305,6 +316,7 @@ export function App({ store, teams }: AppProps) {
               currentYear={isCurrent}
               onYear={pickYear}
               busy={saving}
+              toOffers={isCurrent && toOffers()}
               onDriver={openDriver}
               onTeam={openTeam}
               onNextSeason={nextSeason}

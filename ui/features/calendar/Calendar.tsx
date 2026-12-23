@@ -5,6 +5,8 @@ import { SeasonPicker } from '../../shared/components/SeasonPicker';
 import { Table } from '../../shared/components/Table';
 import { playerStatusLine } from '../../shared/format';
 import type { CalendarRound } from './calendarView';
+import { SeasonSummary } from './SeasonSummary';
+import type { SeasonSummaryView } from './seasonSummaryView';
 import { Button } from '../../shared/components/Button';
 import { CellDetail, TableRow } from '../../shared/components/TableCells';
 
@@ -46,6 +48,14 @@ interface CalendarProps {
   readonly onDriver: (driverId: string) => void;
   /** Offered instead of Sim race and Next race once every round is run. */
   readonly onNextSeason: () => void;
+  /** How the season ended, once every round is run. */
+  readonly summary?: SeasonSummaryView | null;
+  /** True when going on leads to the player's offers. */
+  readonly toOffers?: boolean;
+  /** Shows the season's final standings. */
+  readonly onStandings: () => void;
+  /** Opens a team's profile. */
+  readonly onTeam: (teamId: string) => void;
 }
 
 export function Calendar({
@@ -66,13 +76,18 @@ export function Calendar({
   onRace,
   onDriver,
   onNextSeason,
+  summary = null,
+  toOffers = false,
+  onStandings,
+  onTeam,
 }: CalendarProps) {
   const next = rounds.find((r) => r.status === 'next');
   return (
     <Screen
-      title={`${year} calendar`}
+      title={next ? `${year} calendar` : `${year} season complete`}
       headerActions={
-        !currentYear ? null : next ? (
+        currentYear &&
+        next && (
           <>
             <Button onClick={onSimToSeasonEnd} disabled={busy}>
               Sim to season end
@@ -86,14 +101,6 @@ export function Calendar({
               </Button>
             )}
           </>
-        ) : (
-          <SeasonEndActions
-            driverName={driverName}
-            canRetire={canRetire}
-            onRetire={onRetire}
-            onNextSeason={onNextSeason}
-            busy={busy}
-          />
         )
       }
     >
@@ -103,11 +110,40 @@ export function Calendar({
       <p>
         {playerStatusLine({ driverName, teamName, retiredAfter, year, currentSeason: currentYear })}
       </p>
-      <p>
-        {next
-          ? `Next: ${next.circuitName}, ${next.country}, round ${next.round} of ${rounds.length}`
-          : 'The season is complete.'}
-      </p>
+      {next ? (
+        <p>
+          Next: {next.circuitName}, {next.country}, round {next.round} of {rounds.length}
+        </p>
+      ) : (
+        summary && (
+          <SeasonSummary
+            summary={summary}
+            teamName={teamName}
+            /* A player who has just retired has no contract left to report. */
+            contract={
+              currentYear && retiredAfter === null ? (toOffers ? 'ends' : 'continues') : null
+            }
+            onDriver={onDriver}
+            onTeam={onTeam}
+            actions={
+              currentYear ? (
+                <SeasonEndActions
+                  driverName={driverName}
+                  canRetire={canRetire}
+                  onRetire={onRetire}
+                  onNextSeason={onNextSeason}
+                  busy={busy}
+                  toOffers={toOffers}
+                >
+                  <Button onClick={onStandings}>Final standings</Button>
+                </SeasonEndActions>
+              ) : (
+                <Button onClick={onStandings}>Final standings</Button>
+              )
+            }
+          />
+        )
+      )}
       <Table>
         <thead>
           <tr>

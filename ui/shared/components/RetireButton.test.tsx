@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import '../../testing/dialog';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RetireButton } from './RetireButton';
 
@@ -18,13 +19,13 @@ describe('RetireButton', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retire' }));
 
     expect(onRetire).not.toHaveBeenCalled();
-    expect(screen.queryByText(/Retire Ana for good\?/)).not.toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Retire Ana for good?' })).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Yes, retire' }));
     expect(onRetire).toHaveBeenCalledOnce();
     expect(screen.queryByRole('button', { name: 'Retire' })).not.toBeNull();
   });
 
-  it('goes back to the plain button on Cancel, without retiring', () => {
+  it('closes the dialog on Cancel, without retiring', () => {
     const onRetire = setup();
 
     fireEvent.click(screen.getByRole('button', { name: 'Retire' }));

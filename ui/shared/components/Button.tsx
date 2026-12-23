@@ -3,9 +3,11 @@ import styles from './Button.module.css';
 
 /**
  * What a button is for. `primary` moves the game on, `secondary` is everything else, `debug` is a
- * tool for while the game is balanced, and `link` reads as text, such as a driver's name.
+ * tool for while the game is balanced, `danger` cannot be undone (`danger-outline` offers it, `danger`
+ * confirms it), and `link` reads as text, such as a driver's name.
  */
-export type ButtonVariant = 'primary' | 'secondary' | 'debug' | 'link';
+export type ButtonVariant =
+  'primary' | 'secondary' | 'debug' | 'danger' | 'danger-outline' | 'link';
 
 interface ButtonProps extends Omit<ComponentPropsWithRef<'button'>, 'type'> {
   readonly variant?: ButtonVariant;

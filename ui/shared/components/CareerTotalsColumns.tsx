@@ -13,7 +13,7 @@ export function CareerTotalsHeaders() {
       <NumberHeader>Wins</NumberHeader>
       <NumberHeader>Pod</NumberHeader>
       <NumberHeader>Poles</NumberHeader>
-      <th scope="col">Titles</th>
+      <NumberHeader>Titles</NumberHeader>
     </>
   );
 }
@@ -27,7 +27,7 @@ export function CareerTotalsCells({ totals }: { readonly totals: CareerTotals })
       <NumberCell>{totals.wins}</NumberCell>
       <NumberCell>{totals.podiums}</NumberCell>
       <NumberCell>{totals.poles}</NumberCell>
-      <td>{totals.titles}</td>
+      <NumberCell>{totals.titles}</NumberCell>
     </>
   );
 }

@@ -1,6 +1,7 @@
 import { DriverLink } from '../../shared/components/DriverLink';
 import { DriverMarkers } from '../../shared/components/DriverMarkers';
 import { Screen } from '../../shared/components/Screen';
+import screenStyles from '../../shared/components/Screen.module.css';
 import { SeasonEndActions } from '../../shared/components/SeasonEndActions';
 import { SeasonPicker } from '../../shared/components/SeasonPicker';
 import { Table } from '../../shared/components/Table';
@@ -58,7 +59,7 @@ function StandingsTable({
       <caption>{caption}</caption>
       <thead>
         <tr>
-          <th scope="col">Pos</th>
+          <NumberHeader>Pos</NumberHeader>
           <th scope="col">{drivers ? 'Driver' : 'Team'}</th>
           {drivers && <th scope="col">Team</th>}
           <NumberHeader>Wins</NumberHeader>
@@ -72,13 +73,13 @@ function StandingsTable({
           {!drivers && <DebugHeader title="Debug: chance a car finishes">Rel</DebugHeader>}
           {drivers && <DebugHeader title="Debug: driver season form offset">Form</DebugHeader>}
           <DebugHeader title="Debug: position on pace alone">Exp</DebugHeader>
-          <th scope="col">Pts</th>
+          <NumberHeader>Pts</NumberHeader>
         </tr>
       </thead>
       <tbody>
         {rows.map((row) => (
           <TableRow key={row.id} highlighted={row.isPlayer}>
-            <td>{row.position}</td>
+            <NumberCell>{row.position}</NumberCell>
             <td>
               {onDriver ? (
                 <>
@@ -105,7 +106,7 @@ function StandingsTable({
             {!drivers && <DebugCell>{percent(row.debug.reliability ?? 0)}</DebugCell>}
             {drivers && <DebugCell>{signed(row.debug.form ?? 0)}</DebugCell>}
             <DebugCell>{row.debug.expected}</DebugCell>
-            <td>{row.points}</td>
+            <NumberCell>{row.points}</NumberCell>
           </TableRow>
         ))}
       </tbody>
@@ -147,15 +148,17 @@ export function Standings({
         )
       }
     >
-      <p>
-        <SeasonPicker year={year} years={years} onYear={onYear} />
-      </p>
-      {complete && champion && constructorsChampion && (
+      <div className={screenStyles.intro}>
         <p>
-          Champion: <strong>{champion.name}</strong>. Constructors' champion:{' '}
-          <strong>{constructorsChampion.name}</strong>.
+          <SeasonPicker year={year} years={years} onYear={onYear} />
         </p>
-      )}
+        {complete && champion && constructorsChampion && (
+          <p>
+            Champion: <strong>{champion.name}</strong>. Constructors' champion:{' '}
+            <strong>{constructorsChampion.name}</strong>.
+          </p>
+        )}
+      </div>
       <StandingsTable caption="Drivers" rows={drivers} onDriver={onDriver} onTeam={onTeam} />
       <StandingsTable caption="Constructors" rows={constructors} onTeam={onTeam} />
     </Screen>

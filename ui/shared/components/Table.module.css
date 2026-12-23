@@ -27,11 +27,14 @@
   white-space: nowrap;
 }
 
-.table th:first-child,
-.table td:first-child,
-.table th:last-child,
-.table td:last-child {
-  text-align: right;
+.table th {
+  color: var(--color-text-debug);
+  font-size: var(--font-size-detail);
+}
+
+/* The first column, a position or a year, takes no more room than it needs. */
+.table:not(.compact) th:first-child {
+  width: 1%;
 }
 
 /* A wide table with many columns: tighter cells, so it needs less sideways scrolling. */
@@ -41,11 +44,7 @@
   padding-right: var(--table-cell-padding-inline-dense);
 }
 
-/*
- * A placeholder cell spanning the rest of its row, such as "None yet" in an empty table or "No
- * team" for a season without a seat. It can be a row's last cell, so it would otherwise be
- * right-aligned.
- */
+/* A placeholder cell spanning the rest of its row, such as "None yet" in an empty table. */
 .table td.empty {
   text-align: left;
 }
@@ -82,11 +81,6 @@
   text-align: right;
 }
 
-/* Their headers sit on the left, like the other text headers; the values stay right-aligned. */
-.table th.debug {
-  text-align: left;
-}
-
 .table .number {
   font-variant-numeric: tabular-nums;
 }
@@ -103,9 +97,8 @@
   text-align: left;
 }
 
-/* An arrow icon between two values, such as the old and new team of a transfer. */
+/* An arrow between two values, such as the old and new team of a transfer. */
 .arrow {
-  vertical-align: -0.125em;
   margin: 0 0.4em;
   opacity: 0.7;
 }
@@ -118,6 +111,8 @@
 
 .table th[scope='row'] {
   text-align: left;
+  color: inherit;
+  font-size: inherit;
 }
 
 /* A short tag after a name, such as a rookie or champion mark. */

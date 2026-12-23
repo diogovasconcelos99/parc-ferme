@@ -71,3 +71,12 @@ export function Marker({
     </span>
   );
 }
+
+/** An arrow between two values, such as the old and new team of a transfer. */
+export function Arrow({ label }: { readonly label: string }) {
+  return (
+    <span className={table.arrow} role="img" aria-label={label}>
+      →
+    </span>
+  );
+}

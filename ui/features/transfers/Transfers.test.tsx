@@ -67,12 +67,12 @@ describe('Transfers', () => {
 
     expect(tableRows('Transfers')).toEqual([
       ['Season', 'Driver', 'Age', 'Transfer', 'From car', 'To car'],
-      ['2030', 'GenJapan', '23', 'AlphaBeta', '83.0 (4th)', '85.0 (2nd)'],
+      ['2030', 'GenJapan', '23', 'Alpha→Beta', '83.0 (4th)', '85.0 (2nd)'],
       [
         '2030',
         'SidItaly',
         '25',
-        'BetaAlphalast raced 2027, 2 seasons out',
+        'Beta→Alphalast raced 2027, 2 seasons out',
         '71.0 (11th)',
         '88.0 (3rd)',
       ],
@@ -80,14 +80,14 @@ describe('Transfers', () => {
         '2029',
         'OlaItaly',
         '25',
-        'AlphaBetalast raced 2027, 1 season out',
+        'Alpha→Betalast raced 2027, 1 season out',
         '90.0 (1st)',
         '85.0 (2nd)',
       ],
     ]);
   });
 
-  it('puts an arrow icon between the old and new team', () => {
+  it('puts an arrow between the old and new team', () => {
     renderRows([rows[0] as TransferRow]);
 
     expect(screen.queryByRole('img', { name: 'to' })).not.toBeNull();

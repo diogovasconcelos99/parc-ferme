@@ -1,0 +1,33 @@
+.circles {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* Each compound's colour, ringing the circle; a selected circle is filled with it. */
+.circle {
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 3px solid var(--compound-colour);
+  border-radius: var(--radius-round);
+  background: transparent;
+  color: var(--compound-colour);
+  font-weight: var(--font-weight-bold);
+}
+
+.circle[aria-pressed='true'] {
+  background: var(--compound-colour);
+  color: var(--color-background);
+}
+
+.soft {
+  --compound-colour: var(--color-compound-soft);
+}
+
+.medium {
+  --compound-colour: var(--color-compound-medium);
+}
+
+.hard {
+  --compound-colour: var(--color-compound-hard);
+}

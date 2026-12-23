@@ -1,0 +1,32 @@
+.bar {
+  display: flex;
+  gap: 3px;
+}
+
+.stint {
+  flex-basis: 0;
+  overflow: hidden;
+  border-bottom: 4px solid;
+  border-radius: var(--radius-small);
+  background: var(--color-surface);
+  font-size: var(--font-size-detail);
+  line-height: 1.8;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.thin .stint {
+  height: 0.25rem;
+}
+
+.soft {
+  border-color: var(--color-compound-soft);
+}
+
+.medium {
+  border-color: var(--color-compound-medium);
+}
+
+.hard {
+  border-color: var(--color-compound-hard);
+}

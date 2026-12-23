@@ -44,6 +44,16 @@
   gap: var(--space-3);
 }
 
+.header h1:has(+ .subtitle) {
+  margin: 0;
+}
+
+.subtitle {
+  margin: 0;
+  color: var(--color-text-debug);
+  font-size: var(--font-size-detail);
+}
+
 .headerActions {
   display: flex;
   flex-wrap: wrap;

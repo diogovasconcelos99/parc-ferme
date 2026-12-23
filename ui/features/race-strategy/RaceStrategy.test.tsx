@@ -152,7 +152,7 @@ describe('RaceStrategy', () => {
     expect(suggestion().getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('shows the front of the grid with the player in it, and the rest on asking', () => {
+  it('shows the whole grid and marks the player in it', () => {
     const grid = Array.from({ length: 12 }, (_, index) => ({
       position: index + 1,
       driverId: `driver-${index + 1}`,
@@ -173,10 +173,8 @@ describe('RaceStrategy', () => {
       />,
     );
 
-    expect(screen.getByRole('button', { name: 'Driver 11' })).not.toBeNull();
-    expect(screen.queryByRole('button', { name: 'Driver 8' })).toBeNull();
-    fireEvent.click(button('Full grid'));
     expect(screen.getByRole('button', { name: 'Driver 12' })).not.toBeNull();
+    expect(screen.getByRole('row', { current: true }).textContent).toContain('Driver 11');
   });
 
   it('lists the problems of a plan and will not start the race on it', () => {

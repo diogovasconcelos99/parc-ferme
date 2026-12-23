@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { stintsOf, type Strategy } from '../../../engine';
 import { COMPOUND_LETTERS } from '../../shared/compounds';
 import { CompoundButtons } from '../../shared/components/CompoundButtons';
 import { DriverLink } from '../../shared/components/DriverLink';
 import { Screen } from '../../shared/components/Screen';
+import screen from '../../shared/components/Screen.module.css';
 import { StintBar } from '../../shared/components/StintBar';
 import { Table } from '../../shared/components/Table';
 import { TeamLink } from '../../shared/components/TeamLink';
@@ -39,10 +40,6 @@ interface RaceStrategyProps {
   readonly onTeam: (teamId: string) => void;
 }
 
-/* How much of the suggested plans and the grid shows before asking for all of it. */
-const PLANS_SHOWN = 4;
-const GRID_ROWS_SHOWN = 8;
-
 /**
  * The next race after qualifying: the player's plan for it, starting from the team's plan, beside
  * the suggested plans and the grid. The player can load any suggestion, or edit the starting
@@ -59,30 +56,33 @@ export function RaceStrategy({
   onTeam,
 }: RaceStrategyProps) {
   const [plan, setPlan] = useState<Strategy>(view.teamStrategy);
-  const [allPlans, setAllPlans] = useState(false);
-  const [fullGrid, setFullGrid] = useState(false);
+  const gridPanel = useRef<HTMLElement>(null);
   const { problems, timeBehindFastestInSeconds } = checkPlan(plan);
 
-  const plans = allPlans ? view.options : view.options.slice(0, PLANS_SHOWN);
+  /* The grid scrolls in its column, so it starts where the player's car can be seen. */
+  useEffect(() => {
+    gridPanel.current?.querySelector('[aria-current]')?.scrollIntoView?.({ block: 'nearest' });
+  }, []);
 
   return (
     <Screen
       title={view.circuitName}
       subtitle={`${view.year} · Round ${view.round} of ${view.rounds} · ${view.country} · Strategy`}
-      headerStart={
-        <Button onClick={onBack} disabled={busy}>
-          Back
-        </Button>
-      }
       headerActions={
-        <Button
-          variant="primary"
-          onClick={() => onStart(plan)}
-          disabled={busy || problems.length > 0}
-        >
-          Start race
-        </Button>
+        <>
+          <Button onClick={onBack} disabled={busy}>
+            Back
+          </Button>
+          <Button
+            variant="primary"
+            onClick={() => onStart(plan)}
+            disabled={busy || problems.length > 0}
+          >
+            Start race
+          </Button>
+        </>
       }
+      fillsWindow
     >
       <dl className={styles.facts}>
         <Fact label="Grid">P{view.gridPosition}</Fact>
@@ -91,7 +91,7 @@ export function RaceStrategy({
         <Fact label="Tyre stress">{view.tyreStress} of 5</Fact>
       </dl>
 
-      <div className={styles.columns}>
+      <div className={`${styles.columns} ${screen.fill}`}>
         <section className={styles.panel} aria-labelledby="your-plan">
           <div className={styles.panelHeader}>
             <h2 id="your-plan">Your plan</h2>
@@ -162,7 +162,7 @@ export function RaceStrategy({
             <h2 id="suggested-plans">Suggested plans</h2>
           </div>
           <ul className={styles.plans}>
-            {plans.map((option) => (
+            {view.options.map((option) => (
               <li key={option.summary}>
                 <button
                   type="button"
@@ -185,14 +185,9 @@ export function RaceStrategy({
               </li>
             ))}
           </ul>
-          {view.options.length > PLANS_SHOWN && (
-            <Button variant="link" onClick={() => setAllPlans(!allPlans)}>
-              {allPlans ? 'Show fewer' : `Show all ${view.options.length}`}
-            </Button>
-          )}
         </section>
 
-        <section className={styles.panel}>
+        <section ref={gridPanel} className={styles.panel}>
           <Table>
             <caption>Grid</caption>
             <thead>
@@ -203,8 +198,12 @@ export function RaceStrategy({
               </tr>
             </thead>
             <tbody>
-              {(fullGrid ? view.grid : shortGrid(view.grid)).map((row) => (
-                <TableRow key={row.driverId} highlighted={row.isPlayer}>
+              {view.grid.map((row) => (
+                <TableRow
+                  key={row.driverId}
+                  highlighted={row.isPlayer}
+                  aria-current={row.isPlayer || undefined}
+                >
                   <td>{row.position}</td>
                   <td>
                     <DriverLink driverId={row.driverId} name={row.driverName} onDriver={onDriver} />
@@ -219,11 +218,6 @@ export function RaceStrategy({
               ))}
             </tbody>
           </Table>
-          {view.grid.length > GRID_ROWS_SHOWN && (
-            <Button variant="link" onClick={() => setFullGrid(!fullGrid)}>
-              {fullGrid ? 'Short grid' : 'Full grid'}
-            </Button>
-          )}
         </section>
       </div>
     </Screen>
@@ -300,12 +294,4 @@ function shortPlan({ startingCompound, stops }: Strategy): string {
   if (stops.length === 0) return `${compounds} · no stops`;
   const laps = stops.map(({ lap }) => lap).join(', ');
   return `${compounds} · ${stops.length === 1 ? 'lap' : 'laps'} ${laps}`;
-}
-
-/* The front of the grid, always with the player's car in it. */
-function shortGrid(grid: RaceStrategyView['grid']): RaceStrategyView['grid'] {
-  const front = grid.slice(0, GRID_ROWS_SHOWN);
-  const player = grid.find((row) => row.isPlayer);
-  if (!player || front.includes(player)) return front;
-  return [...grid.slice(0, GRID_ROWS_SHOWN - 1), player];
 }

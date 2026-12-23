@@ -1,0 +1,39 @@
+/*
+ * Every shared colour, space, type and radius value, named by what it is for, so that restyling
+ * the game is mostly a change to this file. Sizes in em follow the text around them.
+ */
+:root {
+  --color-background: #14161a;
+  --color-text: #e8e9eb;
+  --color-text-debug: #9aa3ad;
+  --color-row-stripe: #1c1f24;
+  --color-row-highlight: #2c3e5c;
+  --color-positive: #5fd08a;
+  --color-negative: #ff8a80;
+  --color-warning: #f2c230;
+  --color-warning-surface: #5c3a14;
+  --color-track: #3a3f47;
+  --color-compound-soft: #e8463a;
+  --color-compound-medium: #f2c230;
+  --color-compound-hard: #e8e9eb;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --table-cell-padding-block: 0.35rem;
+  --table-cell-padding-inline: 0.5rem;
+  --table-cell-padding-inline-dense: 0.4rem;
+
+  --font-family: system-ui, sans-serif;
+  --font-size-title: 1.25rem;
+  --font-size-detail: 0.85em;
+  --font-size-marker: 0.75em;
+  --font-weight-strong: 600;
+  --font-weight-bold: 700;
+
+  --radius-small: 0.25em;
+  --radius-round: 50%;
+}

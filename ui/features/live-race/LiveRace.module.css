@@ -2,8 +2,8 @@
 .controls {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
 }
 
 /*
@@ -15,7 +15,7 @@
   display: grid;
   grid-template-columns: minmax(0, max-content) minmax(20rem, 1fr);
   grid-template-rows: minmax(0, 1fr);
-  gap: 1.5rem;
+  gap: var(--space-6);
 }
 
 .tableColumn {
@@ -38,7 +38,7 @@
 .tableColumn thead th {
   position: sticky;
   top: 0;
-  background: #14161a;
+  background: var(--color-background);
 }
 
 .mapColumn {
@@ -48,28 +48,28 @@
 
 /* Places gained and lost from the grid. The sign says it too, so nothing hangs on the colour. */
 .gained {
-  color: #5fd08a;
+  color: var(--color-positive);
 }
 
 .lost {
-  color: #ff8a80;
+  color: var(--color-negative);
 }
 
 /* The player's pit call: a circle per compound beside what the call does. */
 .pitCall {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  margin-bottom: 1rem;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
 }
 
 .pitCall p {
-  margin: 0 0 0.25rem;
+  margin: 0 0 var(--space-1);
 }
 
 .circles {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 /* Each compound's colour, ringing the circle; a selected circle is filled with it. */
@@ -78,29 +78,29 @@
   height: 2.5rem;
   padding: 0;
   border: 3px solid var(--compound-colour);
-  border-radius: 50%;
+  border-radius: var(--radius-round);
   background: transparent;
   color: var(--compound-colour);
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
 }
 
 .circle[aria-pressed='true'] {
   background: var(--compound-colour);
-  color: #14161a;
+  color: var(--color-background);
 }
 
 .soft {
-  --compound-colour: #e8463a;
+  --compound-colour: var(--color-compound-soft);
 }
 
 .medium {
-  --compound-colour: #f2c230;
+  --compound-colour: var(--color-compound-medium);
 }
 
 .hard {
-  --compound-colour: #e8e9eb;
+  --compound-colour: var(--color-compound-hard);
 }
 
 .warning {
-  color: #f2c230;
+  color: var(--color-warning);
 }

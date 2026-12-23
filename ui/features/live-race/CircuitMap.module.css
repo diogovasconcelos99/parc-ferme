@@ -12,7 +12,7 @@
 .track,
 .pitLane {
   fill: none;
-  stroke: #3a3f47;
+  stroke: var(--color-track);
   stroke-linejoin: round;
   stroke-linecap: round;
 }
@@ -26,29 +26,29 @@
 }
 
 .startFinish {
-  stroke: #e8e9eb;
+  stroke: var(--color-text);
   stroke-width: 6;
 }
 
 .dot circle {
-  fill: #14161a;
-  stroke: #e8e9eb;
+  fill: var(--color-background);
+  stroke: var(--color-text);
   stroke-width: 4;
 }
 
 .dot text {
-  fill: #e8e9eb;
+  fill: var(--color-text);
   font-size: 28px;
-  font-weight: 600;
+  font-weight: var(--font-weight-strong);
   text-anchor: middle;
   dominant-baseline: central;
 }
 
 /* The player's car: filled, so it stands out without a colour of its own. */
 .player circle {
-  fill: #e8e9eb;
+  fill: var(--color-text);
 }
 
 .player text {
-  fill: #14161a;
+  fill: var(--color-background);
 }

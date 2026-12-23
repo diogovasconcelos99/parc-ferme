@@ -64,6 +64,24 @@ describe('liveRaceView', () => {
     ]);
   });
 
+  it('counts the places each running car has gained or lost from the grid as it changes', () => {
+    const placesGained = (raceTimeInSeconds: number) =>
+      view(raceTimeInSeconds).rows.map((row) => [row.driverId, row.placesGained]);
+
+    expect(placesGained(0)).toEqual([
+      ['ana', 0],
+      ['bea', 0],
+      ['carl', 0],
+    ]);
+    /* Bea has crossed the line first, having passed Ana on lap 1. */
+    expect(placesGained(99)).toEqual([
+      ['bea', 1],
+      ['ana', -1],
+      ['carl', 0],
+    ]);
+    expect(placesGained(200)).toContainEqual(['carl', null]);
+  });
+
   it("measures each car at the line at the end of its last lap, against the cars ahead's times there", () => {
     /* Bea is round lap 2; Ana and Carl have only completed lap 1, 1 s and 2 s after her. */
     expect(rowsAt(199)).toEqual([

@@ -143,6 +143,7 @@ describe('LiveRace', () => {
       rows: [
         {
           position: null,
+          placesGained: null,
           disqualified: true,
           driverId: 'ana',
           driverName: 'Ana',
@@ -174,6 +175,45 @@ describe('LiveRace', () => {
     expect(screen.getByRole('status').textContent).toBe(
       'Disqualified: raced on 1 compound, fewer than the 2 the pit rules require.',
     );
+  });
+
+  it("shows each car's places gained and lost from the grid beside its position", () => {
+    const row = (driverName: string, position: number | null, placesGained: number | null) => ({
+      position,
+      placesGained,
+      disqualified: false,
+      driverId: driverName.toLowerCase(),
+      driverName,
+      teamName: 'Alpha',
+      isPlayer: false,
+      tyres: 'M 5',
+      lastLap: '1:30.000',
+      cleanAirLap: '1:30.000',
+      passChance: '-',
+      interval: '-',
+      gap: '-',
+    });
+    render(
+      <LiveRace
+        timeline={timeline}
+        outline={fakeCircuitOutline}
+        playerDriverId="ana"
+        viewAt={(raceTimeInSeconds, started) => ({
+          ...viewAt(raceTimeInSeconds, started),
+          rows: [row('Bea', 1, 2), row('Ana', 2, 0), row('Carl', 3, -2), row('Dan', null, null)],
+        })}
+        pitCallAt={pitCallAt}
+        onCall={vi.fn()}
+        onFinish={vi.fn()}
+      />,
+    );
+
+    expect(['Bea', 'Ana', 'Carl', 'Dan'].map((name) => rowCells(name).slice(0, 2))).toEqual([
+      ['1', '+2'],
+      ['2', '0'],
+      ['3', '-2'],
+      ['DNF', '-'],
+    ]);
   });
 
   it('shows the circuit map beside the table', () => {

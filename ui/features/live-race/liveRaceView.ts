@@ -29,6 +29,8 @@ import { carAheadAtLine, raceAt, type CarTimeline, type RaceTimeline } from './r
 export interface LiveRaceRow {
   /** Null for a car that has broken down, or that took the flag against the pit rules. */
   readonly position: number | null;
+  /** Places gained from the grid so far: negative when lost. Null for a car with no position. */
+  readonly placesGained: number | null;
   /** True for a car that took the flag against the pit rules: it has no position. */
   readonly disqualified: boolean;
   readonly driverId: string;
@@ -132,6 +134,7 @@ export function liveRaceView(
     return {
       ...namesOfCar(car),
       position: index + 1,
+      placesGained: (car.lapStates[lapsCompleted]?.gridSlot ?? index) - index,
       disqualified: false,
       tyres: tyresOf(car.lapStates[lapsCompleted], lapsCompleted),
       lastLap: lastLapOf(car, lapsCompleted),
@@ -144,6 +147,7 @@ export function liveRaceView(
   const retiredRows = retired.map((car) => ({
     ...namesOfCar(car),
     position: null,
+    placesGained: null,
     disqualified: false,
     tyres: tyresOf(car.lapStates.at(-1), car.lapStates.length - 1),
     lastLap: NO_VALUE,
@@ -155,6 +159,7 @@ export function liveRaceView(
   const disqualifiedRows = disqualified.map(({ car, lapsCompleted }) => ({
     ...namesOfCar(car),
     position: null,
+    placesGained: null,
     disqualified: true,
     tyres: tyresOf(car.lapStates[lapsCompleted], lapsCompleted),
     lastLap: lastLapOf(car, lapsCompleted),

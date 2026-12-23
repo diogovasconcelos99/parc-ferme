@@ -4,7 +4,7 @@ import { Screen } from '../../shared/components/Screen';
 import screen from '../../shared/components/Screen.module.css';
 import { Table } from '../../shared/components/Table';
 import table from '../../shared/components/Table.module.css';
-import { finishCell } from '../../shared/format';
+import { finishCell, placesChange } from '../../shared/format';
 import { CircuitMap } from './CircuitMap';
 import { circuitPathsOf } from './circuitPaths';
 import styles from './LiveRace.module.css';
@@ -142,6 +142,13 @@ export function LiveRace({
             <thead>
               <tr>
                 <th scope="col">Pos</th>
+                <th
+                  scope="col"
+                  className={table.number}
+                  title="Places gained from the grid so far, or lost with a minus"
+                >
+                  +/-
+                </th>
                 <th scope="col">Driver</th>
                 <th scope="col">Team</th>
                 <th
@@ -187,6 +194,9 @@ export function LiveRace({
               {view.rows.map((row) => (
                 <tr key={row.driverId} className={row.isPlayer ? table.highlight : undefined}>
                   <td>{finishCell(row)}</td>
+                  <td className={`${table.number} ${placesClass(row.placesGained)}`}>
+                    {placesChange(row.placesGained)}
+                  </td>
                   <td>{row.driverName}</td>
                   <td>{row.teamName}</td>
                   <td>{row.tyres}</td>
@@ -211,4 +221,10 @@ export function LiveRace({
       </div>
     </Screen>
   );
+}
+
+/* The colour of a car's places gained: none while it is where it started, or has no position. */
+function placesClass(placesGained: number | null): string {
+  if (!placesGained) return '';
+  return (placesGained > 0 ? styles.gained : styles.lost) ?? '';
 }

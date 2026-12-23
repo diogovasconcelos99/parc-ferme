@@ -3,16 +3,19 @@
  * the game is mostly a change to this file. Sizes in em follow the text around them.
  */
 :root {
-  --color-background: #14161a;
+  --color-background: #0f0f0f;
+  --color-surface: #282828;
+  --color-accent: #1a3570;
+  --color-accent-tint: #84a9ec;
   --color-text: #e8e9eb;
-  --color-text-debug: #9aa3ad;
-  --color-row-stripe: #1c1f24;
-  --color-row-highlight: #2c3e5c;
+  --color-text-debug: #a7abb3;
+  --color-row-stripe: #171717;
+  --color-row-highlight: #282828;
   --color-positive: #5fd08a;
   --color-negative: #ff8a80;
   --color-warning: #f2c230;
   --color-warning-surface: #5c3a14;
-  --color-track: #3a3f47;
+  --color-track: #3a3a3a;
   --color-compound-soft: #e8463a;
   --color-compound-medium: #f2c230;
   --color-compound-hard: #e8e9eb;
@@ -35,5 +38,6 @@
   --font-weight-bold: 700;
 
   --radius-small: 0.25em;
+  --radius-button: 0.5rem;
   --radius-round: 50%;
 }

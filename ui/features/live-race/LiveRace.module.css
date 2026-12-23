@@ -69,10 +69,10 @@
   margin-bottom: 0;
 }
 
-/* Tight rows, so that the whole field fits a laptop's window. */
+/* Tight rows, so that the whole field fits a laptop's window, opening up in a taller one. */
 .tableColumn th,
 .tableColumn td {
-  padding-block: 0.15rem;
+  padding-block: clamp(0.15rem, calc((100dvh - 50rem) / 60), 0.5rem);
 }
 
 .tableColumn thead th {

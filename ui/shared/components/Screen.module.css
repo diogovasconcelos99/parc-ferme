@@ -5,8 +5,9 @@
   padding: var(--space-8) var(--space-4);
 }
 
+/* The whole window, for a screen that lays out columns of its own. */
 .screen.wide {
-  max-width: 96rem;
+  max-width: none;
   padding-block: var(--space-4);
 }
 

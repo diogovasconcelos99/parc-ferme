@@ -48,6 +48,12 @@ export function secondsBehind(value: number | null): string {
   return `${tenths < 0 ? '-' : '+'}${(Math.abs(tenths) / 10).toFixed(1)} s`;
 }
 
+/** Seconds with their sign, to the hundredth, for small differences: "+0.25 s", "-0.07 s". */
+export function secondsDifference(seconds: number): string {
+  const hundredths = Math.round(seconds * 100);
+  return `${hundredths < 0 ? '-' : '+'}${(Math.abs(hundredths) / 100).toFixed(2)} s`;
+}
+
 /** A lap time to the thousandth, in minutes and seconds: "1:32.456", "0:59.999". */
 export function lapTime(seconds: number): string {
   const thousandths = Math.round(seconds * 1000);

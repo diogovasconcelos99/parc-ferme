@@ -12,6 +12,7 @@ import {
   currentCompound,
   isRaceFinished,
   lapsToFlag,
+  passOddsOnNextLap,
   raceResultOf,
   runToFlag,
   stepLap,
@@ -677,6 +678,71 @@ describe('stepLap', () => {
     const finished = stepLapsToFlag(race);
     expect(isRaceFinished(finished)).toBe(true);
     expect(() => stepLap(finished, oneCompound)).toThrow(/already over/);
+  });
+});
+
+describe('passOddsOnNextLap', () => {
+  const withPassChance: RaceBalance = {
+    ...balance,
+    overtaking: { ...balance.overtaking, passChanceDeltaInSeconds: 0.6 },
+    tyres: { ...balance.tyres, outLapLossInSeconds: 0.7 },
+  };
+  /* Car b's odds against car a, half a second ahead on the grid. */
+  const oddsOf = (
+    paces: readonly number[],
+    raceBalance: RaceBalance = withPassChance,
+    changes: Partial<CarState> = {},
+  ) => {
+    const race = createRace(
+      setupOf({ paces, balance: { ...raceBalance, pitRules: { minimumDryCompounds: 1 } } }),
+    );
+    return passOddsOnNextLap(
+      carOf(race, 'b'),
+      { ...carOf(race, 'a'), ...changes },
+      circuit,
+      raceBalance,
+    );
+  };
+
+  const chanceOf = (...inputs: Parameters<typeof oddsOf>) => oddsOf(...inputs).passChance;
+
+  it('gives how much quicker the car is on pace and tyres, negative when slower', () => {
+    const onOutLap = { stopsMade: [{ lap: 1, compound: 'soft' }] } as const;
+
+    expect(oddsOf([80, 83]).advantageInSeconds).toBeCloseTo(0.3);
+    expect(oddsOf([83, 80]).advantageInSeconds).toBeCloseTo(-0.3);
+    expect(oddsOf([80, 80], withPassChance, onOutLap).advantageInSeconds).toBeCloseTo(0.7);
+    /* Out of reach too, to show whether it is catching up. */
+    expect(
+      oddsOf([80, 83], withPassChance, { raceTimeInSeconds: -1 }).advantageInSeconds,
+    ).toBeCloseTo(0.3);
+  });
+
+  it('is the pass chance up to the pace delta, and certain above it', () => {
+    /* 0.3 s quicker: (0.3 / 0.6)². The pace delta is 0.5 s. */
+    expect(chanceOf([80, 83])).toBeCloseTo(0.25);
+    expect(chanceOf([80, 90])).toBe(1);
+  });
+
+  it('is 0 for a car that is no quicker, or without a pass chance in the balance', () => {
+    expect(chanceOf([83, 80])).toBe(0);
+    expect(chanceOf([80, 83], balance)).toBe(0);
+  });
+
+  it('is null for a car too far behind to try', () => {
+    expect(chanceOf([80, 90], withPassChance, { raceTimeInSeconds: -1 })).toBeNull();
+  });
+
+  it('is how often the race lets the car past', () => {
+    const raceBalance = { ...withPassChance, pitRules: { minimumDryCompounds: 1 } };
+    const races = 2000;
+    let passes = 0;
+    for (let seed = 0; seed < races; seed++) {
+      const race = createRace(setupOf({ paces: [80, 82.4], balance: raceBalance, seed }));
+      if (order(stepLap(race, raceBalance))[0] === 'b') passes += 1;
+    }
+
+    expect(Math.abs(passes / races - (chanceOf([80, 82.4]) ?? 0))).toBeLessThan(0.03);
   });
 });
 

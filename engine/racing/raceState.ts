@@ -12,7 +12,7 @@
  */
 import type { Season } from '../season';
 import { floatAtDraw, isUint32, square, wholeRoot } from '../shared';
-import type { OvertakingBalance, RaceBalance } from './balance';
+import type { OvertakingBalance, RaceBalance, TyreBalance } from './balance';
 import { carAndDriverPace, carRatingsOf } from './pace';
 import {
   failuresAreBackOfGrid,
@@ -61,8 +61,8 @@ interface LapRun {
   finishInSeconds: number;
   readonly pitting: boolean;
   /**
-   * The lap the car would run in clean air without the lap's noise, in seconds: its pace on the
-   * day and its tyres, cold ones included. Passing is judged on this.
+   * The lap the car would run in clean air without the lap's noise or a stop, in seconds: its pace
+   * on the day and its tyres, cold ones included. Passing is judged on this.
    */
   readonly lapWithoutNoiseInSeconds: number;
 }
@@ -367,7 +367,6 @@ function advanceLap(race: WorkingRace, balance: RaceBalance): void {
       (PACE_NOISE_DRAWS + circuit.laps * DRAWS_PER_CAR_LAP + (lap - 1) * PASS_DRAWS_PER_CAR_LAP);
   const passRollOf: PassRoll = ({ gridSlot }) => floatAtDraw(seed, firstPassDrawOfLap + gridSlot);
   const circuitWearMultiplier = wearMultiplier(circuit.tyreStress, balance.tyres);
-  const { outLapLossInSeconds = 0 } = balance.tyres;
 
   const onTrack: LapRun[] = [];
   const pitting: LapRun[] = [];
@@ -384,26 +383,23 @@ function advanceLap(race: WorkingRace, balance: RaceBalance): void {
       newlyRetired.push(car);
       continue;
     }
-    const compound = currentCompound(car);
-    if (compound === null) throw new RangeError(`${car.entry.driverId} has no starting tyre`);
+    const lapWithoutNoiseInSeconds = nextLapWithoutNoiseInSeconds(
+      car,
+      circuitWearMultiplier,
+      balance.tyres,
+    );
     const triangular = floatAtDraw(seed, draw + 1) + floatAtDraw(seed, draw + 2) - 1;
     const noise = triangular * TRIANGULAR_SCALE * balance.lapNoiseInSeconds;
     const isPitting = car.plannedStops[0]?.lap === lap;
-    const isOutLap = car.tyreAge === 0 && car.stopsMade.length > 0;
     const lapInSeconds =
-      lapTime(
-        { pace: car.racePace, compound, tyreAge: car.tyreAge, circuitWearMultiplier, noise },
-        balance.tyres,
-      ) +
-      (isPitting ? circuit.pitLossInSeconds : 0) +
-      (isOutLap ? outLapLossInSeconds : 0);
+      lapWithoutNoiseInSeconds + noise + (isPitting ? circuit.pitLossInSeconds : 0);
     const run: LapRun = {
       car,
       startInSeconds: car.raceTimeInSeconds,
       cleanAirFinishInSeconds: car.raceTimeInSeconds + lapInSeconds,
       finishInSeconds: car.raceTimeInSeconds + lapInSeconds,
       pitting: isPitting,
-      lapWithoutNoiseInSeconds: lapInSeconds - noise,
+      lapWithoutNoiseInSeconds,
     };
     (isPitting ? pitting : onTrack).push(run);
   }
@@ -430,6 +426,25 @@ function advanceLap(race: WorkingRace, balance: RaceBalance): void {
   }
   race.cars = [...finishers.map((run) => run.car), ...newlyRetired, ...retiredBefore];
   race.lapsCompleted = lap;
+}
+
+/*
+ * A car's next lap in clean air, without the lap's noise or a stop, in seconds: its pace on the day
+ * and its tyres, with the out-lap loss on the lap after a stop. Throws for a car with no tyres.
+ */
+function nextLapWithoutNoiseInSeconds(
+  car: CarState,
+  circuitWearMultiplier: number,
+  tyres: TyreBalance,
+): number {
+  const compound = currentCompound(car);
+  if (compound === null) throw new RangeError(`${car.entry.driverId} has no starting tyre`);
+  const { racePace: pace, tyreAge, stopsMade } = car;
+  const isOutLap = tyreAge === 0 && stopsMade.length > 0;
+  return (
+    lapTime({ pace, compound, tyreAge, circuitWearMultiplier, noise: 0 }, tyres) +
+    (isOutLap ? (tyres.outLapLossInSeconds ?? 0) : 0)
+  );
 }
 
 /* A car's roll for passing the car ahead this lap, uniform in [0, 1). */
@@ -478,35 +493,69 @@ function settleTraffic(
   return placed;
 }
 
-/*
- * Whether a car gets past the car ahead: close enough at the start of the lap, and either more than
- * the pace delta quicker on it, or quicker by less and taking its pass chance. Both cars are weighed
- * on their clean-air laps without the lap noise, so only a car with more pace on the day, from its
- * car, its driver or its tyres, gets by: never one that is only quicker through the lap's noise, or
- * one behind a car held up by another car's unlucky lap.
- */
+/* Whether a car gets past the car ahead on the lap: whether its roll is under its pass chance. */
 function overtakes(
   run: LapRun,
   ahead: LapRun,
   overtaking: OvertakingBalance,
   passRollOf: PassRoll,
 ): boolean {
-  const gapInSeconds = run.startInSeconds - ahead.startInSeconds;
-  if (gapInSeconds > overtaking.gapThresholdInSeconds) return false;
-  const advantageInSeconds = ahead.lapWithoutNoiseInSeconds - run.lapWithoutNoiseInSeconds;
-  if (advantageInSeconds > overtaking.paceDeltaInSeconds) return true;
-  const passChance = passChanceOf(advantageInSeconds, overtaking);
-  return passChance > 0 && passRollOf(run.car) < passChance;
+  const passChance = passChanceOf(
+    run.startInSeconds - ahead.startInSeconds,
+    ahead.lapWithoutNoiseInSeconds - run.lapWithoutNoiseInSeconds,
+    overtaking,
+  );
+  return passChance !== null && passChance > 0 && passRollOf(run.car) < passChance;
+}
+
+/** How a car stands to pass the car ahead of it on their next lap. */
+export interface PassOdds {
+  /**
+   * How much quicker than the car ahead it is on the lap in clean air, without the lap noise, in
+   * seconds: negative when it is slower.
+   */
+  readonly advantageInSeconds: number;
+  /** Its chance of passing, from 0 to 1. Null when it is too far behind to try. */
+  readonly passChance: number | null;
+}
+
+/**
+ * A car's odds of passing the car ahead of it on their next lap if neither stops on it: the very
+ * chance the race rolls against, unless a car stopping, breaking down or changing places ahead of
+ * them leaves it another car to pass.
+ */
+export function passOddsOnNextLap(
+  car: CarState,
+  ahead: CarState,
+  circuit: Pick<Circuit, 'tyreStress'>,
+  { overtaking, tyres }: Pick<RaceBalance, 'overtaking' | 'tyres'>,
+): PassOdds {
+  const circuitWearMultiplier = wearMultiplier(circuit.tyreStress, tyres);
+  const advantageInSeconds =
+    nextLapWithoutNoiseInSeconds(ahead, circuitWearMultiplier, tyres) -
+    nextLapWithoutNoiseInSeconds(car, circuitWearMultiplier, tyres);
+  const gapInSeconds = car.raceTimeInSeconds - ahead.raceTimeInSeconds;
+  return {
+    advantageInSeconds,
+    passChance: passChanceOf(gapInSeconds, advantageInSeconds, overtaking),
+  };
 }
 
 /*
- * The chance that a car this much quicker than the car ahead, up to the pace delta, passes it on
- * the lap: 0 for a slower car, or without a pass chance in the balance.
+ * The chance that a car passes the car ahead on a lap, from the gap between them at its start and
+ * how much quicker the car is on it (negative when slower): null outside the gap threshold, 1 above
+ * the pace delta, and up to it the balance's pass chance, 0 for a slower car or without one. Both
+ * cars are weighed on their clean-air laps without the lap noise, so only a car with more pace on
+ * the day, from its car, its driver or its tyres, gets by: never one that is only quicker through
+ * the lap's noise, or one behind a car held up by another car's unlucky lap.
  */
 function passChanceOf(
+  gapInSeconds: number,
   advantageInSeconds: number,
-  { passChanceDeltaInSeconds }: OvertakingBalance,
-): number {
+  { gapThresholdInSeconds, paceDeltaInSeconds, passChanceDeltaInSeconds }: OvertakingBalance,
+): number | null {
+  if (gapInSeconds > gapThresholdInSeconds) return null;
+  if (advantageInSeconds > paceDeltaInSeconds) return 1;
   if (passChanceDeltaInSeconds === undefined || advantageInSeconds <= 0) return 0;
   return square(Math.min(1, advantageInSeconds / passChanceDeltaInSeconds));
 }

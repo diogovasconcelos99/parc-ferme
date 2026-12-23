@@ -2,6 +2,7 @@ import {
   breaksPitRules,
   compoundsUsed,
   lastLapBeforeCliff,
+  passOddsOnNextLap,
   type Career,
   type CarState,
   type Strategy,
@@ -14,9 +15,16 @@ import {
   PIT_RULES_GAP,
   stintLine,
 } from '../../shared/compounds';
-import { lapTime, NO_VALUE, raceGap, secondsBehind } from '../../shared/format';
+import {
+  lapTime,
+  NO_VALUE,
+  percent,
+  raceGap,
+  secondsBehind,
+  secondsDifference,
+} from '../../shared/format';
 import { namesOf } from '../../shared/names';
-import { raceAt, type CarTimeline, type RaceTimeline } from './raceTimeline';
+import { carAheadAtLine, raceAt, type CarTimeline, type RaceTimeline } from './raceTimeline';
 
 export interface LiveRaceRow {
   /** Null for a car that has broken down, or that took the flag against the pit rules. */
@@ -42,6 +50,14 @@ export interface LiveRaceRow {
    * NO_VALUE where `lastLap` is.
    */
   readonly cleanAirLap: string;
+  /**
+   * Debug: the chance of passing the car ahead on the lap the car is on, if neither stops on it, and
+   * how much quicker it is than that car without lap noise ("2.6% (+0.20 s)"). The car ahead is the
+   * one ahead at the line at the start of that lap. A car too far behind to try has no chance, only
+   * the difference ("- (+0.20 s)"). NO_VALUE for the leader there, a car that has broken down and
+   * once the race is over.
+   */
+  readonly passChance: string;
   /**
    * Behind the car ahead, at the line at the end of the car's last lap: NO_VALUE for the leader.
    * Negative ("-1.4 s") for a car passed on the lap under way, which was still ahead at that line.
@@ -97,6 +113,7 @@ export function liveRaceView(
   const { world, season, playerDriverId } = career;
   const names = namesOf({ world, season });
   const circuitId = season.calendar[season.results.length] ?? '';
+  const circuit = world.circuits.find(({ id }) => id === circuitId);
   const { running, retired } = raceAt(timeline, raceTimeInSeconds);
   const finished = raceTimeInSeconds >= timeline.finishInSeconds;
   /* At the flag, a car that broke the pit rules is disqualified: the cars behind it move up. */
@@ -119,6 +136,7 @@ export function liveRaceView(
       tyres: tyresOf(car.lapStates[lapsCompleted], lapsCompleted),
       lastLap: lastLapOf(car, lapsCompleted),
       cleanAirLap: cleanAirLapOf(car.lapStates[lapsCompleted]),
+      passChance: passChanceOf(car, lapsCompleted),
       interval: ahead ? liveGap(lineTimeInSeconds - timeAt(ahead.car)) : NO_VALUE,
       gap: leader && index > 0 ? liveGap(lineTimeInSeconds - timeAt(leader.car)) : NO_VALUE,
     };
@@ -130,6 +148,7 @@ export function liveRaceView(
     tyres: tyresOf(car.lapStates.at(-1), car.lapStates.length - 1),
     lastLap: NO_VALUE,
     cleanAirLap: NO_VALUE,
+    passChance: NO_VALUE,
     interval: NO_VALUE,
     gap: `Lap ${car.retiredOnLap ?? 0}`,
   }));
@@ -140,6 +159,7 @@ export function liveRaceView(
     tyres: tyresOf(car.lapStates[lapsCompleted], lapsCompleted),
     lastLap: lastLapOf(car, lapsCompleted),
     cleanAirLap: cleanAirLapOf(car.lapStates[lapsCompleted]),
+    passChance: NO_VALUE,
     interval: NO_VALUE,
     gap: PIT_RULES_GAP,
   }));
@@ -169,6 +189,21 @@ export function liveRaceView(
     const state = runner?.car.lapStates[runner.lapsCompleted];
     if (!state) return null;
     return disqualifiedLine(compoundsUsed(state).length, pitRules.minimumDryCompounds);
+  }
+
+  /* A running car's odds of passing the car ahead on the lap after `lapsCompleted`. */
+  function passChanceOf(car: CarTimeline, lapsCompleted: number): string {
+    const state = car.lapStates[lapsCompleted];
+    const ahead = carAheadAtLine(timeline, car, lapsCompleted)?.lapStates[lapsCompleted];
+    if (!circuit || !state || !ahead || lapsCompleted >= timeline.laps) return NO_VALUE;
+    const { passChance, advantageInSeconds } = passOddsOnNextLap(
+      state,
+      ahead,
+      circuit,
+      world.balance,
+    );
+    const chance = passChance === null ? NO_VALUE : percent(passChance, 1);
+    return `${chance} (${secondsDifference(advantageInSeconds)})`;
   }
 
   function namesOfCar({ entry }: CarTimeline) {

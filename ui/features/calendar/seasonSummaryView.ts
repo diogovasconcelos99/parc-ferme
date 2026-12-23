@@ -21,6 +21,11 @@ export interface SeasonSummaryView {
     readonly name: string;
     readonly points: number;
   };
+  /**
+   * The last season of the player's contract. Null without a seat, and for a past season, since
+   * only the contracts of the current grid are kept.
+   */
+  readonly contractUntil: number | null;
   /** The player's season. Null if they have no place in it: without a seat, or retired. */
   readonly player: {
     readonly position: number;
@@ -45,7 +50,13 @@ export function seasonSummaryView(career: Career, season: Season): SeasonSummary
     .drivers.get(playerDriverId)
     ?.bySeason.find((line) => line.year === season.year);
 
+  const seat =
+    season.year === career.season.year
+      ? world.entries.find((entry) => entry.driverId === playerDriverId)
+      : undefined;
+
   return {
+    contractUntil: seat?.contractUntil ?? null,
     champion: {
       driverId: champion.id,
       name: names.driver(champion.id),

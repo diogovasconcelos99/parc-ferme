@@ -39,6 +39,7 @@ beforeEach(() => {
 describe('seasonSummaryView', () => {
   it("names both champions and sums up the player's season", () => {
     expect(seasonSummaryView(career, season)).toEqual({
+      contractUntil: 2027,
       champion: {
         driverId: 'carl',
         name: fakeNames.driver('carl'),
@@ -49,6 +50,20 @@ describe('seasonSummaryView', () => {
       constructorsChampion: { teamId: 'beta', name: fakeNames.team('beta'), points: 60 },
       player: { position: 2, points: 36, wins: 1, poles: 3, podiums: 2 },
     });
+  });
+
+  it("gives the end of the player's contract for the current season only", () => {
+    const signed = {
+      ...career,
+      world: {
+        ...career.world,
+        entries: [{ driverId: career.playerDriverId, teamId: 'beta', contractUntil: 2029 }],
+      },
+    };
+
+    expect(seasonSummaryView(signed, signed.season)?.contractUntil).toBe(2029);
+    const past = { ...signed.season, year: signed.season.year - 1 };
+    expect(seasonSummaryView(signed, past)?.contractUntil).toBeNull();
   });
 
   it('has no player season for a player with no place in it', () => {

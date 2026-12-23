@@ -41,7 +41,7 @@ export function SeasonSummary({
   onTeam,
   actions,
 }: SeasonSummaryProps) {
-  const { champion, constructorsChampion, player } = summary;
+  const { champion, constructorsChampion, contractUntil, player } = summary;
   const seated = teamName !== null;
   return (
     <section aria-label="Season summary" className={styles.panel}>
@@ -76,11 +76,11 @@ export function SeasonSummary({
           }
           note={`${constructorsChampion.points} pts`}
         />
-        {seated && contract && (
+        {seated && contract && contractUntil !== null && (
           <Fact
             label="Your contract"
-            value={contract === 'ends' ? 'Ends this season' : 'Continues'}
-            note={contract === 'ends' ? 'Offers come next' : `${teamName} next season`}
+            value={`Until ${contractUntil}`}
+            note={contract === 'ends' ? 'Ends now · offers come next' : `With ${teamName}`}
           />
         )}
       </dl>

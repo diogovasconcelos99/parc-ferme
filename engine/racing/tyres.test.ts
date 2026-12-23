@@ -3,7 +3,13 @@ import { MAX_RATING } from '../shared';
 import { fakeBalance } from '../testing/fakeWorld';
 import type { TyreBalance } from './balance';
 import type { CarState } from './schema';
-import { lapTime, lastLapBeforeCliff, wearMultiplier, type LapInput } from './tyres';
+import {
+  lapTime,
+  lastLapBeforeCliff,
+  stopCostInSeconds,
+  wearMultiplier,
+  type LapInput,
+} from './tyres';
 
 /*
  * Round tyre values set here, so retuning balance.json cannot break these tests and each expected
@@ -56,6 +62,13 @@ const stint = (laps: number, overrides: Partial<LapInput> = {}) =>
 /** How much each lap is slower than the one before it. */
 const lapToLap = (times: readonly number[]) =>
   times.slice(1).map((time, i) => time - (times[i] ?? 0));
+
+describe('stopCostInSeconds', () => {
+  it('is the pit loss, plus the out-lap loss where the balance has one', () => {
+    expect(stopCostInSeconds({ pitLossInSeconds: 20 }, tyres)).toBe(20);
+    expect(stopCostInSeconds({ pitLossInSeconds: 20 }, { outLapLossInSeconds: 0.5 })).toBe(20.5);
+  });
+});
 
 describe('lapTime', () => {
   it('is the reference lap for the top pace on fresh softs with no noise', () => {

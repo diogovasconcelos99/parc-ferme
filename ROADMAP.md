@@ -105,8 +105,8 @@ race stops and lets the plan change; it does not rewrite the race model.
 - A race is never saved half-run. Nothing is saved between qualifying and the flag, so the live race
   view offers no way out but Sim to flag, and a refresh mid-race starts the weekend again.
 - Left for later: safety car, weather, fuel load, qualifying tyre rules, thermal degradation,
-  per-circuit lap times, and slower in- and out-laps (for now a stop's whole pit loss goes on the
-  in-lap).
+  per-circuit lap times, and slower in-laps (for now a stop's whole pit loss goes on the in-lap;
+  new tyres can cost time on the out-lap, off until it is tuned).
 
 ### Phase A: strategy planned before the race
 

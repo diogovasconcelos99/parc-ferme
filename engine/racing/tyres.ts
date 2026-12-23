@@ -59,6 +59,17 @@ export function lapTime(
   );
 }
 
+/**
+ * What a stop costs a car over the race, in seconds, for comparing plans: the circuit's pit loss and
+ * what the new set loses on its out-lap.
+ */
+export function stopCostInSeconds(
+  { pitLossInSeconds }: Pick<Circuit, 'pitLossInSeconds'>,
+  { outLapLossInSeconds = 0 }: Pick<TyreBalance, 'outLapLossInSeconds'>,
+): number {
+  return pitLossInSeconds + outLapLossInSeconds;
+}
+
 /*
  * Leeway for dividing the cliff by the wear multiplier: a cliff that falls exactly on a lap must
  * not slip to the lap before through rounding.

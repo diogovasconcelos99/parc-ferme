@@ -11,7 +11,7 @@
   color: var(--color-text-debug);
 }
 
-/* A name that opens a profile: a real button, styled to read as text. */
+/* A name that opens a profile: a real button, styled to read as text. Underlined only on hover. */
 .link {
   padding: 0;
   border: none;
@@ -19,11 +19,10 @@
   color: var(--color-accent-tint);
   font: inherit;
   text-align: inherit;
-  text-decoration: underline dotted;
-  text-underline-offset: 0.2em;
   cursor: pointer;
 }
 
 .link:hover {
-  text-decoration-style: solid;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }

@@ -30,6 +30,7 @@ const viewAt = (raceTimeInSeconds: number, started: boolean): LiveRaceView => ({
   lap: started ? 1 : 0,
   laps: 2,
   planLine: null,
+  stopCost: null,
   playerStints: null,
   disqualifiedLine: null,
   rows: [],
@@ -138,6 +139,47 @@ describe('LiveRace', () => {
     expect(onFinish).toHaveBeenCalledOnce();
   });
 
+  it("shows what a stop costs in the pit wall, beside the player's position", () => {
+    const running = (raceTimeInSeconds: number, started: boolean): LiveRaceView => ({
+      ...viewAt(raceTimeInSeconds, started),
+      stopCost: '19.3 s',
+      rows: [
+        {
+          position: 4,
+          placesGained: 0,
+          disqualified: false,
+          driverId: 'ana',
+          driverName: 'Ana',
+          teamName: 'Alpha',
+          isPlayer: true,
+          tyres: 'S 4',
+          compound: 'soft',
+          tyreAge: 4,
+          lastLap: '1:30.000',
+          cleanAirLap: '1:29.500',
+          passChance: '-',
+          interval: '+0.4 s',
+          gap: '+3.0 s',
+        },
+      ],
+    });
+    render(
+      <LiveRace
+        timeline={timeline}
+        outline={fakeCircuitOutline}
+        playerDriverId="ana"
+        viewAt={running}
+        pitCallAt={pitCallAt}
+        onCall={vi.fn()}
+        onFinish={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Est. time lost per stop').nextElementSibling?.textContent).toBe(
+      '19.3 s',
+    );
+  });
+
   it('marks a disqualified car DSQ and tells the player why, as a status', () => {
     const disqualifiedAt = (raceTimeInSeconds: number, started: boolean): LiveRaceView => ({
       ...viewAt(raceTimeInSeconds, started),
@@ -175,6 +217,7 @@ describe('LiveRace', () => {
       />,
     );
 
+    expect(screen.queryByText('Est. time lost per stop')).toBeNull();
     expect(rowCells('Ana')).toEqual(['DSQ', 'Ana', 'M 28', 'Pit rules']);
     fireEvent.click(button('All columns and debug'));
     expect(rowCells('Ana')[0]).toBe('DSQ');

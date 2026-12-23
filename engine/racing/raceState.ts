@@ -11,7 +11,7 @@
  * changing one car's strategy never changes another car's luck.
  */
 import type { Season } from '../season';
-import { floatAtDraw, isUint32, square, wholeRoot } from '../shared';
+import { floatAtDraw, integerPower, isUint32, square, wholeRoot } from '../shared';
 import type { OvertakingBalance, RaceBalance, TyreBalance } from './balance';
 import { carAndDriverPace, carRatingsOf } from './pace';
 import {
@@ -75,6 +75,8 @@ interface LapRun {
 const PACE_NOISE_DRAWS = 12;
 const DRAWS_PER_CAR_LAP = 3;
 const PASS_DRAWS_PER_CAR_LAP = 1;
+/* How sharply the pass chance climbs around an even chance: 3 keeps small advantages worth little. */
+const PASS_CHANCE_STEEPNESS = 3;
 /* Two uniform draws minus 1 spread with a standard deviation of 1 / sqrt(6): this makes it 1. */
 const TRIANGULAR_SCALE = Math.sqrt(6);
 
@@ -227,12 +229,11 @@ function applyRaceActionTo(
  * The race after its next lap. Every running car may break down, with its failure chance per lap,
  * and otherwise laps in the tyre model's time with its lap noise, plus the pit loss if it pits and
  * `outLapLossInSeconds` on the lap after a stop. Cars on track then settle their places from the
- * front: a car that starts the lap within `gapThresholdInSeconds` of the car ahead and would lap
- * more than `paceDeltaInSeconds` quicker in clean air without the lap noise gets past it, and one
- * quicker by less has a chance to, if the balance gives it one (`passChanceDeltaInSeconds`); a car
- * that does not pass is held up `followingGapInSeconds` behind. Pitting cars take no part in that
- * and rejoin wherever their race time puts them, on their new compound from the next lap. Throws
- * once the race is over.
+ * front: a car that starts the lap within `gapThresholdInSeconds` of the car ahead has a chance of
+ * passing it that grows with how much quicker it would lap in clean air without the lap noise (see
+ * `passChanceOf`); a car that does not pass is held up `followingGapInSeconds` behind. Pitting cars
+ * take no part in that and rejoin wherever their race time puts them, on their new compound from
+ * the next lap. Throws once the race is over.
  */
 export function stepLap(race: RaceState, balance: RaceBalance): RaceState {
   if (isRaceFinished(race)) throw new RangeError('The race is already over');
@@ -543,18 +544,40 @@ export function passOddsOnNextLap(
 
 /*
  * The chance that a car passes the car ahead on a lap, from the gap between them at its start and
- * how much quicker the car is on it (negative when slower): null outside the gap threshold, 1 above
- * the pace delta, and up to it the balance's pass chance, 0 for a slower car or without one. Both
- * cars are weighed on their clean-air laps without the lap noise, so only a car with more pace on
- * the day, from its car, its driver or its tyres, gets by: never one that is only quicker through
- * the lap's noise, or one behind a car held up by another car's unlucky lap.
+ * how much quicker the car is on it (negative when slower): null outside the gap threshold and 0 for
+ * a car that is no quicker. From there it climbs along an S-shaped curve, through an even chance at
+ * `evenPassChanceDeltaInSeconds`, always short of 1. Both cars are weighed on their clean-air laps
+ * without the lap noise, so only a car with more pace on the day, from its car, its driver or its
+ * tyres, gets by: never one that is only quicker through the lap's noise, or one behind a car held
+ * up by another car's unlucky lap.
  */
 function passChanceOf(
   gapInSeconds: number,
   advantageInSeconds: number,
-  { gapThresholdInSeconds, paceDeltaInSeconds, passChanceDeltaInSeconds }: OvertakingBalance,
+  overtaking: OvertakingBalance,
 ): number | null {
+  const { gapThresholdInSeconds, evenPassChanceDeltaInSeconds } = overtaking;
   if (gapInSeconds > gapThresholdInSeconds) return null;
+  if (evenPassChanceDeltaInSeconds === undefined) {
+    return paceDeltaPassChance(advantageInSeconds, overtaking);
+  }
+  if (advantageInSeconds <= 0) return 0;
+  /* The odds of passing against not passing: 1 to 1 at the even chance's advantage. */
+  const odds = integerPower(
+    advantageInSeconds / evenPassChanceDeltaInSeconds,
+    PASS_CHANCE_STEEPNESS,
+  );
+  return odds / (1 + odds);
+}
+
+/*
+ * The pass chance in saves from before the even pass chance: 1 above the pace delta, and up to it
+ * the balance's pass chance, 0 for a slower car or without one.
+ */
+function paceDeltaPassChance(
+  advantageInSeconds: number,
+  { paceDeltaInSeconds = Infinity, passChanceDeltaInSeconds }: OvertakingBalance,
+): number {
   if (advantageInSeconds > paceDeltaInSeconds) return 1;
   if (passChanceDeltaInSeconds === undefined || advantageInSeconds <= 0) return 0;
   return square(Math.min(1, advantageInSeconds / passChanceDeltaInSeconds));

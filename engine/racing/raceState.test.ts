@@ -462,7 +462,7 @@ describe('stepLap', () => {
     }
   });
 
-  describe('with a pass chance', () => {
+  describe('with a pass chance up to the pace delta, as in older saves', () => {
     /* A car 0.3 s quicker, under the 0.5 s pace delta, has a chance of (0.3 / 0.6)² = 25% a lap. */
     const withPassChance: RaceBalance = {
       ...oneCompound,
@@ -533,6 +533,32 @@ describe('stepLap', () => {
         expect(runToFlag(race, withPassChance)).toEqual(stepLapsToFlag(race, withPassChance));
       }
     });
+  });
+
+  it('lets a car past about as often as its even pass chance says', () => {
+    /* A car 0.25 s quicker, half the 0.5 s of an even chance: (1/2)³ to 1, so 1 in 9. */
+    const evenAtHalfASecond: RaceBalance = {
+      ...oneCompound,
+      overtaking: {
+        gapThresholdInSeconds: 1,
+        evenPassChanceDeltaInSeconds: 0.5,
+        followingGapInSeconds: 0.3,
+      },
+    };
+    const passShare = (paces: readonly number[]) => {
+      const races = 2000;
+      let passes = 0;
+      for (let seed = 0; seed < races; seed++) {
+        const race = createRace(setupOf({ paces, balance: evenAtHalfASecond, seed }));
+        if (order(stepLap(race, evenAtHalfASecond))[0] === 'b') passes += 1;
+      }
+      return passes / races;
+    };
+
+    expect(Math.abs(passShare([80, 82.5]) - 1 / 9)).toBeLessThan(0.025);
+    expect(Math.abs(passShare([80, 85]) - 1 / 2)).toBeLessThan(0.04);
+    expect(passShare([80, 80])).toBe(0);
+    expect(passShare([83, 80])).toBe(0);
   });
 
   it('slows the lap after a stop by the out-lap loss, and no other lap', () => {
@@ -727,6 +753,42 @@ describe('passOddsOnNextLap', () => {
   it('is 0 for a car that is no quicker, or without a pass chance in the balance', () => {
     expect(chanceOf([83, 80])).toBe(0);
     expect(chanceOf([80, 83], balance)).toBe(0);
+  });
+
+  describe('with an even pass chance', () => {
+    const chanceByAdvantage = (advantageInSeconds: number) =>
+      chanceOf([80, 80 + advantageInSeconds * 10], {
+        ...balance,
+        overtaking: {
+          gapThresholdInSeconds: 1,
+          evenPassChanceDeltaInSeconds: 0.5,
+          followingGapInSeconds: 0.3,
+        },
+      }) ?? NaN;
+
+    it('is 50% at its advantage, and 0 for a car that is no quicker', () => {
+      expect(chanceByAdvantage(0.5)).toBeCloseTo(0.5);
+      expect(chanceByAdvantage(0)).toBe(0);
+      expect(chanceByAdvantage(-0.3)).toBe(0);
+    });
+
+    it('climbs smoothly the quicker the car is, never jumping and never certain', () => {
+      const chances = Array.from({ length: 19 }, (_, tenths) => chanceByAdvantage(tenths / 10));
+      const steps = chances.slice(1).map((chance, i) => chance - (chances[i] ?? 0));
+
+      expect(steps.every((step) => step > 0)).toBe(true);
+      expect(Math.max(...steps)).toBeLessThan(0.2);
+      expect(chances.at(-1)).toBeLessThan(1);
+    });
+
+    it('replaces the pace delta where a balance has both', () => {
+      const both = {
+        ...balance,
+        overtaking: { ...balance.overtaking, evenPassChanceDeltaInSeconds: 0.5 },
+      };
+
+      expect(chanceOf([80, 90], both)).toBeCloseTo(8 / 9);
+    });
   });
 
   it('is null for a car too far behind to try', () => {

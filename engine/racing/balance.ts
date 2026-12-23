@@ -90,16 +90,19 @@ export const overtakingBalanceSchema = z
     /** How close behind the car ahead a car must start a lap to try a pass, in seconds. */
     gapThresholdInSeconds: z.number().min(0),
     /**
-     * How much quicker than the car ahead a car must be on the lap to be sure to pass it, in
-     * seconds: both laps as they would be in clean air without the lap noise, so a car passes on
-     * its pace and tyres, never on a lucky lap.
+     * How much quicker than the car ahead a car must be on the lap for an even chance (50%) to pass
+     * it, in seconds: both laps as they would be in clean air without the lap noise, so a car passes
+     * on its pace and tyres, never on a lucky lap. The chance grows smoothly from 0 for a car that is
+     * no quicker towards 1. The higher this is, the harder passing gets. Optional, as older saves do
+     * not have it and keep the two deltas below, which it replaces.
      */
-    paceDeltaInSeconds: z.number().min(0),
+    evenPassChanceDeltaInSeconds: z.number().positive().optional(),
+    /** Older saves only: how much quicker a car must be on the lap to be sure to pass, in seconds. */
+    paceDeltaInSeconds: z.number().min(0).optional(),
     /**
-     * Gives a quicker car up to the pace delta a chance to pass, which grows with the square of how
-     * much quicker it is: this is how much quicker it would have to be for the chance to reach 1, in
-     * seconds. The higher it is, the harder passing gets. Optional, as saves may not have it:
-     * without it, a car up to the pace delta quicker never passes.
+     * Older saves only: gives a quicker car up to the pace delta a chance to pass, which grows with
+     * the square of how much quicker it is. This is how much quicker it would have to be for the
+     * chance to reach 1, in seconds. Without it, a car up to the pace delta quicker never passes.
      */
     passChanceDeltaInSeconds: z.number().positive().optional(),
     /**
@@ -108,6 +111,11 @@ export const overtakingBalanceSchema = z
      */
     followingGapInSeconds: z.number().min(0),
   })
+  .refine(
+    ({ evenPassChanceDeltaInSeconds, paceDeltaInSeconds }) =>
+      evenPassChanceDeltaInSeconds !== undefined || paceDeltaInSeconds !== undefined,
+    'Overtaking needs an even pass chance delta, or a pace delta',
+  )
   .readonly();
 
 /*

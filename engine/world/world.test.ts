@@ -116,6 +116,15 @@ describe('worldSchema', () => {
       'weights not adding up to 1',
       { balance: { ...world.balance, weights: { car: 0.6, driver: 0.6 } } },
     ],
+    [
+      'overtaking with neither an even pass chance nor a pace delta',
+      {
+        balance: {
+          ...world.balance,
+          overtaking: { gapThresholdInSeconds: 1, followingGapInSeconds: 0.3 },
+        },
+      },
+    ],
     ['a points table that rises', { points: { race: [10, 12] } }],
     [
       'a retired driver on the grid with a contract past their last season',

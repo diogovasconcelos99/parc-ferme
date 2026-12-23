@@ -4,7 +4,7 @@
  */
 .scroll {
   overflow-x: auto;
-  margin-bottom: 2rem;
+  margin-bottom: var(--space-8);
 }
 
 .table {
@@ -14,14 +14,14 @@
 
 .table caption {
   text-align: left;
-  font-weight: 600;
-  font-size: 1.25rem;
-  padding-bottom: 0.5rem;
+  font-weight: var(--font-weight-strong);
+  font-size: var(--font-size-title);
+  padding-bottom: var(--space-2);
 }
 
 .table th,
 .table td {
-  padding: 0.35rem 0.5rem;
+  padding: var(--table-cell-padding-block) var(--table-cell-padding-inline);
   text-align: left;
   /* Values never wrap: a name with its markers, "By choice", "2030, Alpha Racing" stay whole. */
   white-space: nowrap;
@@ -37,8 +37,8 @@
 /* A wide table with many columns: tighter cells, so it needs less sideways scrolling. */
 .table.dense th,
 .table.dense td {
-  padding-left: 0.4rem;
-  padding-right: 0.4rem;
+  padding-left: var(--table-cell-padding-inline-dense);
+  padding-right: var(--table-cell-padding-inline-dense);
 }
 
 /*
@@ -53,7 +53,7 @@
 /* A second, quieter line inside a cell. */
 .detail {
   display: block;
-  font-size: 0.85em;
+  font-size: var(--font-size-detail);
   font-weight: normal;
   opacity: 0.7;
 }
@@ -63,12 +63,12 @@
 }
 
 .table tbody tr:nth-child(odd) {
-  background: #1c1f24;
+  background: var(--color-row-stripe);
 }
 
 .highlight td {
-  background: #2c3e5c;
-  font-weight: 600;
+  background: var(--color-row-highlight);
+  font-weight: var(--font-weight-strong);
 }
 
 /* A name that opens a profile: a real button, styled to read as text. */
@@ -90,7 +90,7 @@
 
 /* Debug columns: visible while the game is balanced, quieter than the real stats. */
 .table .debug {
-  color: #9aa3ad;
+  color: var(--color-text-debug);
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
@@ -138,8 +138,8 @@
   margin-left: 0.4em;
   padding: 0 0.3em;
   border: 1px solid currentColor;
-  border-radius: 0.25em;
-  font-size: 0.75em;
-  font-weight: 600;
+  border-radius: var(--radius-small);
+  font-size: var(--font-size-marker);
+  font-weight: var(--font-weight-strong);
   opacity: 0.8;
 }

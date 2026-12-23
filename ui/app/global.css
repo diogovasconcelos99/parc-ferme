@@ -1,8 +1,10 @@
+@import './tokens.css';
+
 :root {
   color-scheme: dark;
-  font-family: system-ui, sans-serif;
-  background: #14161a;
-  color: #e8e9eb;
+  font-family: var(--font-family);
+  background: var(--color-background);
+  color: var(--color-text);
 }
 
 body {
@@ -11,6 +13,6 @@ body {
 
 button {
   font: inherit;
-  padding: 0.5rem 1rem;
+  padding: var(--space-2) var(--space-4);
   cursor: pointer;
 }

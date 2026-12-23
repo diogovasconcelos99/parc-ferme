@@ -2,7 +2,7 @@
 .screen {
   max-width: 72rem;
   margin: 0 auto;
-  padding: 2rem 1rem;
+  padding: var(--space-8) var(--space-4);
 }
 
 .screen.wide {
@@ -22,7 +22,7 @@
 
 /* Margins do not collapse in a column like this one, so one even gap spaces its parts instead. */
 .screen.fillsWindow {
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .screen.fillsWindow > * {
@@ -39,8 +39,8 @@
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-top: 2rem;
+  gap: var(--space-3);
+  margin-top: var(--space-8);
 }
 
 /* Focus moves here on each new screen. It is not a control, so it gets no focus ring. */

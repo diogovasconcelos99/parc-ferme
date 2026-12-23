@@ -461,6 +461,95 @@ describe('stepLap', () => {
     }
   });
 
+  describe('with a pass chance', () => {
+    /* A car 0.3 s quicker, under the 0.5 s pace delta, has a chance of (0.3 / 0.6)² = 25% a lap. */
+    const withPassChance: RaceBalance = {
+      ...oneCompound,
+      overtaking: { ...oneCompound.overtaking, passChanceDeltaInSeconds: 0.6 },
+    };
+    /* The share of 2000 races in which car b is ahead of car a after one lap. */
+    const passShare = (paces: readonly number[], raceBalance: RaceBalance) => {
+      const races = 2000;
+      let passes = 0;
+      for (let seed = 0; seed < races; seed++) {
+        const race = stepLap(
+          createRace(setupOf({ paces, balance: raceBalance, seed })),
+          raceBalance,
+        );
+        if (order(race)[0] === 'b') passes += 1;
+      }
+      return passes / races;
+    };
+
+    it('lets a car up to the pace delta quicker pass with a chance that grows with the square', () => {
+      expect(passShare([80, 83], withPassChance)).toBeGreaterThan(0.22);
+      expect(passShare([80, 83], withPassChance)).toBeLessThan(0.28);
+      /* 0.15 s quicker, half as much, has a quarter of the chance: 6.25%. */
+      expect(passShare([80, 81.5], withPassChance)).toBeGreaterThan(0.045);
+      expect(passShare([80, 81.5], withPassChance)).toBeLessThan(0.08);
+    });
+
+    it('still always lets a car past that is more than the pace delta quicker', () => {
+      const hardlyAnyChance = {
+        ...oneCompound,
+        overtaking: { ...oneCompound.overtaking, passChanceDeltaInSeconds: 100 },
+      };
+      expect(passShare([80, 90], hardlyAnyChance)).toBe(1);
+    });
+
+    it('never lets a car past that is no quicker, or that starts the lap too far behind', () => {
+      const farApart = { ...withPassChance, start: { gapInSecondsPerGridSlot: 1.5 } };
+
+      expect(passShare([80, 80], withPassChance)).toBe(0);
+      expect(passShare([83, 80], withPassChance)).toBe(0);
+      expect(passShare([80, 83], farApart)).toBe(0);
+    });
+
+    it("changes no car's own luck: its pass rolls are drawn after all its other draws", () => {
+      /* Cars far apart, so none can pass: any difference would come from the draws. */
+      const noisy = {
+        ...oneCompound,
+        raceNoise: 2,
+        lapNoiseInSeconds: 0.3,
+        start: { gapInSecondsPerGridSlot: 500 },
+      };
+      const raced = (raceBalance: RaceBalance) =>
+        runToFlag(
+          createRace(
+            setupOf({ paces: [80, 83, 86], reliability: 0.8, balance: raceBalance, seed: 3 }),
+          ),
+          raceBalance,
+        );
+
+      expect(raced({ ...noisy, overtaking: withPassChance.overtaking })).toEqual(raced(noisy));
+    });
+
+    it('plays out the same for the same seed, lap by lap or straight to the flag', () => {
+      const setup = setupOf({ paces: [80, 82, 84, 83], balance: withPassChance });
+
+      for (let seed = 0; seed < 20; seed++) {
+        const race = createRace({ ...setup, seed });
+        expect(runToFlag(race, withPassChance)).toEqual(stepLapsToFlag(race, withPassChance));
+      }
+    });
+  });
+
+  it('slows the lap after a stop by the out-lap loss, and no other lap', () => {
+    const coldTyres = { ...balance, tyres: { ...balance.tyres, outLapLossInSeconds: 0.7 } };
+    const states = lapsToFlag(
+      createRace(setupOf({ paces: [80], balance: coldTyres, strategies: { a: oneStop(3) } })),
+      coldTyres,
+    );
+    const raceTimes = states.map((race) => carOf(race, 'a').raceTimeInSeconds);
+    const lapTimes = raceTimes.slice(1).map((time, i) => time - (raceTimes[i] ?? 0));
+    const medium = softLap(80) + 0.5;
+    const hard = softLap(80) + 1;
+
+    [medium, medium, medium + 20, hard + 0.7, hard, hard].forEach((expected, i) =>
+      expect(lapTimes[i]).toBeCloseTo(expected),
+    );
+  });
+
   it('lets each car pass at most one car a lap', () => {
     const race = stepLap(createRace(setupOf({ paces: [80, 80, 95] })), oneCompound);
     expect(order(race)).toEqual(['a', 'c', 'b']);

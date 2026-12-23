@@ -194,6 +194,21 @@ describe('strategyTimeBehindFastestInSeconds', () => {
     expect(strategyTimeBehindFastestInSeconds(earlyStop, circuit, balance)).toBeCloseTo(0.25, 9);
   });
 
+  it('counts the out-lap loss of each stop, so a plan with one more stop falls further behind', () => {
+    const coldTyres = { ...balance, tyres: { ...balance.tyres, outLapLossInSeconds: 0.7 } };
+    const twoStop: Strategy = {
+      startingCompound: 'soft',
+      stops: [
+        { lap: 3, compound: 'medium' },
+        { lap: 6, compound: 'hard' },
+      ],
+    };
+
+    expect(strategyTimeBehindFastestInSeconds(twoStop, circuit, coldTyres)).toBeCloseTo(
+      strategyTimeBehindFastestInSeconds(twoStop, circuit, balance) + 0.7,
+    );
+  });
+
   it('adds a pit loss for each stop, as for a three-stop plan', () => {
     /* 0.6 s on 3 softs, 1.95 s on 3 mediums, 2.2 s on 2 hards, 0.2 s on 2 softs, and 3 stops. */
     const threeStops: Strategy = {

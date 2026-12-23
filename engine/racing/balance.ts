@@ -40,6 +40,12 @@ export const tyreBalanceSchema = z
         hard: compoundBalanceSchema,
       })
       .readonly(),
+    /**
+     * The time a new set loses on its out-lap, the first lap after a stop, while its tyres are
+     * cold, in seconds. The set a car starts the race on loses nothing. Optional, as saves may not
+     * have it: without it, new tyres are at their best straight away.
+     */
+    outLapLossInSeconds: z.number().min(0).optional(),
   })
   .readonly();
 
@@ -84,11 +90,18 @@ export const overtakingBalanceSchema = z
     /** How close behind the car ahead a car must start a lap to try a pass, in seconds. */
     gapThresholdInSeconds: z.number().min(0),
     /**
-     * How much quicker than the car ahead a car must be on the lap to pass it, in seconds: both
-     * laps as they would be in clean air without the lap noise, so a car passes on its pace and
-     * tyres, never on a lucky lap.
+     * How much quicker than the car ahead a car must be on the lap to be sure to pass it, in
+     * seconds: both laps as they would be in clean air without the lap noise, so a car passes on
+     * its pace and tyres, never on a lucky lap.
      */
     paceDeltaInSeconds: z.number().min(0),
+    /**
+     * Gives a quicker car up to the pace delta a chance to pass, which grows with the square of how
+     * much quicker it is: this is how much quicker it would have to be for the chance to reach 1, in
+     * seconds. The higher it is, the harder passing gets. Optional, as saves may not have it:
+     * without it, a car up to the pace delta quicker never passes.
+     */
+    passChanceDeltaInSeconds: z.number().positive().optional(),
     /**
      * How far behind the car ahead a car ends a lap when it is held up, unable to pass, in
      * seconds. It keeps the running order the order of race times.

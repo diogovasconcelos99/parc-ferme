@@ -1,6 +1,6 @@
 /**
  * The AI's race strategies. Plans are judged by the tyre model alone: their lap times on a car
- * running on its own with no noise, plus their pit losses. A car's pace adds the same time to
+ * running on its own with no noise, plus what their stops cost. A car's pace adds the same time to
  * every lap, so the same plans are fastest for every car, and one list per circuit serves the
  * whole grid and the player's suggestion.
  *
@@ -18,7 +18,7 @@ import {
   type Strategy,
   type TyreCompound,
 } from './schema';
-import { lapTime, wearMultiplier } from './tyres';
+import { lapTime, stopCostInSeconds, wearMultiplier } from './tyres';
 import { firstStrategyDraw, STRATEGY_DRAWS_PER_CAR } from './weekendDraws';
 
 /** A plan for a circuit, with how it compares to the fastest one. */
@@ -102,7 +102,7 @@ function workOutStrategyOptions(circuit: Circuit, balance: RaceBalance): Strateg
       fastestStints(
         compounds.map((compound) => ({ compound, startingTyreAge: 0 })),
         circuit.laps,
-        circuit.pitLossInSeconds,
+        stopCostInSeconds(circuit, balance.tyres),
         lapTimes,
       ),
     );
@@ -117,10 +117,11 @@ function workOutStrategyOptions(circuit: Circuit, balance: RaceBalance): Strateg
 
 /**
  * How much longer a strategy takes over the race than the fastest option, in the tyre model, in
- * seconds: its stints' lap times for a car with the top pace and no noise, plus a pit loss for
- * each stop, against the same for the fastest option. Any strategy can be timed this way, such as
- * one the player edits, with 0 for one as quick as the fastest option. The strategy must have no
- * `strategyProblems` for the circuit: its stops are taken to be in lap order, within the race.
+ * seconds: its stints' lap times for a car with the top pace and no noise, plus what each stop
+ * costs (`stopCostInSeconds`), against the same for the fastest option. Any strategy can be timed
+ * this way, such as one the player edits, with 0 for one as quick as the fastest option. The
+ * strategy must have no `strategyProblems` for the circuit: its stops are taken to be in lap order,
+ * within the race.
  */
 export function strategyTimeBehindFastestInSeconds(
   strategy: Strategy,
@@ -211,7 +212,7 @@ export function replanStops(
             ...later.map((compound) => ({ compound, startingTyreAge: 0 })),
           ],
           lapsLeft,
-          circuit.pitLossInSeconds,
+          stopCostInSeconds(circuit, balance.tyres),
           lapTimes,
           firstStintLaps,
         );
@@ -295,15 +296,15 @@ function lapTimesByTyreAge(circuit: Circuit, tyres: TyreBalance): LapTimesByTyre
 
 /*
  * The quickest way to share `laps` laps between stints on these sets, in order, and its time in
- * seconds with the pit losses. The first stint starts with `firstStintLaps` laps (at most all of
- * them) and every other with one, then each lap left goes to the stint whose next lap is quickest,
- * the earlier stint on a tie. A stint's laps only get slower as its tyres age, so this finds the
- * quickest share with the first stint that long at least.
+ * seconds with what its stops cost. The first stint starts with `firstStintLaps` laps (at most all
+ * of them) and every other with one, then each lap left goes to the stint whose next lap is
+ * quickest, the earlier stint on a tie. A stint's laps only get slower as its tyres age, so this
+ * finds the quickest share with the first stint that long at least.
  */
 function fastestStints(
   sets: readonly { readonly compound: TyreCompound; readonly startingTyreAge: number }[],
   laps: number,
-  pitLossInSeconds: number,
+  costPerStopInSeconds: number,
   lapTimes: LapTimesByTyreAge,
   firstStintLaps = 1,
 ): { stints: StintPlan[]; timeInSeconds: number } {
@@ -318,7 +319,7 @@ function fastestStints(
     laps: startingLaps(index),
     nextLapInSeconds: lapInSeconds(compound, startingTyreAge + startingLaps(index)),
   }));
-  let timeInSeconds = (sets.length - 1) * pitLossInSeconds;
+  let timeInSeconds = (sets.length - 1) * costPerStopInSeconds;
   for (const [index, { compound, startingTyreAge }] of sets.entries()) {
     for (let lap = 0; lap < startingLaps(index); lap++) {
       timeInSeconds += lapInSeconds(compound, startingTyreAge + lap);
@@ -344,7 +345,7 @@ function fastestStints(
 
 /*
  * A strategy's time over the race in the tyre model, in seconds: every stint's laps, from a tyre
- * age of 0, for a car with the top pace and no noise, plus the pit loss of each stop.
+ * age of 0, for a car with the top pace and no noise, plus what each stop costs.
  */
 function strategyTimeInSeconds(
   { startingCompound, stops }: Strategy,
@@ -352,7 +353,7 @@ function strategyTimeInSeconds(
   tyres: TyreBalance,
 ): number {
   const circuitWearMultiplier = wearMultiplier(circuit.tyreStress, tyres);
-  let timeInSeconds = stops.length * circuit.pitLossInSeconds;
+  let timeInSeconds = stops.length * stopCostInSeconds(circuit, tyres);
   let compound = startingCompound;
   let stintStartLap = 0;
   for (const stintEndLap of [...stops.map((stop) => stop.lap), circuit.laps]) {

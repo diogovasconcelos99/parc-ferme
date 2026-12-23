@@ -56,7 +56,9 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
 - **Pit stop**: a car leaving the track to change tyres, which starts a new stint. It costs the
   circuit's **pit loss**, the time lost against staying out. `[racing]`
 - **In-lap** and **out-lap**: the lap a car ends by stopping, through the pit lane, and the lap
-  it starts there after the stop. For now the whole pit loss goes on the in-lap. `[racing]`
+  it starts there after the stop. For now the whole pit loss goes on the in-lap. The new tyres are
+  cold on the out-lap, which can cost it an **out-lap loss** (off unless the balance sets it).
+  `[racing]`
 - **Two-compound rule**: in a dry race every car must use at least two different compounds, so
   each makes at least one stop. Part of the ruleset. `[racing]`
 - **Disqualified** (DSQ): a car that takes the chequered flag against the pit rules, such as on
@@ -85,8 +87,10 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
   it once it stops. **Overcut**: staying out longer to the same end. `[racing]`
 - **Held up**: a car close behind the car ahead but not quick enough to pass it, so it ends the
   lap the **following gap** behind. To pass, a car must start the lap within the **gap
-  threshold** of the car ahead and be more than the **pace delta** quicker on the lap, judged on
-  both cars' pace and tyres in clean air, without the lap's noise. `[racing]`
+  threshold** of the car ahead and be quicker on the lap, judged on both cars' pace and tyres in
+  clean air, without the lap's noise. More than the **pace delta** quicker, it always passes. Up to
+  that, it passes only with a **pass chance**, which grows the quicker it is (none unless the
+  balance sets it). `[racing]`
 - **Race state**: a race in progress: lap, gaps, each car's tyres and its strategy. It moves on
   only through race actions, so the same seed and actions always give the same race. `[racing]`
 - **Race action**: a choice that changes a race state, such as choosing the starting compound or

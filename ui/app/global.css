@@ -14,5 +14,35 @@ body {
 button {
   font: inherit;
   padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: inherit;
   cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  filter: brightness(1.2);
+}
+
+/* The chosen one of a set, such as the playback speed. */
+button[aria-pressed='true'] {
+  background: var(--color-accent);
+}
+
+button:disabled:not([aria-pressed='true']) {
+  opacity: 0.5;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent-tint);
+  outline-offset: 2px;
+}
+
+input {
+  accent-color: var(--color-accent-tint);
 }

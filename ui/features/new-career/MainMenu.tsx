@@ -18,7 +18,7 @@ export function MainMenu({ onNewGame, onContinue }: MainMenuProps) {
               Continue
             </Button>
           )}
-          <Button variant="primary" onClick={onNewGame}>
+          <Button variant={onContinue ? 'secondary' : 'primary'} onClick={onNewGame}>
             New game
           </Button>
         </>

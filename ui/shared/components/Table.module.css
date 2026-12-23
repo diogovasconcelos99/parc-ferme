@@ -71,6 +71,10 @@
   font-weight: var(--font-weight-strong);
 }
 
+.highlight td:first-child {
+  box-shadow: inset 3px 0 0 var(--color-accent-tint);
+}
+
 /* Debug columns: visible while the game is balanced, quieter than the real stats. */
 .table .debug {
   color: var(--color-text-debug);

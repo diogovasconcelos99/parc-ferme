@@ -1,0 +1,146 @@
+/* The race's figures, one box each. */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+}
+
+.fact {
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-button);
+  background: var(--color-row-stripe);
+}
+
+.fact dt {
+  color: var(--color-text-debug);
+  font-size: var(--font-size-detail);
+}
+
+.fact dd {
+  margin: 0;
+  font-weight: var(--font-weight-strong);
+}
+
+/* The plan, the suggestions and the grid side by side. */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.panel {
+  min-width: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-button);
+  background: var(--color-row-stripe);
+}
+
+.panel table caption,
+.panelHeader h2 {
+  margin: 0;
+  font-size: var(--font-size-title);
+}
+
+.panelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+/* The panel's own padding already sets the table off, and stripes would not show on it. */
+.panel > div:has(table) {
+  margin-bottom: var(--space-2);
+}
+
+.quiet {
+  color: var(--color-text-debug);
+  font-size: var(--font-size-detail);
+}
+
+/* The start, then each stop: its name, its lap, its tyre and Remove, in line with each other. */
+.stint {
+  display: grid;
+  grid-template-columns: 3.5rem 9rem auto 1fr;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-surface);
+}
+
+.stint:first-of-type {
+  margin-top: var(--space-2);
+}
+
+.stint > :nth-child(4) {
+  justify-self: end;
+}
+
+.stint + button {
+  margin-top: var(--space-3);
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.stepper button {
+  width: 2.5rem;
+  padding-inline: 0;
+}
+
+/* The buttons beside it step the lap, so the field drops its own arrows. */
+.stepper input[type='number'] {
+  width: 3.5rem;
+  appearance: textfield;
+  text-align: center;
+}
+
+.stepper input::-webkit-inner-spin-button {
+  appearance: none;
+}
+
+.behind strong {
+  margin-left: var(--space-2);
+  font-size: var(--font-size-title);
+}
+
+.problems {
+  margin: var(--space-4) 0 0;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-button);
+  background: var(--color-warning-surface);
+  list-style: none;
+}
+
+.plans {
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+/* A suggestion is one button: its stops and time over its stints. */
+.plan {
+  display: block;
+  width: 100%;
+  margin-bottom: var(--space-1);
+  background: transparent;
+  text-align: left;
+}
+
+.plan[aria-pressed='true'] {
+  background: var(--color-surface);
+  box-shadow: inset 3px 0 0 var(--color-accent-tint);
+}
+
+.planLine {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+}

@@ -6,6 +6,7 @@ import { Table } from '../../shared/components/Table';
 import { finishCell, placesChange } from '../../shared/format';
 import { CircuitMap } from './CircuitMap';
 import { circuitPathsOf } from './circuitPaths';
+import { CompoundButtons } from '../../shared/components/CompoundButtons';
 import styles from './LiveRace.module.css';
 import type { LiveRaceView, PitCallView } from './liveRaceView';
 import { callLapAt, playerPitEntriesInSeconds } from './pitCalls';
@@ -116,21 +117,17 @@ export function LiveRace({
       )}
       {callLap !== null && (
         <section className={styles.pitCall} aria-label="Pit call">
-          <div className={styles.circles} role="group" aria-label="Box for">
-            {pitCall.tyres.map(({ compound, letter, label, selected }) => (
-              <button
-                key={compound}
-                type="button"
-                className={`${styles.circle} ${styles[compound]}`}
-                aria-label={label}
-                aria-pressed={selected}
-                disabled={busy}
-                onClick={() => onCall({ lap: callLap, boxFor: selected ? null : compound })}
-              >
-                {letter}
-              </button>
-            ))}
-          </div>
+          <CompoundButtons
+            groupLabel="Box for"
+            options={pitCall.tyres}
+            disabled={busy}
+            onPick={(compound) => {
+              const selected = pitCall.tyres.some(
+                (tyre) => tyre.compound === compound && tyre.selected,
+              );
+              onCall({ lap: callLap, boxFor: selected ? null : compound });
+            }}
+          />
           <div>
             <p>{pitCall.callLine}</p>
             {pitCall.tyresLine !== null && <p>{pitCall.tyresLine}</p>}

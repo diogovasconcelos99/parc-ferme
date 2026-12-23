@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Strategy } from '../../../engine';
 import { RaceStrategy } from './RaceStrategy';
@@ -76,13 +76,17 @@ const renderScreen = (
   return { ...handlers, checkPlan };
 };
 const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
+const pickTyre = (group: string, name: string) =>
+  fireEvent.click(within(screen.getByRole('group', { name: group })).getByRole('button', { name }));
 const startedWith = (onStart: ReturnType<typeof vi.fn>) => onStart.mock.calls[0]?.[0];
 
 describe('RaceStrategy', () => {
   it("starts the race on the team's plan when the player changes nothing", () => {
     const { onStart, checkPlan } = renderScreen();
 
-    expect(screen.getByText('Behind the fastest plan: +1.3 s')).not.toBeNull();
+    expect(screen.getByText('+1.3 s').parentElement?.textContent).toContain(
+      'Behind the fastest plan',
+    );
     fireEvent.click(button('Start race'));
 
     expect(checkPlan).toHaveBeenLastCalledWith(teamPlan);
@@ -92,9 +96,9 @@ describe('RaceStrategy', () => {
   it('starts the race on the plan as edited: starting tyre, stop lap and stop tyre', () => {
     const { onStart } = renderScreen();
 
-    fireEvent.change(screen.getByLabelText('Starting tyre'), { target: { value: 'medium' } });
+    pickTyre('Starting tyre', 'Medium');
     fireEvent.change(screen.getByLabelText('Stop 1 lap'), { target: { value: '25' } });
-    fireEvent.change(screen.getByLabelText('Stop 1 tyre'), { target: { value: 'hard' } });
+    pickTyre('Stop 1 tyre', 'Hard');
     fireEvent.click(button('Start race'));
 
     expect(startedWith(onStart)).toEqual({
@@ -124,6 +128,55 @@ describe('RaceStrategy', () => {
     fireEvent.click(button('Start race'));
 
     expect(startedWith(onStart)?.stops).toHaveLength(2);
+  });
+
+  it('moves a stop a lap at a time, within the race', () => {
+    const { onStart } = renderScreen();
+
+    fireEvent.click(button('Stop 1 a lap later'));
+    fireEvent.click(button('Stop 1 a lap later'));
+    fireEvent.click(button('Stop 1 a lap earlier'));
+    fireEvent.click(button('Start race'));
+    expect(startedWith(onStart)?.stops[0]?.lap).toBe(31);
+
+    fireEvent.change(screen.getByLabelText('Stop 1 lap'), { target: { value: '69' } });
+    expect(button('Stop 1 a lap later').disabled).toBe(true);
+  });
+
+  it('marks the suggestion the plan matches', () => {
+    renderScreen();
+    const suggestion = () => button(`Use ${view.options[0]?.summary ?? ''}`);
+
+    expect(suggestion().getAttribute('aria-pressed')).toBe('true');
+    pickTyre('Starting tyre', 'Hard');
+    expect(suggestion().getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('shows the front of the grid with the player in it, and the rest on asking', () => {
+    const grid = Array.from({ length: 12 }, (_, index) => ({
+      position: index + 1,
+      driverId: `driver-${index + 1}`,
+      driverName: `Driver ${index + 1}`,
+      teamId: 'beta',
+      teamName: 'Beta',
+      isPlayer: index === 10,
+      noQualifyingTime: false,
+    }));
+    render(
+      <RaceStrategy
+        view={{ ...view, grid }}
+        checkPlan={() => fine}
+        onStart={vi.fn()}
+        onBack={vi.fn()}
+        onDriver={vi.fn()}
+        onTeam={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Driver 11' })).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Driver 8' })).toBeNull();
+    fireEvent.click(button('Full grid'));
+    expect(screen.getByRole('button', { name: 'Driver 12' })).not.toBeNull();
   });
 
   it('lists the problems of a plan and will not start the race on it', () => {

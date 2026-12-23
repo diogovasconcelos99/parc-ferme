@@ -1,0 +1,37 @@
+import type { Stint } from '../../../engine';
+import { COMPOUND_LETTERS, COMPOUND_NAMES } from '../compounds';
+import styles from './StintBar.module.css';
+
+interface StintBarProps {
+  readonly stints: readonly Stint[];
+  /** A thin bar with no text, for a list of plans. */
+  readonly thin?: boolean;
+}
+
+/** A race's stints side by side, each as long as its laps and underlined in its compound's colour. */
+export function StintBar({ stints, thin = false }: StintBarProps) {
+  const description = stints
+    .map(({ compound, laps }) => `${COMPOUND_NAMES[compound]} ${laps} laps`)
+    .join(', ');
+  const raceLaps = stints.reduce((total, { laps }) => total + laps, 0);
+  /* A short stint has no room for the word. */
+  const label = ({ compound, laps }: Stint) =>
+    `${COMPOUND_LETTERS[compound]} · ${laps}${laps < raceLaps / 5 ? '' : ' laps'}`;
+  return (
+    <span
+      className={thin ? `${styles.bar} ${styles.thin}` : styles.bar}
+      role="img"
+      aria-label={description}
+    >
+      {stints.map((stint, index) => (
+        <span
+          key={index}
+          className={`${styles.stint} ${styles[stint.compound]}`}
+          style={{ flexGrow: stint.laps }}
+        >
+          {!thin && label(stint)}
+        </span>
+      ))}
+    </span>
+  );
+}

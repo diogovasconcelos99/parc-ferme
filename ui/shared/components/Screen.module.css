@@ -87,3 +87,15 @@ section.screen > * {
 .title:focus {
   outline: none;
 }
+
+/* A screen with little on it, in the middle of the window. */
+.screen.centred {
+  box-sizing: border-box;
+  min-height: 100dvh;
+  justify-content: center;
+  align-items: center;
+}
+
+.centred .header {
+  justify-content: center;
+}

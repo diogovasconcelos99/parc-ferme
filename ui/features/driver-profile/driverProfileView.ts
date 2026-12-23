@@ -93,8 +93,10 @@ export interface DriverProfileView {
    */
   readonly racePace: number | null;
   readonly qualifyingPace: number | null;
-  /** Label and value pairs, in display order. */
-  readonly totals: readonly Fact[];
+  /** The figures shown large: titles, wins, podiums and poles. */
+  readonly headlines: readonly Fact[];
+  /** The rest of the career totals, a table each, in display order. */
+  readonly statGroups: readonly { readonly caption: string; readonly rows: readonly Fact[] }[];
   readonly headToHead: HeadToHead;
   /**
    * Every season of the career from the driver's first in the world to their last: the seasons
@@ -176,29 +178,46 @@ export function driverProfileView(career: Career, driverId: string): DriverProfi
     birthYear: driver.birthYear,
     racePace: career.season.ratings.race[driverId] ?? freeAgentPace?.race ?? null,
     qualifyingPace: career.season.ratings.qualifying[driverId] ?? freeAgentPace?.qualifying ?? null,
-    totals: [
-      ['Seasons', String(stats.seasons)],
+    headlines: [
       ['Titles', String(stats.titles)],
-      ['Starts', String(stats.starts)],
       ['Wins', String(stats.wins)],
       ['Podiums', String(stats.podiums)],
-      ['Points finishes', String(stats.pointsFinishes)],
-      ['DNFs', String(stats.dnfs)],
-      ['Points', String(stats.points)],
-      ['Win rate', stats.starts > 0 ? percent(stats.wins / stats.starts, 1) : NO_VALUE],
       ['Poles', String(stats.poles)],
-      ['Front rows', String(stats.frontRows)],
-      [
-        'Wins from pole',
-        stats.poles > 0
-          ? `${stats.winsFromPole} of ${stats.poles} (${percent(stats.winsFromPole / stats.poles, 1)})`
-          : NO_VALUE,
-      ],
-      ['Average grid', decimal(stats.avgGrid)],
-      ['Best finish', position(stats.bestFinish)],
-      ['Average finish', decimal(stats.avgFinish)],
-      ['Longest win streak', String(stats.longestWinStreak)],
-      ['Teams', stats.teamIds.map(names.team).join(', ')],
+    ],
+    statGroups: [
+      {
+        caption: 'Career',
+        rows: [
+          ['Seasons', String(stats.seasons)],
+          ['Starts', String(stats.starts)],
+          ['Points finishes', String(stats.pointsFinishes)],
+          ['DNFs', String(stats.dnfs)],
+          ['Points', String(stats.points)],
+          ['Teams', stats.teamIds.map(names.team).join(', ')],
+        ],
+      },
+      {
+        caption: 'Race form',
+        rows: [
+          ['Win rate', stats.starts > 0 ? percent(stats.wins / stats.starts, 1) : NO_VALUE],
+          ['Best finish', position(stats.bestFinish)],
+          ['Average finish', decimal(stats.avgFinish)],
+          ['Longest win streak', String(stats.longestWinStreak)],
+        ],
+      },
+      {
+        caption: 'Qualifying',
+        rows: [
+          ['Average grid', decimal(stats.avgGrid)],
+          ['Front rows', String(stats.frontRows)],
+          [
+            'Wins from pole',
+            stats.poles > 0
+              ? `${stats.winsFromPole} of ${stats.poles} (${percent(stats.winsFromPole / stats.poles, 1)})`
+              : NO_VALUE,
+          ],
+        ],
+      },
     ],
     headToHead: stats.headToHead,
     seasons: seasonsInWorld(career, driver, stats.bySeason).map((line) =>

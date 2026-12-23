@@ -109,10 +109,10 @@
   opacity: 0.7;
 }
 
-/* A short label-and-value table, sized to its content. */
+/* A short label-and-value table, sized to its content unless what holds it says otherwise. */
 .table.compact {
-  width: auto;
-  min-width: 24rem;
+  width: var(--compact-table-width, auto);
+  min-width: var(--compact-table-min-width, 24rem);
 }
 
 .table th[scope='row'] {

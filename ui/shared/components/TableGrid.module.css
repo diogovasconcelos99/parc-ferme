@@ -1,0 +1,14 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
+  gap: var(--space-6) var(--space-4);
+  align-items: start;
+  /* Each table fills its column instead of keeping its own width. */
+  --compact-table-width: 100%;
+  --compact-table-min-width: 0;
+}
+
+/* The grid's gap spaces the tables. */
+.grid > * {
+  margin: 0;
+}

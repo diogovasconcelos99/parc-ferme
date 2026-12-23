@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { rowWidths, tableRows } from '../../testing/tables';
 import { DriverProfile } from './DriverProfile';
@@ -25,9 +25,13 @@ const profile: DriverProfileView = {
   birthYear: 2002,
   racePace: 90.3,
   qualifyingPace: 92.6,
-  totals: [
-    ['Wins', '3'],
+  headlines: [
     ['Titles', '1'],
+    ['Wins', '3'],
+  ],
+  statGroups: [
+    { caption: 'Career', rows: [['Starts', '40']] },
+    { caption: 'Qualifying', rows: [['Front rows', '7']] },
   ],
   headToHead: {
     racesAhead: 30,
@@ -83,6 +87,11 @@ const profile: DriverProfileView = {
   ],
 };
 
+const chips = () =>
+  within(screen.getByRole('list', { name: 'About the driver' }))
+    .getAllByRole('listitem')
+    .map((chip) => chip.textContent);
+
 describe('DriverProfile', () => {
   it('shows the name, team, age and debug paces', () => {
     render(
@@ -97,9 +106,13 @@ describe('DriverProfile', () => {
     );
 
     expect(screen.queryByRole('heading', { name: 'Ana' })).not.toBeNull();
-    expect(screen.getByText(/Drives for/).textContent).toMatch(
-      /^You\. Spain\. Drives for Alpha\. Debut in 2020\. Age 25 \(born 2002\)\./,
-    );
+    expect(chips()).toEqual([
+      'You',
+      'Spain',
+      'Drives for Alpha',
+      'Debut in 2020',
+      'Age 25 (born 2002)',
+    ]);
     expect(screen.queryByText('Debug: race pace 90.3, qualifying pace 92.6')).not.toBeNull();
   });
 
@@ -115,10 +128,11 @@ describe('DriverProfile', () => {
       />,
     );
 
-    expect(tableRows('Career')).toEqual([
-      ['Wins', '3'],
-      ['Titles', '1'],
-    ]);
+    expect(
+      [...document.querySelectorAll('dt')].map((term) => term.parentElement?.textContent),
+    ).toEqual(['Titles1', 'Wins3']);
+    expect(tableRows('Career')).toEqual([['Starts', '40']]);
+    expect(tableRows('Qualifying')[0]).toEqual(['Front rows', '7']);
     expect(tableRows('Against teammates').slice(1)).toEqual([
       ['Races (both finished)', '30', '10'],
       ['Qualifying', '25', '21'],
@@ -174,7 +188,7 @@ describe('DriverProfile', () => {
       />,
     );
 
-    expect(screen.queryByText(/Not on the grid this season: a free agent\./)).not.toBeNull();
+    expect(screen.queryByText('Not on the grid this season: a free agent')).not.toBeNull();
   });
 
   it('says when a generated driver joined the pool and debuted', () => {
@@ -189,7 +203,7 @@ describe('DriverProfile', () => {
       />,
     );
 
-    expect(screen.queryByText(/Prospect since 2027, debut in 2028\./)).not.toBeNull();
+    expect(screen.queryByText('Prospect since 2027, debut in 2028')).not.toBeNull();
   });
 
   it('shows a season without a seat as "No team", with the debug paces when recorded', () => {
@@ -232,7 +246,7 @@ describe('DriverProfile', () => {
       />,
     );
 
-    expect(screen.queryByText(/Prospect, yet to race: a free agent\./)).not.toBeNull();
+    expect(screen.queryByText('Prospect, yet to race: a free agent')).not.toBeNull();
     expect(screen.queryByText(/Not on the grid/)).toBeNull();
   });
 
@@ -248,7 +262,7 @@ describe('DriverProfile', () => {
       />,
     );
 
-    expect(screen.queryByText(/Spain\./)).not.toBeNull();
+    expect(screen.queryByText('Spain')).not.toBeNull();
     expect(screen.queryByText(/Rookie season/)).toBeNull();
     expect(screen.queryByText(/champion/i)).toBeNull();
   });
@@ -271,7 +285,7 @@ describe('DriverProfile', () => {
       />,
     );
 
-    expect(screen.queryByText(/Retired after 2031\./)).not.toBeNull();
+    expect(screen.queryByText('Retired after 2031')).not.toBeNull();
     expect(screen.queryByText(/Not on the grid/)).toBeNull();
   });
 
@@ -294,7 +308,7 @@ describe('DriverProfile', () => {
     );
 
     expect(
-      screen.queryByText(/Retired after 2031, after too many winters without a seat\./),
+      screen.queryByText('Retired after 2031, after too many winters without a seat'),
     ).not.toBeNull();
   });
 
@@ -310,8 +324,8 @@ describe('DriverProfile', () => {
       />,
     );
 
-    expect(screen.queryByText(/Rookie season\./)).not.toBeNull();
-    expect(screen.queryByText(/2-time champion \(2028, 2031\)\./)).not.toBeNull();
+    expect(screen.queryByText('Rookie season')).not.toBeNull();
+    expect(screen.queryByText('2-time champion (2028, 2031)')).not.toBeNull();
   });
 
   it('Back calls onBack', () => {

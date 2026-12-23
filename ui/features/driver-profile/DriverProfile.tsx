@@ -2,6 +2,7 @@ import { DriverListLink } from '../../shared/components/DriverListLink';
 import { FactsTable } from '../../shared/components/FactsTable';
 import { Screen } from '../../shared/components/Screen';
 import { Table } from '../../shared/components/Table';
+import { TableGrid } from '../../shared/components/TableGrid';
 import { TeamLink } from '../../shared/components/TeamLink';
 import {
   championTitle,
@@ -12,6 +13,7 @@ import {
   rating,
   RETIREMENT_DETAILS,
 } from '../../shared/format';
+import styles from './DriverProfile.module.css';
 import type { DriverProfileView } from './driverProfileView';
 import { Button } from '../../shared/components/Button';
 import {
@@ -47,6 +49,8 @@ export function DriverProfile({
   onClose,
 }: DriverProfileProps) {
   const { headToHead: h2h } = profile;
+  /* A chip is not a sentence, so it takes the line without its full stop. */
+  const debut = debutLine(profile.prospectSince, profile.debutYear).replace(/\.$/, '');
   const yearLink = (year: number) => (
     <Button variant="link" onClick={() => onYear(year)}>
       {year}
@@ -62,34 +66,58 @@ export function DriverProfile({
         </>
       }
     >
-      <p>
-        {profile.isPlayer ? 'You. ' : ''}
-        {profile.nationality}.{' '}
-        {profile.teamId ? (
-          <>
-            Drives for <TeamLink teamId={profile.teamId} name={profile.teamName} onTeam={onTeam} />.
-          </>
-        ) : profile.retiredAfter !== null ? (
-          `Retired after ${profile.retiredAfter}${profile.retirementReason === null ? '' : RETIREMENT_DETAILS[profile.retirementReason]}.`
-        ) : profile.prospect ? (
-          'Prospect, yet to race: a free agent.'
-        ) : (
-          'Not on the grid this season: a free agent.'
-        )}{' '}
-        {profile.rookie ? 'Rookie season. ' : ''}
-        {debutLine(profile.prospectSince, profile.debutYear)}{' '}
-        {profile.titleYears.length > 0
-          ? `${championTitle(profile.titleYears.length)} (${profile.titleYears.join(', ')}). `
-          : ''}
-        Age {profile.age} (born {profile.birthYear}).{' '}
-        <CellDetail>
-          Debug: race pace {profile.racePace === null ? NO_VALUE : rating(profile.racePace)},
-          qualifying pace{' '}
-          {profile.qualifyingPace === null ? NO_VALUE : rating(profile.qualifyingPace)}
-        </CellDetail>
-      </p>
+      <div className={styles.intro}>
+        <ul className={styles.chips} aria-label="About the driver">
+          {profile.isPlayer && <li>You</li>}
+          <li>{profile.nationality}</li>
+          <li>
+            {profile.teamId ? (
+              <>
+                Drives for{' '}
+                <TeamLink teamId={profile.teamId} name={profile.teamName} onTeam={onTeam} />
+              </>
+            ) : profile.retiredAfter !== null ? (
+              `Retired after ${profile.retiredAfter}${profile.retirementReason === null ? '' : RETIREMENT_DETAILS[profile.retirementReason]}`
+            ) : profile.prospect ? (
+              'Prospect, yet to race: a free agent'
+            ) : (
+              'Not on the grid this season: a free agent'
+            )}
+          </li>
+          {profile.rookie && <li>Rookie season</li>}
+          {debut && <li>{debut}</li>}
+          {profile.titleYears.length > 0 && (
+            <li>
+              {championTitle(profile.titleYears.length)} ({profile.titleYears.join(', ')})
+            </li>
+          )}
+          <li>
+            Age {profile.age} (born {profile.birthYear})
+          </li>
+        </ul>
+        <p>
+          <CellDetail>
+            Debug: race pace {profile.racePace === null ? NO_VALUE : rating(profile.racePace)},
+            qualifying pace{' '}
+            {profile.qualifyingPace === null ? NO_VALUE : rating(profile.qualifyingPace)}
+          </CellDetail>
+        </p>
+      </div>
 
-      <FactsTable caption="Career" rows={profile.totals} />
+      <dl className={styles.headlines}>
+        {profile.headlines.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <TableGrid>
+        {profile.statGroups.map(({ caption, rows }) => (
+          <FactsTable key={caption} caption={caption} rows={rows} />
+        ))}
+      </TableGrid>
 
       <Table variant="compact">
         <caption>Against teammates</caption>

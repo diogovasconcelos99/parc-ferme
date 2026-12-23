@@ -1,6 +1,6 @@
-import { useId, useRef } from 'react';
+import { useState } from 'react';
 import { Button } from './Button';
-import styles from './RetireButton.module.css';
+import { Dialog } from './Dialog';
 
 interface RetireButtonProps {
   readonly driverName: string;
@@ -14,38 +14,37 @@ interface RetireButtonProps {
  * Shared by the screens that offer retiring at the end of a season.
  */
 export function RetireButton({ driverName, onRetire, busy = false }: RetireButtonProps) {
-  /* A native modal dialog: it traps focus, closes on Escape and gives focus back to Retire. */
-  const dialog = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-  const close = () => dialog.current?.close();
+  const [confirming, setConfirming] = useState(false);
+  const close = () => setConfirming(false);
 
   return (
     <>
-      <Button variant="danger-outline" onClick={() => dialog.current?.showModal()} disabled={busy}>
+      <Button variant="danger-outline" onClick={() => setConfirming(true)} disabled={busy}>
         Retire
       </Button>
-      <dialog ref={dialog} className={styles.dialog} aria-labelledby={titleId}>
-        <h2 id={titleId} className={styles.title}>
-          Retire {driverName} for good?
-        </h2>
-        <p className={styles.body}>The career goes on without you. This can&apos;t be undone.</p>
-        <div className={styles.actions}>
-          {/* First, so that the dialog opens with focus on the safe choice. */}
-          <Button className={styles.cancel} onClick={close}>
-            Cancel
-          </Button>
-          <Button
-            variant="danger"
-            onClick={() => {
-              close();
-              onRetire();
-            }}
-            disabled={busy}
-          >
-            Yes, retire
-          </Button>
-        </div>
-      </dialog>
+      <Dialog
+        open={confirming}
+        title={`Retire ${driverName} for good?`}
+        onClose={close}
+        actions={
+          <>
+            {/* First, so that the dialog opens with focus on the safe choice. */}
+            <Button onClick={close}>Cancel</Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                close();
+                onRetire();
+              }}
+              disabled={busy}
+            >
+              Yes, retire
+            </Button>
+          </>
+        }
+      >
+        <p>The career goes on without you. This can&apos;t be undone.</p>
+      </Dialog>
     </>
   );
 }

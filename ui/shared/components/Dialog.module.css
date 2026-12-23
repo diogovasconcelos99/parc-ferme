@@ -7,6 +7,7 @@
   background: var(--color-surface);
   color: var(--color-text);
   text-align: left;
+  line-height: 1.5;
 }
 
 .dialog::backdrop {
@@ -18,18 +19,14 @@
   font-size: var(--font-size-title);
 }
 
-.body {
-  margin: 0 0 var(--space-6);
-  line-height: 1.5;
-}
-
 .actions {
   display: flex;
   justify-content: flex-end;
   gap: var(--space-3);
+  margin-top: var(--space-6);
 }
 
-/* A shade lighter than the dialog, which has the colour buttons otherwise take. */
-.cancel {
+/* Buttons without a colour of their own take the dialog's, so they are a shade lighter here. */
+.actions > [data-variant='secondary'] {
   background: var(--color-track);
 }

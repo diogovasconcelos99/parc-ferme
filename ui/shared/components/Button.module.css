@@ -4,6 +4,12 @@
   font-weight: var(--font-weight-strong);
 }
 
+/* A shortcut that stays out of the way of the buttons beside it. */
+.quiet {
+  background: none;
+  color: var(--color-accent-tint);
+}
+
 /* A tool for while the game is balanced, not part of playing it. */
 .debug {
   border: 1px dashed var(--color-text-debug);

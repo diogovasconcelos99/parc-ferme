@@ -41,15 +41,21 @@ export function TableRow({ highlighted = false, className, ...rowProps }: TableR
   return <tr className={joinClassNames(highlighted && table.highlight, className)} {...rowProps} />;
 }
 
-/** A second, quieter line inside a cell. */
+/** A quieter second line inside a cell, or with `inline`, a quieter note after its value. */
 export function CellDetail({
   debug = false,
+  inline = false,
   children,
 }: {
   readonly debug?: boolean;
+  readonly inline?: boolean;
   readonly children: ReactNode;
 }) {
-  return <span className={joinClassNames(table.detail, debug && table.debug)}>{children}</span>;
+  return (
+    <span className={joinClassNames(table.detail, inline && table.inline, debug && table.debug)}>
+      {children}
+    </span>
+  );
 }
 
 /** A position in brackets after a value, at a fixed width so that the values line up. */

@@ -1,23 +1,74 @@
+/* As many cards side by side as fit. */
+.teams {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+  gap: var(--space-4);
+}
+
+.team {
+  padding: var(--space-3);
+  border-radius: var(--radius-button);
+  background: var(--color-row-stripe);
+}
+
+.teamHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 var(--space-2) var(--space-2);
+}
+
+/* The headings and every driver's row share these columns, so the figures line up. */
+.columns {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 1fr 2.5rem 3.5rem 3.5rem;
+  align-items: center;
+  width: 100%;
+  padding-inline: var(--space-2);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.columns > :first-child {
+  text-align: left;
+}
+
+.quiet {
+  color: var(--color-text-debug);
+  font-size: var(--font-size-detail);
+}
+
 .drivers {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-.drivers li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  margin-bottom: var(--space-2);
+/* The figures' parts take the row's own columns. */
+.figures {
+  display: contents;
 }
 
-.drivers button {
-  min-width: 14rem;
-  text-align: left;
+button.driver {
+  background: none;
 }
 
-.team {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+/* Drawn inside the row, clear of the headings and the next row. */
+button.driver:focus-visible {
+  outline-offset: -2px;
+}
+
+button.driver:hover {
+  background: var(--color-surface);
+}
+
+/* Read out by screen readers only. */
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

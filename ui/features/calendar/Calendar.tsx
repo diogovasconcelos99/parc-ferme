@@ -1,11 +1,12 @@
 import { DriverLink } from '../../shared/components/DriverLink';
 import { Screen } from '../../shared/components/Screen';
-import screenStyles from '../../shared/components/Screen.module.css';
 import { SeasonEndActions } from '../../shared/components/SeasonEndActions';
 import { SeasonPicker } from '../../shared/components/SeasonPicker';
 import { Table } from '../../shared/components/Table';
 import { playerStatusLine } from '../../shared/format';
+import type { OutlinePoint } from '../../../engine';
 import type { CalendarRound } from './calendarView';
+import { NextRaceCard } from './NextRaceCard';
 import { SeasonSummary } from './SeasonSummary';
 import type { SeasonSummaryView } from './seasonSummaryView';
 import { Button } from '../../shared/components/Button';
@@ -32,6 +33,8 @@ interface CalendarProps {
   readonly canRetire?: boolean;
   readonly onRetire: () => void;
   readonly rounds: readonly CalendarRound[];
+  /** The next race's track, drawn beside it. Null once every round is run. */
+  readonly nextRaceTrack: readonly OutlinePoint[] | null;
   /** Buttons that change the game are disabled while true, for example while the last race is being saved. */
   readonly busy?: boolean;
   /**
@@ -70,6 +73,7 @@ export function Calendar({
   canRetire = false,
   onRetire,
   rounds,
+  nextRaceTrack,
   busy = false,
   onNextRace,
   onSimRace,
@@ -85,45 +89,30 @@ export function Calendar({
   const next = rounds.find((r) => r.status === 'next');
   return (
     <Screen
-      title={next ? `${year} calendar` : `${year} season complete`}
-      headerActions={
-        currentYear &&
-        next && (
-          <>
-            <Button onClick={onSimToSeasonEnd} disabled={busy}>
-              Sim to season end
-            </Button>
-            <Button onClick={onSimRace} disabled={busy}>
-              Sim race
-            </Button>
-            {teamName !== null && (
-              <Button variant="primary" onClick={onNextRace} disabled={busy}>
-                Next race
-              </Button>
-            )}
-          </>
-        )
-      }
+      title={next ? 'Calendar' : 'Season complete'}
+      titleAside={<SeasonPicker year={year} years={years} onYear={onYear} hideLabel />}
+      subtitle={playerStatusLine({
+        driverName,
+        teamName,
+        retiredAfter,
+        year,
+        currentSeason: currentYear,
+      })}
     >
-      <div className={screenStyles.intro}>
-        <p>
-          <SeasonPicker year={year} years={years} onYear={onYear} />
-        </p>
-        <p>
-          {playerStatusLine({
-            driverName,
-            teamName,
-            retiredAfter,
-            year,
-            currentSeason: currentYear,
-          })}
-        </p>
-        {next && (
-          <p>
-            Next: {next.circuitName}, {next.country}, round {next.round} of {rounds.length}
-          </p>
-        )}
-      </div>
+      {currentYear && next && nextRaceTrack && (
+        <NextRaceCard
+          round={next.round}
+          totalRounds={rounds.length}
+          circuitName={next.circuitName}
+          country={next.country}
+          trackPoints={nextRaceTrack}
+          hasSeat={teamName !== null}
+          busy={busy}
+          onNextRace={onNextRace}
+          onSimRace={onSimRace}
+          onSimToSeasonEnd={onSimToSeasonEnd}
+        />
+      )}
       {!next && summary && (
         <SeasonSummary
           summary={summary}
@@ -175,7 +164,7 @@ export function Calendar({
                 ) : (
                   r.circuitName
                 )}
-                <CellDetail>{r.country}</CellDetail>
+                <CellDetail inline>{r.country}</CellDetail>
               </td>
               <td>
                 {r.poleId && r.poleName ? (
@@ -187,8 +176,6 @@ export function Calendar({
               <td>
                 {r.winnerId && r.winnerName ? (
                   <DriverLink driverId={r.winnerId} name={r.winnerName} onDriver={onDriver} />
-                ) : r.status === 'next' ? (
-                  'Next'
                 ) : (
                   ''
                 )}

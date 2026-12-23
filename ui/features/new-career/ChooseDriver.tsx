@@ -1,7 +1,8 @@
+import { useId, type ReactNode } from 'react';
 import { Screen } from '../../shared/components/Screen';
 import { rating } from '../../shared/format';
 import styles from './ChooseDriver.module.css';
-import type { TeamOption } from './driverOptions';
+import type { DriverOption, TeamOption } from './driverOptions';
 import { Button } from '../../shared/components/Button';
 
 interface ChooseDriverProps {
@@ -12,23 +13,67 @@ interface ChooseDriverProps {
 
 export function ChooseDriver({ teams, onChoose, onBack }: ChooseDriverProps) {
   return (
-    <Screen title="Choose driver" actions={<Button onClick={onBack}>Back</Button>}>
-      {teams.map((team) => (
-        <section key={team.teamId} className={styles.team}>
-          <h2>{team.teamName}</h2>
-          <p>Car rating {rating(team.carRating)}</p>
-          <ul className={styles.drivers}>
-            {team.drivers.map((driver) => (
-              <li key={driver.driverId}>
-                <Button onClick={() => onChoose(driver.driverId)}>{driver.driverName}</Button>
-                <span>Age {driver.age}</span>
-                <span>Quali {rating(driver.qualifyingPace)}</span>
-                <span>Race {rating(driver.racePace)}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+    <Screen title="Choose driver" headerActions={<Button onClick={onBack}>Back</Button>}>
+      <div className={styles.teams}>
+        {teams.map((team) => (
+          <section key={team.teamId} aria-label={team.teamName} className={styles.team}>
+            <div className={styles.teamHeader}>
+              <h2>{team.teamName}</h2>
+              <p className={styles.quiet}>Car {rating(team.carRating)}</p>
+            </div>
+            {/* Each figure says its own name to screen readers, so these headings are not read. */}
+            <div aria-hidden="true" className={`${styles.columns} ${styles.quiet}`}>
+              <span>Driver</span>
+              <span>Age</span>
+              <span>Quali</span>
+              <span>Race</span>
+            </div>
+            <ul className={styles.drivers}>
+              {team.drivers.map((driver) => (
+                <li key={driver.driverId}>
+                  <DriverRow driver={driver} onChoose={onChoose} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
     </Screen>
+  );
+}
+
+/* The whole row chooses the driver. It is named after them, and described by their figures. */
+function DriverRow({
+  driver,
+  onChoose,
+}: {
+  readonly driver: DriverOption;
+  readonly onChoose: (driverId: string) => void;
+}) {
+  const figuresId = useId();
+  return (
+    <button
+      type="button"
+      className={`${styles.columns} ${styles.driver}`}
+      aria-label={driver.driverName}
+      aria-describedby={figuresId}
+      onClick={() => onChoose(driver.driverId)}
+    >
+      <span>{driver.driverName}</span>
+      <span id={figuresId} className={styles.figures}>
+        <Figure label="Age">{driver.age}</Figure>
+        <Figure label="Quali">{rating(driver.qualifyingPace)}</Figure>
+        <Figure label="Race">{rating(driver.racePace)}</Figure>
+      </span>
+    </button>
+  );
+}
+
+function Figure({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+  return (
+    <span>
+      <span className={styles.spoken}>{label} </span>
+      {children}
+    </span>
   );
 }

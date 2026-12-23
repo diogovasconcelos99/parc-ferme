@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { RetireButton } from './RetireButton';
 import { Button } from './Button';
 
@@ -8,6 +9,10 @@ interface SeasonEndActionsProps {
   /** Called only once the player confirms (see RetireButton). */
   readonly onRetire: () => void;
   readonly onNextSeason: () => void;
+  /** True when going on leads to the player's offers, which the button then says. */
+  readonly toOffers?: boolean;
+  /** More buttons, between Retire and the button that goes on. */
+  readonly children?: ReactNode;
   /** Disables both while true, for example while the last race is being saved. */
   readonly busy: boolean;
 }
@@ -22,12 +27,15 @@ export function SeasonEndActions({
   onRetire,
   onNextSeason,
   busy,
+  toOffers = false,
+  children,
 }: SeasonEndActionsProps) {
   return (
     <>
       {canRetire && <RetireButton driverName={driverName} onRetire={onRetire} busy={busy} />}
+      {children}
       <Button variant="primary" onClick={onNextSeason} disabled={busy}>
-        Next season
+        {toOffers ? 'See offers' : 'Next season'}
       </Button>
     </>
   );

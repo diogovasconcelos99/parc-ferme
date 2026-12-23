@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import '../../testing/dialog';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { playerStatusLine } from '../../shared/format';
 import { rowCells } from '../../testing/tables';
@@ -69,7 +70,16 @@ const callbackMocks = () => ({
   onNextSeason: vi.fn(),
   onRetire: vi.fn(),
   onYear: vi.fn(),
+  onStandings: vi.fn(),
+  onTeam: vi.fn(),
 });
+
+const summary = {
+  contractUntil: 2029,
+  champion: { driverId: 'dora', name: 'Dora', teamId: 'delta', teamName: 'Delta', points: 50 },
+  constructorsChampion: { teamId: 'echo', name: 'Echo', points: 80 },
+  player: { position: 2, points: 36, wins: 1, poles: 3, podiums: 2 },
+};
 
 const setup = (
   rounds = midSeason,
@@ -90,6 +100,7 @@ const setup = (
       {...seat}
       rounds={rounds}
       busy={busy}
+      summary={summary}
       {...callbacks}
     />,
   );
@@ -134,7 +145,7 @@ describe('Calendar', () => {
     expect(screen.queryByRole('button', { name: 'Next race' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Sim race' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Sim to season end' })).toBeNull();
-    expect(screen.queryByText('The season is complete.')).not.toBeNull();
+    expect(screen.queryByRole('heading', { name: '2027 season complete' })).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Next season' }));
     expect(onNextSeason).toHaveBeenCalledOnce();
   });
@@ -256,5 +267,43 @@ describe('Calendar', () => {
     setup(complete);
 
     expect(screen.queryByRole('button', { name: 'Retire' })).toBeNull();
+  });
+
+  it('sums up a finished season, and leads to the final standings and profiles', () => {
+    const { onStandings, onDriver, onTeam } = setup(complete);
+    const panel = within(screen.getByRole('region', { name: 'Season summary' }));
+
+    expect(panel.queryByText('2nd · 36 pts')).not.toBeNull();
+    expect(panel.queryByText('1 win · 3 poles · 2 podiums')).not.toBeNull();
+    expect(panel.queryByText('Until 2029')).not.toBeNull();
+    expect(panel.queryByText('With Alpha')).not.toBeNull();
+    fireEvent.click(panel.getByRole('button', { name: 'Dora' }));
+    fireEvent.click(panel.getByRole('button', { name: 'Echo' }));
+    fireEvent.click(panel.getByRole('button', { name: 'Final standings' }));
+
+    expect(onDriver).toHaveBeenCalledExactlyOnceWith('dora');
+    expect(onTeam).toHaveBeenCalledExactlyOnceWith('echo');
+    expect(onStandings).toHaveBeenCalledOnce();
+  });
+
+  it("leaves out the player's season and contract without a seat", () => {
+    setup(complete, false, true, { teamName: null, retiredAfter: null });
+
+    expect(screen.queryByText('Your season')).toBeNull();
+    expect(screen.queryByText('Your contract')).toBeNull();
+    expect(screen.queryByText("Drivers' champion")).not.toBeNull();
+  });
+
+  it('reports no contract once the player has retired after this season', () => {
+    setup(complete, false, true, { teamName: 'Alpha', retiredAfter: 2027 });
+
+    expect(screen.queryByText('Your season')).not.toBeNull();
+    expect(screen.queryByText('Your contract')).toBeNull();
+  });
+
+  it('shows no summary while the season is running', () => {
+    setup();
+
+    expect(screen.queryByRole('region', { name: 'Season summary' })).toBeNull();
   });
 });

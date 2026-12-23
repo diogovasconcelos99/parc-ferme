@@ -1,0 +1,47 @@
+.panel {
+  margin-bottom: var(--space-6);
+  padding: var(--space-6);
+  border-radius: var(--radius-button);
+  background: var(--color-row-stripe);
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-4);
+}
+
+.fact {
+  flex: 1 1 12rem;
+}
+
+.fact dd {
+  margin: 0;
+}
+
+.label {
+  color: var(--color-text-debug);
+  font-size: var(--font-size-detail);
+}
+
+.fact .value {
+  margin: var(--space-1) 0;
+  font-size: var(--font-size-title);
+  font-weight: var(--font-weight-strong);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-surface);
+}
+
+/* Retiring cannot be undone, so it sits apart from the buttons that go on. */
+.actions > [data-variant='danger-outline'] {
+  margin-right: auto;
+}

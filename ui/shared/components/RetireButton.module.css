@@ -1,0 +1,35 @@
+.dialog {
+  box-sizing: border-box;
+  width: min(27rem, 90vw);
+  padding: var(--space-6);
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-align: left;
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 70%);
+}
+
+.title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-title);
+}
+
+.body {
+  margin: 0 0 var(--space-6);
+  line-height: 1.5;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+/* A shade lighter than the dialog, which has the colour buttons otherwise take. */
+.cancel {
+  background: var(--color-track);
+}

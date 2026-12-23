@@ -5,3 +5,4 @@
  */
 export { Calendar } from './Calendar';
 export { calendarView } from './calendarView';
+export { seasonSummaryView } from './seasonSummaryView';

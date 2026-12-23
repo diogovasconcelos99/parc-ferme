@@ -77,7 +77,7 @@ const callbackMocks = () => ({
 const summary = {
   champion: { driverId: 'dora', name: 'Dora', teamId: 'delta', teamName: 'Delta', points: 50 },
   constructorsChampion: { teamId: 'echo', name: 'Echo', points: 80 },
-  player: { position: 2, points: 36, wins: 1, podiums: 2 },
+  player: { position: 2, points: 36, wins: 1, poles: 3, podiums: 2 },
 };
 
 const setup = (
@@ -273,7 +273,7 @@ describe('Calendar', () => {
     const panel = within(screen.getByRole('region', { name: 'Season summary' }));
 
     expect(panel.queryByText('2nd · 36 pts')).not.toBeNull();
-    expect(panel.queryByText('1 win · 2 podiums')).not.toBeNull();
+    expect(panel.queryByText('1 win · 3 poles · 2 podiums')).not.toBeNull();
     expect(panel.queryByText('Continues')).not.toBeNull();
     fireEvent.click(panel.getByRole('button', { name: 'Dora' }));
     fireEvent.click(panel.getByRole('button', { name: 'Echo' }));

@@ -50,7 +50,7 @@ export function SeasonSummary({
           <Fact
             label="Your season"
             value={`${ordinal(player.position)} · ${player.points} pts`}
-            note={`${counted(player.wins, 'win')} · ${counted(player.podiums, 'podium')}`}
+            note={`${counted(player.wins, 'win')} · ${counted(player.poles, 'pole')} · ${counted(player.podiums, 'podium')}`}
           />
         )}
         <Fact

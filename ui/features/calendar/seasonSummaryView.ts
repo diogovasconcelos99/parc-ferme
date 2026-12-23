@@ -26,6 +26,7 @@ export interface SeasonSummaryView {
     readonly position: number;
     readonly points: number;
     readonly wins: number;
+    readonly poles: number;
     readonly podiums: number;
   } | null;
 }
@@ -62,6 +63,7 @@ export function seasonSummaryView(career: Career, season: Season): SeasonSummary
           position: player.position,
           points: player.points,
           wins: player.finishes[0] ?? 0,
+          poles: playerLine?.poles ?? 0,
           podiums: playerLine?.podiums ?? 0,
         }
       : null,

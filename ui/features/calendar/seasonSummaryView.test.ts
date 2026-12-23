@@ -27,8 +27,9 @@ beforeEach(() => {
     fakeCareerStats({
       drivers: [
         fakeDriverStats(career.playerDriverId, {
+          poles: 9,
           podiums: 9,
-          bySeason: [fakeDriverSeason({ year: 2027, podiums: 2 })],
+          bySeason: [fakeDriverSeason({ year: 2027, poles: 3, podiums: 2 })],
         }),
       ],
     }),
@@ -46,7 +47,7 @@ describe('seasonSummaryView', () => {
         points: 50,
       },
       constructorsChampion: { teamId: 'beta', name: fakeNames.team('beta'), points: 60 },
-      player: { position: 2, points: 36, wins: 1, podiums: 2 },
+      player: { position: 2, points: 36, wins: 1, poles: 3, podiums: 2 },
     });
   });
 

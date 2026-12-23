@@ -71,23 +71,6 @@
   font-weight: var(--font-weight-strong);
 }
 
-/* A name that opens a profile: a real button, styled to read as text. */
-.link {
-  padding: 0;
-  border: none;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: inherit;
-  text-decoration: underline dotted;
-  text-underline-offset: 0.2em;
-  cursor: pointer;
-}
-
-.link:hover {
-  text-decoration-style: solid;
-}
-
 /* Debug columns: visible while the game is balanced, quieter than the real stats. */
 .table .debug {
   color: var(--color-text-debug);

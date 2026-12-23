@@ -4,10 +4,17 @@ import { Screen } from '../../shared/components/Screen';
 import { SeasonEndActions } from '../../shared/components/SeasonEndActions';
 import { SeasonPicker } from '../../shared/components/SeasonPicker';
 import { Table } from '../../shared/components/Table';
-import table from '../../shared/components/Table.module.css';
 import { TeamLink } from '../../shared/components/TeamLink';
 import { percent, rating, signed } from '../../shared/format';
 import type { StandingRow, StandingsView } from './standingsView';
+import { Button } from '../../shared/components/Button';
+import {
+  DebugCell,
+  DebugHeader,
+  NumberCell,
+  NumberHeader,
+  TableRow,
+} from '../../shared/components/TableCells';
 
 interface StandingsProps {
   readonly standings: StandingsView;
@@ -54,45 +61,23 @@ function StandingsTable({
           <th scope="col">Pos</th>
           <th scope="col">{drivers ? 'Driver' : 'Team'}</th>
           {drivers && <th scope="col">Team</th>}
-          <th scope="col" className={table.number}>
-            Wins
-          </th>
-          <th scope="col" className={table.number}>
-            Poles
-          </th>
-          <th scope="col" className={table.number}>
-            Pod
-          </th>
-          <th scope="col" className={table.number}>
-            DNF
-          </th>
-          {drivers && (
-            <th scope="col" className={table.debug} title="Debug: driver qualifying pace">
-              Quali
-            </th>
-          )}
-          <th scope="col" className={table.debug} title="Debug: driver race pace or car rating">
+          <NumberHeader>Wins</NumberHeader>
+          <NumberHeader>Poles</NumberHeader>
+          <NumberHeader>Pod</NumberHeader>
+          <NumberHeader>DNF</NumberHeader>
+          {drivers && <DebugHeader title="Debug: driver qualifying pace">Quali</DebugHeader>}
+          <DebugHeader title="Debug: driver race pace or car rating">
             {drivers ? 'Race' : 'Car'}
-          </th>
-          {!drivers && (
-            <th scope="col" className={table.debug} title="Debug: chance a car finishes">
-              Rel
-            </th>
-          )}
-          {drivers && (
-            <th scope="col" className={table.debug} title="Debug: driver season form offset">
-              Form
-            </th>
-          )}
-          <th scope="col" className={table.debug} title="Debug: position on pace alone">
-            Exp
-          </th>
+          </DebugHeader>
+          {!drivers && <DebugHeader title="Debug: chance a car finishes">Rel</DebugHeader>}
+          {drivers && <DebugHeader title="Debug: driver season form offset">Form</DebugHeader>}
+          <DebugHeader title="Debug: position on pace alone">Exp</DebugHeader>
           <th scope="col">Pts</th>
         </tr>
       </thead>
       <tbody>
         {rows.map((row) => (
-          <tr key={row.id} className={row.isPlayer ? table.highlight : undefined}>
+          <TableRow key={row.id} highlighted={row.isPlayer}>
             <td>{row.position}</td>
             <td>
               {onDriver ? (
@@ -111,17 +96,17 @@ function StandingsTable({
                 ) : null}
               </td>
             )}
-            <td className={table.number}>{row.wins}</td>
-            <td className={table.number}>{row.poles}</td>
-            <td className={table.number}>{row.podiums}</td>
-            <td className={table.number}>{row.dnfs}</td>
-            {drivers && <td className={table.debug}>{rating(row.debug.qualifying ?? 0)}</td>}
-            <td className={table.debug}>{rating(row.debug.race)}</td>
-            {!drivers && <td className={table.debug}>{percent(row.debug.reliability ?? 0)}</td>}
-            {drivers && <td className={table.debug}>{signed(row.debug.form ?? 0)}</td>}
-            <td className={table.debug}>{row.debug.expected}</td>
+            <NumberCell>{row.wins}</NumberCell>
+            <NumberCell>{row.poles}</NumberCell>
+            <NumberCell>{row.podiums}</NumberCell>
+            <NumberCell>{row.dnfs}</NumberCell>
+            {drivers && <DebugCell>{rating(row.debug.qualifying ?? 0)}</DebugCell>}
+            <DebugCell>{rating(row.debug.race)}</DebugCell>
+            {!drivers && <DebugCell>{percent(row.debug.reliability ?? 0)}</DebugCell>}
+            {drivers && <DebugCell>{signed(row.debug.form ?? 0)}</DebugCell>}
+            <DebugCell>{row.debug.expected}</DebugCell>
             <td>{row.points}</td>
-          </tr>
+          </TableRow>
         ))}
       </tbody>
     </Table>
@@ -150,9 +135,7 @@ export function Standings({
       title={complete ? `${year} final standings` : `${year} standings`}
       actions={
         <>
-          <button type="button" onClick={onCalendar}>
-            Calendar
-          </button>
+          <Button onClick={onCalendar}>Calendar</Button>
           {currentYear && complete && (
             <SeasonEndActions
               driverName={driverName}

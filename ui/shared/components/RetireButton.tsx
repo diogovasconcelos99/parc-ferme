@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button } from './Button';
 
 interface RetireButtonProps {
   readonly driverName: string;
@@ -16,19 +17,16 @@ export function RetireButton({ driverName, onRetire, busy = false }: RetireButto
 
   if (!confirming) {
     return (
-      <button type="button" onClick={() => setConfirming(true)} disabled={busy}>
+      <Button onClick={() => setConfirming(true)} disabled={busy}>
         Retire
-      </button>
+      </Button>
     );
   }
   return (
     <>
       <span>Retire {driverName} for good? The career goes on without you.</span>
-      <button type="button" onClick={() => setConfirming(false)}>
-        Cancel
-      </button>
-      <button
-        type="button"
+      <Button onClick={() => setConfirming(false)}>Cancel</Button>
+      <Button
         onClick={() => {
           setConfirming(false);
           onRetire();
@@ -36,7 +34,7 @@ export function RetireButton({ driverName, onRetire, busy = false }: RetireButto
         disabled={busy}
       >
         Yes, retire
-      </button>
+      </Button>
     </>
   );
 }

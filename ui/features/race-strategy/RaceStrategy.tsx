@@ -4,7 +4,6 @@ import { COMPOUND_NAMES } from '../../shared/compounds';
 import { DriverLink } from '../../shared/components/DriverLink';
 import { Screen } from '../../shared/components/Screen';
 import { Table } from '../../shared/components/Table';
-import table from '../../shared/components/Table.module.css';
 import { TeamLink } from '../../shared/components/TeamLink';
 import {
   NO_QUALIFYING_TIME_MARK,
@@ -21,6 +20,8 @@ import {
   type PlanCheck,
   type RaceStrategyView,
 } from './raceStrategyView';
+import { Button } from '../../shared/components/Button';
+import { Marker, NumberCell, NumberHeader, TableRow } from '../../shared/components/TableCells';
 
 interface RaceStrategyProps {
   readonly view: RaceStrategyView;
@@ -60,16 +61,16 @@ export function RaceStrategy({
       title={`Strategy: ${view.circuitName}`}
       actions={
         <>
-          <button type="button" onClick={onBack} disabled={busy}>
+          <Button onClick={onBack} disabled={busy}>
             Back
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="primary"
             onClick={() => onStart(plan)}
             disabled={busy || problems.length > 0}
           >
             Start race
-          </button>
+          </Button>
         </>
       }
     >
@@ -123,13 +124,12 @@ export function RaceStrategy({
                   />
                 </td>
                 <td>
-                  <button
-                    type="button"
+                  <Button
                     aria-label={`Remove ${name.toLowerCase()}`}
                     onClick={() => setPlan(withStopRemoved(plan, index))}
                   >
                     Remove
-                  </button>
+                  </Button>
                 </td>
               </tr>
             );
@@ -137,16 +137,13 @@ export function RaceStrategy({
         </tbody>
       </Table>
       <p>
-        <button
-          type="button"
+        <Button
           onClick={() => setPlan(withStopAdded(plan, view.laps))}
           disabled={plan.stops.length >= MOST_PLANNED_STOPS}
         >
           Add stop
-        </button>{' '}
-        <button type="button" onClick={() => setPlan(view.teamStrategy)}>
-          Reset to team plan
-        </button>
+        </Button>{' '}
+        <Button onClick={() => setPlan(view.teamStrategy)}>Reset to team plan</Button>
       </p>
       {problems.length > 0 ? (
         <ul aria-label="Problems with the plan">
@@ -166,16 +163,10 @@ export function RaceStrategy({
               #
             </th>
             <th scope="col">Plan</th>
-            <th scope="col" className={table.number}>
-              Stops
-            </th>
-            <th
-              scope="col"
-              className={table.number}
-              title="Time lost against the fastest plan over the race, on tyres and stops alone"
-            >
+            <NumberHeader>Stops</NumberHeader>
+            <NumberHeader title="Time lost against the fastest plan over the race, on tyres and stops alone">
               Behind
-            </th>
+            </NumberHeader>
             <th scope="col" aria-label="Use" />
           </tr>
         </thead>
@@ -184,16 +175,15 @@ export function RaceStrategy({
             <tr key={option.summary}>
               <td>{index + 1}</td>
               <td>{option.summary}</td>
-              <td className={table.number}>{option.stops}</td>
-              <td className={table.number}>{secondsBehind(option.timeBehindFastestInSeconds)}</td>
+              <NumberCell>{option.stops}</NumberCell>
+              <NumberCell>{secondsBehind(option.timeBehindFastestInSeconds)}</NumberCell>
               <td>
-                <button
-                  type="button"
+                <Button
                   aria-label={`Use ${option.summary}`}
                   onClick={() => setPlan(option.strategy)}
                 >
                   Use
-                </button>
+                </Button>
               </td>
             </tr>
           ))}
@@ -211,20 +201,18 @@ export function RaceStrategy({
         </thead>
         <tbody>
           {view.grid.map((row) => (
-            <tr key={row.driverId} className={row.isPlayer ? table.highlight : undefined}>
+            <TableRow key={row.driverId} highlighted={row.isPlayer}>
               <td>{row.position}</td>
               <td>
                 <DriverLink driverId={row.driverId} name={row.driverName} onDriver={onDriver} />
                 {row.noQualifyingTime && (
-                  <span className={table.marker} title={NO_QUALIFYING_TIME_TITLE}>
-                    {NO_QUALIFYING_TIME_MARK}
-                  </span>
+                  <Marker title={NO_QUALIFYING_TIME_TITLE}>{NO_QUALIFYING_TIME_MARK}</Marker>
                 )}
               </td>
               <td>
                 <TeamLink teamId={row.teamId} name={row.teamName} onTeam={onTeam} />
               </td>
-            </tr>
+            </TableRow>
           ))}
         </tbody>
       </Table>

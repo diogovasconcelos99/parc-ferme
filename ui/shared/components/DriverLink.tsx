@@ -1,5 +1,3 @@
-import table from './Table.module.css';
-
 interface DriverLinkProps {
   readonly driverId: string;
   readonly name: string;
@@ -9,8 +7,9 @@ interface DriverLinkProps {
 /** A driver's name that opens their profile. */
 export function DriverLink({ driverId, name, onDriver }: DriverLinkProps) {
   return (
-    <button type="button" className={table.link} onClick={() => onDriver(driverId)}>
+    <Button variant="link" onClick={() => onDriver(driverId)}>
       {name}
-    </button>
+    </Button>
   );
 }
+import { Button } from './Button';

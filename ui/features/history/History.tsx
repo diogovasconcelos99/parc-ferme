@@ -1,9 +1,10 @@
 import { DriverLink } from '../../shared/components/DriverLink';
 import { Screen } from '../../shared/components/Screen';
 import { Table } from '../../shared/components/Table';
-import table from '../../shared/components/Table.module.css';
 import { TeamLink } from '../../shared/components/TeamLink';
 import type { HistoryRow } from './historyView';
+import { Button } from '../../shared/components/Button';
+import { TableRow } from '../../shared/components/TableCells';
 
 interface HistoryProps {
   /** Newest first. */
@@ -17,14 +18,7 @@ interface HistoryProps {
 
 export function History({ rows, onDriver, onTeam, onYear, onBack }: HistoryProps) {
   return (
-    <Screen
-      title="History"
-      actions={
-        <button type="button" onClick={onBack}>
-          Back
-        </button>
-      }
-    >
+    <Screen title="History" actions={<Button onClick={onBack}>Back</Button>}>
       {rows.length === 0 ? (
         <p>No season has been completed yet.</p>
       ) : (
@@ -40,11 +34,11 @@ export function History({ rows, onDriver, onTeam, onYear, onBack }: HistoryProps
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row.year} className={row.isPlayer ? table.highlight : undefined}>
+              <TableRow key={row.year} highlighted={row.isPlayer}>
                 <td>
-                  <button type="button" className={table.link} onClick={() => onYear(row.year)}>
+                  <Button variant="link" onClick={() => onYear(row.year)}>
                     {row.year}
-                  </button>
+                  </Button>
                 </td>
                 <td>
                   <DriverLink driverId={row.driverId} name={row.driverName} onDriver={onDriver} />
@@ -55,7 +49,7 @@ export function History({ rows, onDriver, onTeam, onYear, onBack }: HistoryProps
                 <td>
                   <TeamLink teamId={row.constructorId} name={row.constructorName} onTeam={onTeam} />
                 </td>
-              </tr>
+              </TableRow>
             ))}
           </tbody>
         </Table>

@@ -1,4 +1,5 @@
 import { Screen } from '../../shared/components/Screen';
+import { Button } from '../../shared/components/Button';
 
 interface MainMenuProps {
   readonly onNewGame: () => void;
@@ -13,13 +14,13 @@ export function MainMenu({ onNewGame, onContinue }: MainMenuProps) {
       actions={
         <>
           {onContinue && (
-            <button type="button" onClick={onContinue}>
+            <Button variant="primary" onClick={onContinue}>
               Continue
-            </button>
+            </Button>
           )}
-          <button type="button" onClick={onNewGame}>
+          <Button variant="primary" onClick={onNewGame}>
             New game
-          </button>
+          </Button>
         </>
       }
     />

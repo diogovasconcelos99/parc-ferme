@@ -3,7 +3,6 @@ import type { CircuitOutline, RaceCall } from '../../../engine';
 import { Screen } from '../../shared/components/Screen';
 import screen from '../../shared/components/Screen.module.css';
 import { Table } from '../../shared/components/Table';
-import table from '../../shared/components/Table.module.css';
 import { finishCell, placesChange } from '../../shared/format';
 import { CircuitMap } from './CircuitMap';
 import { circuitPathsOf } from './circuitPaths';
@@ -12,6 +11,14 @@ import type { LiveRaceView, PitCallView } from './liveRaceView';
 import { callLapAt, playerPitEntriesInSeconds } from './pitCalls';
 import { PLAYBACK_SPEEDS, useRaceClock } from './raceClock';
 import type { RaceTimeline } from './raceTimeline';
+import { Button } from '../../shared/components/Button';
+import {
+  DebugCell,
+  DebugHeader,
+  NumberCell,
+  NumberHeader,
+  TableRow,
+} from '../../shared/components/TableCells';
 
 interface LiveRaceProps {
   readonly timeline: RaceTimeline;
@@ -75,9 +82,9 @@ export function LiveRace({
       fillsWindow
       title={`Race: ${view.circuitName}`}
       actions={
-        <button type="button" onClick={onFinish} disabled={busy}>
+        <Button onClick={onFinish} disabled={busy}>
           {view.finished ? 'Race result' : 'Sim to flag'}
-        </button>
+        </Button>
       }
     >
       <p>
@@ -85,19 +92,18 @@ export function LiveRace({
       </p>
       {!view.finished && (
         <div className={styles.controls} role="toolbar" aria-label="Playback">
-          <button type="button" onClick={clock.playing ? clock.pause : clock.play}>
+          <Button onClick={clock.playing ? clock.pause : clock.play}>
             {clock.playing ? 'Pause' : 'Play'}
-          </button>
+          </Button>
           {PLAYBACK_SPEEDS.map((speed) => (
-            <button
+            <Button
               key={speed}
-              type="button"
               aria-pressed={clock.speed === speed}
               disabled={clock.speed === speed}
               onClick={() => clock.chooseSpeed(speed)}
             >
               {speed}x
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -142,13 +148,9 @@ export function LiveRace({
             <thead>
               <tr>
                 <th scope="col">Pos</th>
-                <th
-                  scope="col"
-                  className={table.number}
-                  title="Places gained from the grid so far, or lost with a minus"
-                >
+                <NumberHeader title="Places gained from the grid so far, or lost with a minus">
                   +/-
-                </th>
+                </NumberHeader>
                 <th scope="col">Driver</th>
                 <th scope="col">Team</th>
                 <th
@@ -157,55 +159,37 @@ export function LiveRace({
                 >
                   Tyres
                 </th>
-                <th
-                  scope="col"
-                  className={table.number}
-                  title="The car's time over the last lap it completed, a stop's whole pit loss included"
-                >
+                <NumberHeader title="The car's time over the last lap it completed, a stop's whole pit loss included">
                   Last lap
-                </th>
-                <th
-                  scope="col"
-                  className={table.debug}
-                  title="Debug: what the last lap would have been with nobody ahead"
-                >
+                </NumberHeader>
+                <DebugHeader title="Debug: what the last lap would have been with nobody ahead">
                   Clean air
-                </th>
-                <th
-                  scope="col"
-                  className={table.debug}
-                  title="Debug: the chance of passing the car ahead on the lap the car is on, if neither stops, and how its lap compares to that car's without lap noise: minus is quicker"
-                >
+                </DebugHeader>
+                <DebugHeader title="Debug: the chance of passing the car ahead on the lap the car is on, if neither stops, and how its lap compares to that car's without lap noise: minus is quicker">
                   Pass chance
-                </th>
-                <th scope="col" className={table.number} title="Behind the car ahead">
-                  Interval
-                </th>
-                <th
-                  scope="col"
-                  className={table.number}
-                  title="Behind the leader; for a car that broke down, the lap it broke down on; for a disqualified car, the rule it broke"
-                >
+                </DebugHeader>
+                <NumberHeader title="Behind the car ahead">Interval</NumberHeader>
+                <NumberHeader title="Behind the leader; for a car that broke down, the lap it broke down on; for a disqualified car, the rule it broke">
                   Gap
-                </th>
+                </NumberHeader>
               </tr>
             </thead>
             <tbody>
               {view.rows.map((row) => (
-                <tr key={row.driverId} className={row.isPlayer ? table.highlight : undefined}>
+                <TableRow key={row.driverId} highlighted={row.isPlayer}>
                   <td>{finishCell(row)}</td>
-                  <td className={`${table.number} ${placesClass(row.placesGained)}`}>
+                  <NumberCell className={placesClass(row.placesGained)}>
                     {placesChange(row.placesGained)}
-                  </td>
+                  </NumberCell>
                   <td>{row.driverName}</td>
                   <td>{row.teamName}</td>
                   <td>{row.tyres}</td>
-                  <td className={table.number}>{row.lastLap}</td>
-                  <td className={table.debug}>{row.cleanAirLap}</td>
-                  <td className={table.debug}>{row.passChance}</td>
-                  <td className={table.number}>{row.interval}</td>
-                  <td className={table.number}>{row.gap}</td>
-                </tr>
+                  <NumberCell>{row.lastLap}</NumberCell>
+                  <DebugCell>{row.cleanAirLap}</DebugCell>
+                  <DebugCell>{row.passChance}</DebugCell>
+                  <NumberCell>{row.interval}</NumberCell>
+                  <NumberCell>{row.gap}</NumberCell>
+                </TableRow>
               ))}
             </tbody>
           </Table>

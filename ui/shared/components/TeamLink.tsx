@@ -1,5 +1,3 @@
-import table from './Table.module.css';
-
 interface TeamLinkProps {
   readonly teamId: string;
   readonly name: string;
@@ -9,8 +7,9 @@ interface TeamLinkProps {
 /** A team's name that opens its profile. */
 export function TeamLink({ teamId, name, onTeam }: TeamLinkProps) {
   return (
-    <button type="button" className={table.link} onClick={() => onTeam(teamId)}>
+    <Button variant="link" onClick={() => onTeam(teamId)}>
       {name}
-    </button>
+    </Button>
   );
 }
+import { Button } from './Button';

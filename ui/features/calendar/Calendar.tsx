@@ -3,9 +3,10 @@ import { Screen } from '../../shared/components/Screen';
 import { SeasonEndActions } from '../../shared/components/SeasonEndActions';
 import { SeasonPicker } from '../../shared/components/SeasonPicker';
 import { Table } from '../../shared/components/Table';
-import table from '../../shared/components/Table.module.css';
 import { playerStatusLine } from '../../shared/format';
 import type { CalendarRound } from './calendarView';
+import { Button } from '../../shared/components/Button';
+import { CellDetail, TableRow } from '../../shared/components/TableCells';
 
 interface CalendarProps {
   readonly year: number;
@@ -95,47 +96,31 @@ export function Calendar({
       title={`${year} calendar`}
       actions={
         <>
-          <button type="button" onClick={onMenu}>
-            Main menu
-          </button>
-          <button type="button" onClick={onStandings}>
-            Standings
-          </button>
-          <button type="button" onClick={onHistory}>
-            History
-          </button>
-          <button type="button" onClick={onRecords}>
-            Records
-          </button>
-          <button type="button" onClick={onFreeAgents}>
-            Free agents
-          </button>
-          <button type="button" onClick={onRetiredDrivers}>
-            Retired drivers
-          </button>
-          <button type="button" onClick={onRookies}>
-            Rookies
-          </button>
-          <button type="button" onClick={onTransfers}>
-            Transfers
-          </button>
+          <Button onClick={onMenu}>Main menu</Button>
+          <Button onClick={onStandings}>Standings</Button>
+          <Button onClick={onHistory}>History</Button>
+          <Button onClick={onRecords}>Records</Button>
+          <Button onClick={onFreeAgents}>Free agents</Button>
+          <Button onClick={onRetiredDrivers}>Retired drivers</Button>
+          <Button onClick={onRookies}>Rookies</Button>
+          <Button onClick={onTransfers}>Transfers</Button>
           {currentYear && (
-            <button type="button" onClick={onSimSeasons} disabled={busy}>
+            <Button variant="debug" onClick={onSimSeasons} disabled={busy}>
               Sim 10 seasons (debug)
-            </button>
+            </Button>
           )}
           {!currentYear ? null : next ? (
             <>
-              <button type="button" onClick={onSimToSeasonEnd} disabled={busy}>
+              <Button onClick={onSimToSeasonEnd} disabled={busy}>
                 Sim to season end
-              </button>
-              <button type="button" onClick={onSimRace} disabled={busy}>
+              </Button>
+              <Button onClick={onSimRace} disabled={busy}>
                 Sim race
-              </button>
+              </Button>
               {teamName !== null && (
-                <button type="button" onClick={onNextRace} disabled={busy}>
+                <Button variant="primary" onClick={onNextRace} disabled={busy}>
                   Next race
-                </button>
+                </Button>
               )}
             </>
           ) : (
@@ -180,17 +165,17 @@ export function Calendar({
         </thead>
         <tbody>
           {rounds.map((r) => (
-            <tr key={r.round} className={r.status === 'next' ? table.highlight : undefined}>
+            <TableRow key={r.round} highlighted={r.status === 'next'}>
               <td>{r.round}</td>
               <td>
                 {r.status === 'done' ? (
-                  <button type="button" className={table.link} onClick={() => onRace(r.round)}>
+                  <Button variant="link" onClick={() => onRace(r.round)}>
                     {r.circuitName}
-                  </button>
+                  </Button>
                 ) : (
                   r.circuitName
                 )}
-                <span className={table.detail}>{r.country}</span>
+                <CellDetail>{r.country}</CellDetail>
               </td>
               <td>
                 {r.poleId && r.poleName ? (
@@ -210,7 +195,7 @@ export function Calendar({
               </td>
               <td>{r.playerGrid ?? ''}</td>
               <td>{r.playerFinish ?? ''}</td>
-            </tr>
+            </TableRow>
           ))}
         </tbody>
       </Table>

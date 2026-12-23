@@ -1,5 +1,5 @@
 import type { CareerTotals } from '../careerTotals';
-import table from './Table.module.css';
+import { NumberCell, NumberHeader } from './TableCells';
 
 /** How many columns the career totals take, for an empty row that spans the whole table. */
 export const CAREER_TOTALS_COLUMNS = 6;
@@ -8,21 +8,11 @@ export const CAREER_TOTALS_COLUMNS = 6;
 export function CareerTotalsHeaders() {
   return (
     <>
-      <th scope="col" className={table.number}>
-        Seasons
-      </th>
-      <th scope="col" className={table.number}>
-        Starts
-      </th>
-      <th scope="col" className={table.number}>
-        Wins
-      </th>
-      <th scope="col" className={table.number}>
-        Pod
-      </th>
-      <th scope="col" className={table.number}>
-        Poles
-      </th>
+      <NumberHeader>Seasons</NumberHeader>
+      <NumberHeader>Starts</NumberHeader>
+      <NumberHeader>Wins</NumberHeader>
+      <NumberHeader>Pod</NumberHeader>
+      <NumberHeader>Poles</NumberHeader>
       <th scope="col">Titles</th>
     </>
   );
@@ -32,11 +22,11 @@ export function CareerTotalsHeaders() {
 export function CareerTotalsCells({ totals }: { readonly totals: CareerTotals }) {
   return (
     <>
-      <td className={table.number}>{totals.seasons}</td>
-      <td className={table.number}>{totals.starts}</td>
-      <td className={table.number}>{totals.wins}</td>
-      <td className={table.number}>{totals.podiums}</td>
-      <td className={table.number}>{totals.poles}</td>
+      <NumberCell>{totals.seasons}</NumberCell>
+      <NumberCell>{totals.starts}</NumberCell>
+      <NumberCell>{totals.wins}</NumberCell>
+      <NumberCell>{totals.podiums}</NumberCell>
+      <NumberCell>{totals.poles}</NumberCell>
       <td>{totals.titles}</td>
     </>
   );

@@ -133,26 +133,51 @@ race stops and lets the plan change; it does not rewrite the race model.
 
 **Done when:** the player's strategy calls visibly change race outcomes, the same seed and strategy give identical results, and a race can be skipped with a quick sim.
 
-> **Go/no-go checkpoint.** If the career loop with race strategy is not fun, nothing after it will save the project. Evaluate before investing in eras and real data.
+> **Go/no-go checkpoint: passed.** The career loop with race strategy is fun enough to keep building on.
 
 ---
 
-## Milestone 5: Depth in decisions
+## Milestone 5: UI foundation
 
-**Goal:** turn the simulation into a game with real trade-offs.
+**Goal:** one consistent base for every screen, before more features are added to them.
 
+- [ ] Consistent styles across screens
+- [ ] Shared components for the elements screens have in common
+- [ ] One layout pattern for screens
+- [ ] Compound colours wherever tyres are shown
+
+**Done when:** every screen is built from the same shared components and styles.
+
+---
+
+## Milestone 6: Race engine depth
+
+**Goal:** things happen during a race that change the outcome and call for a decision.
+
+- [ ] Safety car
+- [ ] Weather
+- [ ] Crashes, with a realism toggle
+- [ ] Calls during these events, on top of the pit calls on any lap
 - [ ] Qualifying, with a simple strategy choice (e.g. aggressive vs. conservative)
-- [ ] Events during the race (safety car, weather), as more calls by lap
-- [ ] Driver traits and driving style affecting different circuit types
+
+**Done when:** race events change results and the player has to react to them.
+
+---
+
+## Milestone 7: Career depth
+
+**Goal:** turn the career into a game with real trade-offs.
+
 - [ ] Contract negotiation: the player negotiates the terms of the offers they get, starting with contract length
-- [ ] Crashes and injuries, with a realism toggle
+- [ ] Driver traits and driving style affecting different circuit types
+- [ ] Injuries, with a realism toggle
 - [ ] Reputation and press (optional)
 
 **Done when:** the player faces meaningful choices rather than just clicking "next".
 
 ---
 
-## Milestone 6: Feeder categories and multiple series
+## Milestone 8: Feeder categories and multiple series
 
 **Goal:** prove the architecture generalizes.
 
@@ -164,7 +189,7 @@ race stops and lets the plan change; it does not rewrite the race model.
 
 ---
 
-## Milestone 7: Real data and eras
+## Milestone 9: Real data and eras
 
 **Goal:** historical depth.
 
@@ -178,7 +203,37 @@ race stops and lets the plan change; it does not rewrite the race model.
 
 ---
 
-## Milestone 8: Team principal mode
+## Milestone 10: Official release
+
+**Goal:** a polished game ready for players.
+
+- [ ] Final UI and UX polish
+- [ ] Onboarding and tutorial
+- [ ] PWA support and offline play
+- [ ] Performance pass
+- [ ] Lighter autosaves: every race rewrites the whole career, about 65 KB per season (6.5 MB after 100 seasons). Store completed seasons apart from the current one so a race only rewrites the current season, keep less per race result, and consider compressing saves
+- [ ] Optional: scenario mode, achievements, shareable career summaries
+- [ ] Final public name, domain and trademark check
+
+**Done when:** a new player can find the game, learn it and play a long career without help.
+
+---
+
+## Milestone 11: Multiplayer
+
+**Goal:** several players share one career, each racing as their own driver on the same grid.
+
+- [ ] Decide the model: same-device turns first, then online (turn by turn, or everyone live at once)
+- [ ] Several player drivers in one career, each with their own offers, decisions and stats
+- [ ] Turn flow: a race or a winter only runs once every player has made their decisions
+- [ ] One shared career: since the engine is deterministic, a career can be rebuilt from its seed plus every player's decisions, which is all that needs syncing
+- [ ] Online play needs a backend (accounts, hosting a career, syncing turns), which changes the "local saves, no backend" principle; keep the engine unaware of it
+
+**Done when:** two players can race a full season against each other on the same grid, and the same seed and decisions give identical results on every player's screen.
+
+---
+
+## Milestone 12: Team principal mode
 
 **Goal:** a second way to play, reusing the same engine.
 
@@ -190,32 +245,12 @@ race stops and lets the plan change; it does not rewrite the race model.
 
 ---
 
-## Milestone 9: Polish and release
+## Backlog
+
+Not scheduled in any milestone.
 
 - [ ] Internationalization (i18n)
-- [ ] UI/UX polish: the screens are plain tables so far (e.g. compound colours in stint lines, clearer layouts)
 - [ ] Audio and animations
-- [ ] Onboarding and tutorial
-- [ ] PWA support and offline play
-- [ ] Performance pass
-- [ ] Lighter autosaves: every race rewrites the whole career, about 65 KB per season (6.5 MB after 100 seasons). Store completed seasons apart from the current one so a race only rewrites the current season, keep less per race result, and consider compressing saves
-- [ ] Optional: scenario mode, achievements, shareable career summaries
-- [ ] Final public name, domain and trademark check
-- [ ] Choose and add a licence
-
----
-
-## Milestone 10: Multiplayer
-
-**Goal:** several players share one career, each racing as their own driver on the same grid.
-
-- [ ] Decide the model: same-device turns first, then online (turn by turn, or everyone live at once)
-- [ ] Several player drivers in one career, each with their own offers, decisions and stats
-- [ ] Turn flow: a race or a winter only runs once every player has made their decisions
-- [ ] One shared career: since the engine is deterministic, a career can be rebuilt from its seed plus every player's decisions, which is all that needs syncing
-- [ ] Online play needs a backend (accounts, hosting a career, syncing turns), which changes the "local saves, no backend" principle; keep the engine unaware of it
-
-**Done when:** two players can race a full season against each other on the same grid, and the same seed and decisions give identical results on every player's screen.
 
 ---
 

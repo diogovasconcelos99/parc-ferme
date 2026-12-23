@@ -46,6 +46,15 @@
   min-height: 0;
 }
 
+/* Places gained and lost from the grid. The sign says it too, so nothing hangs on the colour. */
+.gained {
+  color: #5fd08a;
+}
+
+.lost {
+  color: #ff8a80;
+}
+
 /* The player's pit call: a circle per compound beside what the call does. */
 .pitCall {
   display: flex;

@@ -5,7 +5,6 @@ import { Table } from '../../shared/components/Table';
 import { TeamLink } from '../../shared/components/TeamLink';
 import { rating } from '../../shared/format';
 import type { FreeAgentRow, FreeAgentsView } from './freeAgentsView';
-import { Button } from '../../shared/components/Button';
 import {
   CellDetail,
   DebugCell,
@@ -20,7 +19,6 @@ interface FreeAgentsProps {
   readonly view: FreeAgentsView;
   readonly onDriver: (driverId: string) => void;
   readonly onTeam: (teamId: string) => void;
-  readonly onBack: () => void;
 }
 
 function LastRaced({ row, onTeam }: { row: FreeAgentRow; onTeam: (teamId: string) => void }) {
@@ -35,9 +33,9 @@ function LastRaced({ row, onTeam }: { row: FreeAgentRow; onTeam: (teamId: string
   return row.prospectSince !== null ? `Prospect since ${row.prospectSince}` : 'Never';
 }
 
-export function FreeAgents({ view, onDriver, onTeam, onBack }: FreeAgentsProps) {
+export function FreeAgents({ view, onDriver, onTeam }: FreeAgentsProps) {
   return (
-    <Screen title="Free agents" actions={<Button onClick={onBack}>Back</Button>}>
+    <Screen title="Free agents">
       <p>
         Drivers without a seat in {view.year}, best rated first. Teams sign from this pool each
         winter, together with the drivers whose contract ends and new prospects.

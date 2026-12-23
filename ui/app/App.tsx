@@ -30,8 +30,9 @@ import { Transfers, transfersView } from '../features/transfers';
 import { BrokenSave, SaveWarning } from '../save';
 import type { GameStore } from './gameStore';
 import { Loading } from './Loading';
-import { navigate, START, type ScreenName } from './navigation';
+import { hasSidebar, navigate, START, type ScreenName } from './navigation';
 import { playerSeat } from './playerSeat';
+import { SidebarLayout } from './SidebarLayout';
 import { profileKey, type Profile } from './profileStack';
 import { runAction } from './storeAction';
 import { useStoreState } from './useStoreState';
@@ -92,36 +93,6 @@ export function App({ store, teams }: AppProps) {
     const openTeam = (id: string) => open({ kind: 'team', id });
     const back = () => dispatch({ kind: 'back' });
     const close = () => dispatch({ kind: 'close-profiles' });
-
-    const top = profiles.at(-1);
-    if (career && top?.kind === 'driver') {
-      const profile = driverProfileView(career, top.id);
-      if (profile)
-        return (
-          <DriverProfile
-            key={profileKey(top)}
-            profile={profile}
-            onTeam={openTeam}
-            onDriver={openDriver}
-            onYear={openYearStandings}
-            onBack={back}
-            onClose={close}
-          />
-        );
-    }
-    if (career && top?.kind === 'team') {
-      const profile = teamProfileView(career, top.id);
-      if (profile)
-        return (
-          <TeamProfile
-            key={profileKey(top)}
-            profile={profile}
-            onDriver={openDriver}
-            onBack={back}
-            onClose={close}
-          />
-        );
-    }
 
     const choose = (driverId: string) => {
       runAction(
@@ -194,210 +165,217 @@ export function App({ store, teams }: AppProps) {
     // Retiring keeps the current screen: the season is over and Next season goes on from there.
     const retire = () => runAction(store, () => store.retire());
 
-    switch (screen) {
-      case 'menu':
-        return (
-          <MainMenu
-            onNewGame={show(career ? 'confirm-new-game' : 'choose-driver')}
-            onContinue={career ? () => play('calendar') : undefined}
-          />
-        );
-      case 'confirm-new-game':
-        if (!career) return null;
-        return (
-          <ConfirmNewGame
-            driverName={playerSeat(career).driverName}
-            year={career.season.year}
-            racesRun={career.season.results.length}
-            rounds={career.season.calendar.length}
-            onConfirm={show('choose-driver')}
-            onCancel={show('menu')}
-          />
-        );
-      case 'choose-driver':
-        return <ChooseDriver teams={teams} onChoose={choose} onBack={show('menu')} />;
-      case 'calendar':
-        // Only reachable once a driver is chosen; this also narrows the type.
-        if (!career || !viewedSeason) return null;
-        return (
-          <Calendar
-            year={viewedSeason.year}
-            years={years}
-            currentYear={isCurrent}
-            onYear={pickYear}
-            {...playerSeat(career, viewedSeason)}
-            rounds={calendarView(career, viewedSeason)}
-            busy={saving}
-            onNextRace={nextRace}
-            onSimRace={simRace}
-            onSimToSeasonEnd={simToSeasonEnd}
-            onStandings={show('standings')}
-            onHistory={show('history')}
-            onRecords={show('records')}
-            onFreeAgents={show('free-agents')}
-            onRetiredDrivers={show('retired-drivers')}
-            onRookies={show('rookies')}
-            onTransfers={show('transfers')}
-            onSimSeasons={simSeasons}
-            onMenu={show('menu')}
-            onRace={openRace}
-            onDriver={openDriver}
-            onNextSeason={nextSeason}
-            onRetire={retire}
-          />
-        );
-      case 'race-strategy': {
-        const upcoming = game && upcomingRaceWeekendOf(game);
-        if (!career || !upcoming) return null;
-        return (
-          <RaceStrategy
-            key={`${career.season.year}-${upcoming.round}`}
-            view={raceStrategyView(career, upcoming)}
-            checkPlan={(plan) => checkPlan(career, upcoming, plan)}
-            busy={saving}
-            onStart={startRace}
-            onBack={show('calendar')}
-            onDriver={openDriver}
-            onTeam={openTeam}
-          />
-        );
+    const renderContent = () => {
+      const top = profiles.at(-1);
+      if (career && top?.kind === 'driver') {
+        const profile = driverProfileView(career, top.id);
+        if (profile)
+          return (
+            <DriverProfile
+              key={profileKey(top)}
+              profile={profile}
+              onTeam={openTeam}
+              onDriver={openDriver}
+              onYear={openYearStandings}
+              onBack={back}
+              onClose={close}
+            />
+          );
       }
-      case 'live-race': {
-        /* No race to play once the career has moved on, such as in the render the result takes over. */
-        if (!game || !career || !livePlan || !upcomingRaceWeekendOf(game)) return null;
-        const timeline = liveRaceOf(game, livePlan, liveCalls);
-        const round = career.season.results.length + 1;
-        const circuitId = career.season.calendar[round - 1] ?? '';
-        return (
-          <LiveRace
-            key={`${career.season.year}-${round}`}
-            timeline={timeline}
-            outline={circuitOutlineOf(circuitId)}
-            playerDriverId={career.playerDriverId}
-            viewAt={(raceTimeInSeconds, started) =>
-              liveRaceView(career, timeline, raceTimeInSeconds, started)
-            }
-            pitCallAt={(raceTimeInSeconds, callLap) =>
-              pitCallView(career, timeline, raceTimeInSeconds, callLap)
-            }
-            onCall={(call) => dispatch({ kind: 'pit-call', call })}
-            busy={saving}
-            onFinish={() => finishRace(livePlan, liveCalls)}
-          />
-        );
+      if (career && top?.kind === 'team') {
+        const profile = teamProfileView(career, top.id);
+        if (profile)
+          return (
+            <TeamProfile
+              key={profileKey(top)}
+              profile={profile}
+              onDriver={openDriver}
+              onBack={back}
+              onClose={close}
+            />
+          );
       }
-      case 'race-result': {
-        const race =
-          career &&
-          viewedSeason &&
-          raceResultView(career, raceRound ?? viewedSeason.results.length, viewedSeason);
-        if (!race) return null;
-        return (
-          <RaceResult
-            race={race}
-            onCalendar={show('calendar')}
-            onStandings={show('standings')}
-            onDriver={openDriver}
-            onTeam={openTeam}
-          />
-        );
+
+      switch (screen) {
+        case 'menu':
+          return (
+            <MainMenu
+              onNewGame={show(career ? 'confirm-new-game' : 'choose-driver')}
+              onContinue={career ? () => play('calendar') : undefined}
+            />
+          );
+        case 'confirm-new-game':
+          if (!career) return null;
+          return (
+            <ConfirmNewGame
+              driverName={playerSeat(career).driverName}
+              year={career.season.year}
+              racesRun={career.season.results.length}
+              rounds={career.season.calendar.length}
+              onConfirm={show('choose-driver')}
+              onCancel={show('menu')}
+            />
+          );
+        case 'choose-driver':
+          return <ChooseDriver teams={teams} onChoose={choose} onBack={show('menu')} />;
+        case 'calendar':
+          // Only reachable once a driver is chosen; this also narrows the type.
+          if (!career || !viewedSeason) return null;
+          return (
+            <Calendar
+              year={viewedSeason.year}
+              years={years}
+              currentYear={isCurrent}
+              onYear={pickYear}
+              {...playerSeat(career, viewedSeason)}
+              rounds={calendarView(career, viewedSeason)}
+              busy={saving}
+              onNextRace={nextRace}
+              onSimRace={simRace}
+              onSimToSeasonEnd={simToSeasonEnd}
+              onRace={openRace}
+              onDriver={openDriver}
+              onNextSeason={nextSeason}
+              onRetire={retire}
+            />
+          );
+        case 'race-strategy': {
+          const upcoming = game && upcomingRaceWeekendOf(game);
+          if (!career || !upcoming) return null;
+          return (
+            <RaceStrategy
+              key={`${career.season.year}-${upcoming.round}`}
+              view={raceStrategyView(career, upcoming)}
+              checkPlan={(plan) => checkPlan(career, upcoming, plan)}
+              busy={saving}
+              onStart={startRace}
+              onBack={show('calendar')}
+              onDriver={openDriver}
+              onTeam={openTeam}
+            />
+          );
+        }
+        case 'live-race': {
+          /* No race to play once the career has moved on, such as in the render the result takes over. */
+          if (!game || !career || !livePlan || !upcomingRaceWeekendOf(game)) return null;
+          const timeline = liveRaceOf(game, livePlan, liveCalls);
+          const round = career.season.results.length + 1;
+          const circuitId = career.season.calendar[round - 1] ?? '';
+          return (
+            <LiveRace
+              key={`${career.season.year}-${round}`}
+              timeline={timeline}
+              outline={circuitOutlineOf(circuitId)}
+              playerDriverId={career.playerDriverId}
+              viewAt={(raceTimeInSeconds, started) =>
+                liveRaceView(career, timeline, raceTimeInSeconds, started)
+              }
+              pitCallAt={(raceTimeInSeconds, callLap) =>
+                pitCallView(career, timeline, raceTimeInSeconds, callLap)
+              }
+              onCall={(call) => dispatch({ kind: 'pit-call', call })}
+              busy={saving}
+              onFinish={() => finishRace(livePlan, liveCalls)}
+            />
+          );
+        }
+        case 'race-result': {
+          const race =
+            career &&
+            viewedSeason &&
+            raceResultView(career, raceRound ?? viewedSeason.results.length, viewedSeason);
+          if (!race) return null;
+          return (
+            <RaceResult
+              race={race}
+              onCalendar={show('calendar')}
+              onStandings={show('standings')}
+              onDriver={openDriver}
+              onTeam={openTeam}
+            />
+          );
+        }
+        case 'standings': {
+          if (!career) return null;
+          const { driverName, canRetire } = playerSeat(career);
+          return (
+            <Standings
+              standings={standingsView(career, viewedSeason)}
+              years={years}
+              currentYear={isCurrent}
+              onYear={pickYear}
+              busy={saving}
+              onDriver={openDriver}
+              onTeam={openTeam}
+              onNextSeason={nextSeason}
+              driverName={driverName}
+              canRetire={isCurrent && canRetire}
+              onRetire={retire}
+            />
+          );
+        }
+        case 'offers': {
+          const playerMarket = game && playerMarketOf(game);
+          if (!career || !playerMarket) return null;
+          return (
+            <Offers
+              view={offersView(career, playerMarket)}
+              busy={saving}
+              onSign={sign}
+              onSitOut={sitOut}
+              onBack={() => dispatch({ kind: 'leave-offers' })}
+              onDriver={openDriver}
+              onTeam={openTeam}
+            />
+          );
+        }
+        case 'history':
+          if (!career) return null;
+          return (
+            <History
+              rows={historyView(career)}
+              onDriver={openDriver}
+              onTeam={openTeam}
+              onYear={openYearStandings}
+            />
+          );
+        case 'records':
+          if (!career) return null;
+          return <Records tables={recordsView(career)} onDriver={openDriver} onTeam={openTeam} />;
+        case 'free-agents':
+          if (!career) return null;
+          return (
+            <FreeAgents view={freeAgentsView(career)} onDriver={openDriver} onTeam={openTeam} />
+          );
+        case 'retired-drivers':
+          if (!career) return null;
+          return (
+            <RetiredDrivers
+              rows={retiredDriversView(career)}
+              onDriver={openDriver}
+              onTeam={openTeam}
+            />
+          );
+        case 'rookies':
+          if (!career) return null;
+          return <Rookies rows={rookiesView(career)} onDriver={openDriver} onTeam={openTeam} />;
+        case 'transfers':
+          if (!career) return null;
+          return <Transfers rows={transfersView(career)} onDriver={openDriver} onTeam={openTeam} />;
       }
-      case 'standings': {
-        if (!career) return null;
-        const { driverName, canRetire } = playerSeat(career);
-        return (
-          <Standings
-            standings={standingsView(career, viewedSeason)}
-            years={years}
-            currentYear={isCurrent}
-            onYear={pickYear}
-            busy={saving}
-            onCalendar={show('calendar')}
-            onDriver={openDriver}
-            onTeam={openTeam}
-            onNextSeason={nextSeason}
-            driverName={driverName}
-            canRetire={isCurrent && canRetire}
-            onRetire={retire}
-          />
-        );
-      }
-      case 'offers': {
-        const playerMarket = game && playerMarketOf(game);
-        if (!career || !playerMarket) return null;
-        return (
-          <Offers
-            view={offersView(career, playerMarket)}
-            busy={saving}
-            onSign={sign}
-            onSitOut={sitOut}
-            onBack={() => dispatch({ kind: 'leave-offers' })}
-            onDriver={openDriver}
-            onTeam={openTeam}
-          />
-        );
-      }
-      case 'history':
-        if (!career) return null;
-        return (
-          <History
-            rows={historyView(career)}
-            onDriver={openDriver}
-            onTeam={openTeam}
-            onYear={openYearStandings}
-            onBack={show('calendar')}
-          />
-        );
-      case 'records':
-        if (!career) return null;
-        return (
-          <Records
-            tables={recordsView(career)}
-            onDriver={openDriver}
-            onTeam={openTeam}
-            onBack={show('calendar')}
-          />
-        );
-      case 'free-agents':
-        if (!career) return null;
-        return (
-          <FreeAgents
-            view={freeAgentsView(career)}
-            onDriver={openDriver}
-            onTeam={openTeam}
-            onBack={show('calendar')}
-          />
-        );
-      case 'retired-drivers':
-        if (!career) return null;
-        return (
-          <RetiredDrivers
-            rows={retiredDriversView(career)}
-            onDriver={openDriver}
-            onTeam={openTeam}
-            onBack={show('calendar')}
-          />
-        );
-      case 'rookies':
-        if (!career) return null;
-        return (
-          <Rookies
-            rows={rookiesView(career)}
-            onDriver={openDriver}
-            onTeam={openTeam}
-            onBack={show('calendar')}
-          />
-        );
-      case 'transfers':
-        if (!career) return null;
-        return (
-          <Transfers
-            rows={transfersView(career)}
-            onDriver={openDriver}
-            onTeam={openTeam}
-            onBack={show('calendar')}
-          />
-        );
-    }
+    };
+
+    const content = renderContent();
+    if (!hasSidebar(screen)) return content;
+    return (
+      <SidebarLayout
+        current={screen}
+        onShow={(next) => dispatch({ kind: 'show', screen: next })}
+        onSimSeasons={isCurrent ? simSeasons : undefined}
+        busy={saving}
+      >
+        {content}
+      </SidebarLayout>
+    );
   }
 }

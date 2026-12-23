@@ -9,7 +9,6 @@ import { Table } from '../../shared/components/Table';
 import { TeamLink } from '../../shared/components/TeamLink';
 import { rating } from '../../shared/format';
 import type { RookieRow } from './rookiesView';
-import { Button } from '../../shared/components/Button';
 import {
   CellDetail,
   DebugCell,
@@ -23,12 +22,11 @@ interface RookiesProps {
   readonly rows: readonly RookieRow[];
   readonly onDriver: (driverId: string) => void;
   readonly onTeam: (teamId: string) => void;
-  readonly onBack: () => void;
 }
 
-export function Rookies({ rows, onDriver, onTeam, onBack }: RookiesProps) {
+export function Rookies({ rows, onDriver, onTeam }: RookiesProps) {
   return (
-    <Screen title="Rookies" actions={<Button onClick={onBack}>Back</Button>}>
+    <Screen title="Rookies">
       <p>
         Every driver who debuted in this career, newest first, after the prospects still waiting for
         a seat. Totals count this career&apos;s seasons only.

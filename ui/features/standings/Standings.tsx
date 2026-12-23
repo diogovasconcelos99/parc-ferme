@@ -7,7 +7,6 @@ import { Table } from '../../shared/components/Table';
 import { TeamLink } from '../../shared/components/TeamLink';
 import { percent, rating, signed } from '../../shared/format';
 import type { StandingRow, StandingsView } from './standingsView';
-import { Button } from '../../shared/components/Button';
 import {
   DebugCell,
   DebugHeader,
@@ -24,7 +23,6 @@ interface StandingsProps {
   readonly currentYear: boolean;
   /** Shows another season of the career. */
   readonly onYear: (year: number) => void;
-  readonly onCalendar: () => void;
   /** Opens a driver's profile. */
   readonly onDriver: (driverId: string) => void;
   /** Opens a team's profile. */
@@ -118,7 +116,6 @@ export function Standings({
   years,
   currentYear,
   onYear,
-  onCalendar,
   onDriver,
   onTeam,
   onNextSeason,
@@ -133,19 +130,17 @@ export function Standings({
   return (
     <Screen
       title={complete ? `${year} final standings` : `${year} standings`}
-      actions={
-        <>
-          <Button onClick={onCalendar}>Calendar</Button>
-          {currentYear && complete && (
-            <SeasonEndActions
-              driverName={driverName}
-              canRetire={canRetire}
-              onRetire={onRetire}
-              onNextSeason={onNextSeason}
-              busy={busy}
-            />
-          )}
-        </>
+      headerActions={
+        currentYear &&
+        complete && (
+          <SeasonEndActions
+            driverName={driverName}
+            canRetire={canRetire}
+            onRetire={onRetire}
+            onNextSeason={onNextSeason}
+            busy={busy}
+          />
+        )
       }
     >
       <p>

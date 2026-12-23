@@ -52,7 +52,7 @@ const rows = [
 ];
 
 const renderRows = (shown: readonly RookieRow[] = rows) => {
-  const handlers = { onDriver: vi.fn(), onTeam: vi.fn(), onBack: vi.fn() };
+  const handlers = { onDriver: vi.fn(), onTeam: vi.fn() };
   render(<Rookies rows={shown} {...handlers} />);
   return handlers;
 };
@@ -103,15 +103,13 @@ describe('Rookies', () => {
     expect(widths).toEqual(widths.map(() => headerWidth));
   });
 
-  it('opens drivers and teams, and goes back', () => {
-    const { onDriver, onTeam, onBack } = renderRows();
+  it('opens drivers and teams', () => {
+    const { onDriver, onTeam } = renderRows();
 
     fireEvent.click(screen.getByRole('button', { name: 'Gen' }));
     fireEvent.click(screen.getByRole('button', { name: 'Beta' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 
     expect(onDriver).toHaveBeenCalledExactlyOnceWith('gen');
     expect(onTeam).toHaveBeenCalledExactlyOnceWith('beta');
-    expect(onBack).toHaveBeenCalledOnce();
   });
 });

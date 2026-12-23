@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Strategy } from '../../engine';
-import { navigate, START, type Navigation, type NavigationAction } from './navigation';
+import { navigate, START, type Navigation, type NavigationAction, hasSidebar } from './navigation';
 import type { Profile } from './profileStack';
 
 const ana: Profile = { kind: 'driver', id: 'ana' };
@@ -185,5 +185,36 @@ describe('navigate', () => {
     navigate(state, { kind: 'back' });
 
     expect(state).toEqual(copy);
+  });
+});
+
+describe('hasSidebar', () => {
+  it('shows the sidebar between races', () => {
+    for (const screen of [
+      'calendar',
+      'race-result',
+      'standings',
+      'history',
+      'records',
+      'free-agents',
+      'retired-drivers',
+      'rookies',
+      'transfers',
+    ] as const) {
+      expect(hasSidebar(screen)).toBe(true);
+    }
+  });
+
+  it('hides it on the steps the player finishes or cancels first', () => {
+    for (const screen of [
+      'menu',
+      'confirm-new-game',
+      'choose-driver',
+      'race-strategy',
+      'live-race',
+      'offers',
+    ] as const) {
+      expect(hasSidebar(screen)).toBe(false);
+    }
   });
 });

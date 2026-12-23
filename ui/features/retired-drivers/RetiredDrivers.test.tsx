@@ -52,7 +52,7 @@ const rows = [
 ];
 
 const renderRows = (shown: readonly RetiredDriverRow[] = rows) => {
-  const handlers = { onDriver: vi.fn(), onTeam: vi.fn(), onBack: vi.fn() };
+  const handlers = { onDriver: vi.fn(), onTeam: vi.fn() };
   render(<RetiredDrivers rows={shown} {...handlers} />);
   return handlers;
 };
@@ -120,15 +120,13 @@ describe('RetiredDrivers', () => {
     expect(widths).toEqual(widths.map(() => headerWidth));
   });
 
-  it('opens drivers and teams, and goes back', () => {
-    const { onDriver, onTeam, onBack } = renderRows();
+  it('opens drivers and teams', () => {
+    const { onDriver, onTeam } = renderRows();
 
     fireEvent.click(screen.getByRole('button', { name: 'Zoe' }));
     fireEvent.click(screen.getByRole('button', { name: 'Beta' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 
     expect(onDriver).toHaveBeenCalledExactlyOnceWith('zoe');
     expect(onTeam).toHaveBeenCalledExactlyOnceWith('beta');
-    expect(onBack).toHaveBeenCalledOnce();
   });
 });

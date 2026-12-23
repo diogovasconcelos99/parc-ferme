@@ -3,19 +3,17 @@ import { Screen } from '../../shared/components/Screen';
 import { Table } from '../../shared/components/Table';
 import { TeamLink } from '../../shared/components/TeamLink';
 import type { RecordTable } from './historyView';
-import { Button } from '../../shared/components/Button';
 import { EmptyCell, TableRow } from '../../shared/components/TableCells';
 
 interface RecordsProps {
   readonly tables: readonly RecordTable[];
   readonly onDriver: (driverId: string) => void;
   readonly onTeam: (teamId: string) => void;
-  readonly onBack: () => void;
 }
 
-export function Records({ tables, onDriver, onTeam, onBack }: RecordsProps) {
+export function Records({ tables, onDriver, onTeam }: RecordsProps) {
   return (
-    <Screen title="Records" actions={<Button onClick={onBack}>Back</Button>}>
+    <Screen title="Records">
       <p>Since the start of this career.</p>
       {tables.map((t) => (
         <Table key={t.title} variant="compact">

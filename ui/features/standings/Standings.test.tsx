@@ -72,7 +72,6 @@ const standings: StandingsView = {
 
 const setup = (view = standings, currentYear = true, canRetire = false) => {
   const callbacks = {
-    onCalendar: vi.fn(),
     onDriver: vi.fn(),
     onTeam: vi.fn(),
     onNextSeason: vi.fn(),
@@ -126,13 +125,11 @@ describe('Standings', () => {
   });
 
   it('names no champion and offers no Next season mid-season', () => {
-    const { onCalendar } = setup();
+    setup();
 
     expect(screen.queryByRole('heading', { name: '2027 standings' })).not.toBeNull();
     expect(screen.queryByText(/Champion/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Next season' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Calendar' }));
-    expect(onCalendar).toHaveBeenCalledOnce();
   });
 
   it('names both champions and offers Next season once the season is complete', () => {

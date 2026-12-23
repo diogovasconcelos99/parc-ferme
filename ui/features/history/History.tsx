@@ -13,12 +13,11 @@ interface HistoryProps {
   readonly onTeam: (teamId: string) => void;
   /** Opens that season's final standings. */
   readonly onYear: (year: number) => void;
-  readonly onBack: () => void;
 }
 
-export function History({ rows, onDriver, onTeam, onYear, onBack }: HistoryProps) {
+export function History({ rows, onDriver, onTeam, onYear }: HistoryProps) {
   return (
-    <Screen title="History" actions={<Button onClick={onBack}>Back</Button>}>
+    <Screen title="History">
       {rows.length === 0 ? (
         <p>No season has been completed yet.</p>
       ) : (

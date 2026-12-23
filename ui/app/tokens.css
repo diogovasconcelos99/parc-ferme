@@ -7,6 +7,7 @@
   --color-surface: #282828;
   --color-accent: #1a3570;
   --color-accent-tint: #84a9ec;
+  --color-sidebar: #171717;
   --color-text: #e8e9eb;
   --color-text-debug: #a7abb3;
   --color-row-stripe: #171717;
@@ -31,12 +32,18 @@
   --table-cell-padding-inline: 0.5rem;
   --table-cell-padding-inline-dense: 0.4rem;
 
-  --font-family: system-ui, sans-serif;
-  --font-size-title: 1.25rem;
-  --font-size-detail: 0.85em;
+  --font-family: InterVariable, system-ui, sans-serif;
+  --font-size-page: 1.5rem;
+  --font-size-figure: 1.25rem;
+  --font-size-title: 1rem;
+  --font-size-body: 0.875rem;
+  --font-size-detail: 0.75rem;
   --font-size-marker: 0.75em;
+  --font-weight-medium: 500;
   --font-weight-strong: 600;
   --font-weight-bold: 700;
+
+  --control-height: 2rem;
 
   --radius-small: 0.25em;
   --radius-button: 0.5rem;

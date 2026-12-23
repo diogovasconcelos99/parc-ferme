@@ -1,5 +1,14 @@
 @import './tokens.css';
 
+/* Self-hosted, so the game looks the same on every system. The whole file: subsets drop arrows. */
+@font-face {
+  font-family: InterVariable;
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('inter-ui/variable/InterVariable.woff2') format('woff2');
+}
+
 :root {
   color-scheme: dark;
   font-family: var(--font-family);
@@ -9,11 +18,27 @@
 
 body {
   margin: 0;
+  font-size: var(--font-size-body);
+  line-height: 1.45;
+}
+
+/* Spacing comes from the gap of whatever holds them. */
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h2 {
+  font-size: var(--font-size-title);
 }
 
 button {
   font: inherit;
-  padding: var(--space-2) var(--space-4);
+  font-weight: var(--font-weight-medium);
+  min-height: var(--control-height);
+  padding: var(--space-1) var(--space-3);
   border: 0;
   border-radius: var(--radius-button);
   background: var(--color-surface);
@@ -47,7 +72,8 @@ button:disabled {
 select,
 input:not([type='radio'], [type='checkbox']) {
   font: inherit;
-  padding: var(--space-2) var(--space-3);
+  min-height: var(--control-height);
+  padding: var(--space-1) var(--space-3);
   border: 1px solid var(--color-track);
   border-radius: var(--radius-button);
   background: var(--color-surface);

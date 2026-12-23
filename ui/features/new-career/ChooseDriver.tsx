@@ -14,7 +14,7 @@ export function ChooseDriver({ teams, onChoose, onBack }: ChooseDriverProps) {
   return (
     <Screen title="Choose driver" actions={<Button onClick={onBack}>Back</Button>}>
       {teams.map((team) => (
-        <section key={team.teamId}>
+        <section key={team.teamId} className={styles.team}>
           <h2>{team.teamName}</h2>
           <p>Car rating {rating(team.carRating)}</p>
           <ul className={styles.drivers}>

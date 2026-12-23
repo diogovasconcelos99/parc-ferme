@@ -1,5 +1,6 @@
 import { DriverLink } from '../../shared/components/DriverLink';
 import { Screen } from '../../shared/components/Screen';
+import screenStyles from '../../shared/components/Screen.module.css';
 import { SeasonEndActions } from '../../shared/components/SeasonEndActions';
 import { SeasonPicker } from '../../shared/components/SeasonPicker';
 import { Table } from '../../shared/components/Table';
@@ -8,7 +9,7 @@ import type { CalendarRound } from './calendarView';
 import { SeasonSummary } from './SeasonSummary';
 import type { SeasonSummaryView } from './seasonSummaryView';
 import { Button } from '../../shared/components/Button';
-import { CellDetail, TableRow } from '../../shared/components/TableCells';
+import { CellDetail, TableRow, NumberCell, NumberHeader } from '../../shared/components/TableCells';
 
 interface CalendarProps {
   readonly year: number;
@@ -104,67 +105,68 @@ export function Calendar({
         )
       }
     >
-      <p>
-        <SeasonPicker year={year} years={years} onYear={onYear} />
-      </p>
-      <p>
-        {playerStatusLine({ driverName, teamName, retiredAfter, year, currentSeason: currentYear })}
-      </p>
-      {next ? (
+      <div className={screenStyles.intro}>
         <p>
-          Next: {next.circuitName}, {next.country}, round {next.round} of {rounds.length}
+          <SeasonPicker year={year} years={years} onYear={onYear} />
         </p>
-      ) : (
-        summary && (
-          <SeasonSummary
-            summary={summary}
-            teamName={teamName}
-            /* A player who has just retired has no contract left to report. */
-            contract={
-              currentYear && retiredAfter === null ? (toOffers ? 'ends' : 'continues') : null
-            }
-            onDriver={onDriver}
-            onTeam={onTeam}
-            actions={
-              currentYear ? (
-                <SeasonEndActions
-                  driverName={driverName}
-                  canRetire={canRetire}
-                  onRetire={onRetire}
-                  onNextSeason={onNextSeason}
-                  busy={busy}
-                  toOffers={toOffers}
-                >
-                  <Button onClick={onStandings}>Final standings</Button>
-                </SeasonEndActions>
-              ) : (
+        <p>
+          {playerStatusLine({
+            driverName,
+            teamName,
+            retiredAfter,
+            year,
+            currentSeason: currentYear,
+          })}
+        </p>
+        {next && (
+          <p>
+            Next: {next.circuitName}, {next.country}, round {next.round} of {rounds.length}
+          </p>
+        )}
+      </div>
+      {!next && summary && (
+        <SeasonSummary
+          summary={summary}
+          teamName={teamName}
+          /* A player who has just retired has no contract left to report. */
+          contract={currentYear && retiredAfter === null ? (toOffers ? 'ends' : 'continues') : null}
+          onDriver={onDriver}
+          onTeam={onTeam}
+          actions={
+            currentYear ? (
+              <SeasonEndActions
+                driverName={driverName}
+                canRetire={canRetire}
+                onRetire={onRetire}
+                onNextSeason={onNextSeason}
+                busy={busy}
+                toOffers={toOffers}
+              >
                 <Button onClick={onStandings}>Final standings</Button>
-              )
-            }
-          />
-        )
+              </SeasonEndActions>
+            ) : (
+              <Button onClick={onStandings}>Final standings</Button>
+            )
+          }
+        />
       )}
       <Table>
         <thead>
           <tr>
-            <th scope="col">Rd</th>
+            <NumberHeader>Rd</NumberHeader>
             <th scope="col">Circuit</th>
             <th scope="col" title="Started first on the grid">
               Pole
             </th>
             <th scope="col">Winner</th>
-            <th scope="col" title="Your starting position">
-              Quali
-            </th>
-            <th scope="col" title="Your finish">
-              Race
-            </th>
+            <NumberHeader title="Your starting position">Quali</NumberHeader>
+            <NumberHeader title="Your finish">Race</NumberHeader>
           </tr>
         </thead>
         <tbody>
           {rounds.map((r) => (
             <TableRow key={r.round} highlighted={r.status === 'next'}>
-              <td>{r.round}</td>
+              <NumberCell>{r.round}</NumberCell>
               <td>
                 {r.status === 'done' ? (
                   <Button variant="link" onClick={() => onRace(r.round)}>
@@ -191,8 +193,8 @@ export function Calendar({
                   ''
                 )}
               </td>
-              <td>{r.playerGrid ?? ''}</td>
-              <td>{r.playerFinish ?? ''}</td>
+              <NumberCell>{r.playerGrid ?? ''}</NumberCell>
+              <NumberCell>{r.playerFinish ?? ''}</NumberCell>
             </TableRow>
           ))}
         </tbody>

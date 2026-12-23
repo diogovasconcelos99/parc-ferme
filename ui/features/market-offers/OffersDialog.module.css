@@ -28,7 +28,7 @@
 }
 
 .carRank {
-  font-size: var(--font-size-title);
+  font-size: var(--font-size-figure);
   font-weight: var(--font-weight-strong);
 }
 

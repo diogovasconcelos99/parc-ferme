@@ -1,4 +1,3 @@
-import { ArrowIcon } from '../../shared/components/ArrowIcon';
 import { DriverLink } from '../../shared/components/DriverLink';
 import { DriverMarkers } from '../../shared/components/DriverMarkers';
 import { Screen } from '../../shared/components/Screen';
@@ -7,6 +6,7 @@ import { TeamLink } from '../../shared/components/TeamLink';
 import { ordinal, rating } from '../../shared/format';
 import type { TransferRow } from './transfersView';
 import {
+  Arrow,
   CellDetail,
   DebugCell,
   DebugHeader,
@@ -72,7 +72,7 @@ export function Transfers({ rows, onDriver, onTeam }: TransfersProps) {
                 <NumberCell>{row.age}</NumberCell>
                 <td>
                   <TeamLink teamId={row.fromTeamId} name={row.fromTeamName} onTeam={onTeam} />
-                  <ArrowIcon label="to" />
+                  <Arrow label="to" />
                   <TeamLink teamId={row.toTeamId} name={row.toTeamName} onTeam={onTeam} />
                   {row.seasonsOut > 0 && <CellDetail>{timeOut(row)}</CellDetail>}
                 </td>

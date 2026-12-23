@@ -44,7 +44,7 @@ export function FreeAgents({ view, onDriver, onTeam }: FreeAgentsProps) {
         <caption>Pool</caption>
         <thead>
           <tr>
-            <th scope="col">#</th>
+            <NumberHeader>#</NumberHeader>
             <th scope="col">Driver</th>
             <NumberHeader>Age</NumberHeader>
             <DebugHeader title="Debug: race pace">Race</DebugHeader>
@@ -53,12 +53,9 @@ export function FreeAgents({ view, onDriver, onTeam }: FreeAgentsProps) {
               Rated
             </DebugHeader>
             <th scope="col">Last raced</th>
-            <th
-              scope="col"
-              title="Winters in a row the driver can still go unsigned, the coming one included, before retiring"
-            >
+            <NumberHeader title="Winters in a row the driver can still go unsigned, the coming one included, before retiring">
               Winters left
-            </th>
+            </NumberHeader>
           </tr>
         </thead>
         <tbody>
@@ -69,7 +66,7 @@ export function FreeAgents({ view, onDriver, onTeam }: FreeAgentsProps) {
           ) : (
             view.rows.map((row, index) => (
               <TableRow key={row.driverId} highlighted={row.isPlayer}>
-                <td>{index + 1}</td>
+                <NumberCell>{index + 1}</NumberCell>
                 <td>
                   <DriverLink driverId={row.driverId} name={row.name} onDriver={onDriver} />
                   <DriverMarkers rookie={false} titles={row.titles} />
@@ -82,7 +79,7 @@ export function FreeAgents({ view, onDriver, onTeam }: FreeAgentsProps) {
                 <td>
                   <LastRaced row={row} onTeam={onTeam} />
                 </td>
-                <td>{row.seatlessWintersLeft}</td>
+                <NumberCell>{row.seatlessWintersLeft}</NumberCell>
               </TableRow>
             ))
           )}

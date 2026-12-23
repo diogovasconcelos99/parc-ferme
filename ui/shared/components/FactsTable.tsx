@@ -1,4 +1,5 @@
 import { Table } from './Table';
+import { NumberCell } from './TableCells';
 
 /** A label and its value, as shown in a profile's facts tables. */
 export type Fact = readonly [label: string, value: string];
@@ -18,7 +19,7 @@ export function FactsTable({ caption, rows }: FactsTableProps) {
         {rows.map(([label, value]) => (
           <tr key={label}>
             <th scope="row">{label}</th>
-            <td>{value}</td>
+            <NumberCell>{value}</NumberCell>
           </tr>
         ))}
       </tbody>

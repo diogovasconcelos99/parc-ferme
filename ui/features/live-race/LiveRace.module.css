@@ -124,7 +124,7 @@
 
 .figures dd {
   margin: 0;
-  font-size: var(--font-size-title);
+  font-size: var(--font-size-figure);
   font-weight: var(--font-weight-bold);
 }
 

@@ -3,7 +3,7 @@ import { Screen } from '../../shared/components/Screen';
 import { Table } from '../../shared/components/Table';
 import { TeamLink } from '../../shared/components/TeamLink';
 import type { RecordTable } from './historyView';
-import { EmptyCell, TableRow } from '../../shared/components/TableCells';
+import { EmptyCell, TableRow, NumberCell } from '../../shared/components/TableCells';
 
 interface RecordsProps {
   readonly tables: readonly RecordTable[];
@@ -26,7 +26,7 @@ export function Records({ tables, onDriver, onTeam }: RecordsProps) {
             ) : (
               t.rows.map((row, index) => (
                 <TableRow key={row.id} highlighted={row.isPlayer}>
-                  <td>{index + 1}</td>
+                  <NumberCell>{index + 1}</NumberCell>
                   <td>
                     {t.kind === 'driver' ? (
                       <DriverLink driverId={row.id} name={row.name} onDriver={onDriver} />
@@ -34,7 +34,7 @@ export function Records({ tables, onDriver, onTeam }: RecordsProps) {
                       <TeamLink teamId={row.id} name={row.name} onTeam={onTeam} />
                     )}
                   </td>
-                  <td>{row.value}</td>
+                  <NumberCell>{row.value}</NumberCell>
                 </TableRow>
               ))
             )}

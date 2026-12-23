@@ -39,7 +39,7 @@ export function RaceResult({ race, onCalendar, onStandings, onDriver, onTeam }: 
       <Table>
         <thead>
           <tr>
-            <th scope="col">Pos</th>
+            <NumberHeader>Pos</NumberHeader>
             <th scope="col">Driver</th>
             <th scope="col">Team</th>
             <NumberHeader>Grid</NumberHeader>
@@ -50,13 +50,13 @@ export function RaceResult({ race, onCalendar, onStandings, onDriver, onTeam }: 
             <NumberHeader title="Behind the winner; for a car that did not finish, the lap it broke down on; for a disqualified car, the rule it broke">
               Gap
             </NumberHeader>
-            <th scope="col">Pts</th>
+            <NumberHeader>Pts</NumberHeader>
           </tr>
         </thead>
         <tbody>
           {race.rows.map((row) => (
             <TableRow key={row.driverId} highlighted={row.isPlayer}>
-              <td>{finishCell(row)}</td>
+              <NumberCell>{finishCell(row)}</NumberCell>
               <td>
                 <DriverLink driverId={row.driverId} name={row.driverName} onDriver={onDriver} />
                 {row.noQualifyingTime && (
@@ -70,7 +70,7 @@ export function RaceResult({ race, onCalendar, onStandings, onDriver, onTeam }: 
               <NumberCell>{placesChange(row.placesGained)}</NumberCell>
               <td>{row.tyres}</td>
               <NumberCell title={row.gapTitle ?? undefined}>{row.gap}</NumberCell>
-              <td>{row.points}</td>
+              <NumberCell>{row.points}</NumberCell>
             </TableRow>
           ))}
         </tbody>

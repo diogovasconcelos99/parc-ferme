@@ -201,7 +201,7 @@ function CompactTable({ rows }: { readonly rows: readonly LiveRaceRow[] }) {
     <Table>
       <thead>
         <tr>
-          <th scope="col">Pos</th>
+          <NumberHeader>Pos</NumberHeader>
           <th scope="col">Driver</th>
           <th scope="col">Tyre</th>
           <NumberHeader title="Behind the car ahead">Int.</NumberHeader>
@@ -210,7 +210,7 @@ function CompactTable({ rows }: { readonly rows: readonly LiveRaceRow[] }) {
       <tbody>
         {rows.map((row) => (
           <TableRow key={row.driverId} highlighted={row.isPlayer}>
-            <td>{finishCell(row)}</td>
+            <NumberCell>{finishCell(row)}</NumberCell>
             <td>{row.driverName}</td>
             <td>
               <Tyre row={row} />
@@ -229,7 +229,7 @@ function FullTable({ rows }: { readonly rows: readonly LiveRaceRow[] }) {
     <Table variant="dense">
       <thead>
         <tr>
-          <th scope="col">Pos</th>
+          <NumberHeader>Pos</NumberHeader>
           <NumberHeader title="Places gained from the grid so far, or lost with a minus">
             +/-
           </NumberHeader>
@@ -256,7 +256,7 @@ function FullTable({ rows }: { readonly rows: readonly LiveRaceRow[] }) {
       <tbody>
         {rows.map((row) => (
           <TableRow key={row.driverId} highlighted={row.isPlayer}>
-            <td>{finishCell(row)}</td>
+            <NumberCell>{finishCell(row)}</NumberCell>
             <NumberCell className={placesClass(row.placesGained)}>
               {placesChange(row.placesGained)}
             </NumberCell>

@@ -64,7 +64,7 @@ export function TeamProfile({ profile, onDriver, onBack, onClose }: TeamProfileP
             </DebugHeader>
             <DebugHeader title="Debug: chance a car finishes">Rel</DebugHeader>
             <DebugHeader title="Debug: position on pace alone">Exp</DebugHeader>
-            <th scope="col">Pts</th>
+            <NumberHeader>Pts</NumberHeader>
           </tr>
         </thead>
         <tbody>
@@ -85,7 +85,7 @@ export function TeamProfile({ profile, onDriver, onBack, onClose }: TeamProfileP
               </DebugCell>
               <DebugCell>{percent(s.reliability)}</DebugCell>
               <DebugCell>{s.expected}</DebugCell>
-              <td>{s.points}</td>
+              <NumberCell>{s.points}</NumberCell>
             </tr>
           ))}
         </tbody>

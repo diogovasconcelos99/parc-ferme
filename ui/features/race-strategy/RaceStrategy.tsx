@@ -24,7 +24,7 @@ import {
 } from './raceStrategyView';
 import styles from './RaceStrategy.module.css';
 import { Button } from '../../shared/components/Button';
-import { Marker, TableRow } from '../../shared/components/TableCells';
+import { Marker, TableRow, NumberCell, NumberHeader } from '../../shared/components/TableCells';
 
 interface RaceStrategyProps {
   readonly view: RaceStrategyView;
@@ -192,7 +192,7 @@ export function RaceStrategy({
             <caption>Grid</caption>
             <thead>
               <tr>
-                <th scope="col">Pos</th>
+                <NumberHeader>Pos</NumberHeader>
                 <th scope="col">Driver</th>
                 <th scope="col">Team</th>
               </tr>
@@ -204,7 +204,7 @@ export function RaceStrategy({
                   highlighted={row.isPlayer}
                   aria-current={row.isPlayer || undefined}
                 >
-                  <td>{row.position}</td>
+                  <NumberCell>{row.position}</NumberCell>
                   <td>
                     <DriverLink driverId={row.driverId} name={row.driverName} onDriver={onDriver} />
                     {row.noQualifyingTime && (

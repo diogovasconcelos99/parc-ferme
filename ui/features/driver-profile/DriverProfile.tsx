@@ -97,24 +97,24 @@ export function DriverProfile({
           <tr>
             <th scope="col">Compared by</th>
             <NumberHeader>Ahead</NumberHeader>
-            <th scope="col">Behind</th>
+            <NumberHeader>Behind</NumberHeader>
           </tr>
         </thead>
         <tbody>
           <tr>
             <th scope="row">Races (both finished)</th>
             <NumberCell>{h2h.racesAhead}</NumberCell>
-            <td>{h2h.racesBehind}</td>
+            <NumberCell>{h2h.racesBehind}</NumberCell>
           </tr>
           <tr>
             <th scope="row">Qualifying</th>
             <NumberCell>{h2h.qualifyingAhead}</NumberCell>
-            <td>{h2h.qualifyingBehind}</td>
+            <NumberCell>{h2h.qualifyingBehind}</NumberCell>
           </tr>
           <tr>
             <th scope="row">Seasons (standings)</th>
             <NumberCell>{h2h.seasonsAhead}</NumberCell>
-            <td>{h2h.seasonsBehind}</td>
+            <NumberCell>{h2h.seasonsBehind}</NumberCell>
           </tr>
         </tbody>
       </Table>
@@ -143,7 +143,7 @@ export function DriverProfile({
             <NumberHeader>DNF</NumberHeader>
             <DebugHeader title="Debug: race pace that season">Race</DebugHeader>
             <DebugHeader title="Debug: qualifying pace that season">Quali</DebugHeader>
-            <th scope="col">Pts</th>
+            <NumberHeader>Pts</NumberHeader>
           </tr>
         </thead>
         <tbody>
@@ -181,7 +181,7 @@ export function DriverProfile({
                 <NumberCell>{s.dnfs}</NumberCell>
                 <DebugCell>{rating(s.racePace)}</DebugCell>
                 <DebugCell>{rating(s.qualifyingPace)}</DebugCell>
-                <td>{s.points}</td>
+                <NumberCell>{s.points}</NumberCell>
               </tr>
             ),
           )}

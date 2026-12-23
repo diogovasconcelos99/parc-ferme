@@ -52,10 +52,10 @@ export interface LiveRaceRow {
   readonly cleanAirLap: string;
   /**
    * Debug: the chance of passing the car ahead on the lap the car is on, if neither stops on it, and
-   * how much quicker it is than that car without lap noise ("2.6% (+0.20 s)"). The car ahead is the
-   * one ahead at the line at the start of that lap. A car too far behind to try has no chance, only
-   * the difference ("- (+0.20 s)"). NO_VALUE for the leader there, a car that has broken down and
-   * once the race is over.
+   * how its lap compares to that car's without lap noise, with a minus when it is quicker
+   * ("2.6% (-0.20 s)"). The car ahead is the one ahead at the line at the start of that lap. A car
+   * too far behind to try has no chance, only the difference ("- (-0.20 s)"). NO_VALUE for the
+   * leader there, a car that has broken down and once the race is over.
    */
   readonly passChance: string;
   /**
@@ -203,7 +203,8 @@ export function liveRaceView(
       world.balance,
     );
     const chance = passChance === null ? NO_VALUE : percent(passChance, 1);
-    return `${chance} (${secondsDifference(advantageInSeconds)})`;
+    /* As a lap time: a car quicker than the one ahead takes less time, so it shows a minus. */
+    return `${chance} (${secondsDifference(-advantageInSeconds)})`;
   }
 
   function namesOfCar({ entry }: CarTimeline) {

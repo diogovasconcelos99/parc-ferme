@@ -108,8 +108,8 @@ describe('liveRaceView', () => {
       /* All on lap 2, which Bea leads from Ana and Carl. */
       expect(passChances(150)).toEqual([
         ['bea', '-'],
-        ['ana', '12.5% (+0.25 s)'],
-        ['carl', '12.5% (+0.25 s)'],
+        ['ana', '12.5% (-0.25 s)'],
+        ['carl', '12.5% (-0.25 s)'],
       ]);
       expect(vi.mocked(passOddsOnNextLap).mock.calls).toEqual([
         [lapOne[1], lapOne[0], circuit, balance],
@@ -124,8 +124,8 @@ describe('liveRaceView', () => {
 
       expect(passChances(0)).toEqual([
         ['ana', '-'],
-        ['bea', '100.0% (+1.50 s)'],
-        ['carl', '- (-0.07 s)'],
+        ['bea', '100.0% (-1.50 s)'],
+        ['carl', '- (+0.07 s)'],
       ]);
     });
 

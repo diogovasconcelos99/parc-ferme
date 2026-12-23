@@ -43,6 +43,33 @@ button:disabled {
   outline-offset: 2px;
 }
 
+/* Dropdowns and number boxes, shaped like the buttons. The arrows stay the browser's own. */
+select,
+input:not([type='radio'], [type='checkbox']) {
+  font: inherit;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-track);
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: inherit;
+}
+
+/* A lap number is two digits. */
+input[type='number'] {
+  box-sizing: border-box;
+  width: 5rem;
+}
+
+select {
+  cursor: pointer;
+}
+
+select:disabled,
+input:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 input {
   accent-color: var(--color-accent-tint);
 }

@@ -30,11 +30,9 @@ function handClock(startInSeconds: number) {
   return { preciseTime, moveTo };
 }
 
-/* Each dot's label, as its hover title gives it, from the leader down. */
+/* Each dot's label, as its hover title gives it, by position. */
 function dotsShown(container: HTMLElement): string[] {
-  return [...container.querySelectorAll('svg g > title')]
-    .map((title) => title.textContent)
-    .reverse();
+  return [...container.querySelectorAll('svg g > title')].map((title) => title.textContent).sort();
 }
 
 const renderMap = (startInSeconds: number) => {
@@ -53,12 +51,12 @@ const renderMap = (startInSeconds: number) => {
 afterEach(cleanup);
 
 describe('CircuitMap', () => {
-  it("shows a dot for each running car with its position, and marks the player's", () => {
+  it("shows a dot for each running car with its position, and draws the player's on top", () => {
     const { container } = renderMap(150);
 
     expect(dotsShown(container)).toEqual(['Position 1', 'Position 2, your car', 'Position 3']);
     expect([...container.querySelectorAll('svg g > text')].map((text) => text.textContent)).toEqual(
-      ['3', '2', '1'],
+      ['3', '1', '2'],
     );
   });
 

@@ -96,19 +96,21 @@ export function LiveRace({
           </label>
           {!view.finished && (
             <div className={styles.controls} role="toolbar" aria-label="Playback">
-              <Button onClick={clock.playing ? clock.pause : clock.play}>
+              <Button variant="primary" onClick={clock.playing ? clock.pause : clock.play}>
                 {clock.playing ? 'Pause' : 'Play'}
               </Button>
-              {PLAYBACK_SPEEDS.map((speed) => (
-                <Button
-                  key={speed}
-                  aria-pressed={clock.speed === speed}
-                  disabled={clock.speed === speed}
-                  onClick={() => clock.chooseSpeed(speed)}
-                >
-                  {speed}x
-                </Button>
-              ))}
+              <div className={styles.speeds}>
+                {PLAYBACK_SPEEDS.map((speed) => (
+                  <Button
+                    key={speed}
+                    aria-pressed={clock.speed === speed}
+                    disabled={clock.speed === speed}
+                    onClick={() => clock.chooseSpeed(speed)}
+                  >
+                    {speed}x
+                  </Button>
+                ))}
+              </div>
             </div>
           )}
           <Button
@@ -149,6 +151,9 @@ export function LiveRace({
                 <Figure label="Tyres">
                   <Tyre row={player} />
                 </Figure>
+                {view.stopCost !== null && (
+                  <Figure label="Est. time lost per stop">{view.stopCost}</Figure>
+                )}
               </dl>
             )}
             {view.playerStints && (

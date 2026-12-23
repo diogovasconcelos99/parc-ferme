@@ -9,6 +9,7 @@ import {
   lastLapBeforeCliff,
   passOddsOnNextLap,
   stintsOf,
+  stopCostInSeconds,
   type Career,
 } from '../../../engine';
 import { liveRaceView, pitCallView } from './liveRaceView';
@@ -24,6 +25,7 @@ vi.mock('../../shared/compounds', async (importOriginal) => ({
 beforeEach(() => {
   vi.mocked(passOddsOnNextLap).mockReturnValue({ advantageInSeconds: 0, passChance: null });
   vi.mocked(namesOf).mockReturnValue(fakeNames);
+  vi.mocked(stopCostInSeconds).mockReturnValue(21.25);
   /* A stand-in that says what it was given: the stops made and the laps completed. */
   vi.mocked(stintLine).mockImplementation(
     ({ startingCompound, stops }, lapsCompleted) =>
@@ -220,6 +222,24 @@ describe('liveRaceView', () => {
     expect(view(0).rows[1]).toMatchObject({ driverName: 'Driver bea', teamName: 'Team team-bea' });
     expect(view(0).planLine).toBe('Your next stop: pit on lap 1 for Hard.');
     expect(view(99).planLine).toBe('No more stops planned.');
+  });
+
+  it('gives what a stop costs while the player has one to make', () => {
+    const { circuits, balance } = career.world;
+
+    expect([view(0, false).stopCost, view(150).stopCost]).toEqual(['21.3 s', '21.3 s']);
+    expect(stopCostInSeconds).toHaveBeenCalledWith(
+      circuits.find(({ id }) => id === 'east'),
+      balance.tyres,
+    );
+    /* At the flag there is none left to make. */
+    expect(view(10_000).stopCost).toBeNull();
+  });
+
+  it("has no stop cost once the player's car has broken down", () => {
+    expect(
+      liveRaceView(fakeCareer({ playerDriverId: 'carl' }), timeline, 200, true).stopCost,
+    ).toBeNull();
   });
 
   describe('at the flag, against the pit rules', () => {

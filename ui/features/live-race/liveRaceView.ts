@@ -4,6 +4,7 @@ import {
   lastLapBeforeCliff,
   passOddsOnNextLap,
   stintsOf,
+  stopCostInSeconds,
   type Career,
   type CarState,
   type Stint,
@@ -100,6 +101,11 @@ export interface LiveRaceView {
    * left. Null once their car has broken down.
    */
   readonly planLine: string | null;
+  /**
+   * The time a stop is expected to cost over the race, "19.3 s": the same figure the strategy
+   * screen gives. Null with no stop left to make: at the flag, or once their car has broken down.
+   */
+  readonly stopCost: string | null;
   /**
    * Running cars in race order, then the cars that broke down, the latest first. At the flag, the
    * cars that took it against the pit rules come last, disqualified, and the cars behind them
@@ -200,6 +206,10 @@ export function liveRaceView(
       laps: timeline.laps,
     }),
     planLine: player ? planLineOf(player.car.lapStates[player.lapsCompleted]) : null,
+    stopCost:
+      player && circuit && !finished
+        ? `${stopCostInSeconds(circuit, world.balance.tyres).toFixed(1)} s`
+        : null,
     lap: finished
       ? timeline.laps
       : started

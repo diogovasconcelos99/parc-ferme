@@ -44,9 +44,10 @@
   dominant-baseline: central;
 }
 
-/* The player's car: filled, so it stands out without a colour of its own. */
+/* The player's car: filled in the accent, the same colour that marks their row in the tower. */
 .player circle {
-  fill: var(--color-text);
+  fill: var(--color-accent-tint);
+  stroke: var(--color-accent-tint);
 }
 
 .player text {

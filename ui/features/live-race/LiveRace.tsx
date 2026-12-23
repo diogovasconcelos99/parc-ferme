@@ -164,6 +164,13 @@ export function LiveRace({
                 >
                   Clean air
                 </th>
+                <th
+                  scope="col"
+                  className={table.debug}
+                  title="Debug: the chance of passing the car ahead on the lap the car is on, if neither stops, and how much quicker it is than that car without lap noise"
+                >
+                  Pass chance
+                </th>
                 <th scope="col" className={table.number} title="Behind the car ahead">
                   Interval
                 </th>
@@ -185,6 +192,7 @@ export function LiveRace({
                   <td>{row.tyres}</td>
                   <td className={table.number}>{row.lastLap}</td>
                   <td className={table.debug}>{row.cleanAirLap}</td>
+                  <td className={table.debug}>{row.passChance}</td>
                   <td className={table.number}>{row.interval}</td>
                   <td className={table.number}>{row.gap}</td>
                 </tr>

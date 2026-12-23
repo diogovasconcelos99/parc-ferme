@@ -16,6 +16,7 @@ import {
   RETIREMENT_DETAILS,
   RETIREMENT_REASON_LABELS,
   secondsBehind,
+  secondsDifference,
   signed,
   versus,
 } from './format';
@@ -58,6 +59,15 @@ describe('format', () => {
     expect(secondsBehind(-0.04)).toBe('+0.0 s');
     expect(secondsBehind(0)).toBe('+0.0 s');
     expect(secondsBehind(null)).toBe(NO_VALUE);
+  });
+
+  it('writes small differences to the hundredth of a second, with their sign', () => {
+    expect([0.25, -0.071, 1.5, -0.001].map(secondsDifference)).toEqual([
+      '+0.25 s',
+      '-0.07 s',
+      '+1.50 s',
+      '+0.00 s',
+    ]);
   });
 
   it('writes a head-to-head as ahead - behind', () => {

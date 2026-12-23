@@ -151,6 +151,7 @@ describe('LiveRace', () => {
           tyres: 'M 30 · M 28',
           lastLap: '1:30.000',
           cleanAirLap: '1:29.500',
+          passChance: '12.5% (+0.25 s)',
           interval: '-',
           gap: 'Pit rules',
         },
@@ -169,6 +170,7 @@ describe('LiveRace', () => {
     );
 
     expect(rowCells('Ana')[0]).toBe('DSQ');
+    expect(rowCells('Ana')).toContain('12.5% (+0.25 s)');
     expect(screen.getByRole('status').textContent).toBe(
       'Disqualified: raced on 1 compound, fewer than the 2 the pit rules require.',
     );

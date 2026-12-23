@@ -116,6 +116,29 @@ export function raceTimelineOf(laps: readonly RaceState[]): RaceTimeline {
 }
 
 /**
+ * The car directly ahead of another at the line at the end of a lap both have completed (0 for the
+ * grid), and so the one it chases on the next lap: undefined for the leader there.
+ */
+export function carAheadAtLine(
+  { cars }: Pick<RaceTimeline, 'cars'>,
+  car: CarTimeline,
+  lapsCompleted: number,
+): CarTimeline | undefined {
+  const ownTimeInSeconds = car.lineTimesInSeconds[lapsCompleted] ?? 0;
+  let closest: CarTimeline | undefined;
+  let closestTimeInSeconds = -Infinity;
+  for (const other of cars) {
+    const timeInSeconds = other.lineTimesInSeconds[lapsCompleted];
+    if (timeInSeconds === undefined || timeInSeconds >= ownTimeInSeconds) continue;
+    if (timeInSeconds > closestTimeInSeconds) {
+      closest = other;
+      closestTimeInSeconds = timeInSeconds;
+    }
+  }
+  return closest;
+}
+
+/**
  * Where every car is at `raceTimeInSeconds` on the clock. Every car is on the grid until it
  * crosses the line at the end of lap 1, whatever its race time there.
  */

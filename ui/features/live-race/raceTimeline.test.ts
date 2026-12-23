@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fakeRaceLaps } from '../../testing/fakeRaceLaps';
-import { raceAt, raceTimelineOf } from './raceTimeline';
+import { carAheadAtLine, raceAt, raceTimelineOf } from './raceTimeline';
 
 const timeline = raceTimelineOf(fakeRaceLaps);
 const order = (raceTimeInSeconds: number) => {
@@ -49,6 +49,26 @@ describe('raceTimelineOf', () => {
 
   it('refuses a race with no states', () => {
     expect(() => raceTimelineOf([])).toThrow(RangeError);
+  });
+});
+
+describe('carAheadAtLine', () => {
+  const aheadOf = (driverId: string, lapsCompleted: number) => {
+    const car = timeline.cars.find(({ entry }) => entry.driverId === driverId);
+    if (!car) throw new Error(`No car ${driverId}`);
+    return carAheadAtLine(timeline, car, lapsCompleted)?.entry.driverId;
+  };
+
+  it('is the next car ahead at that line, whatever the order later on', () => {
+    /* Bea passes Ana on lap 1. */
+    expect(aheadOf('bea', 0)).toBe('ana');
+    expect(aheadOf('ana', 1)).toBe('bea');
+    expect(aheadOf('carl', 1)).toBe('ana');
+  });
+
+  it('is nobody for the leader at that line', () => {
+    expect(aheadOf('ana', 0)).toBeUndefined();
+    expect(aheadOf('bea', 1)).toBeUndefined();
   });
 });
 

@@ -3,7 +3,13 @@ import { stintLine } from '../../shared/compounds';
 import { namesOf } from '../../shared/names';
 import { fakeCareer, fakeNames } from '../../testing/fakeCareer';
 import { fakeRaceLaps } from '../../testing/fakeRaceLaps';
-import { breaksPitRules, compoundsUsed, lastLapBeforeCliff, type Career } from '../../../engine';
+import {
+  breaksPitRules,
+  compoundsUsed,
+  lastLapBeforeCliff,
+  passOddsOnNextLap,
+  type Career,
+} from '../../../engine';
 import { liveRaceView, pitCallView } from './liveRaceView';
 import { raceTimelineOf } from './raceTimeline';
 
@@ -15,6 +21,7 @@ vi.mock('../../shared/compounds', async (importOriginal) => ({
 }));
 
 beforeEach(() => {
+  vi.mocked(passOddsOnNextLap).mockReturnValue({ advantageInSeconds: 0, passChance: null });
   vi.mocked(namesOf).mockReturnValue(fakeNames);
   /* A stand-in that says what it was given: the stops made and the laps completed. */
   vi.mocked(stintLine).mockImplementation(
@@ -86,6 +93,51 @@ describe('liveRaceView', () => {
     ]);
     expect(cleanAirLaps(100)).toContainEqual(['ana', '1:39.200']);
     expect(cleanAirLaps(200)).toContainEqual(['carl', '-']);
+  });
+
+  describe('pass chance', () => {
+    const passChances = (raceTimeInSeconds: number) =>
+      view(raceTimeInSeconds).rows.map(({ driverId, passChance }) => [driverId, passChance]);
+
+    it('is the chance on the lap a car is on, against the car ahead at the line it started from', () => {
+      vi.mocked(passOddsOnNextLap).mockReturnValue({ advantageInSeconds: 0.25, passChance: 0.125 });
+      const { circuits, balance } = career.world;
+      const lapOne = fakeRaceLaps[1]?.cars ?? [];
+      const circuit = circuits.find(({ id }) => id === 'east');
+
+      /* All on lap 2, which Bea leads from Ana and Carl. */
+      expect(passChances(150)).toEqual([
+        ['bea', '-'],
+        ['ana', '12.5% (+0.25 s)'],
+        ['carl', '12.5% (+0.25 s)'],
+      ]);
+      expect(vi.mocked(passOddsOnNextLap).mock.calls).toEqual([
+        [lapOne[1], lapOne[0], circuit, balance],
+        [lapOne[2], lapOne[1], circuit, balance],
+      ]);
+    });
+
+    it('is given from the grid on, with only the pace difference for a car too far behind to try', () => {
+      vi.mocked(passOddsOnNextLap)
+        .mockReturnValueOnce({ advantageInSeconds: 1.5, passChance: 1 })
+        .mockReturnValueOnce({ advantageInSeconds: -0.071, passChance: null });
+
+      expect(passChances(0)).toEqual([
+        ['ana', '-'],
+        ['bea', '100.0% (+1.50 s)'],
+        ['carl', '- (-0.07 s)'],
+      ]);
+    });
+
+    it('is none once a car has run every lap or broken down', () => {
+      vi.mocked(passOddsOnNextLap).mockReturnValue({ advantageInSeconds: 0.25, passChance: 0.5 });
+
+      expect(passChances(200)).toEqual([
+        ['bea', '-'],
+        ['ana', '-'],
+        ['carl', '-'],
+      ]);
+    });
   });
 
   it("gives each car's time over its last completed lap, from line to line, none on the grid", () => {

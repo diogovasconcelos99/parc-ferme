@@ -35,11 +35,13 @@ export {
   currentCompound,
   isRaceFinished,
   lapsToFlag,
+  passOddsOnNextLap,
   raceResultOf,
   runToFlag,
   stepLap,
   strategyActions,
   strategyProblems,
+  type PassOdds,
   type RaceSetup,
 } from './raceState';
 export {

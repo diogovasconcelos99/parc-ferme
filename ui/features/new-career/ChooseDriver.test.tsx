@@ -27,16 +27,13 @@ const setup = () => {
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
 describe('ChooseDriver', () => {
-  it("shows the team ratings and each driver's age, race pace and qualifying pace", () => {
+  it("shows the team ratings and each driver's age, qualifying pace and race pace", () => {
     setup();
 
-    expect(screen.queryByText('Car rating 90.4')).not.toBeNull();
-    expect(screen.queryByText('Age 21')).not.toBeNull();
-    expect(screen.queryByText('Age 34')).not.toBeNull();
-    expect(screen.queryByText('Race 81.4')).not.toBeNull();
-    expect(screen.queryByText('Race 82.0')).not.toBeNull();
-    expect(screen.queryByText('Quali 83.0')).not.toBeNull();
-    expect(screen.queryByText('Quali 80.6')).not.toBeNull();
+    expect(screen.queryByText('Car 90.4')).not.toBeNull();
+    const figuresOf = (name: string) => screen.getByRole('button', { name }).textContent;
+    expect(figuresOf('Ana')).toBe('AnaAge 21Quali 83.0Race 81.4');
+    expect(figuresOf('Bruno')).toBe('BrunoAge 34Quali 80.6Race 82.0');
   });
 
   it('reports the id of the chosen driver', () => {

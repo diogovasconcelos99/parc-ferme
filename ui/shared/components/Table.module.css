@@ -90,6 +90,12 @@
   white-space: nowrap;
 }
 
+/* A detail beside its value, for a table whose rows stay one line high. */
+.detail.inline {
+  display: inline;
+  margin-left: var(--space-2);
+}
+
 /* Fixed width, so the value before it lines up from "(1st)" to "(11th)". */
 .rank {
   display: inline-block;

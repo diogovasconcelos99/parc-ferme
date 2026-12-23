@@ -99,6 +99,11 @@ const setup = (
       driverName="Ana"
       {...seat}
       rounds={rounds}
+      nextRaceTrack={[
+        [0, 0],
+        [10, 0],
+        [10, 10],
+      ]}
       busy={busy}
       summary={summary}
       {...callbacks}
@@ -125,8 +130,11 @@ describe('Calendar', () => {
   it('names the year and the next race', () => {
     setup();
 
-    expect(screen.queryByRole('heading', { name: '2027 calendar' })).not.toBeNull();
-    expect(screen.queryByText('Next: Gamma Bay, Gabon, round 3 of 4')).not.toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Calendar' })).not.toBeNull();
+    const card = within(screen.getByRole('region', { name: 'Next race' }));
+    expect(card.queryByText('Next race · Round 3 of 4')).not.toBeNull();
+    expect(card.queryByText('Gamma Bay')).not.toBeNull();
+    expect(card.queryByText('Gabon')).not.toBeNull();
   });
 
   it("shows every round with its country, polesitter, winner and the player's grid and finish", () => {
@@ -135,7 +143,7 @@ describe('Calendar', () => {
     expect(screen.getByText('Aland').closest('td')?.firstChild?.textContent).toBe('Alpha Ring');
     expect(rowCells('Alpha Ring')).toEqual(['1', 'Alpha RingAland', 'Carl', 'Ana', 'P2', 'P4']);
     expect(rowCells('Beta Park')).toEqual(['2', 'Beta ParkBermuda', 'Bruno', 'Bruno', 'P7', 'DNF']);
-    expect(rowCells('Gamma Bay')).toEqual(['3', 'Gamma BayGabon', '', 'Next', '', '']);
+    expect(rowCells('Gamma Bay')).toEqual(['3', 'Gamma BayGabon', '', '', '', '']);
     expect(rowCells('Delta Hill')).toEqual(['4', 'Delta HillDenmark', '', '', '', '']);
   });
 
@@ -145,7 +153,7 @@ describe('Calendar', () => {
     expect(screen.queryByRole('button', { name: 'Next race' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Sim race' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Sim to season end' })).toBeNull();
-    expect(screen.queryByRole('heading', { name: '2027 season complete' })).not.toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Season complete' })).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Next season' }));
     expect(onNextSeason).toHaveBeenCalledOnce();
   });

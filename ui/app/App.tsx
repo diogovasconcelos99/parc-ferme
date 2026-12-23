@@ -6,6 +6,7 @@ import {
   isSeasonComplete,
   SIT_OUT,
   type RaceCall,
+  type Season,
   type Strategy,
 } from '../../engine';
 import { Calendar, calendarView, seasonSummaryView } from '../features/calendar';
@@ -40,6 +41,12 @@ import { useStoreState } from './useStoreState';
 
 /** How many seasons the debug button on the calendar completes. */
 const DEBUG_SIM_SEASONS = 10;
+
+/* The track of the season's next race, or null once every round is run. */
+function nextTrackOf({ calendar, results }: Season) {
+  const circuitId = calendar[results.length];
+  return circuitId === undefined ? null : circuitOutlineOf(circuitId).track;
+}
 
 // The grid offered on Choose driver. An existing career uses its own copy of the world instead.
 interface AppProps {
@@ -234,6 +241,7 @@ export function App({ store, teams }: AppProps) {
               onYear={pickYear}
               {...playerSeat(career, viewedSeason)}
               rounds={calendarView(career, viewedSeason)}
+              nextRaceTrack={nextTrackOf(viewedSeason)}
               summary={
                 isSeasonComplete(viewedSeason) ? seasonSummaryView(career, viewedSeason) : null
               }

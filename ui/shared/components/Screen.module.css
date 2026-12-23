@@ -54,6 +54,12 @@ section.screen > * {
   gap: var(--space-3);
 }
 
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 .title {
   font-size: var(--font-size-page);
 }

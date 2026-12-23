@@ -5,6 +5,8 @@ interface ScreenProps {
   readonly title: string;
   /** A quieter line under the title. */
   readonly subtitle?: string;
+  /** A control beside the title, such as the season shown. */
+  readonly titleAside?: ReactNode;
   readonly children?: ReactNode;
   /** Buttons below the content, such as Back and Close on a profile. */
   readonly actions?: ReactNode;
@@ -22,6 +24,7 @@ interface ScreenProps {
 export function Screen({
   title,
   subtitle,
+  titleAside,
   children,
   actions,
   headerActions,
@@ -47,9 +50,12 @@ export function Screen({
     >
       <div className={styles.header}>
         <div>
-          <h1 ref={heading} tabIndex={-1} className={styles.title}>
-            {title}
-          </h1>
+          <div className={styles.titleRow}>
+            <h1 ref={heading} tabIndex={-1} className={styles.title}>
+              {title}
+            </h1>
+            {titleAside}
+          </div>
           {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
         </div>
         {headerActions && <div className={styles.headerActions}>{headerActions}</div>}

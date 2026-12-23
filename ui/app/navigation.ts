@@ -15,7 +15,6 @@ export type ScreenName =
   | 'live-race'
   | 'race-result'
   | 'standings'
-  | 'offers'
   | 'history'
   | 'records'
   | 'free-agents'
@@ -48,8 +47,8 @@ export interface Navigation {
   readonly profiles: readonly Profile[];
   /** The season shown on Calendar, Standings and Race result; null shows the current one. */
   readonly viewedYear: number | null;
-  /** Where Back on Offers returns to: the screen whose Next season opened it. */
-  readonly offersOpenedFrom: ScreenName;
+  /** Whether the offers dialog is open over the screen. A profile opened from it hides it. */
+  readonly offersOpen: boolean;
   /** The round shown on Race result; null shows the latest race. */
   readonly raceRound: number | null;
   /** The player's plan for the race on Live race, from Start race; null when none is being raced. */
@@ -62,7 +61,7 @@ export const START: Navigation = {
   screen: 'menu',
   profiles: [],
   viewedYear: null,
-  offersOpenedFrom: 'standings',
+  offersOpen: false,
   raceRound: null,
   livePlan: null,
   liveCalls: [],
@@ -94,10 +93,10 @@ export type NavigationAction =
   | { readonly kind: 'back' }
   /** Closes every profile. */
   | { readonly kind: 'close-profiles' }
-  /** Opens the player's offers, remembering the screen to go back to. */
+  /** Opens the player's offers over the screen. */
   | { readonly kind: 'open-offers' }
-  /** Back from the offers, without deciding. */
-  | { readonly kind: 'leave-offers' };
+  /** Closes the offers, without deciding. */
+  | { readonly kind: 'close-offers' };
 
 /* The current season is shown as null, so it follows the career when a new season starts. */
 const viewing = (year: number, currentYear: number | undefined) =>
@@ -106,9 +105,9 @@ const viewing = (year: number, currentYear: number | undefined) =>
 export function navigate(state: Navigation, action: NavigationAction): Navigation {
   switch (action.kind) {
     case 'show':
-      return { ...state, screen: action.screen, profiles: [] };
+      return { ...state, screen: action.screen, profiles: [], offersOpen: false };
     case 'play':
-      return { ...state, screen: action.screen, viewedYear: null };
+      return { ...state, screen: action.screen, viewedYear: null, offersOpen: false };
     case 'start-race':
       return { ...state, screen: 'live-race', profiles: [], livePlan: action.plan, liveCalls: [] };
     case 'pit-call':
@@ -137,6 +136,7 @@ export function navigate(state: Navigation, action: NavigationAction): Navigatio
         ...state,
         screen: 'standings',
         profiles: [],
+        offersOpen: false,
         viewedYear: viewing(action.year, action.currentYear),
       };
     case 'open-profile':
@@ -146,8 +146,8 @@ export function navigate(state: Navigation, action: NavigationAction): Navigatio
     case 'close-profiles':
       return { ...state, profiles: [] };
     case 'open-offers':
-      return { ...state, screen: 'offers', offersOpenedFrom: state.screen };
-    case 'leave-offers':
-      return { ...state, screen: state.offersOpenedFrom, profiles: [] };
+      return { ...state, offersOpen: true };
+    case 'close-offers':
+      return { ...state, offersOpen: false };
   }
 }

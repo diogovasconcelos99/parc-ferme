@@ -16,7 +16,7 @@ describe('navigate', () => {
       screen: 'menu',
       profiles: [],
       viewedYear: null,
-      offersOpenedFrom: 'standings',
+      offersOpen: false,
       raceRound: null,
       livePlan: null,
       liveCalls: [],
@@ -151,29 +151,36 @@ describe('navigate', () => {
   });
 
   describe('offers', () => {
-    it('opens the offers and goes back to the screen they were opened from', () => {
-      const fromCalendar = after([{ kind: 'show', screen: 'calendar' }, { kind: 'open-offers' }]);
+    const fromStandings: NavigationAction[] = [
+      { kind: 'show', screen: 'standings' },
+      { kind: 'open-offers' },
+    ];
 
-      expect(fromCalendar).toMatchObject({ screen: 'offers', offersOpenedFrom: 'calendar' });
-      expect(navigate(fromCalendar, { kind: 'leave-offers' }).screen).toBe('calendar');
-      expect(
-        after([
-          { kind: 'show', screen: 'standings' },
-          { kind: 'open-offers' },
-          { kind: 'leave-offers' },
-        ]).screen,
-      ).toBe('standings');
+    it('opens and closes the offers without leaving the screen', () => {
+      const open = after(fromStandings);
+
+      expect(open).toMatchObject({ screen: 'standings', offersOpen: true });
+      expect(navigate(open, { kind: 'close-offers' })).toMatchObject({
+        screen: 'standings',
+        offersOpen: false,
+      });
     });
 
-    it('closes any profile opened from the offers when going back', () => {
-      const state = after([
-        { kind: 'show', screen: 'standings' },
-        { kind: 'open-offers' },
+    it('keeps the offers open while a profile from them is shown', () => {
+      const back = after([
+        ...fromStandings,
         { kind: 'open-profile', profile: alpha },
-        { kind: 'leave-offers' },
+        { kind: 'back' },
       ]);
 
-      expect(state).toMatchObject({ screen: 'standings', profiles: [] });
+      expect(back).toMatchObject({ offersOpen: true, profiles: [] });
+    });
+
+    it('closes the offers on going to another screen or playing the game', () => {
+      expect(after([...fromStandings, { kind: 'show', screen: 'records' }]).offersOpen).toBe(false);
+      expect(after([...fromStandings, { kind: 'play', screen: 'calendar' }]).offersOpen).toBe(
+        false,
+      );
     });
   });
 
@@ -212,7 +219,6 @@ describe('hasSidebar', () => {
       'choose-driver',
       'race-strategy',
       'live-race',
-      'offers',
     ] as const) {
       expect(hasSidebar(screen)).toBe(false);
     }

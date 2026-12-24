@@ -26,9 +26,9 @@ export function Records({ tables, onDriver, onTeam }: RecordsProps) {
                   <EmptyCell colSpan={3}>None yet</EmptyCell>
                 </tr>
               ) : (
-                t.rows.map((row, index) => (
+                t.rows.map((row) => (
                   <TableRow key={row.id} highlighted={row.isPlayer}>
-                    <NumberCell>{index + 1}</NumberCell>
+                    <NumberCell>{row.rank}</NumberCell>
                     <td>
                       {t.kind === 'driver' ? (
                         <DriverLink driverId={row.id} name={row.name} onDriver={onDriver} />

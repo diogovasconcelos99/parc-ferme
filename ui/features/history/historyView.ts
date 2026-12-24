@@ -40,12 +40,17 @@ interface RecordRow {
   readonly isPlayer: boolean;
 }
 
+export interface RankedRecordRow extends RecordRow {
+  /** Rows with the same value share a rank, and the next rank skips them: 1, 1, 3. */
+  readonly rank: number;
+}
+
 export interface RecordTable {
   readonly title: string;
   /** Driver tables link to profiles; team tables do not. */
   readonly kind: 'driver' | 'team';
   /** Highest first, at most `RECORD_ROWS`, leaving out zeros. */
-  readonly rows: readonly RecordRow[];
+  readonly rows: readonly RankedRecordRow[];
 }
 
 export const RECORD_ROWS = 5;
@@ -74,7 +79,11 @@ export function recordsView(career: Career): RecordTable[] {
       }))
       .filter((row) => row.value > 0)
       .sort((a, b) => b.value - a.value || compareNames(a.name, b.name))
-      .slice(0, RECORD_ROWS),
+      .slice(0, RECORD_ROWS)
+      .map((row, _, rows) => ({
+        ...row,
+        rank: rows.findIndex((other) => other.value === row.value) + 1,
+      })),
   });
 
   const all = [...stats.drivers.values()];

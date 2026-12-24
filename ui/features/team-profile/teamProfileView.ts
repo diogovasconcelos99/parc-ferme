@@ -1,7 +1,8 @@
-import { careerSeasons, expectedPositions, teamOfDriver, type Career } from '../../../engine';
+import { careerSeasons, teamOfDriver, type Career } from '../../../engine';
 import { carRankIn } from '../../shared/carRank';
 import type { DriverRef } from '../../shared/components/DriverListLink';
 import type { Fact } from '../../shared/components/FactsTable';
+import { expectedPositionsOf } from '../../shared/expectedPositionsCache';
 import { NO_VALUE, percent, position, rating } from '../../shared/format';
 import { namesOf } from '../../shared/names';
 import { statsOf } from '../../shared/statsCache';
@@ -96,7 +97,7 @@ export function teamProfileView(career: Career, teamId: string): TeamProfileView
         carRating: line.carRating,
         carRank: carRankIn(season, line.carRating),
         reliability: line.reliability,
-        expected: season ? (expectedPositions(career.world, season).teams.get(teamId) ?? 0) : 0,
+        expected: season ? (expectedPositionsOf(career.world, season).teams.get(teamId) ?? 0) : 0,
         complete: line.complete,
       };
     }),

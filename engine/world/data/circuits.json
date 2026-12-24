@@ -5,7 +5,8 @@
     "country": "Australia",
     "laps": 58,
     "pitLossInSeconds": 18.51,
-    "tyreStress": 1
+    "tyreStress": 1,
+    "referenceLapInSeconds": 81.659
   },
   {
     "id": "shanghai",
@@ -13,7 +14,8 @@
     "country": "China",
     "laps": 56,
     "pitLossInSeconds": 23.2,
-    "tyreStress": 3
+    "tyreStress": 3,
+    "referenceLapInSeconds": 95.747
   },
   {
     "id": "suzuka",
@@ -21,7 +23,8 @@
     "country": "Japan",
     "laps": 53,
     "pitLossInSeconds": 24.16,
-    "tyreStress": 5
+    "tyreStress": 5,
+    "referenceLapInSeconds": 92.329
   },
   {
     "id": "miami",
@@ -29,7 +32,8 @@
     "country": "United States",
     "laps": 57,
     "pitLossInSeconds": 23.13,
-    "tyreStress": 1
+    "tyreStress": 1,
+    "referenceLapInSeconds": 91.31
   },
   {
     "id": "gilles-villeneuve",
@@ -37,7 +41,8 @@
     "country": "Canada",
     "laps": 70,
     "pitLossInSeconds": 24.85,
-    "tyreStress": 1
+    "tyreStress": 1,
+    "referenceLapInSeconds": 75.481
   },
   {
     "id": "monaco",
@@ -45,7 +50,8 @@
     "country": "Monaco",
     "laps": 78,
     "pitLossInSeconds": 25.48,
-    "tyreStress": 1
+    "tyreStress": 1,
+    "referenceLapInSeconds": 74.933
   },
   {
     "id": "barcelona-catalunya",
@@ -53,7 +59,8 @@
     "country": "Spain",
     "laps": 66,
     "pitLossInSeconds": 22.67,
-    "tyreStress": 3
+    "tyreStress": 3,
+    "referenceLapInSeconds": 77.666
   },
   {
     "id": "red-bull-ring",
@@ -61,7 +68,8 @@
     "country": "Austria",
     "laps": 71,
     "pitLossInSeconds": 21.55,
-    "tyreStress": 1
+    "tyreStress": 1,
+    "referenceLapInSeconds": 68.758
   },
   {
     "id": "silverstone",
@@ -69,7 +77,8 @@
     "country": "United Kingdom",
     "laps": 52,
     "pitLossInSeconds": 29.03,
-    "tyreStress": 5
+    "tyreStress": 5,
+    "referenceLapInSeconds": 91.635
   },
   {
     "id": "spa-francorchamps",
@@ -77,7 +86,8 @@
     "country": "Belgium",
     "laps": 44,
     "pitLossInSeconds": 24.13,
-    "tyreStress": 3
+    "tyreStress": 3,
+    "referenceLapInSeconds": 108.535
   },
   {
     "id": "hungaroring",
@@ -85,7 +95,8 @@
     "country": "Hungary",
     "laps": 70,
     "pitLossInSeconds": 21.95,
-    "tyreStress": 1
+    "tyreStress": 1,
+    "referenceLapInSeconds": 80.295
   },
   {
     "id": "zandvoort",
@@ -93,7 +104,8 @@
     "country": "Netherlands",
     "laps": 72,
     "pitLossInSeconds": 18.06,
-    "tyreStress": 3
+    "tyreStress": 3,
+    "referenceLapInSeconds": 74.01
   },
   {
     "id": "monza",
@@ -101,7 +113,8 @@
     "country": "Italy",
     "laps": 53,
     "pitLossInSeconds": 24.96,
-    "tyreStress": 1
+    "tyreStress": 1,
+    "referenceLapInSeconds": 85.057
   },
   {
     "id": "madring",
@@ -109,7 +122,8 @@
     "country": "Spain",
     "laps": 57,
     "pitLossInSeconds": 31.43,
-    "tyreStress": 3
+    "tyreStress": 3,
+    "referenceLapInSeconds": 95.497
   },
   {
     "id": "baku",
@@ -117,7 +131,8 @@
     "country": "Azerbaijan",
     "laps": 51,
     "pitLossInSeconds": 20.8,
-    "tyreStress": 1
+    "tyreStress": 1,
+    "referenceLapInSeconds": 106.627
   },
   {
     "id": "sepang",
@@ -125,7 +140,8 @@
     "country": "Malaysia",
     "laps": 56,
     "pitLossInSeconds": 28.07,
-    "tyreStress": 3
+    "tyreStress": 3,
+    "referenceLapInSeconds": 98.935
   },
   {
     "id": "marina-bay",
@@ -133,7 +149,8 @@
     "country": "Singapore",
     "laps": 62,
     "pitLossInSeconds": 24.35,
-    "tyreStress": 1
+    "tyreStress": 1,
+    "referenceLapInSeconds": 95.028
   },
   {
     "id": "circuit-of-the-americas",
@@ -141,7 +158,8 @@
     "country": "United States",
     "laps": 56,
     "pitLossInSeconds": 24.2,
-    "tyreStress": 3
+    "tyreStress": 3,
+    "referenceLapInSeconds": 97.796
   },
   {
     "id": "hermanos-rodriguez",
@@ -149,7 +167,8 @@
     "country": "Mexico",
     "laps": 71,
     "pitLossInSeconds": 22.86,
-    "tyreStress": 1
+    "tyreStress": 1,
+    "referenceLapInSeconds": 79.575
   },
   {
     "id": "interlagos",
@@ -157,7 +176,8 @@
     "country": "Brazil",
     "laps": 71,
     "pitLossInSeconds": 24.41,
-    "tyreStress": 1
+    "tyreStress": 1,
+    "referenceLapInSeconds": 73.944
   },
   {
     "id": "las-vegas",
@@ -165,7 +185,8 @@
     "country": "United States",
     "laps": 50,
     "pitLossInSeconds": 22.16,
-    "tyreStress": 1
+    "tyreStress": 1,
+    "referenceLapInSeconds": 97.917
   },
   {
     "id": "lusail",
@@ -173,7 +194,8 @@
     "country": "Qatar",
     "laps": 57,
     "pitLossInSeconds": 28.55,
-    "tyreStress": 5
+    "tyreStress": 5,
+    "referenceLapInSeconds": 84.963
   },
   {
     "id": "yas-marina",
@@ -181,6 +203,7 @@
     "country": "United Arab Emirates",
     "laps": 58,
     "pitLossInSeconds": 21.93,
-    "tyreStress": 1
+    "tyreStress": 1,
+    "referenceLapInSeconds": 87.314
   }
 ]

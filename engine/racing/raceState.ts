@@ -26,7 +26,7 @@ import {
   type TyreCompound,
 } from './schema';
 import { strategyCode } from './strategyCode';
-import { currentCompound, lapTime, wearMultiplier } from './tyres';
+import { circuitLapValues, currentCompound, lapTime, type CircuitLapValues } from './tyres';
 import { firstRaceDraw } from './weekendDraws';
 
 export interface RaceSetup {
@@ -363,7 +363,7 @@ function advanceLap(race: WorkingRace, balance: RaceBalance): void {
     carCount *
       (PACE_NOISE_DRAWS + circuit.laps * DRAWS_PER_CAR_LAP + (lap - 1) * PASS_DRAWS_PER_CAR_LAP);
   const passRollOf: PassRoll = ({ gridSlot }) => floatAtDraw(seed, firstPassDrawOfLap + gridSlot);
-  const circuitWearMultiplier = wearMultiplier(circuit.tyreStress, balance.tyres);
+  const lapValues = circuitLapValues(circuit, balance.tyres);
 
   const onTrack: LapRun[] = [];
   const pitting: LapRun[] = [];
@@ -380,11 +380,7 @@ function advanceLap(race: WorkingRace, balance: RaceBalance): void {
       newlyRetired.push(car);
       continue;
     }
-    const lapWithoutNoiseInSeconds = nextLapWithoutNoiseInSeconds(
-      car,
-      circuitWearMultiplier,
-      balance.tyres,
-    );
+    const lapWithoutNoiseInSeconds = nextLapWithoutNoiseInSeconds(car, lapValues, balance.tyres);
     const triangular = floatAtDraw(seed, draw + 1) + floatAtDraw(seed, draw + 2) - 1;
     const noise = triangular * TRIANGULAR_SCALE * balance.lapNoiseInSeconds;
     const isPitting = car.plannedStops[0]?.lap === lap;
@@ -431,7 +427,7 @@ function advanceLap(race: WorkingRace, balance: RaceBalance): void {
  */
 function nextLapWithoutNoiseInSeconds(
   car: CarState,
-  circuitWearMultiplier: number,
+  lapValues: CircuitLapValues,
   tyres: TyreBalance,
 ): number {
   const compound = currentCompound(car);
@@ -439,7 +435,7 @@ function nextLapWithoutNoiseInSeconds(
   const { racePace: pace, tyreAge, stopsMade } = car;
   const isOutLap = tyreAge === 0 && stopsMade.length > 0;
   return (
-    lapTime({ pace, compound, tyreAge, circuitWearMultiplier, noise: 0 }, tyres) +
+    lapTime({ pace, compound, tyreAge, ...lapValues, noise: 0 }, tyres) +
     (isOutLap ? (tyres.outLapLossInSeconds ?? 0) : 0)
   );
 }
@@ -524,13 +520,13 @@ export interface PassOdds {
 export function passOddsOnNextLap(
   car: CarState,
   ahead: CarState,
-  circuit: Pick<Circuit, 'tyreStress'>,
+  circuit: Pick<Circuit, 'tyreStress' | 'referenceLapInSeconds'>,
   { overtaking, tyres }: Pick<RaceBalance, 'overtaking' | 'tyres'>,
 ): PassOdds {
-  const circuitWearMultiplier = wearMultiplier(circuit.tyreStress, tyres);
+  const lapValues = circuitLapValues(circuit, tyres);
   const advantageInSeconds =
-    nextLapWithoutNoiseInSeconds(ahead, circuitWearMultiplier, tyres) -
-    nextLapWithoutNoiseInSeconds(car, circuitWearMultiplier, tyres);
+    nextLapWithoutNoiseInSeconds(ahead, lapValues, tyres) -
+    nextLapWithoutNoiseInSeconds(car, lapValues, tyres);
   const gapInSeconds = car.raceTimeInSeconds - ahead.raceTimeInSeconds;
   return {
     advantageInSeconds,

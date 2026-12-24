@@ -9,17 +9,22 @@ import type { CarState, Circuit, TyreCompound } from './schema';
 /** The tyre stress the compound values are written for: its wear multiplier is 1. */
 const REFERENCE_TYRE_STRESS = 3;
 
-export interface LapInput {
+/** What a circuit brings to every lap run on it. */
+export interface CircuitLapValues {
+  /** The lap of a car with the top pace on fresh softs with no noise, in seconds. */
+  readonly referenceLapInSeconds: number;
+  /**
+   * How fast the circuit wears tyres, from `wearMultiplier`: 1 at the reference tyre stress.
+   */
+  readonly circuitWearMultiplier: number;
+}
+
+export interface LapInput extends CircuitLapValues {
   /** The car's race pace, in rating points: higher is faster. */
   readonly pace: number;
   readonly compound: TyreCompound;
   /** The laps the set has already done: 0 on the first lap of a fresh set. */
   readonly tyreAge: number;
-  /**
-   * How fast the circuit wears tyres, from `wearMultiplier`: 1 at the reference tyre stress. The
-   * caller works it out once for the circuit rather than on every lap.
-   */
-  readonly circuitWearMultiplier: number;
   /** This lap's randomness, in seconds, drawn by the caller. */
   readonly noise: number;
 }
@@ -36,13 +41,27 @@ export function wearMultiplier(
 }
 
 /**
+ * A circuit's lap values, worked out once for the circuit rather than on every lap. A circuit
+ * without a reference lap of its own uses the balance's.
+ */
+export function circuitLapValues(
+  { tyreStress, referenceLapInSeconds }: Pick<Circuit, 'tyreStress' | 'referenceLapInSeconds'>,
+  tyres: Pick<TyreBalance, 'stressWearFactor' | 'referenceLapInSeconds'>,
+): CircuitLapValues {
+  return {
+    referenceLapInSeconds: referenceLapInSeconds ?? tyres.referenceLapInSeconds,
+    circuitWearMultiplier: wearMultiplier(tyreStress, tyres),
+  };
+}
+
+/**
  * One lap's time, in seconds. A car with the top pace on fresh softs and no noise laps in
  * `referenceLapInSeconds`, and everything else adds to it: the pace it lacks, its compound, and its
  * tyre wear. Wear counts in worn laps, the tyre age stretched by the circuit's wear multiplier, so a
  * circuit that is harder on tyres both wears them faster and brings their cliff sooner.
  */
 export function lapTime(
-  { pace, compound, tyreAge, circuitWearMultiplier, noise }: LapInput,
+  { pace, compound, tyreAge, referenceLapInSeconds, circuitWearMultiplier, noise }: LapInput,
   tyres: TyreBalance,
 ): number {
   const { paceOffsetInSeconds, wearInSecondsPerLap, cliffLap, dropOffInSecondsPerLap } =
@@ -50,7 +69,7 @@ export function lapTime(
   const wornLaps = tyreAge * circuitWearMultiplier;
   const lapsPastCliff = Math.max(0, wornLaps - cliffLap);
   return (
-    tyres.referenceLapInSeconds +
+    referenceLapInSeconds +
     tyres.pacePointInSeconds * (MAX_RATING - pace) +
     paceOffsetInSeconds +
     wearInSecondsPerLap * wornLaps +

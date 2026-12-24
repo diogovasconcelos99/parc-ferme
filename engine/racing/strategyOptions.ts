@@ -18,7 +18,7 @@ import {
   type Strategy,
   type TyreCompound,
 } from './schema';
-import { lapTime, stopCostInSeconds, wearMultiplier } from './tyres';
+import { circuitLapValues, lapTime, stopCostInSeconds } from './tyres';
 import { firstStrategyDraw, STRATEGY_DRAWS_PER_CAR } from './weekendDraws';
 
 /** A plan for a circuit, with how it compares to the fastest one. */
@@ -282,10 +282,10 @@ type LapTimesByTyreAge = Readonly<Record<TyreCompound, readonly number[]>>;
  * noise. Every car's pace adds the same time to all of its laps, so these rank plans for any car.
  */
 function lapTimesByTyreAge(circuit: Circuit, tyres: TyreBalance): LapTimesByTyreAge {
-  const circuitWearMultiplier = wearMultiplier(circuit.tyreStress, tyres);
+  const lapValues = circuitLapValues(circuit, tyres);
   const stint = (compound: TyreCompound) =>
     Array.from({ length: circuit.laps }, (_, tyreAge) =>
-      lapTime({ pace: MAX_RATING, compound, tyreAge, circuitWearMultiplier, noise: 0 }, tyres),
+      lapTime({ pace: MAX_RATING, compound, tyreAge, ...lapValues, noise: 0 }, tyres),
     );
   return { soft: stint('soft'), medium: stint('medium'), hard: stint('hard') };
 }
@@ -348,14 +348,14 @@ function strategyTimeInSeconds(
   circuit: Circuit,
   tyres: TyreBalance,
 ): number {
-  const circuitWearMultiplier = wearMultiplier(circuit.tyreStress, tyres);
+  const lapValues = circuitLapValues(circuit, tyres);
   let timeInSeconds = stops.length * stopCostInSeconds(circuit, tyres);
   let compound = startingCompound;
   let stintStartLap = 0;
   for (const stintEndLap of [...stops.map((stop) => stop.lap), circuit.laps]) {
     for (let tyreAge = 0; tyreAge < stintEndLap - stintStartLap; tyreAge++) {
       timeInSeconds += lapTime(
-        { pace: MAX_RATING, compound, tyreAge, circuitWearMultiplier, noise: 0 },
+        { pace: MAX_RATING, compound, tyreAge, ...lapValues, noise: 0 },
         tyres,
       );
     }

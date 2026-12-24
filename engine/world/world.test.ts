@@ -11,6 +11,9 @@ describe('seed world', () => {
     expect(world.teams).toHaveLength(11);
     expect(world.drivers).toHaveLength(23);
     expect(world.circuits).toHaveLength(23);
+    for (const circuit of world.circuits) {
+      expect(circuit.referenceLapInSeconds, circuit.id).toBeDefined();
+    }
   });
 
   it('puts every driver but the prospects on the grid, two per team', () => {

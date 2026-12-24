@@ -22,8 +22,9 @@ const compoundBalanceSchema = z
 const tyreBalanceSchema = z
   .strictObject({
     /**
-     * The lap time of a car with the top pace on fresh softs, with no noise, in seconds. Every
-     * circuit uses it for now: gaps and strategies depend only on the differences between laps.
+     * The lap time of a car with the top pace on fresh softs, with no noise, in seconds, at a
+     * circuit without a reference lap of its own. Gaps and strategies depend only on the
+     * differences between laps.
      */
     referenceLapInSeconds: z.number().positive(),
     /** What one point of race pace is worth on a lap, in seconds. */

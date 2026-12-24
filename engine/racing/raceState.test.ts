@@ -372,7 +372,14 @@ describe('stepLap', () => {
   it("adds each car's lap time from the tyre model to its race time", () => {
     const race = stepLap(createRace(setupOf({ paces: [90, 80] })), oneCompound);
     const expected = lapTime(
-      { pace: 90, compound: 'soft', tyreAge: 0, circuitWearMultiplier: 1, noise: 0 },
+      {
+        pace: 90,
+        compound: 'soft',
+        tyreAge: 0,
+        referenceLapInSeconds: 90,
+        circuitWearMultiplier: 1,
+        noise: 0,
+      },
       oneCompound.tyres,
     );
 

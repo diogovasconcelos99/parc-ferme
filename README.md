@@ -242,8 +242,9 @@ The game is hosted on Cloudflare Pages, and only releases deploy it. To release,
 **Release** workflow (`.github/workflows/release.yml`) from the Actions tab on `main`, with a
 version such as `v0.1.0`. Its `build` job runs `npm run check` and `npm run build`, then creates
 the GitHub Release and its tag, with the build attached as a zip. Its `deploy` job then uploads
-that same build to the `parc-ferme` Pages project's production branch. If only the deploy fails,
-re-run that job. Pushes to `main` and pull requests only run CI.
+that same build to the `parc-ferme` Pages project's production branch, with the Wrangler locked in
+`.github/wrangler/`. If only the deploy fails, re-run that job. Pushes to `main` and pull requests
+only run CI.
 
 The workflow needs a repository secret, `CLOUDFLARE_API_TOKEN` (a Cloudflare API token with the
 **Account › Cloudflare Pages › Edit** permission), and a repository variable,

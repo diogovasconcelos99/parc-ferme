@@ -1,0 +1,8 @@
+{
+  "name": "parc-ferme-deploy",
+  "private": true,
+  "description": "Wrangler for the release deploy job, with every dependency pinned by the lockfile.",
+  "devDependencies": {
+    "wrangler": "4.174.0"
+  }
+}

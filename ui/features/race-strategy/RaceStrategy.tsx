@@ -101,6 +101,19 @@ export function RaceStrategy({
           </div>
           <p className={styles.quiet}>Team plan: {view.teamStrategySummary}</p>
           {isDrivable(plan, view.laps) && <StintBar stints={stintsOf(plan, view.laps)} />}
+          <div className={styles.comparison}>
+            {problems.length > 0 ? (
+              <ul className={styles.problems} aria-label="Problems with the plan">
+                {problems.map((problem) => (
+                  <li key={problem}>{problem}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className={styles.behind}>
+                <PlanComparison seconds={timeBehindFastestInSeconds} />
+              </p>
+            )}
+          </div>
 
           <div className={styles.stint}>
             <strong>Start</strong>
@@ -143,18 +156,6 @@ export function RaceStrategy({
           >
             Add stop
           </Button>
-
-          {problems.length > 0 ? (
-            <ul className={styles.problems} aria-label="Problems with the plan">
-              {problems.map((problem) => (
-                <li key={problem}>{problem}</li>
-              ))}
-            </ul>
-          ) : (
-            <p className={styles.behind}>
-              Behind the fastest plan: <strong>{secondsBehind(timeBehindFastestInSeconds)}</strong>
-            </p>
-          )}
         </section>
 
         <section className={styles.panel} aria-labelledby="suggested-plans">
@@ -221,6 +222,18 @@ export function RaceStrategy({
         </section>
       </div>
     </Screen>
+  );
+}
+
+/* How a plan that may be raced compares with the fastest option, to the tenth shown. */
+function PlanComparison({ seconds }: { readonly seconds: number | null }) {
+  const behind = secondsBehind(seconds);
+  if (behind === secondsBehind(0))
+    return <span className={styles.match}>Matches the fastest plan</span>;
+  return (
+    <>
+      Behind the fastest plan: <strong>{behind}</strong>
+    </>
   );
 }
 

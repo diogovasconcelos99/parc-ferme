@@ -93,6 +93,13 @@ describe('RaceStrategy', () => {
     expect(startedWith(onStart)).toEqual(teamPlan);
   });
 
+  it('says the plan matches the fastest when the gap rounds to nothing', () => {
+    renderScreen(vi.fn(() => ({ problems: [], timeBehindFastestInSeconds: 0.04 })));
+
+    expect(screen.getByText('Matches the fastest plan')).not.toBeNull();
+    expect(screen.queryByText('Behind the fastest plan', { exact: false })).toBeNull();
+  });
+
   it('starts the race on the plan as edited: starting tyre, stop lap and stop tyre', () => {
     const { onStart } = renderScreen();
 

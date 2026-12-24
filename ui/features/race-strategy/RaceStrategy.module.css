@@ -70,7 +70,7 @@
   background: var(--color-row-stripe);
 }
 
-/* The plan's other parts keep their height; how it compares sits at the foot of the panel. */
+/* The plan's parts keep their height; the panel scrolls when they do not fit. */
 .panel > * {
   flex-shrink: 0;
 }
@@ -79,9 +79,20 @@
   align-self: flex-start;
 }
 
-.panel > .behind,
-.panel > .problems {
-  margin: auto 0 0;
+/*
+ * Under the stint bar, as tall as a two-line problem, so that the rows below stay where they are
+ * when the plan stops or starts being one that may be raced.
+ */
+.comparison {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 3.75rem;
+  margin-top: var(--space-2);
+}
+
+.behind {
+  margin: 0;
 }
 
 .panel > p.quiet {
@@ -137,13 +148,23 @@
   appearance: none;
 }
 
+/* A muted label, with the figure standing out. */
+.behind {
+  color: var(--color-text-debug);
+}
+
 .behind strong {
-  margin-left: var(--space-2);
+  color: var(--color-text);
   font-size: var(--font-size-figure);
 }
 
+.match {
+  color: var(--color-text);
+  font-weight: var(--font-weight-strong);
+}
+
 .problems {
-  margin: var(--space-4) 0 0;
+  margin: 0;
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-button);
   background: var(--color-warning-surface);

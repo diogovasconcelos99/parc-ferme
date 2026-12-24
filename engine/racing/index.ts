@@ -3,21 +3,10 @@
  *
  * A race weekend: circuits, entries, qualifying and the race, their results, points and standings.
  */
-export {
-  raceBalanceSchema,
-  type AiStrategyBalance,
-  type OvertakingBalance,
-  type TyreBalance,
-} from './balance';
+export { raceBalanceSchema } from './balance';
 export { carAndDriverPace } from './pace';
-export { simulateQualifying, type QualifyingInput, type QualifyingOutcome } from './qualifying';
-export {
-  raceOnGrid,
-  simulateRace,
-  type PlayerStrategy,
-  type RaceInput,
-  type RaceStartInput,
-} from './race';
+export { simulateQualifying } from './qualifying';
+export { raceOnGrid, simulateRace, type PlayerStrategy, type RaceInput } from './race';
 export {
   playRace,
   playerRaceOf,
@@ -28,7 +17,6 @@ export {
   type RaceCall,
 } from './playerRace';
 export {
-  applyRaceAction,
   breaksPitRules,
   compoundsUsed,
   createRace,
@@ -38,32 +26,19 @@ export {
   raceResultOf,
   runToFlag,
   stepLap,
-  strategyActions,
   strategyProblems,
-  type PassOdds,
-  type RaceSetup,
 } from './raceState';
 export {
-  carStateSchema,
   circuitSchema,
   entrySchema,
   failuresAreBackOfGrid,
-  plannedStopSchema,
   pointsSchema,
-  raceActionSchema,
-  raceDetailsSchema,
   raceResultSchema,
-  raceStateSchema,
-  strategyCodeSchema,
-  strategySchema,
-  tyreCompoundSchema,
   type CarState,
   type Circuit,
   type Entry,
   type PlannedStop,
   type PointsSystem,
-  type RaceAction,
-  type RaceDetails,
   type RaceResult,
   type RaceState,
   type Strategy,
@@ -71,20 +46,11 @@ export {
 } from './schema';
 export {
   aiStrategies,
-  replanStops,
   strategyOptions,
   strategyTimeBehindFastestInSeconds,
-  type AiStrategySetup,
   type StrategyOption,
 } from './strategyOptions';
 export { stintsOf, type Stint } from './stints';
-export { strategyCode, strategyOfCode } from './strategyCode';
-export {
-  lapTime,
-  lastLapBeforeCliff,
-  stopCostInSeconds,
-  wearMultiplier,
-  type LapInput,
-  currentCompound,
-} from './tyres';
+export { strategyOfCode } from './strategyCode';
+export { lastLapBeforeCliff, stopCostInSeconds, currentCompound } from './tyres';
 export { constructorStandings, driverStandings, type Standing } from './standings';

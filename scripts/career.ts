@@ -28,7 +28,7 @@ import {
  * One driver's race or qualifying pace in every season they were entered, from the ratings it was
  * raced with.
  */
-export interface DriverPaceHistory {
+interface DriverPaceHistory {
   readonly driverId: string;
   /** Keyed by year. Years the driver was not entered are missing. */
   readonly paceByYear: ReadonlyMap<number, number>;
@@ -42,13 +42,13 @@ export interface DriverPaceHistory {
 }
 
 /** One car's rating in every season its team was entered. */
-export interface CarRatingHistory {
+interface CarRatingHistory {
   readonly teamId: string;
   /** Keyed by year. Years the team was not entered are missing. */
   readonly ratingByYear: ReadonlyMap<number, number>;
 }
 
-export interface CareerSeasonSummary {
+interface CareerSeasonSummary {
   readonly year: number;
   /** True for the first season raced under new regulations. */
   readonly regulationYear: boolean;
@@ -83,7 +83,7 @@ export interface CareerSeasonSummary {
 }
 
 /** A driver who retired during the career, as they raced their last season. */
-export interface CareerRetirement {
+interface CareerRetirement {
   readonly driverId: string;
   readonly lastSeason: number;
   /** The season the winter they retired in leads into. */
@@ -99,7 +99,7 @@ export interface CareerRetirement {
 }
 
 /** A driver who made their debut during the career. */
-export interface CareerRookie {
+interface CareerRookie {
   readonly driverId: string;
   readonly nationality: string;
   readonly debutYear: number;
@@ -138,13 +138,13 @@ export interface CareerSigning {
 }
 
 /** Drivers who raced the season before a winter and are still active, but have no seat after it. */
-export interface CareerSeatLoss {
+interface CareerSeatLoss {
   readonly year: number;
   readonly driverId: string;
   readonly fromTeamId: string;
 }
 
-export interface TitleCount {
+interface TitleCount {
   readonly id: string;
   readonly titles: number;
 }
@@ -463,7 +463,7 @@ export function summariseCareer(world: World, seasonCount: number, seed: number)
 /** Race pace a rookie must reach at their peak to count as a star. */
 export const STAR_RACE_PACE = 90;
 /** One stretch of debut years, and how many rookies of it became stars, per career. */
-export interface StarYears {
+interface StarYears {
   readonly firstYear: number;
   readonly lastYear: number;
   /** Averages per career. */
@@ -474,7 +474,7 @@ export interface StarYears {
   readonly mostStars: number;
 }
 
-export interface GridYear {
+interface GridYear {
   readonly year: number;
   readonly averageRacePace: number;
   readonly averageAge: number;
@@ -488,7 +488,7 @@ export interface GridYear {
 }
 
 /** Moves whose car rating gain is at least `lowest` and below `highest`. */
-export interface CarRatingGainRange {
+interface CarRatingGainRange {
   /** Undefined for the first, open-ended range of moves to worse cars. */
   readonly lowest: number | undefined;
   /** Undefined for the last, open-ended range. */
@@ -497,7 +497,7 @@ export interface CarRatingGainRange {
 }
 
 /** Contracts signed by drivers of one age range, over every career. */
-export interface ContractAges {
+interface ContractAges {
   readonly youngestAge: number;
   /** Undefined for the last, open-ended range. */
   readonly oldestAge: number | undefined;

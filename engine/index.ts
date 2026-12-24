@@ -42,8 +42,6 @@ export {
   compoundsUsed,
   currentCompound,
   driverStandings,
-  isRaceFinished,
-  lapsToFlag,
   lastLapBeforeCliff,
   passOddsOnNextLap,
   playRace,
@@ -55,21 +53,16 @@ export {
   strategyOfCode,
   strategyProblems,
   strategyTimeBehindFastestInSeconds,
-  tyreCompoundSchema,
   type CarState,
   type Circuit,
   type Entry,
-  type PassOdds,
-  type PlannedStop,
   type PlayerRace,
   type RaceCall,
-  type RaceDetails,
   type RaceResult,
   type RaceState,
   type Stint,
   type Standing,
   type Strategy,
-  type StrategyOption,
   type TyreCompound,
 } from './racing';
 export {
@@ -104,7 +97,6 @@ export {
   type TeamStats,
 } from './stats';
 export {
-  OUTLINE_GRID_SIZE,
   SEED_YEAR,
   circuitOutlineOf,
   loadSeedWorld,

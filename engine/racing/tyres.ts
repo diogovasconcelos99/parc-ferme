@@ -7,7 +7,7 @@ import type { TyreBalance } from './balance';
 import type { CarState, Circuit, TyreCompound } from './schema';
 
 /** The tyre stress the compound values are written for: its wear multiplier is 1. */
-export const REFERENCE_TYRE_STRESS = 3;
+const REFERENCE_TYRE_STRESS = 3;
 
 export interface LapInput {
   /** The car's race pace, in rating points: higher is faster. */

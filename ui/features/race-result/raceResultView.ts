@@ -9,7 +9,7 @@ import { disqualifiedLine, PIT_RULES_GAP, stintLine } from '../../shared/compoun
 import { NO_VALUE, raceGap } from '../../shared/format';
 import { namesOf } from '../../shared/names';
 
-export interface ResultRow {
+interface ResultRow {
   /** Null for a car that did not finish or was disqualified. */
   readonly position: number | null;
   /** True for a car that took the flag against the pit rules: it has no position and no points. */

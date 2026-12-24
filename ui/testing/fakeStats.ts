@@ -12,7 +12,7 @@ import type {
   TeamStats,
 } from '../../engine';
 
-export const noHeadToHead: HeadToHead = {
+const noHeadToHead: HeadToHead = {
   racesAhead: 0,
   racesBehind: 0,
   qualifyingAhead: 0,

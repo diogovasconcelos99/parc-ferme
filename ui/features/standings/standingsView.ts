@@ -34,14 +34,14 @@ export interface StandingRow {
   readonly markers?: DriverMarkers;
 }
 
-export interface DriverMarkers {
+interface DriverMarkers {
   /** True in the driver's first season. */
   readonly rookie: boolean;
   /** Titles won in the career before this season. */
   readonly titles: number;
 }
 
-export interface StandingDebug {
+interface StandingDebug {
   /** The driver's race pace, or the team's car rating. */
   readonly race: number;
   /** The driver's qualifying pace. Absent for teams. */

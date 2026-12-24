@@ -11,7 +11,6 @@ export {
   closeGap,
   compareIds,
   integerPower,
-  longestRun,
   longestRunAcross,
   portableExp,
   portablePow2,
@@ -39,7 +38,6 @@ export {
 export {
   MAX_NAME_LENGTH,
   MAX_RATING,
-  MIN_RATING,
   clampRating,
   idSchema,
   issueReporter,

@@ -76,8 +76,8 @@ Data flows one way:
 3. **Views** (`ui/features/*/*View.ts`): plain functions that turn a career into what a screen shows, such as
    `standingsView`. Logic lives here, not in components.
 4. **Screens** (in each `ui/features/*/`, next to their view): React components that render the
-   data they are given and report clicks through callbacks. `ui/app/App.tsx` connects them to the
-   store and decides which screen is open.
+   data they are given and report clicks through callbacks. `ui/app/` connects them to the store
+   (`gameActions.ts`) and decides which screen is open (`renderScreen.tsx`).
 
 Component tests check this contract (what is shown, which callback fires), not looks.
 

@@ -42,7 +42,7 @@ export const SCHEMA_VERSION = 1;
 const uint32 = z.number().refine(isUint32, 'Expected an unsigned 32-bit integer');
 const base = { seed: uint32, rng: z.strictObject({ state: uint32 }) };
 
-export const gameStateSchema = z.strictObject({
+const gameStateSchema = z.strictObject({
   schemaVersion: z.literal(SCHEMA_VERSION),
   ...base,
   /** Null until the player chooses a driver. */

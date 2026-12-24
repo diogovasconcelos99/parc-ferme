@@ -4,14 +4,14 @@
  * new regulations.
  */
 
-export interface TableColumn {
+interface TableColumn {
   readonly header: string;
   /** Numbers read best aligned right. Defaults to left. */
   readonly align?: 'left' | 'right';
   readonly highlight?: boolean;
 }
 
-export interface TableRow {
+interface TableRow {
   /** One per column, in the same order. */
   readonly cells: readonly string[];
   readonly highlight?: boolean;

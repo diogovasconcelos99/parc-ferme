@@ -12,36 +12,10 @@
  *
  * Carl breaks down on lap 2, at 204 s: a leader's lap (Ana's 100 s) after he crossed the line.
  */
-import type { CarState, RaceState } from '../../engine';
+import type { RaceState } from '../../engine';
+import { car, raceRoundEast } from './fakeRaceState';
 
-const car = (driverId: string, gridSlot: number, overrides: Partial<CarState>): CarState => ({
-  entry: { driverId, teamId: `team-${driverId}` },
-  gridSlot,
-  racePace: 80,
-  failureChancePerLap: 0,
-  raceTimeInSeconds: 0,
-  cleanAirLastLapInSeconds: null,
-  startingCompound: 'soft',
-  tyreAge: 0,
-  stopsMade: [],
-  plannedStops: [],
-  retiredOnLap: null,
-  ...overrides,
-});
-
-const state = (lapsCompleted: number, cars: CarState[]): RaceState => ({
-  circuit: {
-    id: 'east',
-    name: 'East',
-    country: 'Eastland',
-    laps: 3,
-    pitLossInSeconds: 20,
-    tyreStress: 3,
-  },
-  seed: 1,
-  lapsCompleted,
-  cars,
-});
+const state = raceRoundEast(3);
 
 const stop = { lap: 2, compound: 'hard' } as const;
 

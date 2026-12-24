@@ -644,7 +644,7 @@ export function runningCareerStats(
  * Each car's race pace before noise and reliability, from the ratings the season was raced with.
  * The same formula the race uses.
  */
-export function expectedPace(world: World, season: Season, entry: Entry): number {
+function expectedPace(world: World, season: Season, entry: Entry): number {
   return carAndDriverPace(world.balance.weights, season, entry, 'race');
 }
 

@@ -4,5 +4,5 @@
  * The career's history of champions and its all-time records.
  */
 export { History } from './History';
-export { RECORD_ROWS, historyView, recordsView } from './historyView';
+export { historyView, recordsView } from './historyView';
 export { Records } from './Records';

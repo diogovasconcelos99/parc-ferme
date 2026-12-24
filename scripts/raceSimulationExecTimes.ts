@@ -4,10 +4,9 @@
  * and the race of every round.
  * `npm run bench:race` reports both, and tests/raceState.performance.test.ts guards the races.
  */
-import { loadSeedWorld, SEED_YEAR, type World } from '../engine';
+import { createRng, loadSeedWorld, SEED_YEAR, type World } from '../engine';
 import { aiStrategies, createRace, runToFlag } from '../engine/racing';
 import { createSeason, simulateSeason } from '../engine/season';
-import { createRng } from '../engine/shared';
 
 export interface RaceTiming {
   readonly races: number;
@@ -20,7 +19,7 @@ export interface RaceTiming {
 
 /** Runs `races` races round the seed world's calendar, from consecutive race seeds. */
 export function raceSimulationExecTimes(races: number, world: World = loadSeedWorld()): RaceTiming {
-  const { entries, form, ratings } = createSeason(world, 2026, createRng(1)).season;
+  const { entries, form, ratings } = createSeason(world, SEED_YEAR, createRng(1)).season;
   let carLaps = 0;
   const startedAt = performance.now();
   for (let raceNumber = 0; raceNumber < races; raceNumber++) {

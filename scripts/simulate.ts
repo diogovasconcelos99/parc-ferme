@@ -31,7 +31,7 @@ import {
   type CareerSummary,
 } from './career';
 import { callMetrics } from './callMetrics';
-import { seasonMetrics } from './seasonMetrics';
+import { seasonMetrics, seasonShape, type SeasonShape } from './seasonMetrics';
 import { raceOutcomes } from './raceOutcomes';
 import { BALANCE_TARGET, summarise } from './stats';
 import {
@@ -88,11 +88,33 @@ const percent = (share: number, decimals = 0) =>
 const average = (value: number | null) => (value === null ? NO_VALUE : decimal(value));
 const placesGained = (value: number | null) => (value === null ? NO_VALUE : signed(value));
 
+/* The results both the drivers' and the constructors' table count. */
+const RESULT_COLUMNS = [
+  { header: 'Titles', align: 'right' as const },
+  { header: 'Avg pts', align: 'right' as const },
+  { header: 'Wins', align: 'right' as const },
+  { header: 'Poles', align: 'right' as const },
+  { header: 'Avg finish', align: 'right' as const },
+  { header: 'Places +/-', align: 'right' as const },
+];
+
+/* The off-season counts that close both grid tables, of one career and of many. */
+const MARKET_COLUMNS = [
+  { header: 'Retired', align: 'right' as const },
+  { header: 'No seat, retired', align: 'right' as const },
+  { header: 'Rookies', align: 'right' as const },
+  { header: 'Team changes', align: 'right' as const },
+  { header: 'Dropped', align: 'right' as const },
+  { header: 'Free agents', align: 'right' as const },
+];
+
 function printIndependentSeasons(world: World) {
+  const shapes: SeasonShape[] = [];
   const { drivers, teams, poleWinShare, frontRowWinShare, averagePlacesMoved } = summarise(
     world,
     seasons,
     seed,
+    (season) => shapes.push(seasonShape(season, world.points)),
   );
   const driverOf = (driverId: string) => byId(world.drivers, driverId);
   const teamOf = (teamId: string) => byId(world.teams, teamId);
@@ -104,12 +126,7 @@ function printIndependentSeasons(world: World) {
       { header: 'Driver' },
       { header: 'Race pace', align: 'right' },
       { header: 'Quali pace', align: 'right' },
-      { header: 'Titles', align: 'right' },
-      { header: 'Avg pts', align: 'right' },
-      { header: 'Wins', align: 'right' },
-      { header: 'Poles', align: 'right' },
-      { header: 'Avg finish', align: 'right' },
-      { header: 'Places +/-', align: 'right' },
+      ...RESULT_COLUMNS,
       { header: 'Quali h2h', align: 'right' },
       { header: 'Race h2h', align: 'right' },
     ],
@@ -138,12 +155,7 @@ function printIndependentSeasons(world: World) {
       { header: 'Team' },
       { header: 'Car', align: 'right' },
       { header: 'Reliability', align: 'right' },
-      { header: 'Titles', align: 'right' },
-      { header: 'Avg pts', align: 'right' },
-      { header: 'Wins', align: 'right' },
-      { header: 'Poles', align: 'right' },
-      { header: 'Avg finish', align: 'right' },
-      { header: 'Places +/-', align: 'right' },
+      ...RESULT_COLUMNS,
       { header: 'DNFs', align: 'right' },
     ],
     rows: teams.map((t) => {
@@ -189,7 +201,7 @@ function printIndependentSeasons(world: World) {
       `top driver share ${percent(top, 1)})`,
   );
 
-  const shape = seasonMetrics(world, seasons, seed);
+  const shape = seasonMetrics(shapes, world.circuits.length);
   printTable('Seasons', {
     columns: [{ header: 'Measure' }, { header: 'Sim', align: 'right' }],
     rows: [
@@ -267,12 +279,7 @@ function printCareer(seedWorld: World) {
       { header: 'Best qualifier' },
       { header: 'Champion' },
       { header: 'Constructors' },
-      { header: 'Retired', align: 'right' },
-      { header: 'No seat, retired', align: 'right' },
-      { header: 'Rookies', align: 'right' },
-      { header: 'Team changes', align: 'right' },
-      { header: 'Dropped', align: 'right' },
-      { header: 'Free agents', align: 'right' },
+      ...MARKET_COLUMNS,
     ],
     rows: summary.seasons.map((s) => ({
       highlight: s.regulationYear,
@@ -415,8 +422,10 @@ function printCareers(seedWorld: World, runs: number) {
   const summary = summariseCareers(seedWorld, seasons, seeds);
   console.log(`\n${runs} careers of ${seasons} seasons from seeds ${seed} to ${seed + runs - 1}`);
 
+  const total = (counts: ReadonlyMap<number, number>) =>
+    [...counts.values()].reduce((a, b) => a + b, 0);
   const histogram = (counts: ReadonlyMap<number, number>) => {
-    const total = [...counts.values()].reduce((a, b) => a + b, 0);
+    const drivers = total(counts);
     return {
       columns: [
         { header: 'Age' },
@@ -424,12 +433,10 @@ function printCareers(seedWorld: World, runs: number) {
         { header: 'Share', align: 'right' as const },
       ],
       rows: [...counts].map(([age, count]) => ({
-        cells: [String(age), String(count), percent(count / total, 1)],
+        cells: [String(age), String(count), percent(count / drivers, 1)],
       })),
     };
   };
-  const total = (counts: ReadonlyMap<number, number>) =>
-    [...counts.values()].reduce((a, b) => a + b, 0);
   const allRetirements = total(summary.retirementsByAge);
   printTable(
     `Retirements by age raced last (average ${decimal(summary.averageRetirementAge)}, ` +
@@ -540,12 +547,7 @@ function printCareers(seedWorld: World, runs: number) {
       { header: 'Year' },
       { header: 'Avg race pace', align: 'right' },
       { header: 'Avg age', align: 'right' },
-      { header: 'Retired', align: 'right' },
-      { header: 'No seat, retired', align: 'right' },
-      { header: 'Rookies', align: 'right' },
-      { header: 'Team changes', align: 'right' },
-      { header: 'Dropped', align: 'right' },
-      { header: 'Free agents', align: 'right' },
+      ...MARKET_COLUMNS,
     ],
     rows: summary.grid.map((g) => ({
       cells: [

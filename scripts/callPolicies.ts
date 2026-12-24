@@ -19,7 +19,7 @@ import type { World } from '../engine';
 export const CLOSE_GAP_IN_SECONDS = 3;
 
 /** A rival's stop is covered only when the car's own planned stop is due within this many laps. */
-export const COVER_WINDOW_IN_LAPS = 10;
+const COVER_WINDOW_IN_LAPS = 10;
 
 /** How many laps early or late the undercut and overcut policies stop. */
 const LAP_OFFSETS = [1, 2, 3] as const;
@@ -27,12 +27,12 @@ const LAP_OFFSETS = [1, 2, 3] as const;
 export type CallPolicyKind = 'stayOnPlan' | 'undercut' | 'overcut' | 'cliff' | 'cover';
 
 /** The car a call is aimed at, and how far away it was when the call was made. */
-export interface CallAim {
+interface CallAim {
   readonly targetDriverId: string;
   readonly gapInSeconds: number;
 }
 
-export interface PolicyDecision {
+interface PolicyDecision {
   /** As in a `RaceCall`: the compound to box for, or null to stay out. */
   readonly boxFor: TyreCompound | null;
   readonly aim?: CallAim;
@@ -42,7 +42,7 @@ export interface PolicyDecision {
  * What a policy does on the race's next lap, or null to follow the plan. `history[i]` is the race
  * after i laps, so the last one is where the call is made from.
  */
-export type Decide = (history: readonly PlayerRace[]) => PolicyDecision | null;
+type Decide = (history: readonly PlayerRace[]) => PolicyDecision | null;
 
 export interface CallPolicy {
   readonly label: string;
@@ -104,7 +104,7 @@ export function runPolicy(
 }
 
 /** The player's car in the race. */
-export function playerCar({ race, playerDriverId }: PlayerRace): CarState {
+function playerCar({ race, playerDriverId }: PlayerRace): CarState {
   const car = race.cars.find((candidate) => candidate.entry.driverId === playerDriverId);
   if (!car) throw new RangeError(`${playerDriverId} is not in this race`);
   return car;

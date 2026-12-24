@@ -37,5 +37,3 @@ export const developmentBalanceSchema = z
     'minCarRating must not be above newRegulationsMaxRating',
   )
   .readonly();
-
-export type DevelopmentBalance = z.infer<typeof developmentBalanceSchema>;

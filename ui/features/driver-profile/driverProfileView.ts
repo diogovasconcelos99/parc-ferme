@@ -21,7 +21,7 @@ import { decimal, NO_VALUE, percent, position, versus } from '../../shared/forma
 import { namesOf } from '../../shared/names';
 import { statsOf } from '../../shared/statsCache';
 
-export interface ProfileSeasonRow {
+interface ProfileSeasonRow {
   readonly kind: 'raced';
   readonly year: number;
   /** The driver's age that season. */
@@ -52,7 +52,7 @@ export interface ProfileSeasonRow {
 }
 
 /** A season of the career the driver spent in the world without a seat: a prospect or free agent. */
-export interface ProfileSeatlessRow {
+interface ProfileSeatlessRow {
   readonly kind: 'seatless';
   readonly year: number;
   /** The driver's age that season. */

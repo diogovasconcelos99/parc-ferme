@@ -5,4 +5,4 @@
  */
 export { LiveRace } from './LiveRace';
 export { liveRaceOf } from './liveRaceCache';
-export { liveRaceView, pitCallView, type PitCallView } from './liveRaceView';
+export { liveRaceView, pitCallView } from './liveRaceView';

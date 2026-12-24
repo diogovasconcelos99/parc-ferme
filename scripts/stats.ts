@@ -1,5 +1,6 @@
 /** Aggregates many simulated seasons into the numbers used to judge balance. */
 import { careerStats, createRng, SEED_YEAR, simulateSeason, type World } from '../engine';
+import type { Season } from '../engine/season';
 
 /**
  * The Milestone 1 balance target for independent 2026 seasons: enough different driver and
@@ -19,7 +20,7 @@ export function median(values: readonly number[]): number {
   return upper === undefined || lower === undefined ? 0 : (lower + upper) / 2;
 }
 
-export interface DriverStats {
+interface DriverStats {
   readonly id: string;
   readonly titleShare: number;
   readonly avgPoints: number;
@@ -43,7 +44,7 @@ export interface DriverStats {
   readonly qualifyingBehindTeammate: number;
 }
 
-export interface TeamStats {
+interface TeamStats {
   readonly id: string;
   readonly titleShare: number;
   readonly avgPoints: number;
@@ -70,7 +71,13 @@ export interface Summary {
   readonly averagePlacesMoved: number;
 }
 
-export function summarise(world: World, seasons: number, firstSeed: number): Summary {
+export function summarise(
+  world: World,
+  seasons: number,
+  firstSeed: number,
+  /* For anything else counted over the same seasons, so that none is simulated twice. */
+  onSeason?: (season: Season) => void,
+): Summary {
   /*
    * Titles, points, wins, poles, DNFs and the teammate head-to-head come from the engine's own
    * stats, one season at a time so the seasons never have to be kept. Finishing places and places
@@ -107,6 +114,7 @@ export function summarise(world: World, seasons: number, firstSeed: number): Sum
 
   for (let i = 0; i < seasons; i++) {
     const { season } = simulateSeason(world, SEED_YEAR, createRng((firstSeed + i) >>> 0));
+    onSeason?.(season);
     const stats = careerStats([season], world.points);
 
     for (const [id, total] of driverTotals) {

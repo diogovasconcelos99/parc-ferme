@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadSeedWorld, SEED_YEAR } from '../../engine';
 import { teamOptions } from '../features/new-career';
@@ -66,5 +66,61 @@ describe('App', () => {
 
     await screen.findByRole('heading', { level: 1, name: /history/i });
     expect(heading()).toMatch(/history/i);
+  });
+
+  it('opens every screen the sidebar leads to', async () => {
+    await renderApp();
+    await startCareer();
+    const sidebar = () => screen.getByRole('navigation', { name: 'Main' });
+
+    for (const name of [
+      'Standings',
+      'Free agents',
+      'Rookies',
+      'Retired drivers',
+      'Transfers',
+      'History',
+      'Records',
+      'Calendar',
+    ]) {
+      fireEvent.click(within(sidebar()).getByRole('button', { name }));
+      expect(heading()?.toLowerCase()).toContain(name.toLowerCase());
+    }
+    fireEvent.click(within(sidebar()).getByRole('button', { name: 'Main menu' }));
+    click('Continue');
+    expect(heading()).toContain('Calendar');
+  });
+
+  it('plans, watches and records a race, then shows its result', async () => {
+    await renderApp();
+    await startCareer();
+
+    click('Next race');
+    expect(screen.getByRole('button', { name: 'Start race' })).toBeDefined();
+    click('Back');
+    click('Next race');
+    click('Start race');
+    click('Sim to flag');
+
+    await screen.findByRole('navigation', { name: 'Main' });
+    expect(screen.getAllByRole('button', { name: 'Calendar' }).length).toBeGreaterThan(1);
+    expect(screen.getByRole('table').textContent).toContain('Pts');
+  });
+
+  it('plays on through a finished season, and closes profiles one at a time or all at once', async () => {
+    await renderApp();
+    await startCareer();
+
+    click('Sim to season end');
+    await screen.findByRole('heading', { level: 1, name: /standings/i });
+    const [driverLink] = screen.getAllByRole('table')[0]?.querySelectorAll('button') ?? [];
+    if (!driverLink) throw new Error('No driver is listed');
+    const standingsTitle = heading();
+    fireEvent.click(driverLink);
+    click('Back');
+    expect(heading()).toBe(standingsTitle);
+    fireEvent.click(screen.getAllByRole('table')[0]?.querySelector('button') ?? driverLink);
+    click('Close');
+    expect(heading()).toBe(standingsTitle);
   });
 });

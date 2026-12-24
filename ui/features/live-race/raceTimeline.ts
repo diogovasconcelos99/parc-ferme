@@ -44,7 +44,7 @@ export interface RaceTimeline {
 }
 
 /** A running car where the clock has it: on the lap it has completed last. */
-export interface CarOnTrack {
+interface CarOnTrack {
   readonly car: CarTimeline;
   /** The laps it has completed. */
   readonly lapsCompleted: number;

@@ -6,7 +6,7 @@ import { NO_VALUE, percent, position, rating } from '../../shared/format';
 import { namesOf } from '../../shared/names';
 import { statsOf } from '../../shared/statsCache';
 
-export interface TeamSeasonRow {
+interface TeamSeasonRow {
   readonly year: number;
   readonly drivers: readonly DriverRef[];
   /** Position in the constructors' standings; provisional while `complete` is false. */

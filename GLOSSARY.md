@@ -44,6 +44,8 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
   `[racing]`
 - **Lap time**: how long a car takes for one lap, in seconds: its pace, its tyres and noise.
   Gaps between cars are the sums of their lap times. `[racing]`
+- **Reference lap**: the quickest lap the tyre model can give at a circuit: the top pace on fresh
+  softs with no noise. Every lap time there builds on it. `[racing]`
 - **Tyre compound**: a kind of dry tyre, such as soft, medium or hard. Softer compounds are
   faster but wear sooner. Each one's pace, wear and drop-off is data in the ruleset. `[racing]`
 - **Tyre age**: how many laps a set of tyres has done. `[racing]`

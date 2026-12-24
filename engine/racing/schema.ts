@@ -30,6 +30,11 @@ export const circuitSchema = z
      * how fast tyres wear.
      */
     tyreStress: z.number().int().min(1).max(5),
+    /**
+     * The quickest lap the tyre model can give here, in seconds: the top pace on fresh softs with
+     * no noise. Missing in careers started before it was kept, which use the balance's one.
+     */
+    referenceLapInSeconds: z.number().positive().optional(),
   })
   .readonly();
 

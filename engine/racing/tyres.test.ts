@@ -8,6 +8,7 @@ import {
   lastLapBeforeCliff,
   stopCostInSeconds,
   wearMultiplier,
+  circuitLapValues,
   type LapInput,
 } from './tyres';
 
@@ -48,6 +49,7 @@ const lap = (overrides: Partial<LapInput> = {}) =>
       pace: MAX_RATING,
       compound: 'soft',
       tyreAge: 0,
+      referenceLapInSeconds: 90,
       circuitWearMultiplier: 1,
       noise: 0,
       ...overrides,
@@ -71,6 +73,10 @@ describe('stopCostInSeconds', () => {
 });
 
 describe('lapTime', () => {
+  it('builds on the reference lap it is given', () => {
+    expect(lap({ referenceLapInSeconds: 75 }) - lap()).toBeCloseTo(-15);
+  });
+
   it('is the reference lap for the top pace on fresh softs with no noise', () => {
     expect(lap()).toBe(90);
   });
@@ -181,5 +187,16 @@ describe('lastLapBeforeCliff', () => {
     expect(
       lastLapBeforeCliff({ ...onSofts(3), retiredOnLap: 4 }, 3, cliffCircuit, cliffTyres),
     ).toBeNull();
+  });
+});
+
+describe('circuitLapValues', () => {
+  it("takes the circuit's own reference lap", () => {
+    const circuit = { tyreStress: 3, referenceLapInSeconds: 75 };
+    expect(circuitLapValues(circuit, tyres).referenceLapInSeconds).toBe(75);
+  });
+
+  it("falls back to the balance's one for a circuit without one", () => {
+    expect(circuitLapValues({ tyreStress: 3 }, tyres).referenceLapInSeconds).toBe(90);
   });
 });

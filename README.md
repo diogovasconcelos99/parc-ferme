@@ -70,6 +70,8 @@ Data flows one way:
 1. **Engine** (`engine/`): pure functions that take a `GameState` and return the next one.
 2. **Store** (`ui/app/gameStore.ts`): holds the current state, runs player actions through the engine
    and saves after each change through a `SaveSlot` (IndexedDB in the browser, in memory in tests).
+   Only one tab plays at a time: the slot holds a lock while its tab is open, and another tab waits
+   on the "Already open in another tab" screen until it closes.
    It is plain TypeScript, so it is tested without React.
 3. **Views** (`ui/features/*/*View.ts`): plain functions that turn a career into what a screen shows, such as
    `standingsView`. Logic lives here, not in components.

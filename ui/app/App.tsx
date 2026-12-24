@@ -29,7 +29,7 @@ import { Rookies, rookiesView } from '../features/rookies';
 import { Standings, standingsView } from '../features/standings';
 import { TeamProfile, teamProfileView } from '../features/team-profile';
 import { Transfers, transfersView } from '../features/transfers';
-import { BrokenSave, SaveWarning } from '../save';
+import { BrokenSave, OpenElsewhere, SaveWarning } from '../save';
 import type { GameStore } from './gameStore';
 import { Loading } from './Loading';
 import { hasSidebar, navigate, START, type ScreenName } from './navigation';
@@ -66,6 +66,7 @@ export function App({ store, teams }: AppProps) {
   const { screen, profiles, viewedYear, raceRound, offersOpen, livePlan, liveCalls } = navigation;
 
   if (state.status === 'loading') return <Loading />;
+  if (state.status === 'open-elsewhere') return <OpenElsewhere />;
   if (state.status === 'broken') {
     return (
       <BrokenSave

@@ -113,6 +113,38 @@ describe('loading', () => {
     expect(slot.peek()).toBe(json);
   });
 
+  it('waits while another tab has the game, then reads what that tab left', async () => {
+    const slot = memorySaveSlot();
+    let release = () => {};
+    slot.claim = (onWaiting?: () => void) => {
+      onWaiting?.();
+      return new Promise<void>((resolve) => (release = resolve));
+    };
+    const store = createGameStore(world, () => SEED, slot);
+
+    const loading = store.load();
+
+    expect(store.getState()).toEqual({ status: 'open-elsewhere' });
+    await expect(store.startCareer('ana')).rejects.toThrow(RangeError);
+    await slot.save(savedAs(afterRace));
+    release();
+    await loading;
+    expect(game(store)).toBe(afterRace);
+  });
+
+  it('never writes over a save it could not read', async () => {
+    const slot = memorySaveSlot(savedAs(afterRace));
+    slot.failing = true;
+    const { store } = await loaded(slot);
+    slot.failing = false;
+
+    await store.startCareer('ana');
+
+    expect(game(store)).toBe(afterStart);
+    expect(store.getState()).toMatchObject({ saving: false, saveFailed: true });
+    expect(slot.peek()).toBe(savedAs(afterRace));
+  });
+
   it('plays on without a game when storage cannot be read', async () => {
     const slot = memorySaveSlot();
     slot.failing = true;

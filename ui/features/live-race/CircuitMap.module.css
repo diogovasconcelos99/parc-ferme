@@ -53,3 +53,21 @@
 .player text {
   fill: var(--color-background);
 }
+
+/*
+ * The dots are drawn in grid units, so they grow with the map. In a tall window the map is large
+ * enough for smaller ones, which hide less of the cars around them.
+ */
+@media (min-height: 75rem) {
+  .dot circle {
+    r: 20px;
+  }
+
+  .dot text {
+    font-size: 23px;
+  }
+
+  .player circle {
+    r: 25px;
+  }
+}

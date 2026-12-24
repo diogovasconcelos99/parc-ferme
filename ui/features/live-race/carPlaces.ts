@@ -94,9 +94,13 @@ export function pitEntryAtInSeconds(
   const lapWithoutStopInSeconds = lapInSeconds - timeline.pitLossInSeconds;
   if (car.inLaps.includes(lap) && pitStretch && lapWithoutStopInSeconds > 0) {
     const beforePit = total - lengthOf(pitStretch);
-    const skippedTrack = paths.track.length - paths.pitEntryAlongTrack;
-    const pacePerSecond = (beforePit + skippedTrack) / lapWithoutStopInSeconds;
-    return lapStartInSeconds + Math.min(beforePit / pacePerSecond, lapInSeconds);
+    const { reachesPitInSeconds } = inLapToPit(
+      beforePit,
+      paths,
+      lapInSeconds,
+      lapWithoutStopInSeconds,
+    );
+    return lapStartInSeconds + reachesPitInSeconds;
   }
   /* Along the pit lane out of a stop, if any, then along the track from there to the pit entry. */
   let toEntry = 0;
@@ -166,10 +170,12 @@ function placeOnLap({
   }
 
   const beforePit = total - lengthOf(pitStretch);
-  /* The track the pit lane cuts out, from the pit entry to the line. */
-  const skippedTrack = paths.track.length - paths.pitEntryAlongTrack;
-  const pacePerSecond = (beforePit + skippedTrack) / lapWithoutStopInSeconds;
-  const reachesPitInSeconds = Math.min(beforePit / pacePerSecond, lapInSeconds);
+  const { pacePerSecond, reachesPitInSeconds } = inLapToPit(
+    beforePit,
+    paths,
+    lapInSeconds,
+    lapWithoutStopInSeconds,
+  );
   if (elapsedInSeconds < reachesPitInSeconds) {
     return placeAlong(stretches, elapsedInSeconds * pacePerSecond);
   }
@@ -177,6 +183,22 @@ function placeOnLap({
   const shareOfPit =
     inPitInSeconds > 0 ? (elapsedInSeconds - reachesPitInSeconds) / inPitInSeconds : 1;
   return placeAlong(stretches, beforePit + Math.min(shareOfPit, 1) * lengthOf(pitStretch));
+}
+
+/*
+ * How an in-lap runs up to the pit lane: at the pace of the lap without the stop, over the
+ * `beforePit` distance, and never past the end of the lap.
+ */
+function inLapToPit(
+  beforePit: number,
+  paths: CircuitPaths,
+  lapInSeconds: number,
+  lapWithoutStopInSeconds: number,
+) {
+  /* The track the pit lane cuts out, from the pit entry to the line. */
+  const skippedTrack = paths.track.length - paths.pitEntryAlongTrack;
+  const pacePerSecond = (beforePit + skippedTrack) / lapWithoutStopInSeconds;
+  return { pacePerSecond, reachesPitInSeconds: Math.min(beforePit / pacePerSecond, lapInSeconds) };
 }
 
 /*

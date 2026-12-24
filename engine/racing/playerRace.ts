@@ -11,16 +11,10 @@
  * they started with.
  */
 import type { RaceBalance } from './balance';
-import {
-  applyRaceAction,
-  compoundsUsed,
-  currentCompound,
-  isRaceFinished,
-  stepLap,
-} from './raceState';
+import { applyRaceAction, compoundsUsed, isRaceFinished, stepLap } from './raceState';
 import type { PlannedStop, RaceState, TyreCompound } from './schema';
 import { replanStops } from './strategyOptions';
-import { lastLapBeforeCliff } from './tyres';
+import { currentCompound, lastLapBeforeCliff } from './tyres';
 
 /** The race with the player's car, and its stops still to come held beside it. */
 export interface PlayerRace {

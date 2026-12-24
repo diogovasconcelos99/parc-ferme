@@ -14,7 +14,7 @@ import {
   type HeadToHead,
   type RetirementReason,
 } from '../../../engine';
-import { carRankIn } from '../../shared/carRank';
+import { seasonCarOf } from '../../shared/seasonCar';
 import type { DriverRef } from '../../shared/components/DriverListLink';
 import type { Fact } from '../../shared/components/FactsTable';
 import { decimal, NO_VALUE, percent, position, versus } from '../../shared/format';
@@ -122,11 +122,7 @@ export function driverProfileView(career: Career, driverId: string): DriverProfi
       .map((id): DriverRef => ({ driverId: id, name: names.driver(id) }));
   };
 
-  const carIn = (year: number, teamId: string) => {
-    const season = seasonsByYear.get(year);
-    const carRating = season?.ratings.cars[teamId]?.carRating ?? 0;
-    return { carRating, carRank: carRankIn(season, carRating) };
-  };
+  const carIn = (year: number, teamId: string) => seasonCarOf(seasonsByYear.get(year), teamId);
 
   const seatless = (year: number): ProfileSeatlessRow => {
     const pace = seasonsByYear.get(year)?.ratings.freeAgents?.[driverId];

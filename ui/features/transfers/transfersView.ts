@@ -1,5 +1,5 @@
 import { ageIn, careerSeason, type Career, type DriverSeason } from '../../../engine';
-import { carRankIn } from '../../shared/carRank';
+import { seasonCarOf } from '../../shared/seasonCar';
 import { namesOf } from '../../shared/names';
 import { compareNames } from '../../shared/sorting';
 import { statsOf } from '../../shared/statsCache';
@@ -39,11 +39,7 @@ export interface TransferRow {
 export function transfersView(career: Career): TransferRow[] {
   const stats = statsOf(career);
   const names = namesOf(career);
-  const carOf = (line: DriverSeason) => {
-    const season = careerSeason(career, line.year);
-    const carRating = season?.ratings.cars[line.teamId]?.carRating ?? 0;
-    return { carRating, carRank: carRankIn(season, carRating) };
-  };
+  const carOf = (line: DriverSeason) => seasonCarOf(careerSeason(career, line.year), line.teamId);
 
   return career.world.drivers
     .flatMap((driver) => {

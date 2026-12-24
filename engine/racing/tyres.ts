@@ -76,6 +76,13 @@ export function stopCostInSeconds(
  */
 const CLIFF_ROUNDING_LEEWAY = 1e-9;
 
+/** The compound a car is on: its latest stop's, or the one it started on. */
+export function currentCompound(
+  car: Pick<CarState, 'startingCompound' | 'stopsMade'>,
+): TyreCompound | null {
+  return car.stopsMade.at(-1)?.compound ?? car.startingCompound;
+}
+
 /**
  * The last lap the set a car is on starts before its cliff (in worn laps, the compound's
  * `cliffLap`), after `lapsCompleted` laps of the race: from the lap after it, the set is past its
@@ -89,7 +96,7 @@ export function lastLapBeforeCliff(
   circuit: Pick<Circuit, 'tyreStress'>,
   tyres: TyreBalance,
 ): number | null {
-  const compound = car.stopsMade.at(-1)?.compound ?? car.startingCompound;
+  const compound = currentCompound(car);
   if (compound === null || car.retiredOnLap !== null) return null;
   const { cliffLap } = tyres.compounds[compound];
   /* The highest tyre age at the start of a lap that keeps the whole lap before the cliff. */

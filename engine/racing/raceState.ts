@@ -26,7 +26,7 @@ import {
   type TyreCompound,
 } from './schema';
 import { strategyCode } from './strategyCode';
-import { lapTime, wearMultiplier } from './tyres';
+import { currentCompound, lapTime, wearMultiplier } from './tyres';
 import { firstRaceDraw } from './weekendDraws';
 
 export interface RaceSetup {
@@ -346,13 +346,6 @@ function racedStrategyCode({ entry, startingCompound, stopsMade }: CarState): st
 /** Whether every lap has been run: the chequered flag. */
 export function isRaceFinished(race: Pick<RaceState, 'lapsCompleted' | 'circuit'>): boolean {
   return race.lapsCompleted >= race.circuit.laps;
-}
-
-/** The compound a car is on: its latest stop's, or the one it started on. */
-export function currentCompound(
-  car: Pick<CarState, 'startingCompound' | 'stopsMade'>,
-): TyreCompound | null {
-  return car.stopsMade[car.stopsMade.length - 1]?.compound ?? car.startingCompound;
 }
 
 /*

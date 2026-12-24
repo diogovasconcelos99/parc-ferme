@@ -235,47 +235,43 @@ export function replanStops(
   return [...strategyOfStints(quickest.stints, fromLap - 1).stops];
 }
 
-/*
- * Every set of new compounds a car can stop for, up to `MOST_STOPS` of them, from the softest to
- * the hardest within each set: no stop first, then one stop, then two, each group softest first.
- */
-function laterCompoundSets(): TyreCompound[][] {
+/* Every set of `size` compounds, repeats allowed, from the softest to the hardest within each. */
+function compoundSetsOfSize(size: number): TyreCompound[][] {
   const compounds = tyreCompoundSchema.options;
-  const sets: TyreCompound[][] = [[]];
-  const extend = (set: TyreCompound[], from: number, stops: number) => {
-    if (set.length === stops) {
+  const sets: TyreCompound[][] = [];
+  const extend = (set: TyreCompound[], from: number) => {
+    if (set.length === size) {
       sets.push(set);
       return;
     }
     for (let index = from; index < compounds.length; index++) {
       const compound = compounds[index];
-      if (compound) extend([...set, compound], index, stops);
+      if (compound) extend([...set, compound], index);
     }
   };
-  for (let stops = 1; stops <= MOST_STOPS; stops++) extend([], 0, stops);
+  extend([], 0);
   return sets;
 }
 
+/* The stop counts a plan can have, from one to `MOST_STOPS`. */
+const stopCounts = () => Array.from({ length: MOST_STOPS }, (_, index) => index + 1);
+
 /*
- * Every set of compounds a one-stop or a two-stop plan can use, from the softest to the hardest
- * within each set, with at least `minimumDryCompounds` different ones: the one-stop sets first,
- * then the two-stop sets, each group softest first.
+ * Every set of new compounds a car can stop for, up to `MOST_STOPS` of them: no stop first, then
+ * one stop, then two, each group softest first.
+ */
+function laterCompoundSets(): TyreCompound[][] {
+  return [[], ...stopCounts().flatMap(compoundSetsOfSize)];
+}
+
+/*
+ * Every set of compounds a one-stop or a two-stop plan can use, with at least `minimumDryCompounds`
+ * different ones: the one-stop sets first, then the two-stop sets, each group softest first.
  */
 function compoundSets(minimumDryCompounds: number): TyreCompound[][] {
-  const compounds = tyreCompoundSchema.options;
-  const sets: TyreCompound[][] = [];
-  const extend = (set: TyreCompound[], from: number, stints: number) => {
-    if (set.length === stints) {
-      if (new Set(set).size >= minimumDryCompounds) sets.push(set);
-      return;
-    }
-    for (let index = from; index < compounds.length; index++) {
-      const compound = compounds[index];
-      if (compound) extend([...set, compound], index, stints);
-    }
-  };
-  for (let stops = 1; stops <= MOST_STOPS; stops++) extend([], 0, stops + 1);
-  return sets;
+  return stopCounts()
+    .flatMap((stops) => compoundSetsOfSize(stops + 1))
+    .filter((set) => new Set(set).size >= minimumDryCompounds);
 }
 
 /* Each compound's lap times at a circuit, in seconds, by tyre age: from 0 to the race's laps - 1. */

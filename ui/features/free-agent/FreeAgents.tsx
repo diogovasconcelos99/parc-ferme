@@ -1,12 +1,10 @@
-import { DriverLink } from '../../shared/components/DriverLink';
-import { DriverMarkers } from '../../shared/components/DriverMarkers';
+import { DriverCell } from '../../shared/components/DriverCell';
 import { Screen } from '../../shared/components/Screen';
 import { Table } from '../../shared/components/Table';
-import { TeamLink } from '../../shared/components/TeamLink';
+import { SeasonTeam } from '../../shared/components/SeasonTeam';
 import { rating } from '../../shared/format';
 import type { FreeAgentRow, FreeAgentsView } from './freeAgentsView';
 import {
-  CellDetail,
   DebugCell,
   DebugHeader,
   EmptyCell,
@@ -24,10 +22,12 @@ interface FreeAgentsProps {
 function LastRaced({ row, onTeam }: { row: FreeAgentRow; onTeam: (teamId: string) => void }) {
   if (row.lastSeason !== null && row.lastTeamId !== null) {
     return (
-      <>
-        {row.lastSeason},{' '}
-        <TeamLink teamId={row.lastTeamId} name={row.lastTeamName} onTeam={onTeam} />
-      </>
+      <SeasonTeam
+        year={row.lastSeason}
+        teamId={row.lastTeamId}
+        teamName={row.lastTeamName}
+        onTeam={onTeam}
+      />
     );
   }
   return row.prospectSince !== null ? `Prospect since ${row.prospectSince}` : 'Never';
@@ -67,11 +67,13 @@ export function FreeAgents({ view, onDriver, onTeam }: FreeAgentsProps) {
             view.rows.map((row, index) => (
               <TableRow key={row.driverId} highlighted={row.isPlayer}>
                 <NumberCell>{index + 1}</NumberCell>
-                <td>
-                  <DriverLink driverId={row.driverId} name={row.name} onDriver={onDriver} />
-                  <DriverMarkers rookie={false} titles={row.titles} />
-                  <CellDetail>{row.nationality}</CellDetail>
-                </td>
+                <DriverCell
+                  driverId={row.driverId}
+                  name={row.name}
+                  nationality={row.nationality}
+                  titles={row.titles}
+                  onDriver={onDriver}
+                />
                 <NumberCell>{row.age}</NumberCell>
                 <DebugCell>{rating(row.racePace)}</DebugCell>
                 <DebugCell>{rating(row.qualifyingPace)}</DebugCell>

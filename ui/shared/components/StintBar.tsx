@@ -8,15 +8,17 @@ interface StintBarProps {
   readonly thin?: boolean;
 }
 
+const lapCount = (laps: number) => (laps === 1 ? '1 lap' : `${laps} laps`);
+
 /** A race's stints side by side, each as long as its laps and underlined in its compound's colour. */
 export function StintBar({ stints, thin = false }: StintBarProps) {
   const description = stints
-    .map(({ compound, laps }) => `${COMPOUND_NAMES[compound]} ${laps} laps`)
+    .map(({ compound, laps }) => `${COMPOUND_NAMES[compound]} ${lapCount(laps)}`)
     .join(', ');
   const raceLaps = stints.reduce((total, { laps }) => total + laps, 0);
   /* A short stint has no room for the word. */
   const label = ({ compound, laps }: Stint) =>
-    `${COMPOUND_LETTERS[compound]} · ${laps}${laps < raceLaps / 5 ? '' : ' laps'}`;
+    `${COMPOUND_LETTERS[compound]} · ${laps < raceLaps / 5 ? laps : lapCount(laps)}`;
   return (
     <span
       className={thin ? `${styles.bar} ${styles.thin}` : styles.bar}

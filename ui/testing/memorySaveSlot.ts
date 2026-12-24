@@ -7,6 +7,7 @@ export function memorySaveSlot(initial: string | null = null) {
     failing: false,
     writes: 0,
     peek: () => saved,
+    async claim() {},
     async load() {
       if (slot.failing) throw new Error('Storage unavailable');
       return saved;

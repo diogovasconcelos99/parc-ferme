@@ -20,6 +20,8 @@ import type { SaveSlot } from '../save';
 export type StoreState =
   /** Reading the save at startup. */
   | { readonly status: 'loading' }
+  /** The game is open in another tab. Loading carries on when that tab closes. */
+  | { readonly status: 'open-elsewhere' }
   | {
       readonly status: 'ready';
       /** Null when there is no saved game. */
@@ -48,7 +50,11 @@ export interface GameStore {
   /** The same object until something changes, as `useSyncExternalStore` requires. */
   getState(): StoreState;
   subscribe(listener: () => void): () => void;
-  /** Reads the save. Call once at startup. Never rejects: a broken save shows as `broken`. */
+  /**
+   * Waits to be the only tab with the game, then reads the save. Call once at startup. Never
+   * rejects: a broken save shows as `broken`. If the save cannot be read, nothing is written for
+   * as long as the tab is open, so a save that is there but unreadable is not replaced.
+   */
   load(): Promise<void>;
   /** Starts a new career as this driver, replacing any current one, and saves it. */
   startCareer(driverId: string): Promise<void>;
@@ -83,6 +89,8 @@ export interface GameStore {
 
 export function createGameStore(world: World, newSeed: () => number, slot: SaveSlot): GameStore {
   let state: StoreState = { status: 'loading' };
+  /* Set when the save could not be read: writing then could replace a career never seen. */
+  let saveUnreadable = false;
   const listeners = new Set<() => void>();
 
   const set = (next: StoreState) => {
@@ -105,6 +113,10 @@ export function createGameStore(world: World, newSeed: () => number, slot: SaveS
 
   /** Shows the new game at once, then writes it. A failed write is reported, not thrown. */
   const commit = async (game: GameState) => {
+    if (saveUnreadable) {
+      set({ status: 'ready', game, saving: false, saveFailed: true });
+      return;
+    }
     set({ status: 'ready', game, saving: true, saveFailed: false });
     let saveFailed = false;
     try {
@@ -123,12 +135,14 @@ export function createGameStore(world: World, newSeed: () => number, slot: SaveS
       return () => listeners.delete(listener);
     },
     async load() {
+      await slot.claim(() => set({ status: 'open-elsewhere' }));
       let json: string | null;
       try {
         json = await slot.load();
       } catch (error) {
         // Storage is unavailable, for example blocked by the browser. Play on without saving.
         console.error('Could not read the saved game', error);
+        saveUnreadable = true;
         set({ status: 'ready', game: null, saving: false, saveFailed: true });
         return;
       }

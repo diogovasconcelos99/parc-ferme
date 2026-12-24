@@ -7,7 +7,7 @@ import styles from './Button.module.css';
  * tool for while the game is balanced, `danger` cannot be undone (`danger-outline` offers it, `danger`
  * confirms it), and `link` reads as text, such as a driver's name.
  */
-export type ButtonVariant =
+type ButtonVariant =
   'primary' | 'secondary' | 'quiet' | 'debug' | 'danger' | 'danger-outline' | 'link';
 
 interface ButtonProps extends Omit<ComponentPropsWithRef<'button'>, 'type'> {

@@ -7,7 +7,6 @@ export { seasonBalanceSchema } from './balance';
 export { seasonSchema, type Season } from './schema';
 export {
   createSeason,
-  drawRaceSeed,
   driversOfTeam,
   isSeasonComplete,
   lastSeasonsRaced,

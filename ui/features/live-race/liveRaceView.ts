@@ -325,7 +325,7 @@ function planLineOf(car: CarState | undefined): string {
 }
 
 /** A tyre circle on the player's pit panel. */
-export interface PitTyreView {
+interface PitTyreView {
   readonly compound: TyreCompound;
   /** "S", "M" or "H". */
   readonly letter: string;

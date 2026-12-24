@@ -8,9 +8,6 @@ import type { Driver } from '../driver';
 import type { Seat } from '../market';
 import { worldSchema, type Balance, type World } from '../world';
 
-/** The first season of the fake world, like the seed data's. */
-export const FAKE_YEAR = 2026;
-
 /** A copy of the balance as it was when this fixture was written, kept fixed on purpose. */
 export const fakeBalance: Balance = {
   weights: { car: 0.7, driver: 0.3 },

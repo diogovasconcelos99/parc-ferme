@@ -19,7 +19,7 @@ const compoundBalanceSchema = z
   .readonly();
 
 /** How lap times are made: pace in seconds, the compounds, and how circuits wear tyres. */
-export const tyreBalanceSchema = z
+const tyreBalanceSchema = z
   .strictObject({
     /**
      * The lap time of a car with the top pace on fresh softs, with no noise, in seconds. Every
@@ -50,7 +50,7 @@ export const tyreBalanceSchema = z
   .readonly();
 
 /** The rules on tyres and stops. They move to the ruleset when series become data. */
-export const pitRulesSchema = z
+const pitRulesSchema = z
   .strictObject({
     /**
      * How many different dry compounds a car must use in a dry race, so with 2 every car stops at
@@ -61,7 +61,7 @@ export const pitRulesSchema = z
   .readonly();
 
 /** How AI teams vary their strategies around the fastest plan. */
-export const aiStrategyBalanceSchema = z
+const aiStrategyBalanceSchema = z
   .strictObject({
     /**
      * How close to the fastest plan, in seconds over the race, a plan must be for an AI car to
@@ -77,7 +77,7 @@ export const aiStrategyBalanceSchema = z
   .readonly();
 
 /** Where cars stand when the race state starts them off the grid. */
-export const startBalanceSchema = z
+const startBalanceSchema = z
   .strictObject({
     /** How far each grid slot starts behind the one ahead of it, in seconds: pole starts at 0. */
     gapInSecondsPerGridSlot: z.number().min(0),
@@ -85,7 +85,7 @@ export const startBalanceSchema = z
   .readonly();
 
 /** When a car in the race state gets past the one ahead, and what happens when it cannot. */
-export const overtakingBalanceSchema = z
+const overtakingBalanceSchema = z
   .strictObject({
     /** How close behind the car ahead a car must start a lap to try a pass, in seconds. */
     gapThresholdInSeconds: z.number().min(0),
@@ -151,5 +151,4 @@ export const raceBalanceSchema = z.strictObject({
 
 export type RaceBalance = Readonly<z.infer<typeof raceBalanceSchema>>;
 export type TyreBalance = z.infer<typeof tyreBalanceSchema>;
-export type AiStrategyBalance = z.infer<typeof aiStrategyBalanceSchema>;
 export type OvertakingBalance = z.infer<typeof overtakingBalanceSchema>;

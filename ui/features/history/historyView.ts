@@ -32,7 +32,7 @@ export function historyView(career: Career): HistoryRow[] {
     .reverse();
 }
 
-export interface RecordRow {
+interface RecordRow {
   readonly id: string;
   readonly name: string;
   readonly value: number;

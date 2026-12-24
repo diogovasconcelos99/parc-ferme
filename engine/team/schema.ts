@@ -11,5 +11,3 @@ export const teamSchema = z
     reliability: reliabilitySchema,
   })
   .readonly();
-
-export type Team = z.infer<typeof teamSchema>;

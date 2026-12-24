@@ -37,7 +37,7 @@ export const TARGETS = {
 } as const satisfies Record<string, TargetRange>;
 
 /** The undercut policy the close-gap target is read from: pitting two laps early. */
-export const CLOSE_UNDERCUT_LABEL = 'Undercut 2';
+const CLOSE_UNDERCUT_LABEL = 'Undercut 2';
 
 const share = (value: number) => percent(value, 1);
 const places = (value: number) => value.toFixed(2);

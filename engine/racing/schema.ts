@@ -37,7 +37,7 @@ export const circuitSchema = z
 export const entrySchema = z.strictObject({ driverId: id, teamId: id }).readonly();
 
 /** A stop in a strategy: the car comes in at the end of `lap` and leaves on `compound`. */
-export const plannedStopSchema = z
+const plannedStopSchema = z
   .strictObject({
     /** The car's in-lap: the stop's pit loss goes on this lap, and the new set starts the next. */
     lap: z.number().int().min(1),
@@ -60,7 +60,7 @@ export const strategySchema = z
  * One car in a race state. Its randomness comes from the race seed and its grid slot alone, so no
  * other car's strategy or retirement can change it.
  */
-export const carStateSchema = z
+const carStateSchema = z
   .strictObject({
     entry: entrySchema,
     /** Where the car started: 0 is pole. It picks the car's draws from the race seed. */
@@ -146,7 +146,7 @@ export const strategyCodeSchema = z.string().regex(/^[SMH](?:[1-9]\d*[SMH])*$/);
  * How each car's race went, beyond its position, in the order of the result's own lists: the
  * classified cars, then the retired ones, then the disqualified ones.
  */
-export const raceDetailsSchema = z
+const raceDetailsSchema = z
   .strictObject({
     /**
      * Each car's strategy as raced, as a strategy code: the classified cars, then the retired ones,

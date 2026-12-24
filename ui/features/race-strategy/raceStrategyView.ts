@@ -13,7 +13,7 @@ import { namesOf } from '../../shared/names';
 /** The most stops the player may plan. The AI never plans more than two. */
 export const MOST_PLANNED_STOPS = 3;
 
-export interface GridRow {
+interface GridRow {
   /** 1-based starting position. */
   readonly position: number;
   readonly driverId: string;
@@ -25,7 +25,7 @@ export interface GridRow {
   readonly noQualifyingTime: boolean;
 }
 
-export interface StrategyOptionRow {
+interface StrategyOptionRow {
   readonly strategy: Strategy;
   /** The plan in words, such as "Soft, then Medium from lap 27". */
   readonly summary: string;

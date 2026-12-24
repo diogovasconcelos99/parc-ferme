@@ -3,11 +3,10 @@
  * from the grid, cars not classified, overtakes, traffic, gaps and the AI's undercuts.
  *
  * What a result does not keep (overtakes, cars held up, lead changes and undercuts) needs the laps,
- * so each race is run again from its race seed, lap by lap, and must end in the very result the
- * season recorded.
+ * so each race is run again, lap by lap, and must end in the very result the season recorded.
  */
 import { isDeepStrictEqual } from 'node:util';
-import { byId, createRng, SEED_YEAR, simulateSeason, type World } from '../engine';
+import type { World } from '../engine';
 import {
   aiStrategies,
   createRace,
@@ -18,8 +17,8 @@ import {
   type RaceResult,
   type RaceState,
 } from '../engine/racing';
-import { createSeason, drawRaceSeed, type Season } from '../engine/season';
 import { CLOSE_GAP_IN_SECONDS } from './callPolicies';
+import { seasonRaces, type SeasonRace } from './seasonRaces';
 import { median } from './stats';
 import { aheadOnceBothStopped, GAP_BANDS, gapBandOf } from './pitstopBattles';
 
@@ -80,53 +79,46 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
   const winnersByStops = { one: 0, two: 0, threeOrMore: 0 };
   const undercuts: Undercut[] = [];
 
-  for (let i = 0; i < seasons; i++) {
-    const seasonSeed = createRng((firstSeed + i) >>> 0);
-    const { season } = simulateSeason(world, SEED_YEAR, seasonSeed);
-    /* The season draws one race seed a race, in calendar order, once it has been created. */
-    let { rng } = createSeason(world, SEED_YEAR, seasonSeed);
+  for (const { raceInput, result } of seasonRaces(world, seasons, firstSeed, {
+    checkPlayerPlan: false,
+  })) {
+    const laps = replayedLaps(raceInput, result);
+    laps.slice(1).forEach((after, index) => {
+      const before = laps[index];
+      if (!before) return;
+      const passes = onTrackPasses(before, after);
+      overtakes += passes;
+      if (after.lapsCompleted === 1) overtakesOnLapOne += passes;
+      else if (before.cars[0]?.entry.driverId !== after.cars[0]?.entry.driverId) leadChanges += 1;
+      heldUp += heldUpCars(after, world.balance.overtaking.followingGapInSeconds);
+      runningCarLaps += after.cars.filter((car) => car.retiredOnLap === null).length;
+    });
+    undercuts.push(...undercutsOf(laps));
 
-    for (const result of season.results) {
-      const raceSeed = drawRaceSeed(rng);
-      rng = raceSeed.rng;
-      const laps = replayedLaps(world, season, result, raceSeed.seed);
-      laps.slice(1).forEach((after, index) => {
-        const before = laps[index];
-        if (!before) return;
-        const passes = onTrackPasses(before, after);
-        overtakes += passes;
-        if (after.lapsCompleted === 1) overtakesOnLapOne += passes;
-        else if (before.cars[0]?.entry.driverId !== after.cars[0]?.entry.driverId) leadChanges += 1;
-        heldUp += heldUpCars(after, world.balance.overtaking.followingGapInSeconds);
-        runningCarLaps += after.cars.filter((car) => car.retiredOnLap === null).length;
-      });
-      undercuts.push(...undercutsOf(laps));
-
-      const [, secondGap, ...laterGaps] = result.details?.gapsToLeaderInSeconds ?? [];
-      if (secondGap !== undefined) winningMargins.push(secondGap);
-      /* The tenth car's gap: the eighth after the first two. */
-      const tenthGap = laterGaps[7];
-      if (tenthGap !== undefined) gapsToTenth.push(tenthGap);
-      const winnerCode = result.details?.strategyCodes[0];
-      if (winnerCode !== undefined) {
-        const { length } = strategyOfCode(winnerCode).stops;
-        winnersByStops[length <= 1 ? 'one' : length === 2 ? 'two' : 'threeOrMore'] += 1;
-      }
-
-      races += 1;
-      const winnerStart = result.grid.findIndex(
-        (car) => car.driverId === result.classified[0]?.driverId,
-      );
-      if (winnerStart === 0) poleWins += 1;
-      if (winnerStart === 0 || winnerStart === 1) frontRowWins += 1;
-      result.classified.forEach(({ driverId }, finish) => {
-        const start = result.grid.findIndex((car) => car.driverId === driverId);
-        placesMoved += Math.abs(start - finish);
-        finishes += 1;
-      });
-      starters += result.grid.length;
-      notClassified += result.retired.length;
+    const [, secondGap, ...laterGaps] = result.details?.gapsToLeaderInSeconds ?? [];
+    if (secondGap !== undefined) winningMargins.push(secondGap);
+    /* The tenth car's gap: the eighth after the first two. */
+    const tenthGap = laterGaps[7];
+    if (tenthGap !== undefined) gapsToTenth.push(tenthGap);
+    const winnerCode = result.details?.strategyCodes[0];
+    if (winnerCode !== undefined) {
+      const { length } = strategyOfCode(winnerCode).stops;
+      winnersByStops[length <= 1 ? 'one' : length === 2 ? 'two' : 'threeOrMore'] += 1;
     }
+
+    races += 1;
+    const winnerStart = result.grid.findIndex(
+      (car) => car.driverId === result.classified[0]?.driverId,
+    );
+    if (winnerStart === 0) poleWins += 1;
+    if (winnerStart === 0 || winnerStart === 1) frontRowWins += 1;
+    result.classified.forEach(({ driverId }, finish) => {
+      const start = result.grid.findIndex((car) => car.driverId === driverId);
+      placesMoved += Math.abs(start - finish);
+      finishes += 1;
+    });
+    starters += result.grid.length;
+    notClassified += result.retired.length;
   }
 
   return {
@@ -155,34 +147,19 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
 }
 
 /*
- * The race of `result` run again from its race seed, as the season ran it: on its grid, with the
- * AI strategies. The race after each lap, the start first. Throws unless it ends in the result the
- * season recorded.
+ * The race of `result` run again from what it was raced from, with the AI strategies. The race
+ * after each lap, the start first. Throws unless it ends in the result the season recorded.
  */
-function replayedLaps(world: World, season: Season, result: RaceResult, seed: number): RaceState[] {
-  const circuit = byId(world.circuits, result.circuitId);
-  if (!circuit) throw new RangeError(`No circuit ${result.circuitId}`);
-  const { grid } = result;
-  let race = createRace({
-    seed,
-    circuit,
-    grid,
-    strategies: aiStrategies({ seed, circuit, grid, balance: world.balance }),
-    balance: world.balance,
-    form: season.form,
-    ratings: season.ratings,
-  });
+function replayedLaps(raceInput: SeasonRace['raceInput'], result: RaceResult): RaceState[] {
+  const { balance } = raceInput;
+  let race = createRace({ ...raceInput, strategies: aiStrategies(raceInput) });
   const laps = [race];
   while (!isRaceFinished(race)) {
-    race = stepLap(race, world.balance);
+    race = stepLap(race, balance);
     laps.push(race);
   }
-  if (
-    !isDeepStrictEqual(
-      raceResultOf(race, result.qualifyingFailures ?? [], world.balance.pitRules),
-      result,
-    )
-  ) {
+  const replayed = raceResultOf(race, result.qualifyingFailures ?? [], balance.pitRules);
+  if (!isDeepStrictEqual(replayed, result)) {
     throw new Error(`The race at ${result.circuitId} did not replay as the season ran it`);
   }
   return laps;

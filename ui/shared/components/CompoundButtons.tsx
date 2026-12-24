@@ -2,7 +2,7 @@ import type { TyreCompound } from '../../../engine';
 import { COMPOUND_LETTERS, COMPOUND_NAMES } from '../compounds';
 import styles from './CompoundButtons.module.css';
 
-export interface CompoundButton {
+interface CompoundButton {
   readonly compound: TyreCompound;
   readonly label: string;
   readonly selected: boolean;

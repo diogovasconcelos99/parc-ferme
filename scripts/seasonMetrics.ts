@@ -1,5 +1,4 @@
 /** How independent seasons play out: how many drivers win, and how close the titles are. */
-import { createRng, SEED_YEAR, simulateSeason, type World } from '../engine';
 import { constructorStandings, driverStandings, type PointsSystem } from '../engine/racing';
 import type { Season } from '../engine/season';
 import { median } from './stats';
@@ -60,20 +59,13 @@ export function seasonShape(
   };
 }
 
-/**
- * The metrics over `seasons` independent seed-year seasons, from seeds `firstSeed` on, the same
- * seasons `summarise` reads.
- */
-export function seasonMetrics(world: World, seasons: number, firstSeed: number): SeasonMetrics {
-  const shapes = Array.from({ length: seasons }, (_, index) => {
-    const { season } = simulateSeason(world, SEED_YEAR, createRng((firstSeed + index) >>> 0));
-    return seasonShape(season, world.points);
-  });
+/** The metrics over the shapes of independent seasons, each raced over `rounds` rounds. */
+export function seasonMetrics(shapes: readonly SeasonShape[], rounds: number): SeasonMetrics {
   const values = (of: keyof SeasonShape) => shapes.map((shape) => shape[of]);
   const mean = (of: keyof SeasonShape) =>
     values(of).reduce((total, value) => total + value, 0) / shapes.length;
   return {
-    rounds: world.circuits.length,
+    rounds,
     raceWinners: mean('raceWinners'),
     podiumFinishers: mean('podiumFinishers'),
     driverTitleMargin: median(values('driverTitleMargin')),

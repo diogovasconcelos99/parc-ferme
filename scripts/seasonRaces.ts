@@ -20,13 +20,15 @@ export interface SeasonRace {
 
 /**
  * Every race of `seasons` independent seed-year seasons, from seeds `firstSeed` on, the same
- * seasons `summarise` and `raceOutcomes` read. Throws if a car racing its own AI strategy as a
- * player's plan does not give the race the season recorded.
+ * seasons `summarise` reads. Throws if a car racing its own AI strategy as a player's plan does
+ * not give the race the season recorded, unless `checkPlayerPlan` is off, for a caller that races
+ * no player's plan.
  */
 export function* seasonRaces(
   world: World,
   seasons: number,
   firstSeed: number,
+  { checkPlayerPlan = true }: { readonly checkPlayerPlan?: boolean } = {},
 ): Generator<SeasonRace> {
   for (let seasonIndex = 0; seasonIndex < seasons; seasonIndex++) {
     let step = createSeason(world, SEED_YEAR, createRng((firstSeed + seasonIndex) >>> 0));
@@ -44,7 +46,7 @@ export function* seasonRaces(
         form: season.form,
         ratings: season.ratings,
       };
-      checkTeamPlanReplays(raceInput, result);
+      if (checkPlayerPlan) checkTeamPlanReplays(raceInput, result);
       yield { seasonIndex, season, raceInput, result };
     }
   }

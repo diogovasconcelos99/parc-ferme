@@ -16,7 +16,7 @@ export const OUTLINE_GRID_SIZE = 1000;
 const coordinate = z.number().int().min(0).max(OUTLINE_GRID_SIZE);
 
 /** A point on the grid, as [x, y]. */
-export const outlinePointSchema = z.tuple([coordinate, coordinate]).readonly();
+const outlinePointSchema = z.tuple([coordinate, coordinate]).readonly();
 
 export const circuitOutlineSchema = z
   .strictObject({

@@ -8,7 +8,7 @@ import {
 } from '../../../engine';
 import { namesOf } from '../../shared/names';
 
-export interface OfferTeammate {
+interface OfferTeammate {
   readonly driverId: string;
   readonly name: string;
   /** Debug: their overall pace in the finished season, before the winter's ageing. */

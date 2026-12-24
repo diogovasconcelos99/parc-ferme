@@ -15,7 +15,7 @@ const rating = ratingSchema;
  * `seatless` for going too many winters in a row without a seat, and `voluntary` for the player
  * choosing to retire at the end of a season.
  */
-export const RETIREMENT_REASONS = ['age', 'seatless', 'voluntary'] as const;
+const RETIREMENT_REASONS = ['age', 'seatless', 'voluntary'] as const;
 export type RetirementReason = (typeof RETIREMENT_REASONS)[number];
 
 export const driverSchema = z

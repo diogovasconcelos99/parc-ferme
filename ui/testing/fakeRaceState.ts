@@ -1,0 +1,38 @@
+/** What the hand-built races share: a car with nothing happened to it, and the race round East. */
+import type { CarState, RaceState } from '../../engine';
+
+export const car = (
+  driverId: string,
+  gridSlot: number,
+  overrides: Partial<CarState>,
+): CarState => ({
+  entry: { driverId, teamId: `team-${driverId}` },
+  gridSlot,
+  racePace: 80,
+  failureChancePerLap: 0,
+  raceTimeInSeconds: 0,
+  cleanAirLastLapInSeconds: null,
+  startingCompound: 'soft',
+  tyreAge: 0,
+  stopsMade: [],
+  plannedStops: [],
+  retiredOnLap: null,
+  ...overrides,
+});
+
+/** Builds the states of one race of `laps` laps: the cars after so many of them. */
+export const raceRoundEast =
+  (laps: number) =>
+  (lapsCompleted: number, cars: CarState[]): RaceState => ({
+    circuit: {
+      id: 'east',
+      name: 'East',
+      country: 'Eastland',
+      laps,
+      pitLossInSeconds: 20,
+      tyreStress: 3,
+    },
+    seed: 1,
+    lapsCompleted,
+    cars,
+  });

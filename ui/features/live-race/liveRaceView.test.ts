@@ -6,6 +6,7 @@ import { fakeRaceLaps } from '../../testing/fakeRaceLaps';
 import {
   breaksPitRules,
   compoundsUsed,
+  currentCompound,
   lastLapBeforeCliff,
   passOddsOnNextLap,
   stintsOf,
@@ -22,7 +23,11 @@ vi.mock('../../shared/compounds', async (importOriginal) => ({
   stintLine: vi.fn(),
 }));
 
+/* The compound a car is on only reads the car, so the real function stands in for the mock. */
+const engine = await vi.importActual<typeof import('../../../engine')>('../../../engine');
+
 beforeEach(() => {
+  vi.mocked(currentCompound).mockImplementation(engine.currentCompound);
   vi.mocked(passOddsOnNextLap).mockReturnValue({ advantageInSeconds: 0, passChance: null });
   vi.mocked(namesOf).mockReturnValue(fakeNames);
   vi.mocked(stopCostInSeconds).mockReturnValue(21.25);

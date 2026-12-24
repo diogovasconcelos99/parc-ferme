@@ -1,4 +1,5 @@
 import {
+  currentCompound,
   breaksPitRules,
   compoundsUsed,
   lastLapBeforeCliff,
@@ -287,7 +288,7 @@ function tyresOf(car: CarState | undefined, lapsCompleted: number): string {
 /* The set of tyres a car is on. */
 function tyreSetOf(car: CarState | undefined): Pick<LiveRaceRow, 'compound' | 'tyreAge'> {
   return {
-    compound: car?.stopsMade.at(-1)?.compound ?? car?.startingCompound ?? null,
+    compound: car ? currentCompound(car) : null,
     tyreAge: car?.tyreAge ?? 0,
   };
 }
@@ -383,7 +384,7 @@ export function pitCallView(
   }
 
   const when = callLap === player.lapsCompleted + 1 ? 'this lap' : 'next lap';
-  const compound = car.stopsMade.at(-1)?.compound ?? car.startingCompound;
+  const compound = currentCompound(car);
   const cliffLap = lastLapBeforeCliff(car, player.lapsCompleted, circuit, world.balance.tyres);
   const age = `${car.tyreAge} ${car.tyreAge === 1 ? 'lap' : 'laps'} old`;
   const tyresLine =

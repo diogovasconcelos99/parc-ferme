@@ -3,15 +3,13 @@ import {
   CareerTotalsCells,
   CareerTotalsHeaders,
 } from '../../shared/components/CareerTotalsColumns';
-import { DriverLink } from '../../shared/components/DriverLink';
-import { DriverMarkers } from '../../shared/components/DriverMarkers';
+import { DriverCell } from '../../shared/components/DriverCell';
 import { Screen } from '../../shared/components/Screen';
 import { Table } from '../../shared/components/Table';
-import { TeamLink } from '../../shared/components/TeamLink';
+import { SeasonTeam } from '../../shared/components/SeasonTeam';
 import { rating, RETIREMENT_REASON_LABELS } from '../../shared/format';
 import type { RetiredDriverRow } from './retiredDriversView';
 import {
-  CellDetail,
   DebugCell,
   DebugHeader,
   EmptyCell,
@@ -63,19 +61,23 @@ export function RetiredDrivers({ rows, onDriver, onTeam }: RetiredDriversProps) 
             rows.map((row) => (
               <TableRow key={row.driverId} highlighted={row.isPlayer}>
                 <td>{row.retiredAfter}</td>
-                <td>
-                  <DriverLink driverId={row.driverId} name={row.name} onDriver={onDriver} />
-                  <DriverMarkers rookie={false} titles={row.titles} />
-                  <CellDetail>{row.nationality}</CellDetail>
-                </td>
+                <DriverCell
+                  driverId={row.driverId}
+                  name={row.name}
+                  nationality={row.nationality}
+                  titles={row.titles}
+                  onDriver={onDriver}
+                />
                 <td>{RETIREMENT_REASON_LABELS[row.reason]}</td>
                 <NumberCell>{row.age}</NumberCell>
                 <td>
                   {row.lastSeason !== null && row.lastTeamId && (
-                    <>
-                      {row.lastSeason},{' '}
-                      <TeamLink teamId={row.lastTeamId} name={row.lastTeamName} onTeam={onTeam} />
-                    </>
+                    <SeasonTeam
+                      year={row.lastSeason}
+                      teamId={row.lastTeamId}
+                      teamName={row.lastTeamName}
+                      onTeam={onTeam}
+                    />
                   )}
                 </td>
                 <DebugCell>{rating(row.racePace)}</DebugCell>

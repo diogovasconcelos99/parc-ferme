@@ -32,7 +32,6 @@ export {
   breaksPitRules,
   compoundsUsed,
   createRace,
-  currentCompound,
   isRaceFinished,
   lapsToFlag,
   passOddsOnNextLap,
@@ -86,5 +85,6 @@ export {
   stopCostInSeconds,
   wearMultiplier,
   type LapInput,
+  currentCompound,
 } from './tyres';
 export { constructorStandings, driverStandings, type Standing } from './standings';

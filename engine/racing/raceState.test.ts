@@ -9,7 +9,6 @@ import {
   breaksPitRules,
   compoundsUsed,
   createRace,
-  currentCompound,
   isRaceFinished,
   lapsToFlag,
   passOddsOnNextLap,
@@ -28,7 +27,7 @@ import {
   type RaceState,
   type Strategy,
 } from './schema';
-import { lapTime } from './tyres';
+import { currentCompound, lapTime } from './tyres';
 
 /*
  * Round values set here, so retuning balance.json cannot break these tests: no randomness, no

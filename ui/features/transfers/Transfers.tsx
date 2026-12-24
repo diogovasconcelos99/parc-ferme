@@ -1,5 +1,4 @@
-import { DriverLink } from '../../shared/components/DriverLink';
-import { DriverMarkers } from '../../shared/components/DriverMarkers';
+import { DriverCell } from '../../shared/components/DriverCell';
 import { Screen } from '../../shared/components/Screen';
 import { Table } from '../../shared/components/Table';
 import { TeamLink } from '../../shared/components/TeamLink';
@@ -64,11 +63,13 @@ export function Transfers({ rows, onDriver, onTeam }: TransfersProps) {
             rows.map((row) => (
               <TableRow key={`${row.driverId}-${row.year}`} highlighted={row.isPlayer}>
                 <td>{row.year}</td>
-                <td>
-                  <DriverLink driverId={row.driverId} name={row.name} onDriver={onDriver} />
-                  <DriverMarkers rookie={false} titles={row.titles} />
-                  <CellDetail>{row.nationality}</CellDetail>
-                </td>
+                <DriverCell
+                  driverId={row.driverId}
+                  name={row.name}
+                  nationality={row.nationality}
+                  titles={row.titles}
+                  onDriver={onDriver}
+                />
                 <NumberCell>{row.age}</NumberCell>
                 <td>
                   <TeamLink teamId={row.fromTeamId} name={row.fromTeamName} onTeam={onTeam} />

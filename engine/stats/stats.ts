@@ -447,6 +447,24 @@ function seasonStatsOf(season: Season, points: PointsSystem): SeasonStats {
   return stats;
 }
 
+/* Adds one season's share of each driver and team to the lists kept for them. */
+function addSeasonShares(
+  seasonStats: SeasonStats,
+  driverSeasonsById: Map<string, DriverSeasonStats[]>,
+  teamSeasonsById: Map<string, TeamSeason[]>,
+): void {
+  for (const driverSeasonStats of seasonStats.drivers) {
+    const driverSeasons = driverSeasonsById.get(driverSeasonStats.driverId) ?? [];
+    driverSeasons.push(driverSeasonStats);
+    driverSeasonsById.set(driverSeasonStats.driverId, driverSeasons);
+  }
+  for (const { teamId, line } of seasonStats.teams) {
+    const teamSeasons = teamSeasonsById.get(teamId) ?? [];
+    teamSeasons.push(line);
+    teamSeasonsById.set(teamId, teamSeasons);
+  }
+}
+
 function gatherSeasons(seasons: readonly Season[], points: PointsSystem): GatheredSeasons {
   const driverSeasonsById = new Map<string, DriverSeasonStats[]>();
   const teamSeasonsById = new Map<string, TeamSeason[]>();
@@ -454,16 +472,7 @@ function gatherSeasons(seasons: readonly Season[], points: PointsSystem): Gather
 
   for (const season of seasons) {
     const seasonStats = seasonStatsOf(season, points);
-    for (const driverSeasonStats of seasonStats.drivers) {
-      const driverSeasons = driverSeasonsById.get(driverSeasonStats.driverId) ?? [];
-      driverSeasons.push(driverSeasonStats);
-      driverSeasonsById.set(driverSeasonStats.driverId, driverSeasons);
-    }
-    for (const { teamId, line } of seasonStats.teams) {
-      const teamSeasons = teamSeasonsById.get(teamId) ?? [];
-      teamSeasons.push(line);
-      teamSeasonsById.set(teamId, teamSeasons);
-    }
+    addSeasonShares(seasonStats, driverSeasonsById, teamSeasonsById);
     if (seasonStats.champion) champions.push(seasonStats.champion);
   }
   return { driverSeasonsById, teamSeasonsById, champions };
@@ -525,9 +534,14 @@ function teamTotals(id: string, lines: readonly TeamSeason[], titles: TitleTotal
 const titlesOf = (titleTotals: ReadonlyMap<string, TitleTotals>, id: string) =>
   titleTotals.get(id) ?? NO_TITLES;
 
+/* Drivers' and constructors' title totals, from the champions of the completed seasons in order. */
+const titlesFrom = (champions: readonly Champion[]) => ({
+  driverTitles: titleTotalsById(champions.map((c) => c.driverId)),
+  teamTitles: titleTotalsById(champions.map((c) => c.constructorId)),
+});
+
 function totalsOf(gathered: GatheredSeasons): CareerStats {
-  const driverTitles = titleTotalsById(gathered.champions.map((c) => c.driverId));
-  const teamTitles = titleTotalsById(gathered.champions.map((c) => c.constructorId));
+  const { driverTitles, teamTitles } = titlesFrom(gathered.champions);
   return {
     drivers: new Map(
       [...gathered.driverSeasonsById].map(([id, seasonsRaced]) => [
@@ -573,8 +587,7 @@ function historyStatsOf(history: readonly Season[], points: PointsSystem): Histo
     historyStats = {
       gathered,
       stats: totalsOf(gathered),
-      driverTitles: titleTotalsById(gathered.champions.map((c) => c.driverId)),
-      teamTitles: titleTotalsById(gathered.champions.map((c) => c.constructorId)),
+      ...titlesFrom(gathered.champions),
     };
     historiesForPoints.set(history, historyStats);
   }
@@ -597,23 +610,13 @@ export function runningCareerStats(
 
   /* Only the drivers and teams of the current season, and so its champions, gain anything. */
   const currentDriverSeasons = new Map<string, DriverSeasonStats[]>();
-  for (const driverSeasonStats of current.drivers) {
-    const driverSeasons = currentDriverSeasons.get(driverSeasonStats.driverId) ?? [];
-    driverSeasons.push(driverSeasonStats);
-    currentDriverSeasons.set(driverSeasonStats.driverId, driverSeasons);
-  }
   const currentTeamSeasons = new Map<string, TeamSeason[]>();
-  for (const { teamId, line } of current.teams) {
-    const teamSeasons = currentTeamSeasons.get(teamId) ?? [];
-    teamSeasons.push(line);
-    currentTeamSeasons.set(teamId, teamSeasons);
-  }
+  addSeasonShares(current, currentDriverSeasons, currentTeamSeasons);
 
   const champions = champion ? [...past.gathered.champions, champion] : past.gathered.champions;
   let { driverTitles, teamTitles } = past;
   if (champion) {
-    driverTitles = titleTotalsById(champions.map((c) => c.driverId));
-    teamTitles = titleTotalsById(champions.map((c) => c.constructorId));
+    ({ driverTitles, teamTitles } = titlesFrom(champions));
     /* Champions are always entered, but their titles must be counted again either way. */
     if (!currentDriverSeasons.has(champion.driverId))
       currentDriverSeasons.set(champion.driverId, []);

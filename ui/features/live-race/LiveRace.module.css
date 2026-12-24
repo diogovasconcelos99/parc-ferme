@@ -31,6 +31,19 @@
   gap: var(--space-3);
 }
 
+/* Play and Pause: an icon on a button that keeps its width as one replaces the other. */
+.playPause {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+}
+
+.icon {
+  width: 1rem;
+  height: 1rem;
+  fill: currentcolor;
+}
+
 /* The speeds as one segmented control: joined buttons, rounded only at its two ends. */
 .speeds {
   display: flex;

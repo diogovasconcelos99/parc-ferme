@@ -22,3 +22,7 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      # Releases are the only other thing that installs Wrangler, so an update is tried here first.
+      - run: npm ci --ignore-scripts
+        working-directory: .github/wrangler
+      - run: .github/wrangler/node_modules/.bin/wrangler --version

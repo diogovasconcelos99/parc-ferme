@@ -34,13 +34,14 @@ describe('navigate', () => {
       expect(state).toMatchObject({ screen: 'history', profiles: [], viewedYear: 2026 });
     });
 
-    it('returns to the current season after playing, keeping any open profile', () => {
+    it('returns to the current season after playing, closing every profile', () => {
       const state = after([
         { kind: 'pick-year', year: 2026, currentYear: 2028 },
+        { kind: 'open-profile', profile: ana },
         { kind: 'play', screen: 'standings' },
       ]);
 
-      expect(state).toMatchObject({ screen: 'standings', viewedYear: null });
+      expect(state).toMatchObject({ screen: 'standings', profiles: [], viewedYear: null });
     });
   });
 

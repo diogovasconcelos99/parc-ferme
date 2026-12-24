@@ -12,6 +12,7 @@ import { ana, bea, carl, dan, fakeCareer, fakeNames } from '../../testing/fakeCa
 import {
   checkPlan,
   MOST_PLANNED_STOPS,
+  canAddStop,
   raceStrategyView,
   strategySummary,
   withStartingCompound,
@@ -172,6 +173,23 @@ describe('editing a plan', () => {
 
     expect(full.stops).toHaveLength(MOST_PLANNED_STOPS);
     expect(withStopAdded(full, 70)).toBe(full);
+  });
+
+  it.each([
+    ['one lap short of the flag', 69],
+    ['past the flag', 99],
+    ['not typed yet', Number.NaN],
+  ])('adds no stop after one that is %s', (_, lap) => {
+    const plan: Strategy = { startingCompound: 'soft', stops: [{ lap, compound: 'medium' }] };
+
+    expect(canAddStop(plan, 70)).toBe(false);
+    expect(withStopAdded(plan, 70)).toBe(plan);
+  });
+
+  it('adds a stop on the last lap that can have one', () => {
+    const plan: Strategy = { startingCompound: 'soft', stops: [{ lap: 68, compound: 'medium' }] };
+
+    expect(withStopAdded(plan, 70).stops[1]?.lap).toBe(69);
   });
 
   it('removes one stop by its index', () => {

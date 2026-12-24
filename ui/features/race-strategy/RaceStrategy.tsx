@@ -14,7 +14,7 @@ import {
   secondsBehind,
 } from '../../shared/format';
 import {
-  MOST_PLANNED_STOPS,
+  canAddStop,
   withStartingCompound,
   withStopAdded,
   withStopChanged,
@@ -139,7 +139,7 @@ export function RaceStrategy({
           })}
           <Button
             onClick={() => setPlan(withStopAdded(plan, view.laps))}
-            disabled={plan.stops.length >= MOST_PLANNED_STOPS}
+            disabled={!canAddStop(plan, view.laps)}
           >
             Add stop
           </Button>

@@ -21,7 +21,13 @@ if (!container) throw new Error('Missing #app element');
 
 createRoot(container).render(
   <StrictMode>
-    <ErrorBoundary fallback={<Crashed onReload={() => window.location.reload()} />}>
+    <ErrorBoundary
+      fallback={
+        <main>
+          <Crashed onReload={() => window.location.reload()} />
+        </main>
+      }
+    >
       <App store={store} teams={teams} />
     </ErrorBoundary>
   </StrictMode>,

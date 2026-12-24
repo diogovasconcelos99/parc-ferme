@@ -143,7 +143,9 @@ export function strategyProblems(
   const problems: string[] = [];
   let previousLap = 0;
   for (const { lap } of stops) {
-    if (!Number.isInteger(lap) || lap < 1 || lap >= laps) {
+    if (Number.isNaN(lap)) {
+      problems.push(`A stop has no lap: choose one between lap 1 and lap ${laps - 1}`);
+    } else if (!Number.isInteger(lap) || lap < 1 || lap >= laps) {
       problems.push(`A stop on lap ${lap} is not between lap 1 and lap ${laps - 1}`);
     } else if (lap <= previousLap) {
       problems.push(`The stop on lap ${lap} does not come after the stop before it`);
@@ -156,7 +158,8 @@ export function strategyProblems(
       `It uses ${compounds.size} dry compound(s), fewer than the ${minimumDryCompounds} the pit rules require`,
     );
   }
-  return problems;
+  /* Two stops can be wrong in the same way, and saying it once is enough. */
+  return [...new Set(problems)];
 }
 
 /** A strategy as the race actions that apply it: its starting tyre, then a pit for each stop. */

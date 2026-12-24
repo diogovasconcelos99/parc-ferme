@@ -279,6 +279,14 @@ describe('strategyProblems', () => {
     ).toEqual([]);
   });
 
+  it('asks for a missing lap once, however many stops have none', () => {
+    const empty = { lap: Number.NaN, compound: 'medium' } as const;
+
+    expect(problems({ startingCompound: 'soft', stops: [empty, empty] })).toEqual([
+      `A stop has no lap: choose one between lap 1 and lap ${circuit.laps - 1}`,
+    ]);
+  });
+
   it('enforces the two-compound rule, which a ruleset can lift', () => {
     expect(problems(noStops)).toHaveLength(1);
     expect(

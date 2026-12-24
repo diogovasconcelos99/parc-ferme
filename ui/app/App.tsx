@@ -1,4 +1,4 @@
-import { useReducer } from 'react';
+import { useReducer, useState } from 'react';
 import {
   careerSeason,
   careerSeasons,
@@ -30,6 +30,7 @@ import { Standings, standingsView } from '../features/standings';
 import { TeamProfile, teamProfileView } from '../features/team-profile';
 import { Transfers, transfersView } from '../features/transfers';
 import { BrokenSave, OpenElsewhere, SaveWarning } from '../save';
+import { ActionWarning } from './ActionWarning';
 import type { GameStore } from './gameStore';
 import { Loading } from './Loading';
 import { hasSidebar, navigate, START, type ScreenName } from './navigation';
@@ -64,6 +65,13 @@ export function App({ store, teams }: AppProps) {
   const state = useStoreState(store);
   const [navigation, dispatch] = useReducer(navigate, START);
   const { screen, profiles, viewedYear, raceRound, offersOpen, livePlan, liveCalls } = navigation;
+  const [actionRefused, setActionRefused] = useState(false);
+
+  /* Every action that changes the game, so that a refused one is always shown to the player. */
+  const run = (action: () => Promise<void>, onAccepted?: () => void) => {
+    setActionRefused(false);
+    runAction(store, action, onAccepted, () => setActionRefused(true));
+  };
 
   if (state.status === 'loading') {
     return (
@@ -82,10 +90,7 @@ export function App({ store, teams }: AppProps) {
   if (state.status === 'broken') {
     return (
       <main>
-        <BrokenSave
-          reason={state.reason}
-          onDelete={() => runAction(store, () => store.deleteSave())}
-        />
+        <BrokenSave reason={state.reason} onDelete={() => run(() => store.deleteSave())} />
       </main>
     );
   }
@@ -93,6 +98,7 @@ export function App({ store, teams }: AppProps) {
   return (
     <>
       {state.saveFailed && <SaveWarning />}
+      {actionRefused && <ActionWarning onDismiss={() => setActionRefused(false)} />}
       {renderScreen()}
     </>
   );
@@ -118,8 +124,7 @@ export function App({ store, teams }: AppProps) {
     const close = () => dispatch({ kind: 'close-profiles' });
 
     const choose = (driverId: string) => {
-      runAction(
-        store,
+      run(
         () => store.startCareer(driverId),
         () => play('calendar'),
       );
@@ -128,8 +133,7 @@ export function App({ store, teams }: AppProps) {
     const nextRace = () => dispatch({ kind: 'show', screen: 'race-strategy' });
     // Sim race runs the race at once, with the player's car, if racing, on its team plan.
     const simRace = () => {
-      runAction(
-        store,
+      run(
         () => store.recordRace(),
         () => dispatch({ kind: 'race-run' }),
       );
@@ -138,23 +142,20 @@ export function App({ store, teams }: AppProps) {
     const startRace = (plan: Strategy) => dispatch({ kind: 'start-race', plan });
     // Leaving Live race records the race on the plan and calls it was played with, and opens its result.
     const finishRace = (plan: Strategy, calls: readonly RaceCall[]) => {
-      runAction(
-        store,
+      run(
         () => store.recordRace(plan, calls),
         () => dispatch({ kind: 'race-run' }),
       );
     };
     const openRace = (round: number) => dispatch({ kind: 'open-race', round });
     const simToSeasonEnd = () => {
-      runAction(
-        store,
+      run(
         () => store.simToSeasonEnd(),
         () => play('standings'),
       );
     };
     const simSeasons = () => {
-      runAction(
-        store,
+      run(
         () => store.simSeasons(DEBUG_SIM_SEASONS),
         () => play('history'),
       );
@@ -165,28 +166,25 @@ export function App({ store, teams }: AppProps) {
         dispatch({ kind: 'open-offers' });
         return;
       }
-      runAction(
-        store,
+      run(
         () => store.nextSeason(),
         () => play('calendar'),
       );
     };
     const sign = (teamId: string) => {
-      runAction(
-        store,
+      run(
         () => store.nextSeason({ kind: 'sign', teamId }),
         () => play('calendar'),
       );
     };
     const sitOut = () => {
-      runAction(
-        store,
+      run(
         () => store.nextSeason(SIT_OUT),
         () => play('calendar'),
       );
     };
     // Retiring keeps the current screen: the season is over and Next season goes on from there.
-    const retire = () => runAction(store, () => store.retire());
+    const retire = () => run(() => store.retire());
 
     /* Whether going on from the finished season leads to the player's offers. */
     const toOffers = () =>

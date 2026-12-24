@@ -16,7 +16,12 @@
  */
 import { parseArgs, styleText } from 'node:util';
 import { byId, loadSeedWorld, type World } from '../engine';
-import { decimal, NO_VALUE, percent, signed } from '../ui/shared/format';
+import {
+  decimal as formatDecimal,
+  NO_VALUE,
+  percent as formatPercent,
+  signed,
+} from '../ui/shared/format';
 import { nameOf } from '../ui/shared/names';
 import {
   STAR_RACE_PACE,
@@ -73,6 +78,13 @@ const printTable = (title: string, table: Table) => {
   console.log(renderTable(table, highlightRegulations));
 };
 
+/*
+ * A short report can have nothing to average or take a share of, such as no retirements after one
+ * season: that shows as no value, not as "NaN".
+ */
+const decimal = (value: number) => (Number.isFinite(value) ? formatDecimal(value) : NO_VALUE);
+const percent = (share: number, decimals = 0) =>
+  Number.isFinite(share) ? formatPercent(share, decimals) : NO_VALUE;
 const average = (value: number | null) => (value === null ? NO_VALUE : decimal(value));
 const placesGained = (value: number | null) => (value === null ? NO_VALUE : signed(value));
 

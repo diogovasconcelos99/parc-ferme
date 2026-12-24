@@ -325,7 +325,7 @@ describe('career summary', () => {
 });
 
 describe('careers summary', () => {
-  const seasonCount = 20;
+  const seasonCount = 22;
   const seeds = [1, 2, 3];
   const careers = seeds.map((seed) => summariseCareer(world, seasonCount, seed));
   const summary = summariseCareers(world, seasonCount, seeds);
@@ -369,7 +369,8 @@ describe('careers summary', () => {
   });
 
   it('only judges debut decades whose rookies all reach their peak age before the end', () => {
-    /* Rookies of 2027-2036 arrive at 18 at the youngest and peak at 27, by 2045 at the latest. */
+    /* Rookies of 2027-2036 arrive at 18 at the youngest and peak at 29, by 2047 at the latest. */
+    expect(world.balance.ageing.peakFromAge).toBe(29);
     expect(summary.starYears.map((d) => [d.firstYear, d.lastYear])).toEqual([[2027, 2036]]);
     const [firstStarYears] = summary.starYears;
     const starsPerCareer = careers.map(

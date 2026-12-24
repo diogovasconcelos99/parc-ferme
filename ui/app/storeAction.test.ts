@@ -41,9 +41,11 @@ describe('runAction', () => {
     const onAccepted = vi.fn();
     const refusal = new RangeError('No career has been started');
 
-    runAction(store, () => Promise.reject(refusal), onAccepted);
+    const onRefused = vi.fn();
+    runAction(store, () => Promise.reject(refusal), onAccepted, onRefused);
     await Promise.resolve();
 
+    expect(onRefused).toHaveBeenCalledOnce();
     expect(onAccepted).not.toHaveBeenCalled();
     expect(console.error).toHaveBeenCalledWith('The game refused an action', refusal);
   });

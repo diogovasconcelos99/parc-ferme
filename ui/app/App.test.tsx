@@ -1,18 +1,18 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadSeedWorld, SEED_YEAR } from '../../engine';
 import { teamOptions } from '../features/new-career';
 import { memorySaveSlot } from '../testing/memorySaveSlot';
 import { App } from './App';
-import { createGameStore } from './gameStore';
+import { createGameStore, type GameStore } from './gameStore';
 
 afterEach(cleanup);
 
 const world = loadSeedWorld();
 
-const renderApp = async () => {
-  const store = createGameStore(world, () => 1, memorySaveSlot());
+const renderApp = async (overrides: Partial<GameStore> = {}) => {
+  const store = { ...createGameStore(world, () => 1, memorySaveSlot()), ...overrides };
   await store.load();
   render(<App store={store} teams={teamOptions(world, SEED_YEAR)} />);
 };
@@ -38,6 +38,19 @@ describe('App', () => {
     await startCareer();
     expect(screen.getAllByRole('main')).toHaveLength(1);
     expect(screen.getByRole('main').querySelector('nav[aria-label="Main"]')).toBeNull();
+  });
+
+  it('tells the player when the game refuses an action, until they dismiss it', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await renderApp({ recordRace: () => Promise.reject(new RangeError('Refused')) });
+    await startCareer();
+
+    click('Sim race');
+    expect((await screen.findByRole('alert')).textContent).toContain('nothing changed');
+    click('Dismiss');
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    consoleError.mockRestore();
   });
 
   it('shows History after simulating seasons with a profile open', async () => {

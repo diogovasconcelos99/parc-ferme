@@ -1,3 +1,5 @@
+import { Button } from './Button';
+
 interface DriverLinkProps {
   readonly driverId: string;
   readonly name: string;
@@ -12,4 +14,3 @@ export function DriverLink({ driverId, name, onDriver }: DriverLinkProps) {
     </Button>
   );
 }
-import { Button } from './Button';

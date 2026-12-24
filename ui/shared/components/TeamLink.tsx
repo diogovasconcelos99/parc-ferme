@@ -1,3 +1,5 @@
+import { Button } from './Button';
+
 interface TeamLinkProps {
   readonly teamId: string;
   readonly name: string;
@@ -12,4 +14,3 @@ export function TeamLink({ teamId, name, onTeam }: TeamLinkProps) {
     </Button>
   );
 }
-import { Button } from './Button';

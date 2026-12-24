@@ -7,6 +7,7 @@ import { COMPOUND_LETTERS, COMPOUND_NAMES } from '../../shared/compounds';
 import { StintBar } from '../../shared/components/StintBar';
 import { finishCell, placesChange } from '../../shared/format';
 import { CircuitMap } from './CircuitMap';
+import { PauseIcon, PlayIcon } from './PlaybackIcons';
 import { circuitPathsOf } from './circuitPaths';
 import { CompoundButtons } from '../../shared/components/CompoundButtons';
 import styles from './LiveRace.module.css';
@@ -96,8 +97,14 @@ export function LiveRace({
           </label>
           {!view.finished && (
             <div className={styles.controls} role="toolbar" aria-label="Playback">
-              <Button variant="primary" onClick={clock.playing ? clock.pause : clock.play}>
-                {clock.playing ? 'Pause' : 'Play'}
+              <Button
+                variant="primary"
+                className={styles.playPause}
+                aria-label={clock.playing ? 'Pause' : 'Play'}
+                title={clock.playing ? 'Pause' : 'Play'}
+                onClick={clock.playing ? clock.pause : clock.play}
+              >
+                {clock.playing ? <PauseIcon /> : <PlayIcon />}
               </Button>
               <div className={styles.speeds}>
                 {PLAYBACK_SPEEDS.map((speed) => (

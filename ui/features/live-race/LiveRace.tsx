@@ -3,7 +3,7 @@ import type { CircuitOutline, RaceCall } from '../../../engine';
 import { Screen } from '../../shared/components/Screen';
 import screen from '../../shared/components/Screen.module.css';
 import { Table } from '../../shared/components/Table';
-import { COMPOUND_LETTERS, COMPOUND_NAMES } from '../../shared/compounds';
+import { COMPOUND_LETTERS, COMPOUND_NAMES, STINT_SEPARATOR } from '../../shared/compounds';
 import { StintBar } from '../../shared/components/StintBar';
 import { finishCell, placesChange } from '../../shared/format';
 import { CircuitMap } from './CircuitMap';
@@ -43,10 +43,11 @@ interface LiveRaceProps {
 
 /**
  * The player's race, played on its race clock: a map of the circuit with a dot for each car, beside
- * a timing tower of every car in race order, with the player's pit wall under the map. The tower
- * shows position, driver, tyre and interval until asked for all its columns, debug ones included.
- * It starts paused on the grid, at 1x; the player can play, pause and pick a speed. A tyre circle for each compound boxes
- * the player's car for it, on the lap it is on until it reaches the pit entry and on the next lap
+ * a timing tower of every car in race order, with the player's pit wall across the screen under
+ * both. The tower shows position, driver, tyre and interval until asked for all its columns, debug
+ * ones included. It starts paused on the grid, at 1x; the player can play, pause and pick a speed.
+ * A tyre circle for each compound boxes the player's car for it, on the lap it is on until it
+ * reaches the pit entry and on the next lap
  * after; on a lap the plan stops, the planned compound is already selected, and unselecting it
  * stays out. The player leaves only through Sim to flag or, at the flag, Race result. Both record
  * the race with the calls made, so how it was watched never changes how it ends.
@@ -132,23 +133,23 @@ export function LiveRace({
     >
       <div className={`${styles.race} ${screen.fill}`}>
         <div className={styles.tower}>
-          <div className={styles.tableColumn}>
+          <div className={`${styles.tableColumn} ${allColumns ? styles.fixedColumns : ''}`}>
             {allColumns ? <FullTable rows={view.rows} /> : <CompactTable rows={view.rows} />}
           </div>
           <Button variant="link" onClick={() => setAllColumns(!allColumns)}>
             {allColumns ? 'Fewer columns' : 'All columns and debug'}
           </Button>
         </div>
-        <div className={styles.stage}>
-          <div className={styles.map}>
-            <CircuitMap
-              paths={paths}
-              timeline={timeline}
-              preciseTime={clock.preciseTime}
-              playerDriverId={playerDriverId}
-            />
-          </div>
-          <section className={styles.pitWall} aria-label="Pit wall">
+        <div className={styles.map}>
+          <CircuitMap
+            paths={paths}
+            timeline={timeline}
+            preciseTime={clock.preciseTime}
+            playerDriverId={playerDriverId}
+          />
+        </div>
+        <section className={styles.pitWall} aria-label="Pit wall">
+          <div className={styles.pitWallLayout}>
             {player && (
               <dl className={styles.figures}>
                 <Figure label="Position" valueClassName={styles.positionValue}>
@@ -206,8 +207,8 @@ export function LiveRace({
                 </p>
               )}
             </div>
-          </section>
-        </div>
+          </div>
+        </section>
       </div>
     </Screen>
   );
@@ -252,15 +253,22 @@ function FullTable({ rows }: { readonly rows: readonly LiveRaceRow[] }) {
       <thead>
         <tr>
           <NumberHeader className={styles.positionColumn}>Pos</NumberHeader>
-          <NumberHeader title="Places gained from the grid so far, or lost with a minus">
+          <NumberHeader
+            className={styles.placesColumn}
+            title="Places gained from the grid so far, or lost with a minus"
+          >
             +/-
           </NumberHeader>
-          <th scope="col">Driver</th>
-          <th scope="col">Team</th>
+          <th scope="col" className={styles.driverColumn}>
+            Driver
+          </th>
+          <th scope="col" className={styles.teamColumn}>
+            Team
+          </th>
           <th
             scope="col"
             className={styles.tyreHistoryColumn}
-            title="Each set of tyres: its compound and the laps completed on it"
+            title="The last sets of tyres: each one's compound and the laps completed on it"
           >
             Tyres
           </th>
@@ -300,9 +308,9 @@ function FullTable({ rows }: { readonly rows: readonly LiveRaceRow[] }) {
             <NumberCell className={placesClass(row.placesGained)}>
               {placesChange(row.placesGained)}
             </NumberCell>
-            <td>{row.driverName}</td>
-            <td>{row.teamName}</td>
-            <td>{row.tyres}</td>
+            <td title={row.driverName}>{row.driverName}</td>
+            <td title={row.teamName}>{row.teamName}</td>
+            <TyreHistory tyres={row.tyres} />
             <NumberCell>{row.lastLap}</NumberCell>
             <DebugCell>{row.cleanAirLap}</DebugCell>
             <DebugCell>{row.passChance}</DebugCell>
@@ -313,6 +321,16 @@ function FullTable({ rows }: { readonly rows: readonly LiveRaceRow[] }) {
       </tbody>
     </Table>
   );
+}
+
+/* The sets the tower has room for. A car that has used more shows the latest, the full list on hover. */
+const TYRE_SETS_SHOWN = 3;
+
+function TyreHistory({ tyres }: { readonly tyres: string }) {
+  const sets = tyres.split(STINT_SEPARATOR);
+  if (sets.length <= TYRE_SETS_SHOWN) return <td>{tyres}</td>;
+  const latestSets = sets.slice(-TYRE_SETS_SHOWN);
+  return <td title={tyres}>{['…', ...latestSets].join(STINT_SEPARATOR)}</td>;
 }
 
 /* A car's current set: the compound's letter ringed in its colour, then the laps on it. */

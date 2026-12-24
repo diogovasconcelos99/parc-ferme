@@ -269,6 +269,47 @@ describe('LiveRace', () => {
     ]);
   });
 
+  it("shows a car's last three sets of tyres, with every set on hover", () => {
+    const sets = 'S 3 · S 2 · M 12 · S 1 · H 40';
+    const manyStopsAt = (raceTimeInSeconds: number, started: boolean): LiveRaceView => ({
+      ...viewAt(raceTimeInSeconds, started),
+      rows: [
+        {
+          position: 1,
+          placesGained: 0,
+          disqualified: false,
+          driverId: 'ana',
+          driverName: 'Ana',
+          teamName: 'Alpha',
+          isPlayer: true,
+          tyres: sets,
+          compound: 'hard',
+          tyreAge: 40,
+          lastLap: '1:30.000',
+          cleanAirLap: '1:30.000',
+          passChance: '-',
+          interval: '-',
+          gap: '-',
+        },
+      ],
+    });
+    render(
+      <LiveRace
+        timeline={timeline}
+        outline={fakeCircuitOutline}
+        playerDriverId="ana"
+        viewAt={manyStopsAt}
+        pitCallAt={pitCallAt}
+        onCall={vi.fn()}
+        onFinish={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(button('All columns and debug'));
+    expect(rowCells('Ana')).toContain('… · M 12 · S 1 · H 40');
+    expect(screen.getByTitle(sets).textContent).toBe('… · M 12 · S 1 · H 40');
+  });
+
   it('shows the circuit map beside the table', () => {
     render(
       <LiveRace

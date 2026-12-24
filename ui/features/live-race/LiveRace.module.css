@@ -66,16 +66,15 @@
 }
 
 /*
- * The timing tower and the map side by side, filling the window below the header. The tower keeps
- * its natural width while there is room and scrolls inside its own column, down and, once the map
- * is down to its narrowest, sideways. That
- * narrowest still fits the pit wall's two columns. The map takes the rest and is drawn whole within
+ * The timing tower and the map side by side over the pit wall, filling the window below the header.
+ * The tower keeps its natural width while there is room and scrolls inside its own column, down and,
+ * once the map is down to its narrowest, sideways. The map takes the rest and is drawn whole within
  * it.
  */
 .race {
   display: grid;
-  grid-template-columns: minmax(0, max-content) minmax(39rem, 1fr);
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, max-content) minmax(24rem, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
   gap: var(--space-4);
 }
 
@@ -103,12 +102,14 @@
   max-height: 100%;
   overflow: auto;
   margin-bottom: 0;
+  /* Counted in the tower's width, so a vertical scrollbar never covers the last column. */
+  scrollbar-gutter: stable;
 }
 
 /* Tight rows, so that the whole field fits a laptop's window, opening up in a taller one. */
 .tableColumn th,
 .tableColumn td {
-  padding-block: clamp(0.15rem, calc((100dvh - 50rem) / 60), 0.5rem);
+  padding-block: clamp(0.125rem, calc((100dvh - 50rem) / 60), 0.5rem);
 }
 
 .tableColumn thead th {
@@ -119,11 +120,11 @@
 }
 
 /*
- * The tower is as wide as its text, and the map and pit wall take what is left, so each column
- * whose values change as the race runs holds room for the widest: otherwise both resize with them.
+ * The tower is as wide as its text, and the map takes what is left, so each column whose values
+ * change as the race runs holds room for the widest: otherwise both resize with them.
  */
 /* "DNF" is wider than a position. Outweighs the table's shrink-to-fit first column. */
-.tableColumn thead th.positionColumn {
+.tableColumn thead th.positionColumn:first-child {
   width: 2rem;
   min-width: 2rem;
 }
@@ -148,33 +149,56 @@
   min-width: 4.25rem;
 }
 
-.tableColumn .passChanceColumn {
-  width: 7rem;
-  min-width: 7rem;
+.tableColumn .placesColumn {
+  width: 1.75rem;
+  min-width: 1.75rem;
 }
 
-/* The map over the pit wall. */
-.stage {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-width: 0;
-  min-height: 0;
-  container-type: inline-size;
+.tableColumn .driverColumn {
+  width: 8rem;
+}
+
+.tableColumn .teamColumn {
+  width: 6.75rem;
+}
+
+/* Wide enough for "100.0% (-12.51 s)". */
+.tableColumn .passChanceColumn {
+  width: 8rem;
+  min-width: 8rem;
+}
+
+/*
+ * All the columns are exactly as wide as set above, whatever they hold, so nothing in the tower
+ * moves as the race runs. A name too long for its column is cut short.
+ */
+.fixedColumns table {
+  table-layout: fixed;
+  width: 0;
+}
+
+.fixedColumns td {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .map {
-  flex: 1;
+  min-width: 0;
   min-height: 0;
 }
 
 /*
- * Fixed rows rather than wrapping: the figures and stints, then the pit call. The map takes the
- * height left, so anything that moved in here would resize it.
+ * Across the whole screen, in fixed columns: the figures, the stints, then the pit call. The tower
+ * and the map take the height left, so anything that grew in here would resize them.
  */
 .pitWall {
+  grid-column: 1 / -1;
+  container-type: inline-size;
+}
+
+.pitWallLayout {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-columns: max-content minmax(0, 1fr) 29rem;
   align-items: center;
   gap: var(--space-3) var(--space-6);
   padding: var(--space-3) var(--space-4);
@@ -232,7 +256,7 @@
 }
 
 /* Where the next stop's line can wrap, both of its lines are held, so "No more stops" is no shorter. */
-@container (max-width: 50rem) {
+@container (max-width: 80rem) {
   .stints p {
     min-height: 2lh;
   }
@@ -240,10 +264,23 @@
 
 /* Room for the call and the line under it, held while there is neither. */
 .callSlot {
-  grid-column: 1 / -1;
+  grid-column: 3;
+  grid-row: 1;
   display: flex;
   align-items: center;
   height: 3.125rem;
+}
+
+/* Too narrow for one row: the pit call goes under the figures and stints. */
+@container (max-width: 74rem) {
+  .pitWallLayout {
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+
+  .callSlot {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
 }
 
 .pitCall {
@@ -268,6 +305,12 @@
   border-radius: var(--radius-round);
   font-size: var(--font-size-marker);
   font-weight: var(--font-weight-bold);
+}
+
+/* Smaller in the tower, so that the whole field still fits above the pit wall. */
+.tableColumn .badge {
+  width: 1rem;
+  height: 1rem;
 }
 
 .soft {

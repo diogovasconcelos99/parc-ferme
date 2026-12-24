@@ -15,6 +15,9 @@ export const COMPOUND_LETTERS: Readonly<Record<TyreCompound, string>> = {
   hard: 'H',
 };
 
+/** What parts one stint from the next in a list of them. */
+export const STINT_SEPARATOR = ' · ';
+
 /**
  * A strategy raced over `lapsCompleted` laps as its stints, each as its compound's letter and the
  * laps completed on it: "S 26 · M 32". The last number is the age of the set the car ends on.
@@ -22,7 +25,7 @@ export const COMPOUND_LETTERS: Readonly<Record<TyreCompound, string>> = {
 export function stintLine(strategy: Strategy, lapsCompleted: number): string {
   return stintsOf(strategy, lapsCompleted)
     .map(({ compound, laps }) => `${COMPOUND_LETTERS[compound]} ${laps}`)
-    .join(' · ');
+    .join(STINT_SEPARATOR);
 }
 
 /** The Gap cell of a car disqualified under the pit rules, kept short so the cell never wraps. */

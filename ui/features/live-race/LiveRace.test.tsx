@@ -217,7 +217,7 @@ describe('LiveRace', () => {
       />,
     );
 
-    expect(screen.queryByText('Est. time lost per stop')).toBeNull();
+    expect(screen.getByText('Est. time lost per stop').nextElementSibling?.textContent).toBe('-');
     expect(rowCells('Ana')).toEqual(['DSQ', 'Ana', 'M 28', 'Pit rules']);
     fireEvent.click(button('All columns and debug'));
     expect(rowCells('Ana')[0]).toBe('DSQ');

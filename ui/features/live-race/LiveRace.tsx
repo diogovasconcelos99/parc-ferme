@@ -151,16 +151,17 @@ export function LiveRace({
           <section className={styles.pitWall} aria-label="Pit wall">
             {player && (
               <dl className={styles.figures}>
-                <Figure label="Position">
+                <Figure label="Position" valueClassName={styles.positionValue}>
                   {player.position === null ? finishCell(player) : `P${player.position}`}
                 </Figure>
-                <Figure label="Gap ahead">{player.interval}</Figure>
-                <Figure label="Tyres">
+                <Figure label="Gap ahead" valueClassName={styles.gapValue}>
+                  {player.interval}
+                </Figure>
+                <Figure label="Tyres" valueClassName={styles.tyreValue}>
                   <Tyre row={player} />
                 </Figure>
-                {view.stopCost !== null && (
-                  <Figure label="Est. time lost per stop">{view.stopCost}</Figure>
-                )}
+                {/* Kept at the flag, with no stop left, so the stints beside it do not move. */}
+                <Figure label="Est. time lost per stop">{view.stopCost ?? '-'}</Figure>
               </dl>
             )}
             {view.playerStints && (
@@ -218,10 +219,14 @@ function CompactTable({ rows }: { readonly rows: readonly LiveRaceRow[] }) {
     <Table>
       <thead>
         <tr>
-          <NumberHeader>Pos</NumberHeader>
+          <NumberHeader className={styles.positionColumn}>Pos</NumberHeader>
           <th scope="col">Driver</th>
-          <th scope="col">Tyre</th>
-          <NumberHeader title="Behind the car ahead">Int.</NumberHeader>
+          <th scope="col" className={styles.tyreColumn}>
+            Tyre
+          </th>
+          <NumberHeader className={styles.gapColumn} title="Behind the car ahead">
+            Int.
+          </NumberHeader>
         </tr>
       </thead>
       <tbody>
@@ -246,26 +251,44 @@ function FullTable({ rows }: { readonly rows: readonly LiveRaceRow[] }) {
     <Table variant="dense">
       <thead>
         <tr>
-          <NumberHeader>Pos</NumberHeader>
+          <NumberHeader className={styles.positionColumn}>Pos</NumberHeader>
           <NumberHeader title="Places gained from the grid so far, or lost with a minus">
             +/-
           </NumberHeader>
           <th scope="col">Driver</th>
           <th scope="col">Team</th>
-          <th scope="col" title="Each set of tyres: its compound and the laps completed on it">
+          <th
+            scope="col"
+            className={styles.tyreHistoryColumn}
+            title="Each set of tyres: its compound and the laps completed on it"
+          >
             Tyres
           </th>
-          <NumberHeader title="The car's time over the last lap it completed, a stop's whole pit loss included">
+          <NumberHeader
+            className={styles.lapTimeColumn}
+            title="The car's time over the last lap it completed, a stop's whole pit loss included"
+          >
             Last lap
           </NumberHeader>
-          <DebugHeader title="Debug: what the last lap would have been with nobody ahead">
+          <DebugHeader
+            className={styles.lapTimeColumn}
+            title="Debug: what the last lap would have been with nobody ahead"
+          >
             Clean air
           </DebugHeader>
-          <DebugHeader title="Debug: the chance of passing the car ahead on the lap the car is on, if neither stops, and how its lap compares to that car's without lap noise: minus is quicker">
+          <DebugHeader
+            className={styles.passChanceColumn}
+            title="Debug: the chance of passing the car ahead on the lap the car is on, if neither stops, and how its lap compares to that car's without lap noise: minus is quicker"
+          >
             Pass chance
           </DebugHeader>
-          <NumberHeader title="Behind the car ahead">Interval</NumberHeader>
-          <NumberHeader title="Behind the leader; for a car that broke down, the lap it broke down on; for a disqualified car, the rule it broke">
+          <NumberHeader className={styles.gapColumn} title="Behind the car ahead">
+            Interval
+          </NumberHeader>
+          <NumberHeader
+            className={styles.gapColumn}
+            title="Behind the leader; for a car that broke down, the lap it broke down on; for a disqualified car, the rule it broke"
+          >
             Gap
           </NumberHeader>
         </tr>
@@ -309,11 +332,20 @@ function Tyre({ row: { compound, tyreAge } }: { readonly row: LiveRaceRow }) {
   );
 }
 
-function Figure({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+function Figure({
+  label,
+  valueClassName,
+  children,
+}: {
+  readonly label: string;
+  /** Holds room for the widest value, so that a change of value moves nothing beside it. */
+  readonly valueClassName?: string | undefined;
+  readonly children: ReactNode;
+}) {
   return (
     <div>
       <dt>{label}</dt>
-      <dd>{children}</dd>
+      <dd className={valueClassName}>{children}</dd>
     </div>
   );
 }

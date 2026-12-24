@@ -1,9 +1,9 @@
-import styles from './SaveWarning.module.css';
+import { WarningBanner } from '../shared/components/WarningBanner';
 
 export function SaveWarning() {
   return (
-    <p role="alert" className={styles.warning}>
+    <WarningBanner>
       Your progress is not being saved: the browser refused to store it. You can keep playing.
-    </p>
+    </WarningBanner>
   );
 }

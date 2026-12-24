@@ -462,9 +462,6 @@ export function summariseCareer(world: World, seasonCount: number, seed: number)
 
 /** Race pace a rookie must reach at their peak to count as a star. */
 export const STAR_RACE_PACE = 90;
-/** The age by which every driver has reached their peak, on the current ageing curve. */
-const PEAK_AGE = 27;
-
 /** One stretch of debut years, and how many rookies of it became stars, per career. */
 export interface StarYears {
   readonly firstYear: number;
@@ -534,8 +531,8 @@ export interface CareersSummary {
   /** Rookies by arrival age, over every career. */
   readonly rookiesByAge: ReadonlyMap<number, number>;
   /**
-   * Only debut years whose rookies all reach `PEAK_AGE` before the careers end, so every star has had
-   * the time to become one.
+   * Only debut years whose rookies all reach the age drivers peak at (`balance.ageing.peakFromAge`)
+   * before the careers end, so every star has had the time to become one.
    */
   readonly starYears: readonly StarYears[];
   /** Averages over the careers, for every season. */
@@ -573,12 +570,12 @@ export function summariseCareers(
 ): CareersSummary {
   const careers = seeds.map((seed) => summariseCareer(world, seasonCount, seed));
   const lastYear = SEED_YEAR + seasonCount - 1;
-  const youngestRookieAge = world.balance.rookies.youngestAge;
+  const yearsToPeak = world.balance.ageing.peakFromAge - world.balance.rookies.youngestAge;
 
   const starYears: StarYears[] = [];
   for (let firstYear = SEED_YEAR + 1; ; firstYear += 10) {
     const lastDebutYear = firstYear + 9;
-    if (lastDebutYear + (PEAK_AGE - youngestRookieAge) > lastYear) break;
+    if (lastDebutYear + yearsToPeak > lastYear) break;
     const inStarYears = (r: CareerRookie) =>
       r.debutYear >= firstYear && r.debutYear <= lastDebutYear;
     const rookies = careers.map((c) => c.rookies.filter(inStarYears));

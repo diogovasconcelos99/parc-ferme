@@ -4,7 +4,7 @@
 
 A free, open-source, browser-based motorsport career simulator. Start at the bottom of the grid, negotiate contracts, survive the driver market, and build a legacy one season at a time.
 
-> **Status:** early development. You can play a full season in the browser, as any driver on the 2026 grid. The career loop comes next.
+> **Status:** early development. You can play a career in the browser as any driver on the 2026 grid, season after season, planning race strategy and moving through the driver market.
 
 ## Features (planned)
 
@@ -184,7 +184,7 @@ Each season records the ratings it was raced with.
 
 Drivers age too (`engine/driver/ageing.ts`). A driver's age in a season is its year minus their birth
 year. Each winter their skill moves by an amount that depends only on that age: young drivers
-improve less every year until 27, skill holds until 33, then the decline starts slowly and speeds
+improve less every year until 29, skill holds until 33, then the decline starts slowly and speeds
 up. Both sides of the curve are parabolas. Gains also scale with how far a driver is from the top
 rating (99), so weaker young drivers improve more and the young field tightens without changing
 order; declines are the same for everyone. There is no randomness in ageing, since season form
@@ -198,7 +198,8 @@ After each season AI drivers may retire (`engine/driver/retirement.ts`), on the 
 follows a parabola of their age that season, from nothing at 33 to 80% at 49, and every 2 points of
 overall pace (race and qualifying pace averaged) above that season's grid average halve it, every 2
 below double it, so good drivers race on for longer. An AI driver always retires after a season
-raced at 50, and the player's driver never retires at random. Retired drivers stay in the world,
+raced at 50. The player's driver follows the same rules, and can also choose to retire once a season
+is over. Retired drivers stay in the world,
 marked with the last season they raced, so history keeps their names. Tuning lives under
 `retirement` in `engine/world/data/balance.json`.
 
@@ -222,15 +223,16 @@ Each winter the driver market (`engine/market/market.ts`) fills the grid:
 5. A driver without a seat in a third winter in a row retires; a prospect who never raced is
    removed.
 
-Until the player gets offers, the player's contract is renewed at the same team. A driver is a
-rookie in their debut season. Tuning lives under `market`, `contracts` and `rookies` in
+The player's driver follows the same market rules, but signs only by choice: once their contract
+ends, every team that wants them makes an offer, and they sign one or sit the season out. A driver
+is a rookie in their debut season. Tuning lives under `market`, `contracts` and `rookies` in
 `engine/world/data/balance.json`.
 
 Career stats (wins, podiums, titles, head-to-heads, records) are derived from the stored seasons by
 `engine/stats/stats.ts` whenever a screen needs them, and are never saved. While the game is being
 balanced, the standings and driver profiles also show debug values from the world: ratings,
-season form and the position pace alone would give. The calendar has a **Sim 10 seasons (debug)**
-button to build up history quickly.
+season form and the position pace alone would give. While the current season is on view, the sidebar
+has a **Sim 10 seasons (debug)** button to build up history quickly.
 
 A save is the serialized `GameState`, including a copy of the world it started with. During early
 development `schemaVersion` stays at 1 and saves are not migrated: after a change to the shape of

@@ -17,11 +17,11 @@ interface CircuitMapProps {
 /* Room around the outline, in grid units, so a dot on its edge is drawn whole. */
 const MARGIN = 40;
 /* The player's dot is bigger, to be found at a glance. */
-const PLAYER_DOT_RADIUS = 30;
+const PLAYER_DOT_RADIUS = 23;
 /* Half the length of the start/finish mark across the track, in grid units. */
 const START_FINISH_HALF_LENGTH = 30;
 /* A dot's radius, in grid units. */
-const DOT_RADIUS = 24;
+const DOT_RADIUS = 18;
 
 /**
  * The circuit from above, with a dot for each running car where the race clock has it, labelled

@@ -9,6 +9,15 @@
   src: url('inter-ui/variable/InterVariable.woff2') format('woff2');
 }
 
+/*
+ * Sizes are in rem, so the whole interface grows with a window larger than 1920 by 1080, up to
+ * half as big again. The smaller side decides, so a very wide window that is not tall stays as it
+ * is. The player's own font size still sets the floor.
+ */
+html {
+  font-size: clamp(100%, min(0.8333vw, 1.4815vh), 150%);
+}
+
 :root {
   color-scheme: dark;
   font-family: var(--font-family);

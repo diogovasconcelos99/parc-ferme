@@ -159,6 +159,7 @@ race stops and lets the plan change; it does not rewrite the race model.
 - [ ] Crashes, with a realism toggle
 - [ ] Calls during these events, on top of the pit calls on any lap
 - [ ] Qualifying, with a simple strategy choice (e.g. aggressive vs. conservative)
+- [ ] Better AI strategy that thinks like a human: AI cars change their plans during the race, going for the undercut or overcut, covering a rival's stop and reacting to race events
 
 **Done when:** race events change results and the player has to react to them.
 

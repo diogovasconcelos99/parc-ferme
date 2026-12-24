@@ -105,7 +105,7 @@ describe('recordsView', () => {
     ]);
   });
 
-  it('ranks highest first, names breaking ties, leaving out zeros, marking the player', () => {
+  it('ranks highest first, ties sharing a rank and listed by name, leaving out zeros, marking the player', () => {
     vi.mocked(statsOf).mockReturnValue(
       fakeCareerStats({
         drivers: [
@@ -118,9 +118,9 @@ describe('recordsView', () => {
     );
 
     expect(byTitle('Poles')?.rows).toEqual([
-      { id: 'bea', name: 'Driver bea', value: 4, isPlayer: true },
-      { id: 'carl', name: 'Driver carl', value: 4, isPlayer: false },
-      { id: 'ana', name: 'Driver ana', value: 1, isPlayer: false },
+      { id: 'bea', name: 'Driver bea', value: 4, isPlayer: true, rank: 1 },
+      { id: 'carl', name: 'Driver carl', value: 4, isPlayer: false, rank: 1 },
+      { id: 'ana', name: 'Driver ana', value: 1, isPlayer: false, rank: 3 },
     ]);
   });
 
@@ -148,8 +148,8 @@ describe('recordsView', () => {
     );
 
     expect(byTitle('Team poles')?.rows).toEqual([
-      { id: 'alpha', name: 'Team alpha', value: 3, isPlayer: true },
-      { id: 'beta', name: 'Team beta', value: 2, isPlayer: false },
+      { id: 'alpha', name: 'Team alpha', value: 3, isPlayer: true, rank: 1 },
+      { id: 'beta', name: 'Team beta', value: 2, isPlayer: false, rank: 2 },
     ]);
   });
 
@@ -166,7 +166,7 @@ describe('recordsView', () => {
     const retired = { ...career, world: { ...career.world, drivers } };
 
     expect(recordsView(retired).find((t) => t.title === 'Team poles')?.rows).toEqual([
-      { id: 'alpha', name: 'Team alpha', value: 3, isPlayer: false },
+      { id: 'alpha', name: 'Team alpha', value: 3, isPlayer: false, rank: 1 },
     ]);
   });
 
@@ -177,7 +177,7 @@ describe('recordsView', () => {
     vi.mocked(teamOfDriver).mockReturnValue(undefined);
 
     expect(byTitle('Team poles')?.rows).toEqual([
-      { id: 'alpha', name: 'Team alpha', value: 3, isPlayer: false },
+      { id: 'alpha', name: 'Team alpha', value: 3, isPlayer: false, rank: 1 },
     ]);
   });
 });

@@ -12,14 +12,15 @@ const tables: RecordTable[] = [
     title: 'Wins',
     kind: 'driver',
     rows: [
-      { id: 'ana', name: 'Ana', value: 12, isPlayer: false },
-      { id: 'bea', name: 'Bea', value: 7, isPlayer: true },
+      { id: 'ana', name: 'Ana', value: 12, isPlayer: false, rank: 1 },
+      { id: 'bea', name: 'Bea', value: 7, isPlayer: true, rank: 2 },
+      { id: 'carl', name: 'Carl', value: 7, isPlayer: false, rank: 2 },
     ],
   },
   {
     title: 'One-twos',
     kind: 'team',
-    rows: [{ id: 'alpha', name: 'Alpha', value: 4, isPlayer: false }],
+    rows: [{ id: 'alpha', name: 'Alpha', value: 4, isPlayer: false, rank: 1 }],
   },
   { title: 'Consecutive titles', kind: 'driver', rows: [] },
 ];
@@ -31,6 +32,7 @@ describe('Records', () => {
     expect(tableRows('Wins')).toEqual([
       ['1', 'Ana', '12'],
       ['2', 'Bea', '7'],
+      ['2', 'Carl', '7'],
     ]);
     expect(tableRows('One-twos')).toEqual([['1', 'Alpha', '4']]);
     expect(tableRows('Consecutive titles')).toEqual([['None yet']]);

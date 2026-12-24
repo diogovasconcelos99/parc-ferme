@@ -152,12 +152,21 @@ export function withStopChanged(
 }
 
 /**
+ * Whether the plan has room for another stop: fewer than `MOST_PLANNED_STOPS`, and a lap to pit on
+ * between its last stop and the flag. A last stop with no lap yet has to be given one first.
+ */
+export function canAddStop({ stops }: Strategy, laps: number): boolean {
+  const lastStopLap = stops[stops.length - 1]?.lap ?? 0;
+  return stops.length < MOST_PLANNED_STOPS && lastStopLap < laps - 1;
+}
+
+/**
  * The plan with a stop added after its last one: halfway between that stop (or the start) and the
  * flag, onto the compound the car would be on. The pit rules may then need the compound changed.
- * No stop is added once the plan has `MOST_PLANNED_STOPS`.
+ * The plan comes back unchanged when `canAddStop` says no.
  */
 export function withStopAdded(plan: Strategy, laps: number): Strategy {
-  if (plan.stops.length >= MOST_PLANNED_STOPS) return plan;
+  if (!canAddStop(plan, laps)) return plan;
   const lastStop = plan.stops[plan.stops.length - 1];
   const fromLap = lastStop?.lap ?? 0;
   const lap = fromLap + Math.max(1, Math.floor((laps - fromLap) / 2));

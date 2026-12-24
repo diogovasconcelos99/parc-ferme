@@ -65,14 +65,28 @@ export function App({ store, teams }: AppProps) {
   const [navigation, dispatch] = useReducer(navigate, START);
   const { screen, profiles, viewedYear, raceRound, offersOpen, livePlan, liveCalls } = navigation;
 
-  if (state.status === 'loading') return <Loading />;
-  if (state.status === 'open-elsewhere') return <OpenElsewhere />;
+  if (state.status === 'loading') {
+    return (
+      <main>
+        <Loading />
+      </main>
+    );
+  }
+  if (state.status === 'open-elsewhere') {
+    return (
+      <main>
+        <OpenElsewhere />
+      </main>
+    );
+  }
   if (state.status === 'broken') {
     return (
-      <BrokenSave
-        reason={state.reason}
-        onDelete={() => runAction(store, () => store.deleteSave())}
-      />
+      <main>
+        <BrokenSave
+          reason={state.reason}
+          onDelete={() => runAction(store, () => store.deleteSave())}
+        />
+      </main>
     );
   }
 
@@ -402,7 +416,7 @@ export function App({ store, teams }: AppProps) {
             {content}
           </SidebarLayout>
         ) : (
-          content
+          <main>{content}</main>
         )}
         {renderOffers()}
       </>

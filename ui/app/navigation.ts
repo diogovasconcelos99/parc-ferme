@@ -70,7 +70,7 @@ export const START: Navigation = {
 export type NavigationAction =
   /** Opens a screen, closing every profile. */
   | { readonly kind: 'show'; readonly screen: ScreenName }
-  /** Opens a screen after playing the game, which always returns to the current season. */
+  /** Opens a screen after playing the game, on the current season and with every profile closed. */
   | { readonly kind: 'play'; readonly screen: ScreenName }
   /** Starts the next race on Live race, with the player's car on this plan. */
   | { readonly kind: 'start-race'; readonly plan: Strategy }
@@ -107,7 +107,7 @@ export function navigate(state: Navigation, action: NavigationAction): Navigatio
     case 'show':
       return { ...state, screen: action.screen, profiles: [], offersOpen: false };
     case 'play':
-      return { ...state, screen: action.screen, viewedYear: null, offersOpen: false };
+      return { ...state, screen: action.screen, profiles: [], viewedYear: null, offersOpen: false };
     case 'start-race':
       return { ...state, screen: 'live-race', profiles: [], livePlan: action.plan, liveCalls: [] };
     case 'pit-call':

@@ -68,11 +68,13 @@
 /*
  * The timing tower and the map side by side, filling the window below the header. The tower keeps
  * its natural width while there is room and scrolls inside its own column, down and, once the map
- * is down to its narrowest, sideways. The map takes the rest and is drawn whole within it.
+ * is down to its narrowest, sideways. That
+ * narrowest still fits the pit wall's two columns. The map takes the rest and is drawn whole within
+ * it.
  */
 .race {
   display: grid;
-  grid-template-columns: minmax(0, max-content) minmax(20rem, 1fr);
+  grid-template-columns: minmax(0, max-content) minmax(40rem, 1fr);
   grid-template-rows: minmax(0, 1fr);
   gap: var(--space-4);
 }
@@ -130,9 +132,13 @@
   min-height: 0;
 }
 
+/*
+ * Fixed rows rather than wrapping: the figures and stints, then the pit call. The map takes the
+ * height left, so anything that moved in here would resize it.
+ */
 .pitWall {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
   align-items: center;
   gap: var(--space-3) var(--space-6);
   padding: var(--space-3) var(--space-4);
@@ -163,14 +169,21 @@
 }
 
 .stints {
-  flex: 1;
-  min-width: 14rem;
+  grid-column: 2;
 }
 
 .stints p {
   margin-top: var(--space-1);
   color: var(--color-text-debug);
   font-size: var(--font-size-detail);
+}
+
+/* Room for the call and the line under it, held while there is neither. */
+.callSlot {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  height: 3.125rem;
 }
 
 .pitCall {
@@ -218,10 +231,10 @@
   color: var(--color-negative);
 }
 
-/* A warning takes a line of the pit wall to itself. */
 .pitWall .warning {
-  flex-basis: 100%;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-button);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-small);
   background: var(--color-warning-surface);
+  font-size: var(--font-size-detail);
+  line-height: 1.2;
 }

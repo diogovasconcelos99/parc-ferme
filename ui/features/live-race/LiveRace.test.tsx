@@ -349,6 +349,24 @@ describe('LiveRace', () => {
     expect(onCall.mock.calls).toEqual([[{ lap: 7, boxFor: null }], [{ lap: 7, boxFor: 'soft' }]]);
   });
 
+  it("shows a pit warning in place of the tyres' line", () => {
+    vi.mocked(callLapAt).mockReturnValue(7);
+    render(
+      <LiveRace
+        timeline={timeline}
+        outline={fakeCircuitOutline}
+        playerDriverId="ana"
+        viewAt={viewAt}
+        pitCallAt={pitCallAt}
+        onCall={vi.fn()}
+        onFinish={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('alert').textContent).toBe('The plan races on fewer than 2 compounds.');
+    expect(screen.queryByText('On Soft, 6 laps old.')).toBeNull();
+  });
+
   it('shows no circles when no call can be made', () => {
     render(
       <LiveRace

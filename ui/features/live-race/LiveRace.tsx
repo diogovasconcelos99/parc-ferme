@@ -169,37 +169,42 @@ export function LiveRace({
                 {view.planLine !== null && <p>{view.planLine}</p>}
               </div>
             )}
-            {callLap !== null && (
-              <section className={styles.pitCall} aria-label="Pit call">
-                <CompoundButtons
-                  groupLabel="Box for"
-                  options={pitCall.tyres}
-                  disabled={busy}
-                  onPick={(compound) => {
-                    const selected = pitCall.tyres.some(
-                      (tyre) => tyre.compound === compound && tyre.selected,
-                    );
-                    onCall({ lap: callLap, boxFor: selected ? null : compound });
-                  }}
-                />
-                <div>
-                  <p>
-                    <strong>{pitCall.callLine}</strong>
-                  </p>
-                  {pitCall.tyresLine !== null && <p>{pitCall.tyresLine}</p>}
-                </div>
-              </section>
-            )}
-            {callLap !== null && pitCall.warningLine !== null && (
-              <p className={styles.warning} role="alert">
-                {pitCall.warningLine}
-              </p>
-            )}
-            {view.disqualifiedLine !== null && (
-              <p className={styles.warning} role="status">
-                {view.disqualifiedLine}
-              </p>
-            )}
+            {/* Always here, at one height, so a call or a warning never resizes the map. */}
+            <div className={styles.callSlot}>
+              {callLap !== null && (
+                <section className={styles.pitCall} aria-label="Pit call">
+                  <CompoundButtons
+                    groupLabel="Box for"
+                    options={pitCall.tyres}
+                    disabled={busy}
+                    onPick={(compound) => {
+                      const selected = pitCall.tyres.some(
+                        (tyre) => tyre.compound === compound && tyre.selected,
+                      );
+                      onCall({ lap: callLap, boxFor: selected ? null : compound });
+                    }}
+                  />
+                  <div>
+                    <p>
+                      <strong>{pitCall.callLine}</strong>
+                    </p>
+                    {/* A warning takes the tyres' line. */}
+                    {pitCall.warningLine !== null ? (
+                      <p className={styles.warning} role="alert">
+                        {pitCall.warningLine}
+                      </p>
+                    ) : (
+                      pitCall.tyresLine !== null && <p>{pitCall.tyresLine}</p>
+                    )}
+                  </div>
+                </section>
+              )}
+              {view.disqualifiedLine !== null && (
+                <p className={styles.warning} role="status">
+                  {view.disqualifiedLine}
+                </p>
+              )}
+            </div>
           </section>
         </div>
       </div>

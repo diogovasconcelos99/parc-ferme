@@ -6,6 +6,7 @@ import { Table } from '../../shared/components/Table';
 import { playerStatusLine } from '../../shared/format';
 import type { OutlinePoint } from '../../../engine';
 import type { CalendarRound } from './calendarView';
+import { CountryFlag } from './CountryFlag';
 import { NextRaceCard } from './NextRaceCard';
 import { SeasonSummary } from './SeasonSummary';
 import type { SeasonSummaryView } from './seasonSummaryView';
@@ -157,6 +158,7 @@ export function Calendar({
             <TableRow key={r.round} highlighted={r.status === 'next'}>
               <NumberCell>{r.round}</NumberCell>
               <td>
+                <CountryFlag country={r.country} />
                 {r.status === 'done' ? (
                   <Button variant="link" onClick={() => onRace(r.round)}>
                     {r.circuitName}

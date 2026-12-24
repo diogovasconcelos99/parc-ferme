@@ -39,7 +39,8 @@ beforeEach(() => {
     (career) => vi.mocked(careerSeasons)(career)[0]?.year ?? career.season.year,
   );
   vi.mocked(namesOf).mockReturnValue(fakeNames);
-  vi.mocked(careerSeasons).mockReturnValue([pastSeason, currentSeason]);
+  /* Fresh copies, as each season is ranked only once for the same object. */
+  vi.mocked(careerSeasons).mockReturnValue([{ ...pastSeason }, { ...currentSeason }]);
   vi.mocked(teamOfDriver).mockImplementation((_season, driverId) => teams[driverId]);
   vi.mocked(driversOfTeam).mockImplementation((_season, teamId) => lineUps[teamId] ?? []);
   /* An obviously fake age, so the test shows the view takes it from the engine. */

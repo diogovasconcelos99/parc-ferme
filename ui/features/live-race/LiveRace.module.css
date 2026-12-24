@@ -74,7 +74,7 @@
  */
 .race {
   display: grid;
-  grid-template-columns: minmax(0, max-content) minmax(40rem, 1fr);
+  grid-template-columns: minmax(0, max-content) minmax(39rem, 1fr);
   grid-template-rows: minmax(0, 1fr);
   gap: var(--space-4);
 }
@@ -118,6 +118,41 @@
   background: var(--color-background);
 }
 
+/*
+ * The tower is as wide as its text, and the map and pit wall take what is left, so each column
+ * whose values change as the race runs holds room for the widest: otherwise both resize with them.
+ */
+/* "DNF" is wider than a position. Outweighs the table's shrink-to-fit first column. */
+.tableColumn thead th.positionColumn {
+  width: 2rem;
+  min-width: 2rem;
+}
+
+.tableColumn .gapColumn {
+  width: 3.5rem;
+  min-width: 3.5rem;
+}
+
+.tableColumn .tyreColumn {
+  width: 3rem;
+  min-width: 3rem;
+}
+
+.tableColumn .tyreHistoryColumn {
+  width: 10rem;
+  min-width: 10rem;
+}
+
+.tableColumn .lapTimeColumn {
+  width: 4.25rem;
+  min-width: 4.25rem;
+}
+
+.tableColumn .passChanceColumn {
+  width: 7rem;
+  min-width: 7rem;
+}
+
 /* The map over the pit wall. */
 .stage {
   display: flex;
@@ -125,6 +160,7 @@
   gap: var(--space-3);
   min-width: 0;
   min-height: 0;
+  container-type: inline-size;
 }
 
 .map {
@@ -168,6 +204,23 @@
   font-weight: var(--font-weight-bold);
 }
 
+/* Tabular figures, at the width of the widest value: "P22", "+1:23.4", a badge and two digits. */
+.figures dd {
+  font-variant-numeric: tabular-nums;
+}
+
+.figures .positionValue {
+  min-width: 3.5ch;
+}
+
+.figures .gapValue {
+  min-width: 7ch;
+}
+
+.figures .tyreValue {
+  min-width: calc(1.25rem + 3ch);
+}
+
 .stints {
   grid-column: 2;
 }
@@ -176,6 +229,13 @@
   margin-top: var(--space-1);
   color: var(--color-text-debug);
   font-size: var(--font-size-detail);
+}
+
+/* Where the next stop's line can wrap, both of its lines are held, so "No more stops" is no shorter. */
+@container (max-width: 50rem) {
+  .stints p {
+    min-height: 2lh;
+  }
 }
 
 /* Room for the call and the line under it, held while there is neither. */

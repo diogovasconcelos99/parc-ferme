@@ -7,6 +7,8 @@ interface ScreenProps {
   readonly subtitle?: string;
   /** A control beside the title, such as the season shown. */
   readonly titleAside?: ReactNode;
+  /** For an aside that is part of the title, such as a driver's flag, not a control. */
+  readonly tightTitle?: boolean;
   readonly children?: ReactNode;
   /** Buttons below the content, such as the answers to a question. */
   readonly actions?: ReactNode;
@@ -27,6 +29,7 @@ export function Screen({
   title,
   subtitle,
   titleAside,
+  tightTitle = false,
   children,
   actions,
   headerActions,
@@ -58,7 +61,7 @@ export function Screen({
     >
       <div className={styles.header}>
         <div>
-          <div className={styles.titleRow}>
+          <div className={tightTitle ? `${styles.titleRow} ${styles.tight}` : styles.titleRow}>
             <h1 ref={heading} tabIndex={-1} className={styles.title}>
               {title}
             </h1>

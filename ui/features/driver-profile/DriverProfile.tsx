@@ -1,3 +1,4 @@
+import { CountryFlag } from '../../shared/components/CountryFlag';
 import { DriverBadges } from '../../shared/components/DriverBadges';
 import { DriverListLink } from '../../shared/components/DriverListLink';
 import { FactsTable } from '../../shared/components/FactsTable';
@@ -60,7 +61,13 @@ export function DriverProfile({
   return (
     <Screen
       title={profile.name}
-      titleAside={<DriverBadges driverId={profile.driverId} besideTitle />}
+      tightTitle
+      titleAside={
+        <>
+          <CountryFlag country={profile.nationality} named large />
+          <DriverBadges driverId={profile.driverId} besideTitle />
+        </>
+      }
       headerActions={
         <>
           <Button onClick={onBack}>Back</Button>
@@ -79,7 +86,6 @@ export function DriverProfile({
         }
       >
         {profile.isPlayer && <li>You</li>}
-        <li>{profile.nationality}</li>
         <li>
           {profile.teamId ? (
             <>

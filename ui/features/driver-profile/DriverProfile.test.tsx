@@ -106,13 +106,7 @@ describe('DriverProfile', () => {
     );
 
     expect(screen.queryByRole('heading', { name: 'Ana' })).not.toBeNull();
-    expect(chips()).toEqual([
-      'You',
-      'Spain',
-      'Drives for Alpha',
-      'Debut in 2020',
-      'Age 25 (born 2002)',
-    ]);
+    expect(chips()).toEqual(['You', 'Drives for Alpha', 'Debut in 2020', 'Age 25 (born 2002)']);
     expect(screen.queryByText('Debug: qualifying pace 92.6, race pace 90.3')).not.toBeNull();
   });
 
@@ -262,7 +256,7 @@ describe('DriverProfile', () => {
       />,
     );
 
-    expect(screen.queryByText('Spain')).not.toBeNull();
+    expect(screen.queryByRole('img', { name: 'Spain' })).not.toBeNull();
     expect(screen.queryByText(/Rookie season/)).toBeNull();
     expect(screen.queryByText(/champion/i)).toBeNull();
   });

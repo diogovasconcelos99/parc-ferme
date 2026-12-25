@@ -2,6 +2,18 @@
   display: flex;
   align-items: center;
   font-size: var(--font-size-figure);
+  /* Centred on the title's capitals, which sit a little above the middle of its line. */
+  position: relative;
+  top: -1px;
+}
+
+/* The title row already spaces the first badge; the rest keep that same space between them. */
+.besideTitle .badge {
+  margin-left: 0.25em;
+}
+
+.besideTitle .badge:first-child {
+  margin-left: 0;
 }
 
 .badge {

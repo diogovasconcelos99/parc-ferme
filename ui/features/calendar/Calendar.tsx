@@ -6,7 +6,7 @@ import { Table } from '../../shared/components/Table';
 import { playerStatusLine } from '../../shared/format';
 import type { OutlinePoint } from '../../../engine';
 import type { CalendarRound } from './calendarView';
-import { CountryFlag } from './CountryFlag';
+import { CountryFlag } from '../../shared/components/CountryFlag';
 import { NextRaceCard } from './NextRaceCard';
 import { SeasonSummary } from './SeasonSummary';
 import type { SeasonSummaryView } from './seasonSummaryView';

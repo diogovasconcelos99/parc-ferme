@@ -3,8 +3,14 @@
   gap: 3px;
 }
 
+/*
+ * As long as its laps, but never narrower than its label: a stint of a lap or two takes the room
+ * from the longer ones.
+ */
 .stint {
   flex-basis: 0;
+  min-width: max-content;
+  padding-inline: var(--space-1);
   overflow: hidden;
   border-bottom: 4px solid;
   border-radius: var(--radius-small);
@@ -16,6 +22,7 @@
 }
 
 .thin .stint {
+  padding-inline: 0;
   height: 0.25rem;
 }
 

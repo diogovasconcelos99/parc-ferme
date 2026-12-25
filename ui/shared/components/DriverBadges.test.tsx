@@ -50,4 +50,14 @@ describe('DriverLink', () => {
     expect(screen.getByRole('button', { name: 'Ana' }).textContent).toBe('Ana');
     expect(screen.queryByRole('img', { name: 'Rookie' })).not.toBeNull();
   });
+
+  it('leaves the badges out where asked to', () => {
+    render(
+      <DriverBadgesContext value={() => ({ ...none, rookie: true })}>
+        <DriverLink driverId="ana" name="Ana" onDriver={vi.fn()} showBadges={false} />
+      </DriverBadgesContext>,
+    );
+
+    expect(screen.queryByRole('img')).toBeNull();
+  });
 });

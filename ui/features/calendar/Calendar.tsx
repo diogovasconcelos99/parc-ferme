@@ -170,14 +170,24 @@ export function Calendar({
               </td>
               <td>
                 {r.poleId && r.poleName ? (
-                  <DriverLink driverId={r.poleId} name={r.poleName} onDriver={onDriver} />
+                  <DriverLink
+                    driverId={r.poleId}
+                    name={r.poleName}
+                    onDriver={onDriver}
+                    showBadges={false}
+                  />
                 ) : (
                   ''
                 )}
               </td>
               <td>
                 {r.winnerId && r.winnerName ? (
-                  <DriverLink driverId={r.winnerId} name={r.winnerName} onDriver={onDriver} />
+                  <DriverLink
+                    driverId={r.winnerId}
+                    name={r.winnerName}
+                    onDriver={onDriver}
+                    showBadges={false}
+                  />
                 ) : (
                   ''
                 )}

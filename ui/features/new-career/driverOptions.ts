@@ -1,10 +1,12 @@
-import { ageIn, type World } from '../../../engine';
+import { ageIn, isRookieIn, type World } from '../../../engine';
 
 export interface DriverOption {
   readonly driverId: string;
   readonly driverName: string;
   /** The driver's age in the season the career would start. */
   readonly age: number;
+  /** True when that season is their first. */
+  readonly rookie: boolean;
   readonly racePace: number;
   readonly qualifyingPace: number;
 }
@@ -29,6 +31,7 @@ export function teamOptions(world: World, year: number): TeamOption[] {
         driverId: driver.id,
         driverName: driver.name,
         age: ageIn(driver, year),
+        rookie: isRookieIn(driver, year),
         racePace: driver.racePace,
         qualifyingPace: driver.qualifyingPace,
       })),

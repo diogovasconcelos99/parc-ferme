@@ -2,12 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { stintsOf, type Strategy } from '../../../engine';
 import { COMPOUND_LETTERS } from '../../shared/compounds';
 import { CompoundButtons } from '../../shared/components/CompoundButtons';
-import { DriverLink } from '../../shared/components/DriverLink';
 import { Screen } from '../../shared/components/Screen';
 import screen from '../../shared/components/Screen.module.css';
 import { StintBar } from '../../shared/components/StintBar';
 import { Table } from '../../shared/components/Table';
-import { TeamLink } from '../../shared/components/TeamLink';
 import {
   NO_QUALIFYING_TIME_MARK,
   NO_QUALIFYING_TIME_TITLE,
@@ -36,8 +34,6 @@ interface RaceStrategyProps {
   readonly onStart: (plan: Strategy) => void;
   /** Leaves without racing: the race stays next, on the same grid. */
   readonly onBack: () => void;
-  readonly onDriver: (driverId: string) => void;
-  readonly onTeam: (teamId: string) => void;
 }
 
 /**
@@ -52,8 +48,6 @@ export function RaceStrategy({
   busy = false,
   onStart,
   onBack,
-  onDriver,
-  onTeam,
 }: RaceStrategyProps) {
   const [plan, setPlan] = useState<Strategy>(view.teamStrategy);
   const gridPanel = useRef<HTMLElement>(null);
@@ -207,14 +201,12 @@ export function RaceStrategy({
                 >
                   <NumberCell>{row.position}</NumberCell>
                   <td>
-                    <DriverLink driverId={row.driverId} name={row.driverName} onDriver={onDriver} />
+                    {row.driverName}
                     {row.noQualifyingTime && (
                       <Marker title={NO_QUALIFYING_TIME_TITLE}>{NO_QUALIFYING_TIME_MARK}</Marker>
                     )}
                   </td>
-                  <td>
-                    <TeamLink teamId={row.teamId} name={row.teamName} onTeam={onTeam} />
-                  </td>
+                  <td>{row.teamName}</td>
                 </TableRow>
               ))}
             </tbody>

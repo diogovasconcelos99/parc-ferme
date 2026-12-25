@@ -1,9 +1,7 @@
 import {
-  byId,
   constructorStandings,
   driverStandings,
   expectedPositions,
-  isRookieIn,
   isSeasonComplete,
   teamOfDriver,
   type Career,
@@ -30,15 +28,6 @@ export interface StandingRow {
   readonly debug: StandingDebug;
   /** The player's driver, or the player's team in the constructors' table. */
   readonly isPlayer: boolean;
-  /** Set for drivers only. */
-  readonly markers?: DriverMarkers;
-}
-
-interface DriverMarkers {
-  /** True in the driver's first season. */
-  readonly rookie: boolean;
-  /** Titles won in the career before this season. */
-  readonly titles: number;
 }
 
 interface StandingDebug {
@@ -74,15 +63,6 @@ export function standingsView(career: Career, season: Season = career.season): S
     stats.drivers.get(id)?.bySeason.find((line) => line.year === season.year);
   const teamLine = (id: string) =>
     stats.teams.get(id)?.bySeason.find((line) => line.year === season.year);
-  const markersOf = (driverId: string): DriverMarkers => {
-    const driver = byId(world.drivers, driverId);
-    return {
-      rookie: driver !== undefined && isRookieIn(driver, season.year),
-      titles: stats.champions.filter(
-        (champion) => champion.driverId === driverId && champion.year < season.year,
-      ).length,
-    };
-  };
 
   return {
     year: season.year,
@@ -104,7 +84,6 @@ export function standingsView(career: Career, season: Season = career.season): S
         expected: expected.drivers.get(row.id) ?? 0,
       },
       isPlayer: row.id === playerDriverId,
-      markers: markersOf(row.id),
     })),
     constructors: constructorStandings(season, world.points).map((row) => ({
       id: row.id,

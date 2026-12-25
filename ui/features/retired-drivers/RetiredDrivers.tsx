@@ -65,7 +65,6 @@ export function RetiredDrivers({ rows, onDriver, onTeam }: RetiredDriversProps) 
                   driverId={row.driverId}
                   name={row.name}
                   nationality={row.nationality}
-                  titles={row.titles}
                   onDriver={onDriver}
                 />
                 <td>{RETIREMENT_REASON_LABELS[row.reason]}</td>

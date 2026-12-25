@@ -71,7 +71,7 @@ const renderScreen = (
   checkPlan = vi.fn<(plan: Strategy) => PlanCheck>(() => fine),
   busy = false,
 ) => {
-  const handlers = { onStart: vi.fn(), onBack: vi.fn(), onDriver: vi.fn(), onTeam: vi.fn() };
+  const handlers = { onStart: vi.fn(), onBack: vi.fn() };
   render(<RaceStrategy view={view} checkPlan={checkPlan} busy={busy} {...handlers} />);
   return { ...handlers, checkPlan };
 };
@@ -175,12 +175,10 @@ describe('RaceStrategy', () => {
         checkPlan={() => fine}
         onStart={vi.fn()}
         onBack={vi.fn()}
-        onDriver={vi.fn()}
-        onTeam={vi.fn()}
       />,
     );
 
-    expect(screen.getByRole('button', { name: 'Driver 12' })).not.toBeNull();
+    expect(screen.queryByRole('cell', { name: 'Driver 12' })).not.toBeNull();
     expect(screen.getByRole('row', { current: true }).textContent).toContain('Driver 11');
   });
 

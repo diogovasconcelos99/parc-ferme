@@ -6,5 +6,5 @@
  */
 export { balanceSchema, type Balance } from './balance';
 export { circuitOutlineOf, type CircuitOutline, type OutlinePoint } from './circuitOutlines';
-export { SEED_YEAR, loadSeedWorld } from './seed';
+export { SEED_YEAR, isSeedDriver, loadSeedWorld } from './seed';
 export { worldSchema, type World } from './world';

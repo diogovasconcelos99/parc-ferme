@@ -1,14 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ageIn, freeAgentsOf, type Driver } from '../../../engine';
 import { namesOf } from '../../shared/names';
-import { statsOf } from '../../shared/statsCache';
 import { fakeCareer, fakeNames } from '../../testing/fakeCareer';
-import { fakeCareerStats, fakeDriverStats } from '../../testing/fakeStats';
 import { freeAgentsView } from './freeAgentsView';
 
 vi.mock('../../../engine');
 vi.mock('../../shared/names');
-vi.mock('../../shared/statsCache');
 
 const career = fakeCareer();
 
@@ -35,9 +32,6 @@ beforeEach(() => {
   vi.mocked(namesOf).mockReturnValue(fakeNames);
   /* An obviously fake age, so the test shows the view takes it from the engine. */
   vi.mocked(ageIn).mockImplementation((_driver, year) => year - 2000);
-  vi.mocked(statsOf).mockReturnValue(
-    fakeCareerStats({ drivers: [fakeDriverStats('vic', { titles: 2 })] }),
-  );
   vi.mocked(freeAgentsOf).mockReturnValue([
     {
       driver: veteran,
@@ -80,7 +74,6 @@ describe('freeAgentsView', () => {
       name: 'Vic',
       nationality: 'France',
       age: 27,
-      titles: 2,
       racePace: 84,
       qualifyingPace: 83,
       ratedPace: 83.5,
@@ -96,7 +89,6 @@ describe('freeAgentsView', () => {
 
   it('describes a prospect who has never raced', () => {
     expect(freeAgentsView(career).rows[1]).toMatchObject({
-      titles: 0,
       lastSeason: null,
       lastTeamId: null,
       lastTeamName: '',

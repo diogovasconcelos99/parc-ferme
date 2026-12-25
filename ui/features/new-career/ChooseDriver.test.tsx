@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ChooseDriver } from './ChooseDriver';
 import type { TeamOption } from './driverOptions';
 
+vi.mock('../../../engine');
+
 afterEach(cleanup);
 
 const teams: TeamOption[] = [
@@ -12,8 +14,22 @@ const teams: TeamOption[] = [
     teamName: 'Alpha',
     carRating: 90.4,
     drivers: [
-      { driverId: 'ana', driverName: 'Ana', age: 21, racePace: 81.4, qualifyingPace: 83 },
-      { driverId: 'bruno', driverName: 'Bruno', age: 34, racePace: 82, qualifyingPace: 80.6 },
+      {
+        driverId: 'ana',
+        driverName: 'Ana',
+        age: 21,
+        rookie: false,
+        racePace: 81.4,
+        qualifyingPace: 83,
+      },
+      {
+        driverId: 'bruno',
+        driverName: 'Bruno',
+        age: 34,
+        rookie: false,
+        racePace: 82,
+        qualifyingPace: 80.6,
+      },
     ],
   },
 ];

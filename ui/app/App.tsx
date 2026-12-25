@@ -1,5 +1,7 @@
 import { useReducer, useState, type ReactNode } from 'react';
 import type { TeamOption } from '../features/new-career';
+import { driverBadgesOf } from '../shared/driverBadges';
+import { DriverBadgesContext } from '../shared/components/DriverBadgesContext';
 import { OffersDialog, offersView, playerMarketOf } from '../features/market-offers';
 import { BrokenSave, OpenElsewhere, SaveWarning } from '../save';
 import { ActionWarning } from './ActionWarning';
@@ -93,8 +95,15 @@ export function App({ store, teams }: AppProps) {
   /* Mounted whenever there are offers, open or not, so that closing it gives focus back. */
   const playerMarket = view.toOffers() && game ? playerMarketOf(game) : undefined;
 
+  /* Screens of one season show the badges of that season, everything else those of today. */
+  const showsViewedSeason =
+    !profileContent && ['calendar', 'standings', 'race-result'].includes(screen);
+  const badgesYear = (showsViewedSeason ? view.viewedSeason : career?.season)?.year;
+  const driverBadges =
+    career && badgesYear !== undefined ? driverBadgesOf(career, badgesYear) : null;
+
   return (
-    <>
+    <DriverBadgesContext value={driverBadges}>
       {state.saveFailed && <SaveWarning />}
       {actionRefused && <ActionWarning onDismiss={() => setActionRefused(false)} />}
       {hasSidebar(screen) ? (
@@ -121,7 +130,7 @@ export function App({ store, teams }: AppProps) {
           onTeam={view.openTeam}
         />
       )}
-    </>
+    </DriverBadgesContext>
   );
 }
 

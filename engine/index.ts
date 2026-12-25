@@ -99,6 +99,7 @@ export {
 export {
   SEED_YEAR,
   circuitOutlineOf,
+  isSeedDriver,
   loadSeedWorld,
   type CircuitOutline,
   type OutlinePoint,

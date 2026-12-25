@@ -27,7 +27,7 @@ folder in brackets is the engine context that owns the term (see [ARCHITECTURE.m
 - **Entry**: one car on the grid: a driver and their team. `[racing]`
 - **Grid**: every entry in starting order, set by qualifying. Index 0 is pole. `[racing]`
 - **Qualifying**: the one-lap session that sets the grid, decided by qualifying pace. `[racing]`
-- **Qualifying failure** (**NT**, no time): a car whose qualifying ended in a mechanical
+- **Qualifying failure** (**No time**): a car whose qualifying ended in a mechanical
   failure. It starts from the back and does not count in the teammate qualifying head-to-head.
   `[racing]`
 - **Classified**: the cars that finished a race, in finishing order. `[racing]`

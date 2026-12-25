@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  championMark,
   championTitle,
   debutLine,
   lapTime,
@@ -76,10 +75,7 @@ describe('format', () => {
     expect(versus(0, 0)).toBe('0 - 0');
   });
 
-  it('marks and names champions by their number of titles', () => {
-    expect(championMark(0)).toBe('');
-    expect(championMark(1)).toBe('WC');
-    expect(championMark(3)).toBe('3× WC');
+  it('names champions by their number of titles', () => {
     expect(championTitle(1)).toBe('Champion');
     expect(championTitle(3)).toBe('3-time champion');
   });

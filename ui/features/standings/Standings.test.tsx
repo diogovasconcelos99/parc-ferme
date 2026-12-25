@@ -24,7 +24,6 @@ const standings: StandingsView = {
       dnfs: 0,
       debug: { race: 90.4, qualifying: 91.2, form: 1.25, expected: 2 },
       isPlayer: false,
-      markers: { rookie: false, titles: 2 },
     },
     {
       id: 'bruno',
@@ -39,7 +38,6 @@ const standings: StandingsView = {
       dnfs: 1,
       debug: { race: 85, qualifying: 84, form: -0.5, expected: 1 },
       isPlayer: true,
-      markers: { rookie: true, titles: 0 },
     },
   ],
   constructors: [
@@ -93,20 +91,12 @@ const setup = (view = standings, currentYear = true, canRetire = false) => {
 };
 
 describe('Standings', () => {
-  it('tags rookies and champions after their names, with what each tag means', () => {
-    setup();
-
-    expect(screen.getByTitle('2-time champion').textContent).toBe('2× WC');
-    expect(screen.getByTitle('Rookie').textContent).toBe('R');
-    expect(screen.queryByTitle('Champion')).toBeNull();
-  });
-
   it('shows both tables in the order given, with stats and debug columns', () => {
     setup();
 
     expect(tableRows('Drivers').slice(1)).toEqual([
-      ['1', 'Ana2× WC', 'Alpha', '1', '3', '2', '0', '91.2', '90.4', '+1.3', '2', '43'],
-      ['2', 'BrunoR', 'Beta', '1', '0', '1', '1', '84.0', '85.0', '-0.5', '1', '25'],
+      ['1', 'Ana', 'Alpha', '1', '3', '2', '0', '91.2', '90.4', '+1.3', '2', '43'],
+      ['2', 'Bruno', 'Beta', '1', '0', '1', '1', '84.0', '85.0', '-0.5', '1', '25'],
     ]);
     expect(tableRows('Constructors').slice(1)).toEqual([
       ['1', 'Alpha', '1', '3', '2', '0', '88.3', '92%', '1', '43'],

@@ -1,6 +1,5 @@
 import { ageIn, freeAgentsOf, type Career } from '../../../engine';
 import { namesOf } from '../../shared/names';
-import { statsOf } from '../../shared/statsCache';
 
 export interface FreeAgentRow {
   readonly driverId: string;
@@ -8,8 +7,6 @@ export interface FreeAgentRow {
   readonly nationality: string;
   /** The driver's age in the current season. */
   readonly age: number;
-  /** Titles won so far, for the champion marker. */
-  readonly titles: number;
   /** Debug: the driver's skills now, and the overall pace teams rate them at. */
   readonly racePace: number;
   readonly qualifyingPace: number;
@@ -35,7 +32,6 @@ export interface FreeAgentsView {
 
 export function freeAgentsView(career: Career): FreeAgentsView {
   const names = namesOf(career);
-  const stats = statsOf(career);
   const year = career.season.year;
 
   return {
@@ -47,7 +43,6 @@ export function freeAgentsView(career: Career): FreeAgentsView {
         name: driver.name,
         nationality: driver.nationality,
         age: ageIn(driver, year),
-        titles: stats.drivers.get(driver.id)?.titles ?? 0,
         racePace: driver.racePace,
         qualifyingPace: driver.qualifyingPace,
         ratedPace: agent.ratedPace,

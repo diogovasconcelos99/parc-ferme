@@ -59,7 +59,6 @@ beforeEach(() => {
           ],
         }),
         fakeDriverStats('carl', {
-          titles: 2,
           bySeason: [
             fakeDriverSeason({ year: 2025, teamId: 'beta' }),
             fakeDriverSeason({ year: 2026, teamId: 'alpha' }),
@@ -94,7 +93,6 @@ describe('transfersView', () => {
       nationality: 'United Kingdom',
       year: 2027,
       age: 27,
-      titles: 0,
       fromTeamId: 'alpha',
       fromTeamName: 'Team alpha',
       fromYear: 2026,
@@ -125,14 +123,6 @@ describe('transfersView', () => {
 
     expect(carRankIn).toHaveBeenCalledWith(seasons[2026], 86);
     expect(carRankIn).toHaveBeenCalledWith(seasons[2027], 97);
-  });
-
-  it('carries the career titles for the champion marker', () => {
-    expect(
-      transfersView(fakeCareer())
-        .filter((row) => row.driverId === 'carl')
-        .map((row) => row.titles),
-    ).toEqual([2, 2]);
   });
 
   it('lists nothing for drivers who never changed team or never raced', () => {

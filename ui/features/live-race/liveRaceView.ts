@@ -18,7 +18,7 @@ import {
   disqualifiedLine,
   PIT_RULES_GAP,
 } from '../../shared/compounds';
-import { lapTime, liveRaceGap, NO_VALUE, percent, secondsDifference } from '../../shared/format';
+import { lapTime, raceGap, NO_VALUE, percent, secondsDifference } from '../../shared/format';
 import { namesOf } from '../../shared/names';
 import { carAheadAtLine, raceAt, type CarTimeline, type RaceTimeline } from './raceTimeline';
 
@@ -154,8 +154,8 @@ export function liveRaceView(
       lastLap: lastLapOf(car, lapsCompleted),
       cleanAirLap: cleanAirLapOf(car.lapStates[lapsCompleted]),
       passChance: passChanceOf(car, lapsCompleted),
-      interval: ahead ? liveRaceGap(timeAt(car) - timeAt(ahead.car)) : NO_VALUE,
-      gap: leader && index > 0 ? liveRaceGap(timeAt(car) - timeAt(leader.car)) : NO_VALUE,
+      interval: ahead ? raceGap(timeAt(car) - timeAt(ahead.car)) : NO_VALUE,
+      gap: leader && index > 0 ? raceGap(timeAt(car) - timeAt(leader.car)) : NO_VALUE,
     };
   });
   const retiredRows = retired.map((car) => ({

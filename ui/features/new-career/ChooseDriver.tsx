@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { isSeedDriver } from '../../../engine';
 import { CountryFlag } from '../../shared/components/CountryFlag';
 import { BadgeIcons } from '../../shared/components/DriverBadges';
@@ -6,6 +6,7 @@ import { Screen } from '../../shared/components/Screen';
 import { TEAM_COUNTRIES } from '../../shared/countries';
 import { rating } from '../../shared/format';
 import styles from './ChooseDriver.module.css';
+import { DriverCard } from './DriverCard';
 import type { DriverOption, TeamOption } from './driverOptions';
 import { Button } from '../../shared/components/Button';
 
@@ -16,46 +17,61 @@ interface ChooseDriverProps {
 }
 
 export function ChooseDriver({ teams, onChoose, onBack }: ChooseDriverProps) {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected =
+    teams
+      .flatMap((team) => team.drivers.map((driver) => ({ driver, team })))
+      .find(({ driver }) => driver.driverId === selectedId) ?? null;
+
   return (
-    <Screen title="Choose driver" headerActions={<Button onClick={onBack}>Back</Button>}>
-      <div className={styles.teams}>
-        {teams.map((team) => (
-          <section key={team.teamId} aria-label={team.teamName} className={styles.team}>
-            <div className={styles.teamHeader}>
-              <h2>
-                <CountryFlag country={TEAM_COUNTRIES[team.teamId] ?? ''} named />
-                {team.teamName}
-              </h2>
-              <p className={styles.quiet}>Car {rating(team.carRating)}</p>
-            </div>
-            {/* Each figure says its own name to screen readers, so these headings are not read. */}
-            <div aria-hidden="true" className={`${styles.columns} ${styles.quiet}`}>
-              <span>Driver</span>
-              <span>Age</span>
-              <span>Quali</span>
-              <span>Race</span>
-            </div>
-            <ul className={styles.drivers}>
-              {team.drivers.map((driver) => (
-                <li key={driver.driverId}>
-                  <DriverRow driver={driver} onChoose={onChoose} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
+    <Screen title="Choose driver" wide headerActions={<Button onClick={onBack}>Back</Button>}>
+      <div className={styles.layout}>
+        <div className={styles.teams}>
+          {teams.map((team) => (
+            <section key={team.teamId} aria-label={team.teamName} className={styles.team}>
+              <div className={styles.teamHeader}>
+                <h2>
+                  <CountryFlag country={TEAM_COUNTRIES[team.teamId] ?? ''} named />
+                  {team.teamName}
+                </h2>
+                <p className={styles.quiet}>Car {rating(team.carRating)}</p>
+              </div>
+              {/* Each figure says its own name to screen readers, so these headings are not read. */}
+              <div aria-hidden="true" className={`${styles.columns} ${styles.quiet}`}>
+                <span>Driver</span>
+                <span>Age</span>
+                <span>Quali</span>
+                <span>Race</span>
+              </div>
+              <ul className={styles.drivers}>
+                {team.drivers.map((driver) => (
+                  <li key={driver.driverId}>
+                    <DriverRow
+                      driver={driver}
+                      selected={driver.driverId === selectedId}
+                      onSelect={setSelectedId}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+        <DriverCard selected={selected} onStart={onChoose} />
       </div>
     </Screen>
   );
 }
 
-/* The whole row chooses the driver. It is named after them, and described by their figures. */
+/* The whole row selects the driver. It is named after them, and described by their figures. */
 function DriverRow({
   driver,
-  onChoose,
+  selected,
+  onSelect,
 }: {
   readonly driver: DriverOption;
-  readonly onChoose: (driverId: string) => void;
+  readonly selected: boolean;
+  readonly onSelect: (driverId: string) => void;
 }) {
   const figuresId = useId();
   const badgesId = useId();
@@ -65,7 +81,8 @@ function DriverRow({
       className={`${styles.columns} ${styles.driver}`}
       aria-label={driver.driverName}
       aria-describedby={`${badgesId} ${figuresId}`}
-      onClick={() => onChoose(driver.driverId)}
+      aria-pressed={selected}
+      onClick={() => onSelect(driver.driverId)}
     >
       <span id={badgesId}>
         <CountryFlag country={driver.nationality} named />

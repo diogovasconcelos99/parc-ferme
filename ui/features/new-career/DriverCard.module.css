@@ -1,0 +1,65 @@
+.card {
+  box-sizing: border-box;
+  display: flex;
+  flex: 0 0 18rem;
+  flex-direction: column;
+  gap: var(--space-4);
+  position: sticky;
+  top: var(--space-6);
+  padding: var(--space-4);
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+}
+
+.name {
+  font-size: var(--font-size-page);
+  line-height: 1.2;
+}
+
+.quiet {
+  color: var(--color-text-debug);
+}
+
+.facts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.fact {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.fact dd {
+  margin: 0;
+  font-weight: var(--font-weight-strong);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* A window too narrow for both keeps the card, and its button, at the bottom. */
+@media (max-width: 64rem) {
+  .card {
+    flex-basis: auto;
+    gap: var(--space-2);
+    top: auto;
+    bottom: 0;
+    padding: var(--space-4);
+  }
+
+  /* Facts side by side, so the card hides less of the teams. */
+  .facts {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .fact {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .fact dd {
+    text-align: left;
+  }
+}

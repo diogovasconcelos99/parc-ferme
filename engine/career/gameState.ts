@@ -21,6 +21,7 @@ import {
 import {
   createSeason,
   isSeasonComplete,
+  nextCircuitIdOf,
   lastSeasonsRaced,
   prepareRaceWeekend,
   runNextRace,
@@ -176,7 +177,7 @@ function playerStrategyOf(
   if (teamOfDriver(season, playerDriverId) === undefined) {
     throw new RangeError('The player is not racing this season');
   }
-  const circuit = byId(world.circuits, season.calendar[season.results.length] ?? '');
+  const circuit = byId(world.circuits, nextCircuitIdOf(season) ?? '');
   if (!circuit) throw new RangeError('There is no next race to plan');
   const problems = strategyProblems(strategy, circuit, world.balance.pitRules);
   if (problems.length > 0) throw new RangeError(problems.join('; '));

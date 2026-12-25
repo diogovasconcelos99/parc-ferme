@@ -54,12 +54,16 @@ export function secondsDifference(seconds: number): string {
   return `${hundredths < 0 ? '-' : '+'}${(Math.abs(hundredths) / 100).toFixed(2)} s`;
 }
 
-/** A lap time to the thousandth, in minutes and seconds: "1:32.456", "0:59.999". */
-export function lapTime(seconds: number): string {
-  const thousandths = Math.round(seconds * 1000);
+/* A whole number of thousandths of a second as minutes and seconds: "1:32.456". */
+function minutesAndSeconds(thousandths: number): string {
   const minutes = Math.floor(thousandths / 60_000);
   const secondsPart = ((thousandths % 60_000) / 1000).toFixed(3).padStart(6, '0');
   return `${minutes}:${secondsPart}`;
+}
+
+/** A lap time to the thousandth, in minutes and seconds: "1:32.456", "0:59.999". */
+export function lapTime(seconds: number): string {
+  return minutesAndSeconds(Math.round(seconds * 1000));
 }
 
 /**
@@ -72,9 +76,7 @@ export function raceGap(seconds: number): string {
   const sign = thousandths < 0 ? '-' : '+';
   const size = Math.abs(thousandths);
   if (size < 60_000) return `${sign}${(size / 1000).toFixed(3)} s`;
-  const minutes = Math.floor(size / 60_000);
-  const secondsPart = ((size % 60_000) / 1000).toFixed(3).padStart(6, '0');
-  return `${sign}${minutes}:${secondsPart}`;
+  return `${sign}${minutesAndSeconds(size)}`;
 }
 
 /** A whole number of places with its sign: "+3", "-2", "0", or NO_VALUE for null. */

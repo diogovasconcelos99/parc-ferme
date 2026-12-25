@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { namesOf } from '../../shared/names';
+import { stubById } from '../../testing/engineStubs';
 import { fakeCareer, fakeNames } from '../../testing/fakeCareer';
 import { fakeRaceLaps } from '../../testing/fakeRaceLaps';
 import {
@@ -7,6 +8,7 @@ import {
   compoundsUsed,
   currentCompound,
   lastLapBeforeCliff,
+  nextCircuitIdOf,
   passOddsOnNextLap,
   stintsOf,
   stopCostInSeconds,
@@ -18,11 +20,13 @@ import { raceTimelineOf } from './raceTimeline';
 
 vi.mock('../../../engine');
 vi.mock('../../shared/names');
-/* The compound a car is on only reads the car, so the real function stands in for the mock. */
+/* These only read what they are given, so the real functions stand in for the mocks. */
 const engine = await vi.importActual<typeof import('../../../engine')>('../../../engine');
 
 beforeEach(() => {
+  stubById();
   vi.mocked(currentCompound).mockImplementation(engine.currentCompound);
+  vi.mocked(nextCircuitIdOf).mockImplementation(engine.nextCircuitIdOf);
   vi.mocked(passOddsOnNextLap).mockReturnValue({ advantageInSeconds: 0, passChance: null });
   vi.mocked(namesOf).mockReturnValue(fakeNames);
   vi.mocked(stopCostInSeconds).mockReturnValue(21.25);

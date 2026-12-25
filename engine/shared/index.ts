@@ -33,6 +33,7 @@ export {
   nextInt,
   nextUint32,
   nextWeightedIndex,
+  weightedIndexAt,
   type Rng,
 } from './rng';
 export {

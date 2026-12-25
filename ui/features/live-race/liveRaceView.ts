@@ -1,8 +1,10 @@
 import {
   currentCompound,
   breaksPitRules,
+  byId,
   compoundsUsed,
   lastLapBeforeCliff,
+  nextCircuitIdOf,
   passOddsOnNextLap,
   stintsOf,
   stopCostInSeconds,
@@ -127,8 +129,8 @@ export function liveRaceView(
 ): LiveRaceView {
   const { world, season, playerDriverId } = career;
   const names = namesOf({ world, season });
-  const circuitId = season.calendar[season.results.length] ?? '';
-  const circuit = world.circuits.find(({ id }) => id === circuitId);
+  const circuitId = nextCircuitIdOf(season) ?? '';
+  const circuit = byId(world.circuits, circuitId);
   const { running, retired } = raceAt(timeline, raceTimeInSeconds);
   const finished = raceTimeInSeconds >= timeline.finishInSeconds;
   /* At the flag, a car that broke the pit rules is disqualified: the cars behind it move up. */
@@ -349,8 +351,8 @@ export function pitCallView(
   callLap: number | null,
 ): PitCallView {
   const { world, season, playerDriverId } = career;
-  const circuitId = season.calendar[season.results.length] ?? '';
-  const circuit = world.circuits.find(({ id }) => id === circuitId);
+  const circuitId = nextCircuitIdOf(season) ?? '';
+  const circuit = byId(world.circuits, circuitId);
   const player = raceAt(timeline, raceTimeInSeconds).running.find(
     ({ car }) => car.entry.driverId === playerDriverId,
   );

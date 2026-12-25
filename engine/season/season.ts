@@ -74,6 +74,14 @@ export function createSeason(world: World, year: number, rng: Rng): SeasonStep {
   return { season, rng };
 }
 
+/** The circuit of the season's next race, or undefined once every round is run. */
+export function nextCircuitIdOf({
+  calendar,
+  results,
+}: Pick<Season, 'calendar' | 'results'>): string | undefined {
+  return calendar[results.length];
+}
+
 /** The team the driver races for this season, or undefined if the driver is not entered. */
 export function teamOfDriver(
   season: Pick<Season, 'entries'>,
@@ -129,7 +137,7 @@ export function prepareRaceWeekend(
   season: Season,
   rng: Rng,
 ): { readonly weekend: RaceWeekend; readonly rng: Rng } {
-  const circuitId = season.calendar[season.results.length];
+  const circuitId = nextCircuitIdOf(season);
   if (circuitId === undefined) throw new RangeError('The season is already complete');
   const circuit = byId(world.circuits, circuitId);
   if (!circuit) throw new RangeError(`The world has no circuit ${circuitId}`);

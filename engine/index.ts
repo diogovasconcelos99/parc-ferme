@@ -69,6 +69,7 @@ export {
   driversOfTeam,
   isSeasonComplete,
   lastSeasonsRaced,
+  nextCircuitIdOf,
   simulateSeason,
   teamOfDriver,
   type Season,

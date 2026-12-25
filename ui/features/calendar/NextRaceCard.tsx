@@ -1,5 +1,6 @@
 import type { OutlinePoint } from '../../../engine';
 import { Button } from '../../shared/components/Button';
+import { viewBoxAround } from '../../shared/viewBox';
 import styles from './NextRaceCard.module.css';
 
 /* Room around the outline, in grid units, so its line is not cut at the edges. */
@@ -63,14 +64,12 @@ export function NextRaceCard({
 
 /* Decoration only: the circuit is named beside it. */
 function TrackThumbnail({ points }: { readonly points: readonly OutlinePoint[] }) {
-  const horizontals = points.map(([horizontal]) => horizontal);
-  const verticals = points.map(([, vertical]) => vertical);
-  const left = Math.min(...horizontals) - OUTLINE_MARGIN;
-  const top = Math.min(...verticals) - OUTLINE_MARGIN;
-  const width = Math.max(...horizontals) + OUTLINE_MARGIN - left;
-  const height = Math.max(...verticals) + OUTLINE_MARGIN - top;
   return (
-    <svg className={styles.track} viewBox={`${left} ${top} ${width} ${height}`} aria-hidden="true">
+    <svg
+      className={styles.track}
+      viewBox={viewBoxAround(points, OUTLINE_MARGIN)}
+      aria-hidden="true"
+    >
       <polygon points={points.map((point) => point.join(',')).join(' ')} />
     </svg>
   );

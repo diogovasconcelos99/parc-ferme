@@ -1,12 +1,12 @@
 import {
   constructorStandings,
   driverStandings,
-  expectedPositions,
   isSeasonComplete,
   teamOfDriver,
   type Career,
   type Season,
 } from '../../../engine';
+import { expectedPositionsOf } from '../../shared/expectedPositionsCache';
 import { namesOf } from '../../shared/names';
 import { statsOf } from '../../shared/statsCache';
 
@@ -56,7 +56,7 @@ export function standingsView(career: Career, season: Season = career.season): S
   const { playerDriverId, world } = career;
   const names = namesOf({ world, season });
   const playerTeamId = teamOfDriver(season, playerDriverId);
-  const expected = expectedPositions(world, season);
+  const expected = expectedPositionsOf(world, season);
   /* The career's stats, shared with every other view, narrowed to the season shown. */
   const stats = statsOf(career);
   const driverLine = (id: string) =>

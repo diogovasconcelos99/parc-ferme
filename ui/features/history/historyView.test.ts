@@ -10,7 +10,7 @@ import {
   rankAmong,
   teamOfDriver,
 } from '../../../engine';
-import { driverBadgesOf } from '../../shared/driverBadges';
+import { originBadgesOf } from '../../shared/driverBadges';
 import { namesOf } from '../../shared/names';
 import { statsOf } from '../../shared/statsCache';
 import { stubById } from '../../testing/engineStubs';
@@ -43,11 +43,9 @@ beforeEach(() => {
   vi.mocked(ageIn).mockImplementation((_driver, year) => year - 2000);
   vi.mocked(statsOf).mockReturnValue(fakeCareerStats({}));
   /* Badges that name the year asked for, so the test shows each row asks for its own. */
-  vi.mocked(driverBadgesOf).mockImplementation((_career, year) => () => ({
+  vi.mocked(originBadgesOf).mockImplementation((_driverId, _driver, year) => ({
     real: true,
     rookie: year === 2025,
-    titles: 9,
-    defendingChampion: true,
   }));
   vi.mocked(isProspect).mockReturnValue(false);
   vi.mocked(isActive).mockImplementation((driver) => driver.retiredAfter === undefined);

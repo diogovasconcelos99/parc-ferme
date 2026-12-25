@@ -17,6 +17,16 @@ describe('CountryFlag', () => {
     expect(withoutFlag).toEqual([]);
   });
 
+  it('has a flag for every nationality a driver can have', () => {
+    const { drivers, nationalities } = loadSeedWorld();
+    const countries = [...drivers, ...nationalities].map(({ nationality }) => nationality);
+    const withoutFlag = countries.filter(
+      (country) => !render(<CountryFlag country={country} />).container.querySelector('img'),
+    );
+
+    expect(withoutFlag).toEqual([]);
+  });
+
   it('draws nothing for a country it does not know', () => {
     const { container } = render(<CountryFlag country="Atlantis" />);
 

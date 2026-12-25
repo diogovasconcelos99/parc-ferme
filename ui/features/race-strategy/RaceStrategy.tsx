@@ -89,7 +89,7 @@ export function RaceStrategy({
         <section className={styles.panel} aria-labelledby="your-plan">
           <div className={styles.panelHeader}>
             <h2 id="your-plan">Your plan</h2>
-            <Button variant="link" onClick={() => setPlan(view.teamStrategy)}>
+            <Button variant="action-link" onClick={() => setPlan(view.teamStrategy)}>
               Reset to team plan
             </Button>
           </div>
@@ -135,7 +135,7 @@ export function RaceStrategy({
                   onPick={(compound) => setPlan(withStopChanged(plan, index, { compound }))}
                 />
                 <Button
-                  variant="link"
+                  variant="action-link"
                   aria-label={`Remove ${name.toLowerCase()}`}
                   onClick={() => setPlan(withStopRemoved(plan, index))}
                 >

@@ -137,7 +137,7 @@ export function LiveRace({
           <div className={`${styles.tableColumn} ${allColumns ? styles.fixedColumns : ''}`}>
             {allColumns ? <FullTable rows={view.rows} /> : <CompactTable rows={view.rows} />}
           </div>
-          <Button variant="link" onClick={() => setAllColumns(!allColumns)}>
+          <Button variant="action-link" onClick={() => setAllColumns(!allColumns)}>
             {allColumns ? 'Fewer columns' : 'All columns and debug'}
           </Button>
         </div>

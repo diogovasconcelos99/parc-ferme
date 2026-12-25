@@ -3,6 +3,8 @@ import styles from './Screen.module.css';
 
 interface ScreenProps {
   readonly title: string;
+  /** A control before the title, such as the way back. */
+  readonly titleLeading?: ReactNode;
   /** A quieter line under the title. */
   readonly subtitle?: string;
   /** A control beside the title, such as the season shown. */
@@ -27,6 +29,7 @@ interface ScreenProps {
 
 export function Screen({
   title,
+  titleLeading,
   subtitle,
   titleAside,
   tightTitle = false,
@@ -62,6 +65,7 @@ export function Screen({
       <div className={styles.header}>
         <div>
           <div className={tightTitle ? `${styles.titleRow} ${styles.tight}` : styles.titleRow}>
+            {titleLeading}
             <h1 ref={heading} tabIndex={-1} className={styles.title}>
               {title}
             </h1>

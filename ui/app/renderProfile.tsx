@@ -9,7 +9,8 @@ interface ProfileContext extends Pick<
   'openDriver' | 'openTeam' | 'openYearStandings'
 > {
   readonly career: Career;
-  readonly back: () => void;
+  /** Absent with one profile open: there is nothing to go back to. */
+  readonly back?: (() => void) | undefined;
   readonly close: () => void;
 }
 

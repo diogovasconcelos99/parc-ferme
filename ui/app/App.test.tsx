@@ -117,7 +117,17 @@ describe('App', () => {
     if (!driverLink) throw new Error('No driver is listed');
     const standingsTitle = heading();
     fireEvent.click(driverLink);
+    /* The first profile has nothing to go back to; one opened from it does. */
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    const driverTitle = heading();
+    const [teamLink] = screen
+      .getByRole('list', { name: 'About the driver' })
+      .querySelectorAll('button');
+    if (!teamLink) throw new Error('The driver has no team');
+    fireEvent.click(teamLink);
     click('Back');
+    expect(heading()).toBe(driverTitle);
+    click('Close');
     expect(heading()).toBe(standingsTitle);
     fireEvent.click(screen.getAllByRole('table')[0]?.querySelector('button') ?? driverLink);
     click('Close');

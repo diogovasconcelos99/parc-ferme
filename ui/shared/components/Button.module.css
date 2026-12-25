@@ -29,20 +29,59 @@
   font-weight: var(--font-weight-strong);
 }
 
-/* A name that opens a profile: a real button, styled to read as text. Underlined only on hover. */
-.link {
-  min-height: 0;
-  padding: 0;
+.link,
+.action-link,
+.icon {
   border: none;
   background: none;
-  color: var(--color-accent-tint);
+}
+
+/*
+ * Real buttons styled to read as text: `link` for a name or value that opens something, which
+ * turns blue on hover, and `action-link` for something to do, which is always blue.
+ */
+.link,
+.action-link {
+  min-height: 0;
+  padding: 0;
   font: inherit;
   font-weight: inherit;
   text-align: inherit;
   cursor: pointer;
 }
 
-.link:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+.link {
+  color: inherit;
+}
+
+.link:hover,
+.link:focus-visible,
+.action-link {
+  color: var(--color-accent-tint);
+}
+
+/* A square button holding only an icon, quiet until pointed at: the ways out of a profile. */
+.icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--control-height);
+  padding: 0;
+  color: var(--color-text-debug);
+}
+
+.icon:hover,
+.icon:focus-visible {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.icon svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }

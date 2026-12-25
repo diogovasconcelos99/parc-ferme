@@ -90,7 +90,7 @@ export interface LiveRaceView {
    */
   readonly playerStints: readonly Stint[] | null;
   /**
-   * The player's next planned stop, "Your next stop: pit on lap 24 for Hard", or that none is
+   * The player's next planned stop, "Next stop: box on lap 24 for Hard", or that none is
    * left. Null once their car has broken down.
    */
   readonly planLine: string | null;
@@ -305,10 +305,10 @@ function lapLineOf({
 function planLineOf(car: CarState | undefined): string {
   const next = car?.plannedStops[0];
   if (!next) return 'No more stops planned.';
-  return `Your next stop: pit on lap ${next.lap} for ${COMPOUND_NAMES[next.compound]}.`;
+  return `Next stop: box on lap ${next.lap} for ${COMPOUND_NAMES[next.compound]}.`;
 }
 
-/** A tyre circle on the player's pit panel. */
+/** A tyre button on the player's pit panel. */
 interface PitTyreView {
   readonly compound: TyreCompound;
   /** "S", "M" or "H". */
@@ -323,6 +323,8 @@ interface PitTyreView {
 export interface PitCallView {
   /** The lap a call made now is for, or null when no call can be made. */
   readonly callLap: number | null;
+  /** "Box this lap for" or "Box next lap for", over the tyres; null when no call can be made. */
+  readonly heading: string | null;
   readonly tyres: readonly PitTyreView[];
   /** "Boxing this lap for Hard." or "Staying out next lap."; null when no call can be made. */
   readonly callLine: string | null;
@@ -335,10 +337,10 @@ export interface PitCallView {
 const PIT_COMPOUNDS: readonly TyreCompound[] = ['soft', 'medium', 'hard'];
 
 /**
- * The player's pit panel at `raceTimeInSeconds`, for a call made now being for `callLap`: a circle
+ * The player's pit panel at `raceTimeInSeconds`, for a call made now being for `callLap`: a button
  * for each compound, the one the car boxes for on that lap selected, as on a lap the plan stops.
  * It warns when the compounds used and planned fall short of the pit rules, and more strongly on
- * the last lap a stop can be made. Every circle is off once no call can be made.
+ * the last lap a stop can be made. Every button is off once no call can be made.
  */
 export function pitCallView(
   career: Career,
@@ -364,7 +366,14 @@ export function pitCallView(
     selected: compound === boxFor,
   }));
   if (!player || !car || callLap === null || !circuit) {
-    return { callLap: null, tyres, callLine: null, tyresLine: null, warningLine: null };
+    return {
+      callLap: null,
+      heading: null,
+      tyres,
+      callLine: null,
+      tyresLine: null,
+      warningLine: null,
+    };
   }
 
   const when = callLap === player.lapsCompleted + 1 ? 'this lap' : 'next lap';
@@ -391,6 +400,7 @@ export function pitCallView(
 
   return {
     callLap,
+    heading: `Box ${when} for`,
     tyres,
     callLine:
       boxFor === null ? `Staying out ${when}.` : `Boxing ${when} for ${COMPOUND_NAMES[boxFor]}.`,

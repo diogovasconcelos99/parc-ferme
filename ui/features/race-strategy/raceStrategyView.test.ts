@@ -93,17 +93,17 @@ describe('raceStrategyView', () => {
     const view = raceStrategyView(career, upcoming);
 
     expect(view.teamStrategy).toBe(teamPlan);
-    expect(view.teamStrategySummary).toBe('Soft, then Medium from lap 31');
+    expect(view.teamStrategySummary).toBe('start on Soft, box on lap 30 for Medium');
     expect(view.options).toEqual([
       {
         strategy: teamPlan,
-        summary: 'Soft, then Medium from lap 31',
+        summary: 'start on Soft, box on lap 30 for Medium',
         stops: 1,
         timeBehindFastestInSeconds: 0,
       },
       {
         strategy: twoStops,
-        summary: 'Medium, then Hard from lap 21, then Hard from lap 46',
+        summary: 'start on Medium, box on lap 20 for Hard, box on lap 45 for Hard',
         stops: 2,
         timeBehindFastestInSeconds: 4.5,
       },
@@ -142,8 +142,10 @@ describe('checkPlan', () => {
 });
 
 describe('editing a plan', () => {
-  it('writes a plan without stops as its compound alone', () => {
-    expect(strategySummary({ startingCompound: 'hard', stops: [] })).toBe('Hard');
+  it('says a plan without stops has none', () => {
+    expect(strategySummary({ startingCompound: 'hard', stops: [] })).toBe(
+      'start on Hard, no stops',
+    );
   });
 
   it('changes the starting compound, or one stop, leaving the rest', () => {

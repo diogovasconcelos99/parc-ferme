@@ -13,6 +13,7 @@ const race: RaceResultView = {
   country: 'Testland',
   round: 4,
   rounds: 20,
+  story: null,
   rows: [
     {
       position: 1,
@@ -154,7 +155,7 @@ describe('RaceResult', () => {
   });
 
   it.each([
-    ['Calendar', 'onCalendar'],
+    ['Back to calendar', 'onCalendar'],
     ['Standings', 'onStandings'],
   ] as const)('%s calls %s and nothing else', (button, expected) => {
     const callbacks = setup();
@@ -164,6 +165,35 @@ describe('RaceResult', () => {
     for (const [name, callback] of Object.entries(callbacks)) {
       expect(callback).toHaveBeenCalledTimes(name === expected ? 1 : 0);
     }
+  });
+
+  it("tells the player's race above the result, with each stop by the lap boxed on", () => {
+    render(
+      <RaceResult
+        race={{
+          ...race,
+          story: {
+            headline: 'You finished 2nd, where you started on the grid',
+            result: { value: 'P2', detail: '+12.3 s behind the winner' },
+            points: { value: '18', detail: '40 this season' },
+            teammate: null,
+            stints: [
+              { compound: 'medium', laps: 30 },
+              { compound: 'hard', laps: 28 },
+            ],
+          },
+        }}
+        onCalendar={vi.fn()}
+        onStandings={vi.fn()}
+        onDriver={vi.fn()}
+        onTeam={vi.fn()}
+      />,
+    );
+
+    const story = screen.getByRole('region', { name: 'Your race' });
+    expect(story.textContent).toContain('You finished 2nd');
+    expect(story.textContent).toContain('1 stopM → box on lap 30 → H');
+    expect(story.textContent).not.toContain('Teammate');
   });
 
   it("opens a driver's profile from their name", () => {

@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { compoundsUsed, stintsOf, strategyOfCode, type Strategy } from '../../../engine';
+import {
+  compoundsUsed,
+  driverStandings,
+  stintsOf,
+  strategyOfCode,
+  type Strategy,
+} from '../../../engine';
 import { namesOf } from '../../shared/names';
 import {
   ana,
@@ -19,6 +25,9 @@ vi.mock('../../shared/names');
 
 beforeEach(() => {
   vi.mocked(namesOf).mockReturnValue(fakeNames);
+  vi.mocked(driverStandings).mockReturnValue([
+    { id: 'bea', position: 3, points: 12, finishes: [] },
+  ]);
 });
 
 describe('raceResultView', () => {
@@ -97,7 +106,27 @@ describe('raceResultView', () => {
           gapTitle: null,
         },
       ],
+      story: {
+        headline: 'You did not finish',
+        result: { value: 'DNF', detail: 'Mechanical failure' },
+        points: { value: '0', detail: '12 this season' },
+        teammate: { value: 'Behind', detail: 'Driver ana finished P2' },
+        stints: [],
+      },
     });
+  });
+
+  it("counts the player's season points up to that round only", () => {
+    raceResultView(career, 1);
+
+    const [season] = vi.mocked(driverStandings).mock.lastCall ?? [];
+    expect(season?.results).toEqual(career.season.results.slice(0, 1));
+  });
+
+  it('dates the points of a past season, and tells no story without the player', () => {
+    expect(raceResultView(career, 3, pastSeason)?.story?.points.detail).toBe('12 in 2026');
+    const spectator = { ...career, playerDriverId: 'nobody' };
+    expect(raceResultView(spectator, 1)?.story).toBeNull();
   });
 
   it('marks the cars that set no time in qualifying, and only those', () => {

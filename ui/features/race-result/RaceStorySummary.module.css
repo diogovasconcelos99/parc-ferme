@@ -1,0 +1,44 @@
+.story {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.headline {
+  font-size: var(--font-size-figure);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.fact {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-button);
+  background: var(--color-row-stripe);
+}
+
+.fact dt,
+.detail {
+  color: var(--color-text-debug);
+}
+
+.fact dt {
+  font-size: var(--font-size-detail);
+}
+
+.fact dd {
+  margin: 0;
+}
+
+.value {
+  font-size: var(--font-size-page);
+  font-weight: var(--font-weight-bold);
+}
+
+.leg {
+  white-space: nowrap;
+}

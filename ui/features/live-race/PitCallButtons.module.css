@@ -1,0 +1,31 @@
+.buttons {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.buttons .tyre[data-variant] {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* The compound picked fills its button, and is ticked, so it does not rest on colour alone. */
+.buttons .tyre[data-variant][aria-pressed='true'] {
+  background: var(--compound-colour);
+  color: var(--color-background);
+  font-weight: var(--font-weight-bold);
+}
+
+.soft {
+  --compound-colour: var(--color-compound-soft);
+}
+
+.medium {
+  --compound-colour: var(--color-compound-medium);
+}
+
+.hard {
+  --compound-colour: var(--color-compound-hard);
+}

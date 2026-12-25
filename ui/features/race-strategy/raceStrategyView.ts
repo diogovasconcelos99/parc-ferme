@@ -27,7 +27,7 @@ interface GridRow {
 
 interface StrategyOptionRow {
   readonly strategy: Strategy;
-  /** The plan in words, such as "Soft, then Medium from lap 27". */
+  /** The plan in words, such as "start on Soft, box on lap 26 for Medium". */
   readonly summary: string;
   readonly stops: number;
   /** How much longer than the fastest option the plan takes in the tyre model, in seconds. */
@@ -124,13 +124,16 @@ export function checkPlan(
 }
 
 /**
- * A plan in words: its starting compound, then each new compound and the first lap on it, such as
- * "Soft, then Medium from lap 27". A stop's lap is its in-lap, so the new set starts the lap after.
+ * A plan in words: its starting compound, then each stop by the lap it boxes on, such as
+ * "start on Soft, box on lap 26 for Medium".
  */
 export function strategySummary({ startingCompound, stops }: Strategy): string {
+  const boxing = stops.map(
+    ({ lap, compound }) => `box on lap ${lap} for ${COMPOUND_NAMES[compound]}`,
+  );
   return [
-    COMPOUND_NAMES[startingCompound],
-    ...stops.map(({ lap, compound }) => `then ${COMPOUND_NAMES[compound]} from lap ${lap + 1}`),
+    `start on ${COMPOUND_NAMES[startingCompound]}`,
+    ...(boxing.length === 0 ? ['no stops'] : boxing),
   ].join(', ');
 }
 

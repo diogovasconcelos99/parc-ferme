@@ -41,6 +41,7 @@ const viewAt = (raceTimeInSeconds: number, started: boolean): LiveRaceView => ({
 /* A stand-in pit panel: Hard selected on lap 7, the lap a call is for whenever there is one. */
 const pitCallAt = (_raceTimeInSeconds: number, callLap: number | null): PitCallView => ({
   callLap,
+  heading: 'Box this lap for',
   tyres: [
     { compound: 'soft', letter: 'S', label: 'Box for Soft', selected: false },
     { compound: 'medium', letter: 'M', label: 'Box for Medium', selected: false },
@@ -375,7 +376,7 @@ describe('LiveRace', () => {
     expect((button('Sim to flag') as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('shows a circle per compound once a call can be made, the one the car boxes for pressed', () => {
+  it('shows a button per compound once a call can be made, the one the car boxes for pressed', () => {
     const onCall = vi.fn();
     vi.mocked(callLapAt).mockReturnValue(7);
     render(
@@ -395,7 +396,9 @@ describe('LiveRace', () => {
     expect(screen.getByText('Boxing this lap for Hard.')).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toBe('The plan races on fewer than 2 compounds.');
 
+    /* Picking the compound already boxed for changes nothing: cancelling has its own button. */
     fireEvent.click(button('Boxing for Hard'));
+    fireEvent.click(button('Cancel stop'));
     fireEvent.click(button('Box for Soft'));
     expect(onCall.mock.calls).toEqual([[{ lap: 7, boxFor: null }], [{ lap: 7, boxFor: 'soft' }]]);
   });
@@ -418,7 +421,7 @@ describe('LiveRace', () => {
     expect(screen.queryByText('On Soft, 6 laps old.')).toBeNull();
   });
 
-  it('shows no circles when no call can be made', () => {
+  it('shows no tyre buttons when no call can be made', () => {
     render(
       <LiveRace
         timeline={timeline}

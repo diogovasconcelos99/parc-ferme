@@ -223,7 +223,7 @@ describe('liveRaceView', () => {
   it("marks the player's row and tells them their next planned stop, until it is made", () => {
     expect(view(0).rows.map((row) => row.isPlayer)).toEqual([false, true, false]);
     expect(view(0).rows[1]).toMatchObject({ driverName: 'Driver bea', teamName: 'Team team-bea' });
-    expect(view(0).planLine).toBe('Your next stop: pit on lap 1 for Hard.');
+    expect(view(0).planLine).toBe('Next stop: box on lap 1 for Hard.');
     expect(view(99).planLine).toBe('No more stops planned.');
   });
 
@@ -341,6 +341,7 @@ describe('pitCallView', () => {
     ]);
     expect(panel).toMatchObject({
       callLap: 1,
+      heading: 'Box this lap for',
       callLine: 'Boxing this lap for Hard.',
       tyresLine: 'On Soft, 0 laps old, before its cliff until lap 12.',
       warningLine: null,
@@ -379,6 +380,7 @@ describe('pitCallView', () => {
   it('leaves every circle off when no call can be made', () => {
     expect(pitCallView(withRules(2), timeline, 50, null)).toMatchObject({
       callLap: null,
+      heading: null,
       callLine: null,
       tyresLine: null,
       warningLine: null,

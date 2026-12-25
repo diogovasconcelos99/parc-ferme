@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button } from '../../shared/components/Button';
 import { Dialog } from '../../shared/components/Dialog';
 import { DriverLink } from '../../shared/components/DriverLink';
@@ -38,6 +38,8 @@ export function OffersDialog({
   const { year, driverName, rows, lastChance } = view;
   const hasOffers = rows.length > 0;
   const careerOver = !hasOffers && lastChance;
+  const [confirming, setConfirming] = useState(false);
+  const stopConfirming = () => setConfirming(false);
 
   const decideLater = (
     <Button onClick={onClose} disabled={busy}>
@@ -45,7 +47,7 @@ export function OffersDialog({
     </Button>
   );
 
-  return (
+  const offersDialog = (
     <Dialog
       open={open}
       wide={hasOffers}
@@ -60,7 +62,12 @@ export function OffersDialog({
       actions={
         hasOffers ? (
           <>
-            <Button className={styles.sitOut} onClick={onSitOut} disabled={busy}>
+            <Button
+              variant="danger-outline"
+              className={styles.sitOut}
+              onClick={() => setConfirming(true)}
+              disabled={busy}
+            >
               {lastChance ? 'Sit out and retire' : 'Sit out the year'}
             </Button>
             {decideLater}
@@ -91,6 +98,40 @@ export function OffersDialog({
         </ul>
       )}
     </Dialog>
+  );
+
+  return (
+    <>
+      {offersDialog}
+      {/* Turning every offer down can't be undone, so it is asked for twice. */}
+      <Dialog
+        open={open && confirming}
+        title={lastChance ? 'Sit out and retire?' : `Sit out ${year}?`}
+        onClose={stopConfirming}
+        actions={
+          <>
+            <Button onClick={stopConfirming}>Back to offers</Button>
+            <Button
+              variant="danger"
+              disabled={busy}
+              onClick={() => {
+                stopConfirming();
+                onSitOut();
+              }}
+            >
+              {lastChance ? 'Yes, retire' : 'Yes, sit out'}
+            </Button>
+          </>
+        }
+      >
+        <p>
+          {lastChance
+            ? `${driverName} retires, and the career goes on without them.`
+            : `${driverName} won't race in ${year} and can only look for a seat again next winter.`}{' '}
+          This can&apos;t be undone.
+        </p>
+      </Dialog>
+    </>
   );
 }
 

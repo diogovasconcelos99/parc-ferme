@@ -74,14 +74,29 @@ describe('OffersDialog', () => {
     expect(offerTexts()[0]).toContain('Last season-');
   });
 
-  it('signs the offer picked, or sits the year out', () => {
+  it('signs the offer picked, or sits the year out once confirmed', () => {
     const { onSign, onSitOut } = renderView(offers);
 
     fireEvent.click(screen.getByRole('button', { name: 'Sign for Beta' }));
     fireEvent.click(screen.getByRole('button', { name: 'Sit out the year' }));
+    expect(onSitOut).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Bea won't race in 2027/)).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, sit out' }));
 
     expect(onSign).toHaveBeenCalledExactlyOnceWith('beta');
     expect(onSitOut).toHaveBeenCalledOnce();
+  });
+
+  it('goes back to the offers without sitting out', () => {
+    const { onSitOut, onClose } = renderView(offers);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sit out the year' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to offers' }));
+
+    expect(screen.queryByRole('button', { name: 'Yes, sit out' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Offers for 2027' })).not.toBeNull();
+    expect(onSitOut).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('says so when no team made an offer, and sits the year out or waits', () => {
@@ -125,6 +140,8 @@ describe('OffersDialog', () => {
       expect(screen.queryByText(/on the market for the last time/)).not.toBeNull();
       expect(screen.queryByRole('button', { name: 'Sit out the year' })).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Sit out and retire' }));
+      expect(onSitOut).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Yes, retire' }));
       expect(onSitOut).toHaveBeenCalledOnce();
     });
 

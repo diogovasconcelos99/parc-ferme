@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { championTitle } from '../../shared/format';
 import { tableRows } from '../../testing/tables';
 import { History } from './History';
 import type { HistoryRow } from './historyView';
@@ -12,6 +13,7 @@ const rows: HistoryRow[] = [
     year: 2027,
     driverId: 'bea',
     driverName: 'Bea',
+    driverBadges: { real: false, rookie: false, titles: 1, defendingChampion: false },
     driverTeamId: 'beta',
     driverTeamName: 'Beta',
     constructorId: 'alpha',
@@ -22,6 +24,7 @@ const rows: HistoryRow[] = [
     year: 2026,
     driverId: 'ana',
     driverName: 'Ana',
+    driverBadges: { real: true, rookie: false, titles: 2, defendingChampion: false },
     driverTeamId: 'alpha',
     driverTeamName: 'Alpha',
     constructorId: 'alpha',
@@ -36,7 +39,18 @@ describe('History', () => {
 
     expect(tableRows('Champions').slice(1)).toEqual([
       ['2027', 'Bea', 'Beta', 'Alpha'],
-      ['2026', 'Ana', 'Alpha', 'Alpha'],
+      /* The 2 is the title count beside the trophy. */
+      ['2026', 'Ana2', 'Alpha', 'Alpha'],
+    ]);
+  });
+
+  it("shows each row's own badges", () => {
+    render(<History rows={rows} onDriver={vi.fn()} onTeam={vi.fn()} onYear={vi.fn()} />);
+
+    expect(screen.getAllByRole('img').map((icon) => icon.getAttribute('aria-label'))).toEqual([
+      championTitle(1),
+      'Real-life driver',
+      championTitle(2),
     ]);
   });
 

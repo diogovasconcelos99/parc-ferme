@@ -1,3 +1,4 @@
+import { BadgeIcons } from '../../shared/components/DriverBadges';
 import { DriverLink } from '../../shared/components/DriverLink';
 import { Screen } from '../../shared/components/Screen';
 import { Table } from '../../shared/components/Table';
@@ -40,7 +41,13 @@ export function History({ rows, onDriver, onTeam, onYear }: HistoryProps) {
                   </Button>
                 </td>
                 <td>
-                  <DriverLink driverId={row.driverId} name={row.driverName} onDriver={onDriver} />
+                  <DriverLink
+                    driverId={row.driverId}
+                    name={row.driverName}
+                    onDriver={onDriver}
+                    showBadges={false}
+                  />
+                  <BadgeIcons {...row.driverBadges} />
                 </td>
                 <td>
                   <TeamLink teamId={row.driverTeamId} name={row.driverTeamName} onTeam={onTeam} />

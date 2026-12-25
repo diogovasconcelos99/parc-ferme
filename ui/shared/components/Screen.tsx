@@ -8,9 +8,9 @@ interface ScreenProps {
   /** A control beside the title, such as the season shown. */
   readonly titleAside?: ReactNode;
   readonly children?: ReactNode;
-  /** Buttons below the content, such as Back and Close on a profile. */
+  /** Buttons below the content, such as the answers to a question. */
   readonly actions?: ReactNode;
-  /** Buttons that play the game, beside the title. */
+  /** Buttons at the top right: the ones that play the game, and the way back. */
   readonly headerActions?: ReactNode;
   /** Room for a table and a drawing side by side, such as the live race's table and map. */
   readonly wide?: boolean;
@@ -19,7 +19,7 @@ interface ScreenProps {
    * `fill` class from Screen.module.css takes the height left, and scrolls inside itself.
    */
   readonly fillsWindow?: boolean;
-  /** The title and buttons in the middle of the window, such as the main menu. */
+  /** Everything in the middle of the window, such as the main menu. */
   readonly centred?: boolean;
 }
 

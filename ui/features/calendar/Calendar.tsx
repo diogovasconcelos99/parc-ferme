@@ -91,7 +91,7 @@ export function Calendar({
   return (
     <Screen
       title={next ? 'Calendar' : 'Season complete'}
-      titleAside={<SeasonPicker year={year} years={years} onYear={onYear} hideLabel />}
+      titleAside={<SeasonPicker year={year} years={years} onYear={onYear} />}
       subtitle={playerStatusLine({
         driverName,
         teamName,

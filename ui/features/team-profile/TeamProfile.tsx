@@ -29,7 +29,7 @@ export function TeamProfile({ profile, onDriver, onBack, onClose }: TeamProfileP
   return (
     <Screen
       title={profile.name}
-      actions={
+      headerActions={
         <>
           <Button onClick={onBack}>Back</Button>
           <Button onClick={onClose}>Close</Button>

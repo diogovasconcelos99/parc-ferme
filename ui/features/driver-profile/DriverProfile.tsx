@@ -59,7 +59,7 @@ export function DriverProfile({
   return (
     <Screen
       title={profile.name}
-      actions={
+      headerActions={
         <>
           <Button onClick={onBack}>Back</Button>
           <Button onClick={onClose}>Close</Button>

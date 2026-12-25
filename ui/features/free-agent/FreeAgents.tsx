@@ -47,8 +47,8 @@ export function FreeAgents({ view, onDriver, onTeam }: FreeAgentsProps) {
             <NumberHeader>#</NumberHeader>
             <th scope="col">Driver</th>
             <NumberHeader>Age</NumberHeader>
-            <DebugHeader title="Debug: race pace">Race</DebugHeader>
             <DebugHeader title="Debug: qualifying pace">Quali</DebugHeader>
+            <DebugHeader title="Debug: race pace">Race</DebugHeader>
             <DebugHeader title="Debug: the overall pace teams rate the driver at, projected ahead while still improving">
               Rated
             </DebugHeader>
@@ -75,8 +75,8 @@ export function FreeAgents({ view, onDriver, onTeam }: FreeAgentsProps) {
                   onDriver={onDriver}
                 />
                 <NumberCell>{row.age}</NumberCell>
-                <DebugCell>{rating(row.racePace)}</DebugCell>
                 <DebugCell>{rating(row.qualifyingPace)}</DebugCell>
+                <DebugCell>{rating(row.racePace)}</DebugCell>
                 <DebugCell>{rating(row.ratedPace)}</DebugCell>
                 <td>
                   <LastRaced row={row} onTeam={onTeam} />

@@ -176,8 +176,8 @@ describe('driverProfileView', () => {
     expect(profile?.headlines).toEqual([
       ['Titles', '1'],
       ['Wins', '1'],
-      ['Podiums', '3'],
       ['Poles', '2'],
+      ['Podiums', '3'],
     ]);
     expect(profile?.statGroups).toEqual([
       {
@@ -192,20 +192,20 @@ describe('driverProfileView', () => {
         ],
       },
       {
+        caption: 'Qualifying',
+        rows: [
+          ['Average grid', '2.4'],
+          ['Front rows', '3'],
+          ['Wins from pole', '1 of 2 (50.0%)'],
+        ],
+      },
+      {
         caption: 'Race form',
         rows: [
           ['Win rate', '20.0%'],
           ['Best finish', 'P1'],
           ['Average finish', '2.2'],
           ['Longest win streak', '1'],
-        ],
-      },
-      {
-        caption: 'Qualifying',
-        rows: [
-          ['Average grid', '2.4'],
-          ['Front rows', '3'],
-          ['Wins from pole', '1 of 2 (50.0%)'],
         ],
       },
     ]);

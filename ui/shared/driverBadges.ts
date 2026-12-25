@@ -1,4 +1,4 @@
-import { isRookieIn, isSeasonComplete, isSeedDriver, type Career } from '../../engine';
+import { isRookieIn, isSeasonComplete, isSeedDriver, type Career, type Driver } from '../../engine';
 import { statsOf } from './statsCache';
 
 /** What the icons after a driver's name say about them. */
@@ -14,6 +14,18 @@ export interface DriverBadgeFacts {
 }
 
 export type DriverBadgesLookup = (driverId: string) => DriverBadgeFacts;
+
+/** The badges that do not depend on titles: whether the driver is real, and a rookie that year. */
+export function originBadgesOf(
+  driverId: string,
+  driver: Driver | undefined,
+  year: number,
+): Pick<DriverBadgeFacts, 'real' | 'rookie'> {
+  return {
+    real: isSeedDriver(driverId),
+    rookie: driver !== undefined && isRookieIn(driver, year),
+  };
+}
 
 /**
  * The badges of every driver as of a season of the career. A past season shows them as they were
@@ -31,8 +43,7 @@ export function driverBadgesOf(career: Career, year: number): DriverBadgesLookup
       (champion) => champion.driverId === driverId && champion.year <= lastTitleYear,
     );
     return {
-      real: isSeedDriver(driverId),
-      rookie: driver !== undefined && isRookieIn(driver, year),
+      ...originBadgesOf(driverId, driver, year),
       titles: titles.length,
       defendingChampion: titles.some((champion) => champion.year === lastTitleYear),
     };

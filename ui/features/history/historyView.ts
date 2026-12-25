@@ -1,5 +1,5 @@
 import { byId, isActive, teamOfDriver, type Career } from '../../../engine';
-import { driverBadgesOf, type DriverBadgeFacts } from '../../shared/driverBadges';
+import { originBadgesOf, type DriverBadgeFacts } from '../../shared/driverBadges';
 import { namesOf } from '../../shared/names';
 import { compareNames } from '../../shared/sorting';
 import { statsOf } from '../../shared/statsCache';
@@ -22,13 +22,14 @@ export interface HistoryRow {
 export function historyView(career: Career): HistoryRow[] {
   const names = namesOf(career);
   const { champions } = statsOf(career);
+  const drivers = new Map(career.world.drivers.map((driver) => [driver.id, driver]));
   return champions
     .map((c, index) => ({
       year: c.year,
       driverId: c.driverId,
       driverName: names.driver(c.driverId),
       driverBadges: {
-        ...driverBadgesOf(career, c.year)(c.driverId),
+        ...originBadgesOf(c.driverId, drivers.get(c.driverId), c.year),
         titles: champions.slice(0, index + 1).filter((other) => other.driverId === c.driverId)
           .length,
         /* Every row's driver had just won, so a crown would be on all of them. */

@@ -104,7 +104,7 @@ describe('App', () => {
     click('Sim to flag');
 
     await screen.findByRole('navigation', { name: 'Main' });
-    expect(screen.getAllByRole('button', { name: 'Calendar' }).length).toBeGreaterThan(1);
+    expect(screen.getByRole('button', { name: 'Back to calendar' })).toBeDefined();
     expect(screen.getByRole('table').textContent).toContain('Pts');
   });
 

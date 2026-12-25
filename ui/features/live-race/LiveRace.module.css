@@ -203,7 +203,7 @@
 
 .pitWallLayout {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr) 29rem;
+  grid-template-columns: max-content minmax(0, 1fr) 38rem;
   align-items: center;
   gap: var(--space-3) var(--space-6);
   padding: var(--space-3) var(--space-4);
@@ -273,11 +273,11 @@
   grid-row: 1;
   display: flex;
   align-items: center;
-  height: 3.125rem;
+  height: 5.5rem;
 }
 
 /* Too narrow for one row: the pit call goes under the figures and stints. */
-@container (max-width: 74rem) {
+@container (max-width: 82rem) {
   .pitWallLayout {
     grid-template-columns: max-content minmax(0, 1fr);
   }
@@ -290,8 +290,9 @@
 
 .pitCall {
   display: flex;
-  align-items: center;
-  gap: var(--space-4);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
 }
 
 .tyre {

@@ -10,6 +10,7 @@ import {
   placesChange,
 } from '../../shared/format';
 import type { RaceResultView } from './raceResultView';
+import { RaceStorySummary } from './RaceStorySummary';
 import { Button } from '../../shared/components/Button';
 import { Marker, NumberCell, NumberHeader, TableRow } from '../../shared/components/TableCells';
 
@@ -28,13 +29,16 @@ export function RaceResult({ race, onCalendar, onStandings, onDriver, onTeam }: 
     <Screen
       title={race.circuitName}
       subtitle={`${race.year} · Round ${race.round} of ${race.rounds} · ${race.country}`}
-      actions={
+      headerActions={
         <>
-          <Button onClick={onCalendar}>Calendar</Button>
           <Button onClick={onStandings}>Standings</Button>
+          <Button variant="primary" onClick={onCalendar}>
+            Back to calendar
+          </Button>
         </>
       }
     >
+      {race.story && <RaceStorySummary story={race.story} />}
       <Table>
         <thead>
           <tr>

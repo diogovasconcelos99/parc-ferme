@@ -123,12 +123,15 @@ export function RaceStrategy({
             return (
               <div key={index} className={styles.stint}>
                 <strong>{name}</strong>
-                <LapStepper
-                  name={name}
-                  lap={stop.lap}
-                  lastLap={view.laps - 1}
-                  onLap={(lap) => setPlan(withStopChanged(plan, index, { lap }))}
-                />
+                <div>
+                  <span className={styles.quiet}>box on lap</span>
+                  <LapStepper
+                    name={name}
+                    lap={stop.lap}
+                    lastLap={view.laps - 1}
+                    onLap={(lap) => setPlan(withStopChanged(plan, index, { lap }))}
+                  />
+                </div>
                 <CompoundButtons
                   groupLabel={`${name} tyre`}
                   value={stop.compound}
@@ -290,7 +293,7 @@ function isSamePlan(one: Strategy, other: Strategy): boolean {
 
 /*
  * A plan in few words, its compounds by letter so that they do not rest on colour alone:
- * "S-S-M · laps 20, 39".
+ * "S-S-M · box laps 20, 39".
  */
 function shortPlan({ startingCompound, stops }: Strategy): string {
   const compounds = [startingCompound, ...stops.map(({ compound }) => compound)]
@@ -298,5 +301,5 @@ function shortPlan({ startingCompound, stops }: Strategy): string {
     .join('-');
   if (stops.length === 0) return `${compounds} · no stops`;
   const laps = stops.map(({ lap }) => lap).join(', ');
-  return `${compounds} · ${stops.length === 1 ? 'lap' : 'laps'} ${laps}`;
+  return `${compounds} · box ${stops.length === 1 ? 'lap' : 'laps'} ${laps}`;
 }

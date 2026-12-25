@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import { raceStory } from './raceStory';
+
+type Car = Parameters<typeof raceStory>[0]['player'];
+
+const car = (changes: Partial<Car> = {}): Car => ({
+  position: 5,
+  disqualified: false,
+  grid: 5,
+  driverName: 'Ana',
+  points: 10,
+  stints: [],
+  gap: '+4.0 s',
+  gapTitle: null,
+  ...changes,
+});
+
+const story = (player: Car, teammate?: Car, retiredOnLap?: number) =>
+  raceStory({ player, teammate, retiredOnLap, seasonPoints: 10, seasonLabel: 'this season' });
+
+describe('raceStory', () => {
+  it.each([
+    [{ position: 16, grid: 17 }, 'You finished 16th, up 1 place from 17th on the grid'],
+    [{ position: 5, grid: 3 }, 'You finished 5th, down 2 places from 3rd on the grid'],
+    [{ position: 1, grid: 1 }, 'You finished 1st, where you started on the grid'],
+    [{ position: null, disqualified: true }, 'You were disqualified'],
+  ])('sums up %o', (changes, headline) => {
+    expect(story(car(changes)).headline).toBe(headline);
+  });
+
+  it('says on which lap a car broke down', () => {
+    expect(story(car({ position: null }), undefined, 38).headline).toBe('You retired on lap 38');
+  });
+
+  it('says a winner won', () => {
+    expect(story(car({ position: 1 })).result).toEqual({ value: 'P1', detail: 'Won the race' });
+  });
+
+  it.each([
+    [{ position: 8 }, { value: 'Ahead', detail: 'Bea finished P8' }],
+    [{ position: 2 }, { value: 'Behind', detail: 'Bea finished P2' }],
+    [{ position: null }, { value: 'Ahead', detail: 'Bea did not finish' }],
+    [
+      { position: null, disqualified: true },
+      { value: 'Ahead', detail: 'Bea was disqualified' },
+    ],
+  ])('compares the player with a teammate who is %o', (changes, teammate) => {
+    expect(story(car(), car({ driverName: 'Bea', ...changes })).teammate).toEqual(teammate);
+  });
+});

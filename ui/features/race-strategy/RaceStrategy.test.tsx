@@ -48,17 +48,17 @@ const view: RaceStrategyView = {
     },
   ],
   teamStrategy: teamPlan,
-  teamStrategySummary: 'Soft, then Medium from lap 31',
+  teamStrategySummary: 'start on Soft, box on lap 30 for Medium',
   options: [
     {
       strategy: teamPlan,
-      summary: 'Soft, then Medium from lap 31',
+      summary: 'start on Soft, box on lap 30 for Medium',
       stops: 1,
       timeBehindFastestInSeconds: 0,
     },
     {
       strategy: twoStops,
-      summary: 'Medium, then Hard from lap 21, then Hard from lap 46',
+      summary: 'start on Medium, box on lap 20 for Hard, box on lap 45 for Hard',
       stops: 2,
       timeBehindFastestInSeconds: 4.5,
     },

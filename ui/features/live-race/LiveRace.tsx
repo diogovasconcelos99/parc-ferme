@@ -10,7 +10,7 @@ import { finishCell, placesChange } from '../../shared/format';
 import { CircuitMap } from './CircuitMap';
 import { PauseIcon, PlayIcon } from './PlaybackIcons';
 import { circuitPathsOf } from './circuitPaths';
-import { CompoundButtons } from '../../shared/components/CompoundButtons';
+import { PitCallButtons } from './PitCallButtons';
 import styles from './LiveRace.module.css';
 import type { LiveRaceRow, LiveRaceView, PitCallView } from './liveRaceView';
 import { callLapAt, playerPitEntriesInSeconds } from './pitCalls';
@@ -47,10 +47,9 @@ interface LiveRaceProps {
  * a timing tower of every car in race order, with the player's pit wall across the screen under
  * both. The tower shows position, places gained, driver, tyre and interval until asked for all its columns, debug
  * ones included. It starts paused on the grid, at 1x; the player can play, pause and pick a speed.
- * A tyre circle for each compound boxes the player's car for it, on the lap it is on until it
- * reaches the pit entry and on the next lap
- * after; on a lap the plan stops, the planned compound is already selected, and unselecting it
- * stays out. The player leaves only through Sim to flag or, at the flag, Race result. Both record
+ * A button for each compound boxes the player's car for it, on the lap it is on until it reaches
+ * the pit entry and on the next lap after; on a lap the plan stops, the planned compound is already
+ * selected, and Cancel stop stays out. The player leaves only through Sim to flag or, at the flag, Race result. Both record
  * the race with the calls made, so how it was watched never changes how it ends.
  */
 export function LiveRace({
@@ -176,16 +175,11 @@ export function LiveRace({
             <div className={styles.callSlot}>
               {callLap !== null && (
                 <section className={styles.pitCall} aria-label="Pit call">
-                  <CompoundButtons
-                    groupLabel="Box for"
-                    options={pitCall.tyres}
+                  <PitCallButtons
+                    heading={pitCall.heading ?? ''}
+                    tyres={pitCall.tyres}
                     disabled={busy}
-                    onPick={(compound) => {
-                      const selected = pitCall.tyres.some(
-                        (tyre) => tyre.compound === compound && tyre.selected,
-                      );
-                      onCall({ lap: callLap, boxFor: selected ? null : compound });
-                    }}
+                    onCall={(boxFor) => onCall({ lap: callLap, boxFor })}
                   />
                   <div>
                     <p>

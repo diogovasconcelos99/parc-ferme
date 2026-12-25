@@ -1,5 +1,6 @@
 import {
   compoundsUsed,
+  driverStandings,
   stintsOf,
   strategyOfCode,
   type Career,
@@ -10,6 +11,7 @@ import {
 import { disqualifiedLine, PIT_RULES_GAP } from '../../shared/compounds';
 import { NO_VALUE, raceGap } from '../../shared/format';
 import { namesOf } from '../../shared/names';
+import { raceStory, type RaceStory } from './raceStory';
 
 interface ResultRow {
   /** Null for a car that did not finish or was disqualified. */
@@ -55,6 +57,8 @@ export interface RaceResultView {
   readonly rounds: number;
   /** Finishers in order, then retirements, then disqualifications. */
   readonly rows: readonly ResultRow[];
+  /** Null when the player did not race. */
+  readonly story: RaceStory | null;
 }
 
 /**
@@ -123,17 +127,37 @@ export function raceResultView(
     };
   };
 
+  const rows = [
+    ...result.classified.map((entry, index) => row(entry, index, index + 1)),
+    ...result.retired.map((entry, index) => row(entry, result.classified.length + index, null)),
+    ...disqualified.map((entry, index) => row(entry, firstDisqualifiedIndex + index, null)),
+  ];
+
+  const storyOf = (): RaceStory | null => {
+    const player = rows.find((car) => car.isPlayer);
+    if (!player) return null;
+    const standings = driverStandings(
+      { entries: season.entries, results: season.results.slice(0, round) },
+      world.points,
+    );
+    const retiredIndex = result.retired.findIndex((entry) => entry.driverId === playerDriverId);
+    return raceStory({
+      player,
+      teammate: rows.find((car) => !car.isPlayer && car.teamId === player.teamId),
+      retiredOnLap: retiredIndex < 0 ? undefined : details?.retiredOnLaps[retiredIndex],
+      seasonPoints: standings.find((standing) => standing.id === playerDriverId)?.points ?? 0,
+      seasonLabel: season.year === current.year ? 'this season' : `in ${season.year}`,
+    });
+  };
+
   return {
     year: season.year,
     circuitName: names.circuit(result.circuitId),
     country: names.circuitCountry(result.circuitId),
     round,
     rounds: season.calendar.length,
-    rows: [
-      ...result.classified.map((entry, index) => row(entry, index, index + 1)),
-      ...result.retired.map((entry, index) => row(entry, result.classified.length + index, null)),
-      ...disqualified.map((entry, index) => row(entry, firstDisqualifiedIndex + index, null)),
-    ],
+    rows,
+    story: storyOf(),
   };
 }
 

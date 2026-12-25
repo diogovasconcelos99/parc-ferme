@@ -1,8 +1,9 @@
 /**
  * A race laid out on its race clock, for the live race view. The engine runs a race a whole lap at
- * a time; on screen each car moves on when it crosses the line, so the order changes through the
- * lap as cars finish it. This works out, from the race's state after every lap, when each car
- * crosses the line and when a car breaks down, and which cars are where at any time on the clock.
+ * a time; on screen each car moves on when it passes a timing point, so the order changes through
+ * the lap. This works out, from the race's state after every lap, when each car crosses the line
+ * and when a car breaks down, and which cars are where at any time on the clock. The line is the
+ * only timing point until `withTimingPoints` adds more round the lap.
  */
 import type { CarState, Entry, RaceState } from '../../../engine';
 
@@ -16,6 +17,12 @@ export interface CarTimeline {
   readonly lapStates: readonly CarState[];
   /** When the car crosses the line at the end of each lap, in seconds: index k as `lapStates`. */
   readonly lineTimesInSeconds: readonly number[];
+  /**
+   * When the car passes each timing point, in seconds, from the grid at index 0: lap L ends at
+   * index L times the race's points per lap. A car that breaks down also has the points it passed
+   * on that lap.
+   */
+  readonly timingTimesInSeconds: readonly number[];
   /** The lap the car broke down on, or null if it finishes. */
   readonly retiredOnLap: number | null;
   /** When the car breaks down, in seconds, or null if it finishes. */
@@ -32,11 +39,13 @@ export interface RaceTimeline {
   readonly laps: number;
   /** The circuit's pit loss, in seconds: the time a stop adds to its in-lap. */
   readonly pitLossInSeconds: number;
+  /** The timing points round a lap, the line included: they are evenly spaced along the track. */
+  readonly timingPointsPerLap: number;
   /** Every car, in the order the finished race keeps them: the finishers, then the retirements. */
   readonly cars: readonly CarTimeline[];
   /**
    * Every time on the clock at which what the view shows changes, in seconds, in order: a car
-   * crossing the line or breaking down. Ties are kept once.
+   * passing a timing point or breaking down. Ties are kept once.
    */
   readonly momentsInSeconds: readonly number[];
   /** When the last car takes the flag or breaks down, in seconds: the end of the race on screen. */
@@ -50,13 +59,15 @@ interface CarOnTrack {
   readonly lapsCompleted: number;
   /** Its race time at the line at the end of that lap, in seconds. */
   readonly lineTimeInSeconds: number;
+  /** The timing points it has passed since the start. */
+  readonly pointsPassed: number;
 }
 
 /** Where every car is at one time on the clock. */
 export interface RaceMoment {
   /**
-   * The running cars in race order: most laps completed first, then the one that crossed the line
-   * at the end of that lap first.
+   * The running cars in race order: most timing points passed first, then the one that passed the
+   * last of them first.
    */
   readonly running: readonly CarOnTrack[];
   /** The cars that have broken down, the latest to break down first, as the result keeps them. */
@@ -91,6 +102,8 @@ export function raceTimelineOf(laps: readonly RaceState[]): RaceTimeline {
       entry: finalCar.entry,
       lapStates,
       lineTimesInSeconds,
+      /* With the line as the only timing point. */
+      timingTimesInSeconds: lineTimesInSeconds,
       retiredOnLap,
       retiresAtInSeconds:
         retiredOnLap === null
@@ -100,19 +113,25 @@ export function raceTimelineOf(laps: readonly RaceState[]): RaceTimeline {
     };
   });
 
-  const moments = new Set<number>();
-  for (const car of cars) {
-    car.lineTimesInSeconds.slice(1).forEach((time) => moments.add(time));
-    if (car.retiresAtInSeconds !== null) moments.add(car.retiresAtInSeconds);
-  }
-  const momentsInSeconds = [...moments].sort((a, b) => a - b);
+  const momentsInSeconds = momentsOf(cars);
   return {
     laps: grid.circuit.laps,
     pitLossInSeconds: grid.circuit.pitLossInSeconds,
+    timingPointsPerLap: 1,
     cars,
     momentsInSeconds,
     finishInSeconds: momentsInSeconds.at(-1) ?? 0,
   };
+}
+
+/** Every time a car passes a timing point or breaks down, in order, ties kept once. */
+export function momentsOf(cars: readonly CarTimeline[]): readonly number[] {
+  const moments = new Set<number>();
+  for (const car of cars) {
+    car.timingTimesInSeconds.slice(1).forEach((time) => moments.add(time));
+    if (car.retiresAtInSeconds !== null) moments.add(car.retiresAtInSeconds);
+  }
+  return [...moments].sort((a, b) => a - b);
 }
 
 /**
@@ -150,31 +169,40 @@ export function raceAt(timeline: RaceTimeline, raceTimeInSeconds: number): RaceM
       retired.push(car);
       continue;
     }
-    const lapsCompleted = lapsCompletedAt(car.lineTimesInSeconds, raceTimeInSeconds);
+    const pointsPassed = pointsPassedAt(car.timingTimesInSeconds, raceTimeInSeconds);
+    const lapsCompleted = Math.floor(pointsPassed / timeline.timingPointsPerLap);
     running.push({
       car,
       lapsCompleted,
       lineTimeInSeconds: car.lineTimesInSeconds[lapsCompleted] ?? 0,
+      pointsPassed,
     });
   }
+  const lastPointAt = ({ car, pointsPassed }: CarOnTrack) =>
+    car.timingTimesInSeconds[pointsPassed] ?? 0;
   running.sort(
     (a, b) =>
-      b.lapsCompleted - a.lapsCompleted ||
-      a.lineTimeInSeconds - b.lineTimeInSeconds ||
+      b.pointsPassed - a.pointsPassed ||
+      lastPointAt(a) - lastPointAt(b) ||
       gridSlotOf(a.car) - gridSlotOf(b.car),
   );
   /* `cars` keeps the retirements the latest first already, as the finished race does. */
   return { running, retired };
 }
 
-/* The laps a car has completed at a time on the clock: the last line it has crossed, 0 before any. */
-function lapsCompletedAt(lineTimesInSeconds: readonly number[], raceTimeInSeconds: number): number {
-  let lapsCompleted = 0;
-  for (let lap = 1; lap < lineTimesInSeconds.length; lap++) {
-    if ((lineTimesInSeconds[lap] ?? Infinity) > raceTimeInSeconds) break;
-    lapsCompleted = lap;
+/* The timing points a car has passed at a time on the clock, 0 before any. Halves the list. */
+function pointsPassedAt(
+  timingTimesInSeconds: readonly number[],
+  raceTimeInSeconds: number,
+): number {
+  let low = 0;
+  let high = timingTimesInSeconds.length - 1;
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if ((timingTimesInSeconds[middle] ?? Infinity) <= raceTimeInSeconds) low = middle;
+    else high = middle - 1;
   }
-  return lapsCompleted;
+  return Math.max(low, 0);
 }
 
 /*

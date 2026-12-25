@@ -156,6 +156,7 @@ race stops and lets the plan change; it does not rewrite the race model.
 
 **Goal:** things happen during a race that change the outcome and call for a decision.
 
+- [ ] Real sector times from the engine, replacing the live race's estimated gaps between timing points
 - [ ] Safety car
 - [ ] Weather
 - [ ] Crashes, with a realism toggle

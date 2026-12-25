@@ -1,3 +1,4 @@
+import { BackButton, CloseButton } from '../../shared/components/ProfileButtons';
 import { DriverListLink } from '../../shared/components/DriverListLink';
 import { FactsTable } from '../../shared/components/FactsTable';
 import { Headlines } from '../../shared/components/Headlines';
@@ -7,7 +8,6 @@ import { Screen } from '../../shared/components/Screen';
 import { Table } from '../../shared/components/Table';
 import { ordinal, percent, position, rating } from '../../shared/format';
 import type { TeamProfileView } from './teamProfileView';
-import { Button } from '../../shared/components/Button';
 import {
   DebugCell,
   DebugHeader,
@@ -20,7 +20,8 @@ interface TeamProfileProps {
   readonly profile: TeamProfileView;
   readonly onDriver: (driverId: string) => void;
   /** Returns to the screen the profile was opened from. */
-  readonly onBack: () => void;
+  /** Absent on the first profile opened, where closing is the only way out. */
+  readonly onBack?: (() => void) | undefined;
   /** Closes every open profile, back to the screen underneath. */
   readonly onClose: () => void;
 }
@@ -29,12 +30,8 @@ export function TeamProfile({ profile, onDriver, onBack, onClose }: TeamProfileP
   return (
     <Screen
       title={profile.name}
-      headerActions={
-        <>
-          <Button onClick={onBack}>Back</Button>
-          <Button onClick={onClose}>Close</Button>
-        </>
-      }
+      titleLeading={onBack && <BackButton onBack={onBack} />}
+      headerActions={<CloseButton onClose={onClose} />}
     >
       <ProfileIntro
         label="About the team"

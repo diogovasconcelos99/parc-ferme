@@ -45,3 +45,8 @@
 .actions > [data-variant='danger-outline'] {
   margin-right: auto;
 }
+
+/* A link inside a line of detail would pass for plain text, so it is always blue. */
+.label button {
+  color: var(--color-accent-tint);
+}

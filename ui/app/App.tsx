@@ -77,7 +77,7 @@ export function App({ store, teams }: AppProps) {
       ? renderProfile(top, {
           ...view,
           career,
-          back: () => dispatch({ kind: 'back' }),
+          back: profiles.length > 1 ? () => dispatch({ kind: 'back' }) : undefined,
           close: () => dispatch({ kind: 'close-profiles' }),
         })
       : null;

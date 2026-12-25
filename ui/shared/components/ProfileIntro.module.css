@@ -18,6 +18,11 @@
   list-style: none;
 }
 
+/* A link inside a sentence would pass for plain text, so it is always blue. */
+.chips button {
+  color: var(--color-accent-tint);
+}
+
 .chips li {
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-button);

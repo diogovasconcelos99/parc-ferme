@@ -1,3 +1,4 @@
+import { BackButton, CloseButton } from '../../shared/components/ProfileButtons';
 import { CountryFlag } from '../../shared/components/CountryFlag';
 import { DriverBadges } from '../../shared/components/DriverBadges';
 import { DriverListLink } from '../../shared/components/DriverListLink';
@@ -31,7 +32,8 @@ import {
 interface DriverProfileProps {
   readonly profile: DriverProfileView;
   /** Returns to the screen the profile was opened from. */
-  readonly onBack: () => void;
+  /** Absent on the first profile opened, where closing is the only way out. */
+  readonly onBack?: (() => void) | undefined;
   /** Closes every open profile, back to the screen underneath. */
   readonly onClose: () => void;
   /** Opens a team's profile. */
@@ -68,12 +70,8 @@ export function DriverProfile({
           <DriverBadges driverId={profile.driverId} besideTitle />
         </>
       }
-      headerActions={
-        <>
-          <Button onClick={onBack}>Back</Button>
-          <Button onClick={onClose}>Close</Button>
-        </>
-      }
+      titleLeading={onBack && <BackButton onBack={onBack} />}
+      headerActions={<CloseButton onClose={onClose} />}
     >
       <ProfileIntro
         label="About the driver"

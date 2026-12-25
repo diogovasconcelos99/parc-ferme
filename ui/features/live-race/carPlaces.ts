@@ -74,15 +74,31 @@ export function carPlacesAt(
 }
 
 /**
- * When a car reaches the pit entry on `lap`, on the race clock, in seconds, moving as the map
- * moves it: on an in-lap at the pace of the lap without the stop, on any other lap at the lap's
- * even pace. Null for a lap the timeline does not have for the car.
+ * When a car reaches the pit entry on `lap`, on the race clock, in seconds. Null for a lap the
+ * timeline does not have for the car.
  */
 export function pitEntryAtInSeconds(
   timeline: RaceTimeline,
   paths: CircuitPaths,
   car: CarTimeline,
   lap: number,
+): number | null {
+  return trackPointAtInSeconds(timeline, paths, car, lap, paths.pitEntryAlongTrack);
+}
+
+/**
+ * When a car is level with the point `alongTrack` of the track on `lap`, on the race clock, in
+ * seconds, moving as the map moves it: on an in-lap at the pace of the lap without the stop up to
+ * the pit entry, on any other lap at the lap's even pace. While the pit lane stands in for a part of
+ * the track, the car goes along that part evenly over the time it is in the lane. Null for a lap the
+ * timeline does not have for the car.
+ */
+export function trackPointAtInSeconds(
+  timeline: RaceTimeline,
+  paths: CircuitPaths,
+  car: CarTimeline,
+  lap: number,
+  alongTrack: number,
 ): number | null {
   const lapStartInSeconds = car.lineTimesInSeconds[lap - 1];
   const lapEndInSeconds = car.lineTimesInSeconds[lap] ?? car.retiresAtInSeconds;
@@ -92,27 +108,32 @@ export function pitEntryAtInSeconds(
   const total = stretches.reduce((sum, stretch) => sum + lengthOf(stretch), 0);
   const pitStretch = stretches.at(-1);
   const lapWithoutStopInSeconds = lapInSeconds - timeline.pitLossInSeconds;
-  if (car.inLaps.includes(lap) && pitStretch && lapWithoutStopInSeconds > 0) {
-    const beforePit = total - lengthOf(pitStretch);
-    const { reachesPitInSeconds } = inLapToPit(
-      beforePit,
-      paths,
-      lapInSeconds,
-      lapWithoutStopInSeconds,
+  const inLap =
+    car.inLaps.includes(lap) && pitStretch && lapWithoutStopInSeconds > 0
+      ? inLapToPit(total - lengthOf(pitStretch), paths, lapInSeconds, lapWithoutStopInSeconds)
+      : null;
+  /* How far into the lap the car is `distance` along its way round, up to the pit entry. */
+  const secondsAt = (distance: number) => {
+    if (inLap) return distance / inLap.pacePerSecond;
+    return total > 0 ? (distance / total) * lapInSeconds : 0;
+  };
+
+  /* An out-lap starts in the pit lane, which covers the track up to the pit exit. */
+  const pitLaneOut = stretches[0]?.inPitLane ? lengthOf(stretches[0]) : 0;
+  const trackFrom = pitLaneOut > 0 ? paths.pitExitAlongTrack : 0;
+  if (alongTrack < trackFrom) {
+    return lapStartInSeconds + (alongTrack / trackFrom) * secondsAt(pitLaneOut);
+  }
+  if (inLap && alongTrack > paths.pitEntryAlongTrack) {
+    const shareOfRest =
+      (alongTrack - paths.pitEntryAlongTrack) / (paths.track.length - paths.pitEntryAlongTrack);
+    return (
+      lapStartInSeconds +
+      inLap.reachesPitInSeconds +
+      shareOfRest * (lapInSeconds - inLap.reachesPitInSeconds)
     );
-    return lapStartInSeconds + reachesPitInSeconds;
   }
-  /* Along the pit lane out of a stop, if any, then along the track from there to the pit entry. */
-  let toEntry = 0;
-  for (const stretch of stretches) {
-    if (stretch.inPitLane) {
-      toEntry += lengthOf(stretch);
-      continue;
-    }
-    toEntry += Math.max(paths.pitEntryAlongTrack - stretch.from, 0);
-    break;
-  }
-  return total > 0 ? lapStartInSeconds + (toEntry / total) * lapInSeconds : lapStartInSeconds;
+  return lapStartInSeconds + secondsAt(pitLaneOut + alongTrack - trackFrom);
 }
 
 /* A car's way round `lap`: out of the pit lane after a stop, and into it before one. */

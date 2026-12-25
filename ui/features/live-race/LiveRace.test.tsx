@@ -14,6 +14,7 @@ vi.mock('./pitCalls');
 const timeline: RaceTimeline = {
   laps: 2,
   pitLossInSeconds: 20,
+  timingPointsPerLap: 1,
   cars: [],
   momentsInSeconds: [5, 10, 20],
   finishInSeconds: 20,

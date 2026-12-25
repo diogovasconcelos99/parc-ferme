@@ -1,7 +1,13 @@
 import { circuitOutlineOf, isSeasonComplete, type RaceCall, type Season } from '../../engine';
 import { Calendar, calendarView, seasonSummaryView } from '../features/calendar';
 import { FreeAgents, freeAgentsView } from '../features/free-agent';
-import { LiveRace, liveRaceOf, liveRaceView, pitCallView } from '../features/live-race';
+import {
+  LiveRace,
+  liveRaceOf,
+  liveRaceView,
+  pitCallView,
+  withTimingPoints,
+} from '../features/live-race';
 import { History, historyView, Records, recordsView } from '../features/history';
 import type { TeamOption } from '../features/new-career';
 import { ChooseDriver, ConfirmNewGame, MainMenu } from '../features/new-career';
@@ -123,14 +129,15 @@ export function renderScreen({
     case 'live-race': {
       /* No race to play once the career has moved on, such as in the render the result takes over. */
       if (!game || !career || !livePlan || !upcomingRaceWeekendOf(game)) return null;
-      const timeline = liveRaceOf(game, livePlan, liveCalls);
       const round = career.season.results.length + 1;
       const circuitId = career.season.calendar[round - 1] ?? '';
+      const outline = circuitOutlineOf(circuitId);
+      const timeline = withTimingPoints(liveRaceOf(game, livePlan, liveCalls), outline);
       return (
         <LiveRace
           key={`${career.season.year}-${round}`}
           timeline={timeline}
-          outline={circuitOutlineOf(circuitId)}
+          outline={outline}
           playerDriverId={career.playerDriverId}
           viewAt={(raceTimeInSeconds, started) =>
             liveRaceView(career, timeline, raceTimeInSeconds, started)

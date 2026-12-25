@@ -6,3 +6,4 @@
 export { LiveRace } from './LiveRace';
 export { liveRaceOf } from './liveRaceCache';
 export { liveRaceView, pitCallView } from './liveRaceView';
+export { withTimingPoints } from './timingPoints';

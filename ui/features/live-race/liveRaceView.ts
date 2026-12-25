@@ -62,12 +62,12 @@ export interface LiveRaceRow {
    */
   readonly passChance: string;
   /**
-   * Behind the car ahead, at the line at the end of the car's last lap: NO_VALUE for the leader.
-   * Negative ("-1.400 s") for a car passed on the lap under way, which was still ahead at that line.
+   * Behind the car ahead, at the last timing point the car passed: NO_VALUE for the leader.
+   * Negative ("-1.400 s") for a car passed since that point, which was still ahead there.
    */
   readonly interval: string;
   /**
-   * Behind the leader, at the line at the end of the car's last lap: NO_VALUE for the leader, the
+   * Behind the leader, at the last timing point the car passed: NO_VALUE for the leader, the
    * lap it broke down on for a car that has ("Lap 34"), and PIT_RULES_GAP for a disqualified car.
    */
   readonly gap: string;
@@ -142,9 +142,9 @@ export function liveRaceView(
   const disqualified = running.filter(isDisqualified);
   const leader = classified[0];
 
-  const runningRows = classified.map(({ car, lapsCompleted, lineTimeInSeconds }, index) => {
+  const runningRows = classified.map(({ car, lapsCompleted, pointsPassed }, index) => {
     const ahead = classified[index - 1];
-    const timeAt = (other: CarTimeline) => other.lineTimesInSeconds[lapsCompleted] ?? 0;
+    const timeAt = (other: CarTimeline) => other.timingTimesInSeconds[pointsPassed] ?? 0;
     return {
       ...namesOfCar(car),
       position: index + 1,
@@ -155,8 +155,8 @@ export function liveRaceView(
       lastLap: lastLapOf(car, lapsCompleted),
       cleanAirLap: cleanAirLapOf(car.lapStates[lapsCompleted]),
       passChance: passChanceOf(car, lapsCompleted),
-      interval: ahead ? liveRaceGap(lineTimeInSeconds - timeAt(ahead.car)) : NO_VALUE,
-      gap: leader && index > 0 ? liveRaceGap(lineTimeInSeconds - timeAt(leader.car)) : NO_VALUE,
+      interval: ahead ? liveRaceGap(timeAt(car) - timeAt(ahead.car)) : NO_VALUE,
+      gap: leader && index > 0 ? liveRaceGap(timeAt(car) - timeAt(leader.car)) : NO_VALUE,
     };
   });
   const retiredRows = retired.map((car) => ({

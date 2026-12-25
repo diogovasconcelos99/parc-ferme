@@ -256,6 +256,7 @@ Not scheduled in any milestone.
 
 - [ ] Internationalization (i18n)
 - [ ] Audio and animations
+- [ ] Sprint races: a shorter race on selected weekends, with its own points
 
 ---
 

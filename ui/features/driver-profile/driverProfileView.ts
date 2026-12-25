@@ -169,7 +169,9 @@ export function driverProfileView(career: Career, driverId: string): DriverProfi
     debutYear: driver.debutYear ?? null,
     prospectSince: driver.prospectSince ?? null,
     rookie: isRookieIn(driver, career.season.year),
-    titleYears: allStats.champions.filter((c) => c.driverId === driverId).map((c) => c.year),
+    titleYears: allStats.champions
+      .filter((champion) => champion.driverId === driverId)
+      .map((champion) => champion.year),
     age: ageIn(driver, career.season.year),
     birthYear: driver.birthYear,
     racePace: career.season.ratings.race[driverId] ?? freeAgentPace?.race ?? null,

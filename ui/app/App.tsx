@@ -29,11 +29,6 @@ interface AppProps {
  * only state kept here, and its rules live in `navigation.ts`. Screens receive data and callbacks,
  * and never navigate on their own.
  */
-/**
- * Renders the store's state and sends player actions to it. Where the player is in the app is the
- * only state kept here, and its rules live in `navigation.ts`. Screens receive data and callbacks,
- * and never navigate on their own.
- */
 export function App({ store, teams }: AppProps) {
   const state = useStoreState(store);
   const [navigation, dispatch] = useReducer(navigate, START);

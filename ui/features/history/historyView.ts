@@ -24,22 +24,23 @@ export function historyView(career: Career): HistoryRow[] {
   const { champions } = statsOf(career);
   const drivers = new Map(career.world.drivers.map((driver) => [driver.id, driver]));
   return champions
-    .map((c, index) => ({
-      year: c.year,
-      driverId: c.driverId,
-      driverName: names.driver(c.driverId),
+    .map((champion, index) => ({
+      year: champion.year,
+      driverId: champion.driverId,
+      driverName: names.driver(champion.driverId),
       driverBadges: {
-        ...originBadgesOf(c.driverId, drivers.get(c.driverId), c.year),
-        titles: champions.slice(0, index + 1).filter((other) => other.driverId === c.driverId)
-          .length,
+        ...originBadgesOf(champion.driverId, drivers.get(champion.driverId), champion.year),
+        titles: champions
+          .slice(0, index + 1)
+          .filter((other) => other.driverId === champion.driverId).length,
         /* Every row's driver had just won, so a crown would be on all of them. */
         defendingChampion: false,
       },
-      driverTeamId: c.driverTeamId,
-      driverTeamName: names.team(c.driverTeamId),
-      constructorId: c.constructorId,
-      constructorName: names.team(c.constructorId),
-      isPlayer: c.driverId === career.playerDriverId,
+      driverTeamId: champion.driverTeamId,
+      driverTeamName: names.team(champion.driverTeamId),
+      constructorId: champion.constructorId,
+      constructorName: names.team(champion.constructorId),
+      isPlayer: champion.driverId === career.playerDriverId,
     }))
     .reverse();
 }
@@ -101,17 +102,17 @@ export function recordsView(career: Career): RecordTable[] {
   const all = [...stats.drivers.values()];
   const teams = [...stats.teams.values()];
   return [
-    table("Drivers' titles", 'driver', all, (d) => d.titles),
-    table('Wins', 'driver', all, (d) => d.wins),
-    table('Poles', 'driver', all, (d) => d.poles),
-    table('Wins from pole', 'driver', all, (d) => d.winsFromPole),
-    table('Podiums', 'driver', all, (d) => d.podiums),
-    table('Points', 'driver', all, (d) => d.points),
-    table('Consecutive wins', 'driver', all, (d) => d.longestWinStreak),
-    table('Consecutive titles', 'driver', all, (d) => d.mostConsecutiveTitles),
-    table("Constructors' titles", 'team', teams, (t) => t.titles),
-    table('Team wins', 'team', teams, (t) => t.wins),
-    table('Team poles', 'team', teams, (t) => t.poles),
-    table('One-twos', 'team', teams, (t) => t.oneTwos),
+    table("Drivers' titles", 'driver', all, (driverStats) => driverStats.titles),
+    table('Wins', 'driver', all, (driverStats) => driverStats.wins),
+    table('Poles', 'driver', all, (driverStats) => driverStats.poles),
+    table('Wins from pole', 'driver', all, (driverStats) => driverStats.winsFromPole),
+    table('Podiums', 'driver', all, (driverStats) => driverStats.podiums),
+    table('Points', 'driver', all, (driverStats) => driverStats.points),
+    table('Consecutive wins', 'driver', all, (driverStats) => driverStats.longestWinStreak),
+    table('Consecutive titles', 'driver', all, (driverStats) => driverStats.mostConsecutiveTitles),
+    table("Constructors' titles", 'team', teams, (teamStats) => teamStats.titles),
+    table('Team wins', 'team', teams, (teamStats) => teamStats.wins),
+    table('Team poles', 'team', teams, (teamStats) => teamStats.poles),
+    table('One-twos', 'team', teams, (teamStats) => teamStats.oneTwos),
   ];
 }

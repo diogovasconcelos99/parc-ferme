@@ -1,13 +1,13 @@
 import { DriverLink } from '../../shared/components/DriverLink';
 import { Screen } from '../../shared/components/Screen';
-import { SeasonEndActions } from '../../shared/components/SeasonEndActions';
+import { SeasonEndActions, type SeasonEndChoices } from '../../shared/components/SeasonEndActions';
 import { SeasonPicker } from '../../shared/components/SeasonPicker';
 import { Table } from '../../shared/components/Table';
 import { playerStatusLine } from '../../shared/format';
 import type { OutlinePoint } from '../../../engine';
 import type { CalendarRound } from './calendarView';
 import { CountryFlag } from '../../shared/components/CountryFlag';
-import { NextRaceCard } from './NextRaceCard';
+import { NextRaceCard, type RaceActions } from './NextRaceCard';
 import { SeasonSummary } from './SeasonSummary';
 import type { SeasonSummaryView } from './seasonSummaryView';
 import { Button } from '../../shared/components/Button';
@@ -30,33 +30,21 @@ interface CalendarProps {
   readonly teamName: string | null;
   /** The last season before the player retired, if they retired after this one or earlier. */
   readonly retiredAfter?: number | null;
-  /** Offers Retire: the current season is complete and the player has not retired. */
-  readonly canRetire?: boolean;
-  readonly onRetire: () => void;
   readonly rounds: readonly CalendarRound[];
   /** The next race's track, drawn beside it. Null once every round is run. */
   readonly nextRaceTrack: readonly OutlinePoint[] | null;
   /** Buttons that change the game are disabled while true, for example while the last race is being saved. */
   readonly busy?: boolean;
-  /**
-   * Opens the strategy screen for the next race. Offered only while the player has a seat, that
-   * is while `teamName` is not null.
-   */
-  readonly onNextRace: () => void;
-  /** Runs the next race at once, with the player's car on its team plan. */
-  readonly onSimRace: () => void;
-  /** Runs every remaining race at once. Offered alongside Sim race. */
-  readonly onSimToSeasonEnd: () => void;
+  /** Offered while a round is left to run. Next race also needs a seat, so a non-null `teamName`. */
+  readonly raceActions: RaceActions;
   /** Opens the result of a round already run, by its 1-based number. */
   readonly onRace: (round: number) => void;
   /** Opens a driver's profile. */
   readonly onDriver: (driverId: string) => void;
-  /** Offered instead of Sim race and Next race once every round is run. */
-  readonly onNextSeason: () => void;
+  /** Offered instead of the race actions once every round is run. */
+  readonly seasonEnd: SeasonEndChoices;
   /** How the season ended, once every round is run. */
   readonly summary?: SeasonSummaryView | null;
-  /** True when going on leads to the player's offers. */
-  readonly toOffers?: boolean;
   /** Shows the season's final standings. */
   readonly onStandings: () => void;
   /** Opens a team's profile. */
@@ -71,23 +59,18 @@ export function Calendar({
   driverName,
   teamName,
   retiredAfter = null,
-  canRetire = false,
-  onRetire,
   rounds,
   nextRaceTrack,
   busy = false,
-  onNextRace,
-  onSimRace,
-  onSimToSeasonEnd,
+  raceActions,
   onRace,
   onDriver,
-  onNextSeason,
+  seasonEnd,
   summary = null,
-  toOffers = false,
   onStandings,
   onTeam,
 }: CalendarProps) {
-  const next = rounds.find((r) => r.status === 'next');
+  const next = rounds.find((round) => round.status === 'next');
   return (
     <Screen
       title={next ? 'Calendar' : 'Season complete'}
@@ -109,9 +92,7 @@ export function Calendar({
           trackPoints={nextRaceTrack}
           hasSeat={teamName !== null}
           busy={busy}
-          onNextRace={onNextRace}
-          onSimRace={onSimRace}
-          onSimToSeasonEnd={onSimToSeasonEnd}
+          {...raceActions}
         />
       )}
       {!next && summary && (
@@ -119,19 +100,18 @@ export function Calendar({
           summary={summary}
           teamName={teamName}
           /* A player who has just retired has no contract left to report. */
-          contract={currentYear && retiredAfter === null ? (toOffers ? 'ends' : 'continues') : null}
+          contract={
+            currentYear && retiredAfter === null
+              ? seasonEnd.toOffers
+                ? 'ends'
+                : 'continues'
+              : null
+          }
           onDriver={onDriver}
           onTeam={onTeam}
           actions={
             currentYear ? (
-              <SeasonEndActions
-                driverName={driverName}
-                canRetire={canRetire}
-                onRetire={onRetire}
-                onNextSeason={onNextSeason}
-                busy={busy}
-                toOffers={toOffers}
-              >
+              <SeasonEndActions driverName={driverName} busy={busy} {...seasonEnd}>
                 <Button onClick={onStandings}>Final standings</Button>
               </SeasonEndActions>
             ) : (
@@ -154,25 +134,25 @@ export function Calendar({
           </tr>
         </thead>
         <tbody>
-          {rounds.map((r) => (
-            <TableRow key={r.round} highlighted={r.status === 'next'}>
-              <NumberCell>{r.round}</NumberCell>
+          {rounds.map((round) => (
+            <TableRow key={round.round} highlighted={round.status === 'next'}>
+              <NumberCell>{round.round}</NumberCell>
               <td>
-                <CountryFlag country={r.country} />
-                {r.status === 'done' ? (
-                  <Button variant="link" onClick={() => onRace(r.round)}>
-                    {r.circuitName}
+                <CountryFlag country={round.country} />
+                {round.status === 'done' ? (
+                  <Button variant="link" onClick={() => onRace(round.round)}>
+                    {round.circuitName}
                   </Button>
                 ) : (
-                  r.circuitName
+                  round.circuitName
                 )}
-                <CellDetail inline>{r.country}</CellDetail>
+                <CellDetail inline>{round.country}</CellDetail>
               </td>
               <td>
-                {r.poleId && r.poleName ? (
+                {round.poleId && round.poleName ? (
                   <DriverLink
-                    driverId={r.poleId}
-                    name={r.poleName}
+                    driverId={round.poleId}
+                    name={round.poleName}
                     onDriver={onDriver}
                     showBadges={false}
                     showFlag={false}
@@ -182,10 +162,10 @@ export function Calendar({
                 )}
               </td>
               <td>
-                {r.winnerId && r.winnerName ? (
+                {round.winnerId && round.winnerName ? (
                   <DriverLink
-                    driverId={r.winnerId}
-                    name={r.winnerName}
+                    driverId={round.winnerId}
+                    name={round.winnerName}
                     onDriver={onDriver}
                     showBadges={false}
                     showFlag={false}
@@ -194,8 +174,8 @@ export function Calendar({
                   ''
                 )}
               </td>
-              <NumberCell>{r.playerGrid ?? ''}</NumberCell>
-              <NumberCell>{r.playerFinish ?? ''}</NumberCell>
+              <NumberCell>{round.playerGrid ?? ''}</NumberCell>
+              <NumberCell>{round.playerFinish ?? ''}</NumberCell>
             </TableRow>
           ))}
         </tbody>

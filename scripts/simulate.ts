@@ -130,21 +130,21 @@ function printIndependentSeasons(world: World) {
       { header: 'Quali h2h', align: 'right' },
       { header: 'Race h2h', align: 'right' },
     ],
-    rows: drivers.map((d) => {
-      const driver = driverOf(d.id);
+    rows: drivers.map((driverSummary) => {
+      const driver = driverOf(driverSummary.id);
       return {
         cells: [
-          driver?.name ?? d.id,
+          driver?.name ?? driverSummary.id,
           driver ? decimal(driver.racePace) : NO_VALUE,
           driver ? decimal(driver.qualifyingPace) : NO_VALUE,
-          percent(d.titleShare, 1),
-          String(Math.round(d.avgPoints)),
-          decimal(d.avgWins),
-          decimal(d.avgPoles),
-          average(d.avgFinish),
-          placesGained(d.avgPlacesGained),
-          `${decimal(d.qualifyingAheadOfTeammate)}-${decimal(d.qualifyingBehindTeammate)}`,
-          `${decimal(d.aheadOfTeammate)}-${decimal(d.behindTeammate)}`,
+          percent(driverSummary.titleShare, 1),
+          String(Math.round(driverSummary.avgPoints)),
+          decimal(driverSummary.avgWins),
+          decimal(driverSummary.avgPoles),
+          average(driverSummary.avgFinish),
+          placesGained(driverSummary.avgPlacesGained),
+          `${decimal(driverSummary.qualifyingAheadOfTeammate)}-${decimal(driverSummary.qualifyingBehindTeammate)}`,
+          `${decimal(driverSummary.aheadOfTeammate)}-${decimal(driverSummary.behindTeammate)}`,
         ],
       };
     }),
@@ -158,20 +158,20 @@ function printIndependentSeasons(world: World) {
       ...RESULT_COLUMNS,
       { header: 'DNFs', align: 'right' },
     ],
-    rows: teams.map((t) => {
-      const team = teamOf(t.id);
+    rows: teams.map((teamSummary) => {
+      const team = teamOf(teamSummary.id);
       return {
         cells: [
-          team?.name ?? t.id,
+          team?.name ?? teamSummary.id,
           team ? decimal(team.carRating) : NO_VALUE,
           team ? percent(team.reliability) : NO_VALUE,
-          percent(t.titleShare, 1),
-          String(Math.round(t.avgPoints)),
-          decimal(t.avgWins),
-          decimal(t.avgPoles),
-          average(t.avgFinish),
-          placesGained(t.avgPlacesGained),
-          decimal(t.avgDnfs),
+          percent(teamSummary.titleShare, 1),
+          String(Math.round(teamSummary.avgPoints)),
+          decimal(teamSummary.avgWins),
+          decimal(teamSummary.avgPoles),
+          average(teamSummary.avgFinish),
+          placesGained(teamSummary.avgPlacesGained),
+          decimal(teamSummary.avgDnfs),
         ],
       };
     }),
@@ -184,8 +184,8 @@ function printIndependentSeasons(world: World) {
   );
 
   // Milestone 1 balance target.
-  const champions = drivers.filter((d) => d.titleShare > 0).length;
-  const constructorChampions = teams.filter((t) => t.titleShare > 0).length;
+  const champions = drivers.filter((driverSummary) => driverSummary.titleShare > 0).length;
+  const constructorChampions = teams.filter((teamSummary) => teamSummary.titleShare > 0).length;
   const top = drivers[0]?.titleShare ?? 0;
   const { minChampions, minConstructorChampions, maxTitleShare } = BALANCE_TARGET;
   const met =
@@ -218,13 +218,13 @@ function printCareer(seedWorld: World) {
   const summary = summariseCareer(seedWorld, seasons, seed);
   const { world } = summary;
   /* Every season gets a column. The first season is where the career starts, never highlighted. */
-  const yearColumns = summary.seasons.map((s) => ({
-    header: yearLabel(s),
+  const yearColumns = summary.seasons.map((season) => ({
+    header: yearLabel(season),
     align: 'right' as const,
-    highlight: s.regulationYear,
+    highlight: season.regulationYear,
   }));
   const cellsByYear = (write: (year: number) => string | undefined) =>
-    summary.seasons.map((s) => write(s.year) ?? '');
+    summary.seasons.map((season) => write(season.year) ?? '');
 
   console.log(`\nOne career of ${seasons} seasons from seed ${seed}`);
   console.log(`${REGULATION_MARK} first season under new regulations`);
@@ -238,16 +238,16 @@ function printCareer(seedWorld: World) {
         { header: 'Peak', align: 'right' },
         { header: 'Change', align: 'right' },
       ],
-      rows: histories.map((d) => ({
+      rows: histories.map((history) => ({
         cells: [
-          nameOf(world.drivers, d.driverId),
+          nameOf(world.drivers, history.driverId),
           ...cellsByYear((year) => {
-            const pace = d.paceByYear.get(year);
-            const age = d.ageByYear.get(year);
+            const pace = history.paceByYear.get(year);
+            const age = history.ageByYear.get(year);
             return pace === undefined ? undefined : `${decimal(pace)} (${age ?? '?'})`;
           }),
-          `${decimal(d.peakPace)} (${d.peakYear})`,
-          signed(d.lastPace - d.firstPace),
+          `${decimal(history.peakPace)} (${history.peakYear})`,
+          signed(history.lastPace - history.firstPace),
         ],
       })),
     });
@@ -257,11 +257,11 @@ function printCareer(seedWorld: World) {
 
   printTable('Car rating by season', {
     columns: [{ header: 'Team' }, ...yearColumns],
-    rows: summary.carRatings.map((c) => ({
+    rows: summary.carRatings.map((car) => ({
       cells: [
-        nameOf(world.teams, c.teamId),
+        nameOf(world.teams, car.teamId),
         ...cellsByYear((year) => {
-          const carRating = c.ratingByYear.get(year);
+          const carRating = car.ratingByYear.get(year);
           return carRating === undefined ? undefined : decimal(carRating);
         }),
       ],
@@ -281,24 +281,24 @@ function printCareer(seedWorld: World) {
       { header: 'Constructors' },
       ...MARKET_COLUMNS,
     ],
-    rows: summary.seasons.map((s) => ({
-      highlight: s.regulationYear,
+    rows: summary.seasons.map((season) => ({
+      highlight: season.regulationYear,
       cells: [
-        yearLabel(s),
-        decimal(s.averageRacePace),
-        decimal(s.averageAge),
-        decimal(s.racePaceSpread),
-        `${nameOf(world.drivers, s.bestDriverId)} ${decimal(s.bestDriverRacePace)}`,
-        decimal(s.averageQualifyingPace),
-        `${nameOf(world.drivers, s.bestQualifierId)} ${decimal(s.bestQualifierPace)}`,
-        `${nameOf(world.drivers, s.driverChampionId)} (${nameOf(world.teams, s.driverChampionTeamId)})`,
-        nameOf(world.teams, s.constructorChampionId),
-        String(s.retirements),
-        String(s.seatlessRetirements),
-        String(s.rookies),
-        String(s.teamChanges),
-        String(s.dropped),
-        String(s.freeAgents),
+        yearLabel(season),
+        decimal(season.averageRacePace),
+        decimal(season.averageAge),
+        decimal(season.racePaceSpread),
+        `${nameOf(world.drivers, season.bestDriverId)} ${decimal(season.bestDriverRacePace)}`,
+        decimal(season.averageQualifyingPace),
+        `${nameOf(world.drivers, season.bestQualifierId)} ${decimal(season.bestQualifierPace)}`,
+        `${nameOf(world.drivers, season.driverChampionId)} (${nameOf(world.teams, season.driverChampionTeamId)})`,
+        nameOf(world.teams, season.constructorChampionId),
+        String(season.retirements),
+        String(season.seatlessRetirements),
+        String(season.rookies),
+        String(season.teamChanges),
+        String(season.dropped),
+        String(season.freeAgents),
       ],
     })),
   });
@@ -314,14 +314,16 @@ function printCareer(seedWorld: World) {
       { header: 'Race pace', align: 'right' },
       { header: 'Overall vs grid', align: 'right' },
     ],
-    rows: summary.retirements.map((r) => ({
+    rows: summary.retirements.map((retirement) => ({
       cells: [
-        String(r.lastSeason),
-        r.withoutSeat ? `no seat in ${r.seasonsOut + 1} winters` : retiredByChoice(r.seasonsOut),
-        nameOf(world.drivers, r.driverId),
-        String(r.age),
-        decimal(r.racePace),
-        signed(r.overallPaceAboveAverage),
+        String(retirement.lastSeason),
+        retirement.withoutSeat
+          ? `no seat in ${retirement.seasonsOut + 1} winters`
+          : retiredByChoice(retirement.seasonsOut),
+        nameOf(world.drivers, retirement.driverId),
+        String(retirement.age),
+        decimal(retirement.racePace),
+        signed(retirement.overallPaceAboveAverage),
       ],
     })),
   });
@@ -336,15 +338,15 @@ function printCareer(seedWorld: World) {
       { header: 'Quali pace', align: 'right' },
       { header: 'Peak race pace (age)', align: 'right' },
     ],
-    rows: summary.rookies.map((r) => ({
+    rows: summary.rookies.map((rookie) => ({
       cells: [
-        String(r.debutYear),
-        nameOf(world.drivers, r.driverId),
-        r.nationality,
-        String(r.age),
-        decimal(r.racePace),
-        decimal(r.qualifyingPace),
-        `${decimal(r.peakRacePace)} (${r.peakAge})`,
+        String(rookie.debutYear),
+        nameOf(world.drivers, rookie.driverId),
+        rookie.nationality,
+        String(rookie.age),
+        decimal(rookie.racePace),
+        decimal(rookie.qualifyingPace),
+        `${decimal(rookie.peakRacePace)} (${rookie.peakAge})`,
       ],
     })),
   });
@@ -382,27 +384,29 @@ function printMarket(summary: CareerSummary) {
       [
         'Retired',
         summary.retirements
-          .filter((r) => r.offSeasonBefore === season.year && !r.withoutSeat)
-          .map((r) =>
-            r.seasonsOut === 0
-              ? `${driver(r.driverId)} (${r.age})`
-              : `${driver(r.driverId)} (${r.age}, after ${seasonsLabel(r.seasonsOut)} out)`,
+          .filter((row) => row.offSeasonBefore === season.year && !row.withoutSeat)
+          .map((row) =>
+            row.seasonsOut === 0
+              ? `${driver(row.driverId)} (${row.age})`
+              : `${driver(row.driverId)} (${row.age}, after ${seasonsLabel(row.seasonsOut)} out)`,
           ),
       ],
       [
         'Rookies',
-        describe('rookie', (x) => `${driver(x.driverId)} (${x.age}) ${team(x.teamId)} ${x.years}`),
+        describe('rookie', (move) =>
+          `${driver(move.driverId)} (${move.age}) ${team(move.teamId)} ${move.years}`),
       ],
       [
         'Moves',
-        describe('move', (x) =>
-          `${driver(x.driverId)} ${team(x.fromTeamId)} → ${team(x.teamId)} ${x.years}`),
+        describe('move', (move) =>
+          `${driver(move.driverId)} ${team(move.fromTeamId)} → ${team(move.teamId)} ${move.years}`),
       ],
       [
         'Returns',
-        describe('return', (x) => `${driver(x.driverId)} → ${team(x.teamId)} ${x.years}`),
+        describe('return', (move) =>
+          `${driver(move.driverId)} → ${team(move.teamId)} ${move.years}`),
       ],
-      ['Renewed', describe('renewal', (x) => `${driver(x.driverId)} ${x.years}`)],
+      ['Renewed', describe('renewal', (move) => `${driver(move.driverId)} ${move.years}`)],
       [
         'Lost seat',
         summary.seatLosses
@@ -531,13 +535,13 @@ function printCareers(seedWorld: World, runs: number) {
       { header: 'Fewest', align: 'right' },
       { header: 'Most', align: 'right' },
     ],
-    rows: summary.starYears.map((d) => ({
+    rows: summary.starYears.map((starYear) => ({
       cells: [
-        `${d.firstYear}-${d.lastYear}`,
-        decimal(d.rookiesPerCareer),
-        decimal(d.starsPerCareer),
-        String(d.fewestStars),
-        String(d.mostStars),
+        `${starYear.firstYear}-${starYear.lastYear}`,
+        decimal(starYear.rookiesPerCareer),
+        decimal(starYear.starsPerCareer),
+        String(starYear.fewestStars),
+        String(starYear.mostStars),
       ],
     })),
   });
@@ -549,17 +553,17 @@ function printCareers(seedWorld: World, runs: number) {
       { header: 'Avg age', align: 'right' },
       ...MARKET_COLUMNS,
     ],
-    rows: summary.grid.map((g) => ({
+    rows: summary.grid.map((gridRow) => ({
       cells: [
-        String(g.year),
-        decimal(g.averageRacePace),
-        decimal(g.averageAge),
-        decimal(g.retirements),
-        decimal(g.seatlessRetirements),
-        decimal(g.rookies),
-        decimal(g.teamChanges),
-        decimal(g.dropped),
-        decimal(g.freeAgents),
+        String(gridRow.year),
+        decimal(gridRow.averageRacePace),
+        decimal(gridRow.averageAge),
+        decimal(gridRow.retirements),
+        decimal(gridRow.seatlessRetirements),
+        decimal(gridRow.rookies),
+        decimal(gridRow.teamChanges),
+        decimal(gridRow.dropped),
+        decimal(gridRow.freeAgents),
       ],
     })),
   });

@@ -36,7 +36,7 @@ export const careerSchema = z
     if (!drivers.has(playerDriverId)) {
       report('The player is not a driver of the world', ['playerDriverId']);
     }
-    if (!season.entries.every((e) => drivers.has(e.driverId) && teams.has(e.teamId))) {
+    if (!season.entries.every((entry) => drivers.has(entry.driverId) && teams.has(entry.teamId))) {
       report('The season enters a driver or team missing from its world', ['season', 'entries']);
     }
     if (world.entries.some((seat) => seat.contractUntil < season.year)) {

@@ -50,7 +50,7 @@ export const seasonSchema = z
   .superRefine((season, ctx) => {
     const report = issueReporter(ctx);
 
-    const teamByDriver = new Map(season.entries.map((e) => [e.driverId, e.teamId]));
+    const teamByDriver = new Map(season.entries.map((entry) => [entry.driverId, entry.teamId]));
     if (teamByDriver.size !== season.entries.length) {
       report('A driver is entered more than once', ['entries']);
     }

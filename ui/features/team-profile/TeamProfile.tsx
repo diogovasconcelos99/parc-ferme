@@ -89,24 +89,24 @@ export function TeamProfile({ profile, onDriver, onBack, onClose }: TeamProfileP
           </tr>
         </thead>
         <tbody>
-          {profile.seasons.map((s) => (
-            <tr key={s.year}>
-              <td>{s.year}</td>
+          {profile.seasons.map((seasonRow) => (
+            <tr key={seasonRow.year}>
+              <td>{seasonRow.year}</td>
               <td>
-                <DriverListLink drivers={s.drivers} onDriver={onDriver} />
+                <DriverListLink drivers={seasonRow.drivers} onDriver={onDriver} />
               </td>
-              <NumberCell>{position(s.position, s.complete)}</NumberCell>
-              <NumberCell>{s.wins}</NumberCell>
-              <NumberCell>{s.poles}</NumberCell>
-              <NumberCell>{s.podiums}</NumberCell>
-              <NumberCell>{s.oneTwos}</NumberCell>
-              <NumberCell>{s.dnfs}</NumberCell>
+              <NumberCell>{position(seasonRow.position, seasonRow.complete)}</NumberCell>
+              <NumberCell>{seasonRow.wins}</NumberCell>
+              <NumberCell>{seasonRow.poles}</NumberCell>
+              <NumberCell>{seasonRow.podiums}</NumberCell>
+              <NumberCell>{seasonRow.oneTwos}</NumberCell>
+              <NumberCell>{seasonRow.dnfs}</NumberCell>
               <DebugCell>
-                {rating(s.carRating)} <Rank>({ordinal(s.carRank)})</Rank>
+                {rating(seasonRow.carRating)} <Rank>({ordinal(seasonRow.carRank)})</Rank>
               </DebugCell>
-              <DebugCell>{percent(s.reliability)}</DebugCell>
-              <DebugCell>{s.expected}</DebugCell>
-              <NumberCell>{s.points}</NumberCell>
+              <DebugCell>{percent(seasonRow.reliability)}</DebugCell>
+              <DebugCell>{seasonRow.expected}</DebugCell>
+              <NumberCell>{seasonRow.points}</NumberCell>
             </tr>
           ))}
         </tbody>

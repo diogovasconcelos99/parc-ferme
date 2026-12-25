@@ -17,20 +17,20 @@ export function Records({ tables, onDriver, onTeam }: RecordsProps) {
     <Screen title="Records">
       <p>Since the start of this career.</p>
       <TableGrid>
-        {tables.map((t) => (
-          <Table key={t.title} variant="compact">
-            <caption>{t.title}</caption>
+        {tables.map((recordTable) => (
+          <Table key={recordTable.title} variant="compact">
+            <caption>{recordTable.title}</caption>
             <tbody>
-              {t.rows.length === 0 ? (
+              {recordTable.rows.length === 0 ? (
                 <tr>
                   <EmptyCell colSpan={3}>None yet</EmptyCell>
                 </tr>
               ) : (
-                t.rows.map((row) => (
+                recordTable.rows.map((row) => (
                   <TableRow key={row.id} highlighted={row.isPlayer}>
                     <NumberCell>{row.rank}</NumberCell>
                     <td>
-                      {t.kind === 'driver' ? (
+                      {recordTable.kind === 'driver' ? (
                         <DriverLink driverId={row.id} name={row.name} onDriver={onDriver} />
                       ) : (
                         <TeamLink teamId={row.id} name={row.name} onTeam={onTeam} showFlag />

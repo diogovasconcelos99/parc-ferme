@@ -178,41 +178,43 @@ export function DriverProfile({
           </tr>
         </thead>
         <tbody>
-          {profile.seasons.map((s) =>
-            s.kind === 'seatless' ? (
-              <tr key={s.year}>
-                <td>{yearLink(s.year)}</td>
-                <NumberCell>{s.age}</NumberCell>
+          {profile.seasons.map((seasonRow) =>
+            seasonRow.kind === 'seatless' ? (
+              <tr key={seasonRow.year}>
+                <td>{yearLink(seasonRow.year)}</td>
+                <NumberCell>{seasonRow.age}</NumberCell>
                 <EmptyCell colSpan={10}>No team</EmptyCell>
                 <DebugCell>
-                  {s.qualifyingPace === null ? NO_VALUE : rating(s.qualifyingPace)}
+                  {seasonRow.qualifyingPace === null ? NO_VALUE : rating(seasonRow.qualifyingPace)}
                 </DebugCell>
-                <DebugCell>{s.racePace === null ? NO_VALUE : rating(s.racePace)}</DebugCell>
+                <DebugCell>
+                  {seasonRow.racePace === null ? NO_VALUE : rating(seasonRow.racePace)}
+                </DebugCell>
                 <td />
               </tr>
             ) : (
-              <tr key={s.year}>
-                <td>{yearLink(s.year)}</td>
-                <NumberCell>{s.age}</NumberCell>
+              <tr key={seasonRow.year}>
+                <td>{yearLink(seasonRow.year)}</td>
+                <NumberCell>{seasonRow.age}</NumberCell>
                 <td>
-                  <TeamLink teamId={s.teamId} name={s.teamName} onTeam={onTeam} />
+                  <TeamLink teamId={seasonRow.teamId} name={seasonRow.teamName} onTeam={onTeam} />
                 </td>
                 <DebugCell>
-                  {rating(s.carRating)} <Rank>({ordinal(s.carRank)})</Rank>
+                  {rating(seasonRow.carRating)} <Rank>({ordinal(seasonRow.carRank)})</Rank>
                 </DebugCell>
                 <td>
-                  <DriverListLink drivers={s.teammates} onDriver={onDriver} />
+                  <DriverListLink drivers={seasonRow.teammates} onDriver={onDriver} />
                 </td>
-                <NumberCell>{s.qualifyingHeadToHead}</NumberCell>
-                <NumberCell>{s.raceHeadToHead}</NumberCell>
-                <NumberCell>{position(s.position, s.complete)}</NumberCell>
-                <NumberCell>{s.wins}</NumberCell>
-                <NumberCell>{s.poles}</NumberCell>
-                <NumberCell>{s.podiums}</NumberCell>
-                <NumberCell>{s.dnfs}</NumberCell>
-                <DebugCell>{rating(s.qualifyingPace)}</DebugCell>
-                <DebugCell>{rating(s.racePace)}</DebugCell>
-                <NumberCell>{s.points}</NumberCell>
+                <NumberCell>{seasonRow.qualifyingHeadToHead}</NumberCell>
+                <NumberCell>{seasonRow.raceHeadToHead}</NumberCell>
+                <NumberCell>{position(seasonRow.position, seasonRow.complete)}</NumberCell>
+                <NumberCell>{seasonRow.wins}</NumberCell>
+                <NumberCell>{seasonRow.poles}</NumberCell>
+                <NumberCell>{seasonRow.podiums}</NumberCell>
+                <NumberCell>{seasonRow.dnfs}</NumberCell>
+                <DebugCell>{rating(seasonRow.qualifyingPace)}</DebugCell>
+                <DebugCell>{rating(seasonRow.racePace)}</DebugCell>
+                <NumberCell>{seasonRow.points}</NumberCell>
               </tr>
             ),
           )}

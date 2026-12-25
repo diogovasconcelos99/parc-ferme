@@ -51,11 +51,13 @@ export function teamProfileView(career: Career, teamId: string): TeamProfileView
   if (!stats) return null;
   const names = namesOf(career);
   const ref = (driverId: string): DriverRef => ({ driverId, name: names.driver(driverId) });
-  const seasons = new Map(careerSeasons(career).map((s) => [s.year, s]));
+  const seasons = new Map(careerSeasons(career).map((season) => [season.year, season]));
 
   const current = stats.bySeason.find((line) => line.year === career.season.year);
   const car = career.season.ratings.cars[teamId];
-  const finalPositions = stats.bySeason.filter((line) => line.complete).map((l) => l.position);
+  const finalPositions = stats.bySeason
+    .filter((line) => line.complete)
+    .map((line) => line.position);
   const bestPosition = finalPositions.length > 0 ? Math.min(...finalPositions) : null;
 
   return {
@@ -99,7 +101,7 @@ export function teamProfileView(career: Career, teamId: string): TeamProfileView
           ['Best position', position(bestPosition)],
           [
             "Drivers' titles",
-            String(all.champions.filter((c) => c.driverTeamId === teamId).length),
+            String(all.champions.filter((champion) => champion.driverTeamId === teamId).length),
           ],
           ['One-twos', String(stats.oneTwos)],
         ],

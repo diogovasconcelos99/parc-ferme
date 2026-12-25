@@ -266,9 +266,13 @@ function driverSeason(
   const complete = isSeasonComplete(season);
   const position = (id: string) => standings.find((row) => row.id === id)?.position ?? 0;
   const own = position(driverId);
-  const seasonsAhead = complete ? teammates.filter((t) => own < position(t)).length : 0;
-  const seasonsBehind = complete ? teammates.filter((t) => own > position(t)).length : 0;
-  const row = standings.find((r) => r.id === driverId);
+  const seasonsAhead = complete
+    ? teammates.filter((teammateId) => own < position(teammateId)).length
+    : 0;
+  const seasonsBehind = complete
+    ? teammates.filter((teammateId) => own > position(teammateId)).length
+    : 0;
+  const row = standings.find((standing) => standing.id === driverId);
 
   const line: DriverSeason = {
     year: season.year,
@@ -278,11 +282,11 @@ function driverSeason(
     position: own,
     points: row?.points ?? 0,
     starts: season.results.length,
-    wins: finishes.filter((p) => p === 1).length,
-    podiums: finishes.filter((p) => p <= 3).length,
+    wins: finishes.filter((finish) => finish === 1).length,
+    podiums: finishes.filter((finish) => finish <= 3).length,
     dnfs,
-    poles: gridPositions.filter((p) => p === 1).length,
-    frontRows: gridPositions.filter((p) => p <= 2).length,
+    poles: gridPositions.filter((gridPosition) => gridPosition === 1).length,
+    frontRows: gridPositions.filter((gridPosition) => gridPosition <= 2).length,
     winsFromPole,
     complete,
     headToHead: {
@@ -335,7 +339,7 @@ function teamSeason(season: Season, teamId: string, standings: readonly Standing
       oneTwos += 1;
     }
   }
-  const row = standings.find((r) => r.id === teamId);
+  const row = standings.find((standing) => standing.id === teamId);
   return {
     year: season.year,
     driverIds: driversOfTeam(season, teamId),
@@ -483,33 +487,38 @@ function driverTotals(
   seasonsRaced: readonly DriverSeasonStats[],
   { titles, mostConsecutiveTitles }: TitleTotals,
 ): DriverStats {
-  const lines = seasonsRaced.map((s) => s.line);
-  const finishCount = sumBy(seasonsRaced, (s) => s.finishCount);
-  const gridCount = sumBy(seasonsRaced, (s) => s.gridCount);
-  const seasonBestFinishes = seasonsRaced.flatMap((s) =>
-    s.bestFinish === null ? [] : [s.bestFinish],
+  const lines = seasonsRaced.map((seasonRaced) => seasonRaced.line);
+  const finishCount = sumBy(seasonsRaced, (seasonRaced) => seasonRaced.finishCount);
+  const gridCount = sumBy(seasonsRaced, (seasonRaced) => seasonRaced.gridCount);
+  const seasonBestFinishes = seasonsRaced.flatMap((seasonRaced) =>
+    seasonRaced.bestFinish === null ? [] : [seasonRaced.bestFinish],
   );
   return {
     id,
     seasons: lines.length,
-    starts: sumBy(lines, (l) => l.starts),
-    wins: sumBy(lines, (l) => l.wins),
-    podiums: sumBy(lines, (l) => l.podiums),
-    pointsFinishes: sumBy(seasonsRaced, (s) => s.pointsFinishes),
-    dnfs: sumBy(lines, (l) => l.dnfs),
-    points: sumBy(lines, (l) => l.points),
+    starts: sumBy(lines, (line) => line.starts),
+    wins: sumBy(lines, (line) => line.wins),
+    podiums: sumBy(lines, (line) => line.podiums),
+    pointsFinishes: sumBy(seasonsRaced, (seasonRaced) => seasonRaced.pointsFinishes),
+    dnfs: sumBy(lines, (line) => line.dnfs),
+    points: sumBy(lines, (line) => line.points),
     titles,
     bestFinish: seasonBestFinishes.length > 0 ? Math.min(...seasonBestFinishes) : null,
     /* Whole-number sums, so the same to the bit as averaging every finish in one list. */
     avgFinish:
-      finishCount > 0 ? sumBy(seasonsRaced, (s) => s.finishPositionSum) / finishCount : null,
-    poles: sumBy(lines, (l) => l.poles),
-    frontRows: sumBy(lines, (l) => l.frontRows),
-    winsFromPole: sumBy(lines, (l) => l.winsFromPole),
-    avgGrid: gridCount > 0 ? sumBy(seasonsRaced, (s) => s.gridPositionSum) / gridCount : null,
-    teamIds: [...new Set(lines.map((l) => l.teamId))],
-    headToHead: lines.reduce((total, l) => addHeadToHead(total, l.headToHead), NO_H2H),
-    longestWinStreak: longestRunAcross(seasonsRaced.map((s) => s.winRuns)),
+      finishCount > 0
+        ? sumBy(seasonsRaced, (seasonRaced) => seasonRaced.finishPositionSum) / finishCount
+        : null,
+    poles: sumBy(lines, (line) => line.poles),
+    frontRows: sumBy(lines, (line) => line.frontRows),
+    winsFromPole: sumBy(lines, (line) => line.winsFromPole),
+    avgGrid:
+      gridCount > 0
+        ? sumBy(seasonsRaced, (seasonRaced) => seasonRaced.gridPositionSum) / gridCount
+        : null,
+    teamIds: [...new Set(lines.map((line) => line.teamId))],
+    headToHead: lines.reduce((total, line) => addHeadToHead(total, line.headToHead), NO_H2H),
+    longestWinStreak: longestRunAcross(seasonsRaced.map((seasonRaced) => seasonRaced.winRuns)),
     mostConsecutiveTitles,
     bySeason: lines,
   };
@@ -519,13 +528,13 @@ function teamTotals(id: string, lines: readonly TeamSeason[], titles: TitleTotal
   return {
     id,
     seasons: lines.length,
-    starts: sumBy(lines, (l) => l.starts),
-    wins: sumBy(lines, (l) => l.wins),
-    podiums: sumBy(lines, (l) => l.podiums),
-    oneTwos: sumBy(lines, (l) => l.oneTwos),
-    dnfs: sumBy(lines, (l) => l.dnfs),
-    poles: sumBy(lines, (l) => l.poles),
-    points: sumBy(lines, (l) => l.points),
+    starts: sumBy(lines, (line) => line.starts),
+    wins: sumBy(lines, (line) => line.wins),
+    podiums: sumBy(lines, (line) => line.podiums),
+    oneTwos: sumBy(lines, (line) => line.oneTwos),
+    dnfs: sumBy(lines, (line) => line.dnfs),
+    poles: sumBy(lines, (line) => line.poles),
+    points: sumBy(lines, (line) => line.points),
     ...titles,
     bySeason: lines,
   };
@@ -536,8 +545,8 @@ const titlesOf = (titleTotals: ReadonlyMap<string, TitleTotals>, id: string) =>
 
 /* Drivers' and constructors' title totals, from the champions of the completed seasons in order. */
 const titlesFrom = (champions: readonly Champion[]) => ({
-  driverTitles: titleTotalsById(champions.map((c) => c.driverId)),
-  teamTitles: titleTotalsById(champions.map((c) => c.constructorId)),
+  driverTitles: titleTotalsById(champions.map((champion) => champion.driverId)),
+  teamTitles: titleTotalsById(champions.map((champion) => champion.constructorId)),
 });
 
 function totalsOf(gathered: GatheredSeasons): CareerStats {
@@ -657,7 +666,9 @@ export function expectedPositions(world: World, season: Season) {
         .map(([id], index) => [id, index + 1]),
     );
 
-  const drivers = new Map(season.entries.map((e) => [e.driverId, expectedPace(world, season, e)]));
+  const drivers = new Map(
+    season.entries.map((entry) => [entry.driverId, expectedPace(world, season, entry)]),
+  );
   const teams = new Map<string, number>();
   for (const entry of season.entries) {
     teams.set(entry.teamId, (teams.get(entry.teamId) ?? 0) + (drivers.get(entry.driverId) ?? 0));

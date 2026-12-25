@@ -21,11 +21,14 @@ export function ConfirmNewGame({
 }: ConfirmNewGameProps) {
   return (
     <Screen
+      centred
       title="Start a new game?"
       actions={
         <>
           <Button onClick={onCancel}>Cancel</Button>
-          <Button onClick={onConfirm}>Start new game</Button>
+          <Button variant="danger" onClick={onConfirm}>
+            Start new game
+          </Button>
         </>
       }
     >

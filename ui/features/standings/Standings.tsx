@@ -1,7 +1,6 @@
 import { DriverLink } from '../../shared/components/DriverLink';
 import { DriverMarkers } from '../../shared/components/DriverMarkers';
 import { Screen } from '../../shared/components/Screen';
-import screenStyles from '../../shared/components/Screen.module.css';
 import { SeasonEndActions } from '../../shared/components/SeasonEndActions';
 import { SeasonPicker } from '../../shared/components/SeasonPicker';
 import { Table } from '../../shared/components/Table';
@@ -133,7 +132,8 @@ export function Standings({
   const [constructorsChampion] = constructors;
   return (
     <Screen
-      title={complete ? `${year} final standings` : `${year} standings`}
+      title={complete ? 'Final standings' : 'Standings'}
+      titleAside={<SeasonPicker year={year} years={years} onYear={onYear} />}
       headerActions={
         currentYear &&
         complete && (
@@ -148,17 +148,12 @@ export function Standings({
         )
       }
     >
-      <div className={screenStyles.intro}>
+      {complete && champion && constructorsChampion && (
         <p>
-          <SeasonPicker year={year} years={years} onYear={onYear} />
+          Champion: <strong>{champion.name}</strong>. Constructors' champion:{' '}
+          <strong>{constructorsChampion.name}</strong>.
         </p>
-        {complete && champion && constructorsChampion && (
-          <p>
-            Champion: <strong>{champion.name}</strong>. Constructors' champion:{' '}
-            <strong>{constructorsChampion.name}</strong>.
-          </p>
-        )}
-      </div>
+      )}
       <StandingsTable caption="Drivers" rows={drivers} onDriver={onDriver} onTeam={onTeam} />
       <StandingsTable caption="Constructors" rows={constructors} onTeam={onTeam} />
     </Screen>

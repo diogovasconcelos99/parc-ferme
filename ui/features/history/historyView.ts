@@ -1,4 +1,5 @@
 import { byId, isActive, teamOfDriver, type Career } from '../../../engine';
+import { driverBadgesOf, type DriverBadgeFacts } from '../../shared/driverBadges';
 import { namesOf } from '../../shared/names';
 import { compareNames } from '../../shared/sorting';
 import { statsOf } from '../../shared/statsCache';
@@ -7,6 +8,8 @@ export interface HistoryRow {
   readonly year: number;
   readonly driverId: string;
   readonly driverName: string;
+  /** The champion's badges in that year, the title just won included. */
+  readonly driverBadges: DriverBadgeFacts;
   readonly driverTeamId: string;
   readonly driverTeamName: string;
   readonly constructorId: string;
@@ -18,11 +21,19 @@ export interface HistoryRow {
 /** Champions of every completed season, newest first. */
 export function historyView(career: Career): HistoryRow[] {
   const names = namesOf(career);
-  return statsOf(career)
-    .champions.map((c) => ({
+  const { champions } = statsOf(career);
+  return champions
+    .map((c, index) => ({
       year: c.year,
       driverId: c.driverId,
       driverName: names.driver(c.driverId),
+      driverBadges: {
+        ...driverBadgesOf(career, c.year)(c.driverId),
+        titles: champions.slice(0, index + 1).filter((other) => other.driverId === c.driverId)
+          .length,
+        /* Every row's driver had just won, so a crown would be on all of them. */
+        defendingChampion: false,
+      },
       driverTeamId: c.driverTeamId,
       driverTeamName: names.team(c.driverTeamId),
       constructorId: c.constructorId,

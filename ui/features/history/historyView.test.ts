@@ -10,6 +10,7 @@ import {
   rankAmong,
   teamOfDriver,
 } from '../../../engine';
+import { driverBadgesOf } from '../../shared/driverBadges';
 import { namesOf } from '../../shared/names';
 import { statsOf } from '../../shared/statsCache';
 import { stubById } from '../../testing/engineStubs';
@@ -18,6 +19,7 @@ import { fakeCareerStats, fakeDriverStats, fakeTeamStats } from '../../testing/f
 import { historyView, RECORD_ROWS, recordsView } from './historyView';
 
 vi.mock('../../../engine');
+vi.mock('../../shared/driverBadges');
 vi.mock('../../shared/names');
 vi.mock('../../shared/statsCache');
 
@@ -40,6 +42,13 @@ beforeEach(() => {
   /* An obviously fake age, so the test shows the view takes it from the engine. */
   vi.mocked(ageIn).mockImplementation((_driver, year) => year - 2000);
   vi.mocked(statsOf).mockReturnValue(fakeCareerStats({}));
+  /* Badges that name the year asked for, so the test shows each row asks for its own. */
+  vi.mocked(driverBadgesOf).mockImplementation((_career, year) => () => ({
+    real: true,
+    rookie: year === 2025,
+    titles: 9,
+    defendingChampion: true,
+  }));
   vi.mocked(isProspect).mockReturnValue(false);
   vi.mocked(isActive).mockImplementation((driver) => driver.retiredAfter === undefined);
   vi.mocked(noDriverStats).mockImplementation((id) => fakeDriverStats(id));
@@ -61,6 +70,7 @@ describe('historyView', () => {
         year: 2026,
         driverId: 'bea',
         driverName: 'Driver bea',
+        driverBadges: { real: true, rookie: false, titles: 1, defendingChampion: false },
         driverTeamId: 'alpha',
         driverTeamName: 'Team alpha',
         constructorId: 'beta',
@@ -71,12 +81,32 @@ describe('historyView', () => {
         year: 2025,
         driverId: 'carl',
         driverName: 'Driver carl',
+        driverBadges: { real: true, rookie: true, titles: 1, defendingChampion: false },
         driverTeamId: 'beta',
         driverTeamName: 'Team beta',
         constructorId: 'beta',
         constructorName: 'Team beta',
         isPlayer: false,
       },
+    ]);
+  });
+
+  it('counts the titles a champion had by each year', () => {
+    vi.mocked(statsOf).mockReturnValue(
+      fakeCareerStats({
+        champions: [2025, 2026, 2027].map((year) => ({
+          year,
+          driverId: year === 2026 ? 'carl' : 'bea',
+          driverTeamId: 'beta',
+          constructorId: 'beta',
+        })),
+      }),
+    );
+
+    expect(historyView(career).map((row) => [row.year, row.driverBadges.titles])).toEqual([
+      [2027, 2],
+      [2026, 1],
+      [2025, 1],
     ]);
   });
 

@@ -1,5 +1,8 @@
 import { DriverListLink } from '../../shared/components/DriverListLink';
 import { FactsTable } from '../../shared/components/FactsTable';
+import { Headlines } from '../../shared/components/Headlines';
+import { ProfileIntro } from '../../shared/components/ProfileIntro';
+import { TableGrid } from '../../shared/components/TableGrid';
 import { Screen } from '../../shared/components/Screen';
 import { Table } from '../../shared/components/Table';
 import { ordinal, percent, position, rating } from '../../shared/format';
@@ -33,19 +36,32 @@ export function TeamProfile({ profile, onDriver, onBack, onClose }: TeamProfileP
         </>
       }
     >
-      <p>
-        {profile.isPlayerTeam ? 'Your team. ' : ''}
-        {profile.drivers.length > 0 ? (
-          <>
-            Drivers: <DriverListLink drivers={profile.drivers} onDriver={onDriver} />.
-          </>
-        ) : (
-          'Not on the grid this season.'
-        )}
-      </p>
+      <ProfileIntro
+        label="About the team"
+        debugLine={
+          profile.carRating !== null &&
+          `Debug: car rating ${profile.carRating}, reliability ${profile.reliability}`
+        }
+      >
+        {profile.isPlayerTeam && <li>Your team</li>}
+        <li>
+          {profile.drivers.length > 0 ? (
+            <>
+              Drivers: <DriverListLink drivers={profile.drivers} onDriver={onDriver} />
+            </>
+          ) : (
+            'Not on the grid this season'
+          )}
+        </li>
+      </ProfileIntro>
 
-      {profile.info.length > 0 && <FactsTable caption="This season" rows={profile.info} />}
-      <FactsTable caption="Career" rows={profile.totals} />
+      <Headlines figures={profile.headlines} />
+
+      <TableGrid>
+        {profile.statGroups.map(({ caption, rows }) => (
+          <FactsTable key={caption} caption={caption} rows={rows} />
+        ))}
+      </TableGrid>
 
       <Table>
         <caption>Season by season</caption>

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { tableRows } from '../../testing/tables';
 import { TeamProfile } from './TeamProfile';
@@ -14,13 +14,12 @@ const profile: TeamProfileView = {
   name: 'Alpha',
   isPlayerTeam: true,
   drivers: [ana, bea],
-  info: [
-    ['Season', '2027'],
-    ['Car rating (debug)', '88'],
-  ],
-  totals: [
-    ['Wins', '12'],
-    ['One-twos', '3'],
+  carRating: '88.0',
+  reliability: '92%',
+  headlines: [['Wins', '12']],
+  statGroups: [
+    { caption: 'This season', rows: [['Season', '2027']] },
+    { caption: 'Career', rows: [['Starts', '40']] },
   ],
   seasons: [
     {
@@ -69,20 +68,20 @@ describe('TeamProfile', () => {
     setup();
 
     expect(screen.queryByRole('heading', { name: 'Alpha' })).not.toBeNull();
-    expect(screen.getByText(/Your team\./).textContent).toBe('Your team. Drivers: Ana, Bea.');
+    const chips = within(screen.getByRole('list', { name: 'About the team' }));
+    expect(chips.getAllByRole('listitem').map((chip) => chip.textContent)).toEqual([
+      'Your team',
+      'Drivers: Ana, Bea',
+    ]);
   });
 
   it('shows this season, the career totals and every season with its ratings', () => {
     setup();
 
-    expect(tableRows('This season')).toEqual([
-      ['Season', '2027'],
-      ['Car rating (debug)', '88'],
-    ]);
-    expect(tableRows('Career')).toEqual([
-      ['Wins', '12'],
-      ['One-twos', '3'],
-    ]);
+    expect(screen.getByText('Wins', { selector: 'dt' }).nextElementSibling?.textContent).toBe('12');
+    expect(screen.queryByText('Debug: car rating 88.0, reliability 92%')).not.toBeNull();
+    expect(tableRows('This season')).toEqual([['Season', '2027']]);
+    expect(tableRows('Career')).toEqual([['Starts', '40']]);
     expect(tableRows('Season by season').slice(1)).toEqual([
       ['2026', 'Ana, Bea', 'P1', '12', '7', '25', '3', '4', '90.4 (1st)', '92%', '2', '600'],
       ['2027', 'Ana, Bea', 'P3 (running)', '0', '1', '1', '0', '1', '88.2 (3rd)', '92%', '3', '40'],
@@ -101,10 +100,10 @@ describe('TeamProfile', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it('says when the team is not on the grid, without a This season table', () => {
-    setup({ ...profile, isPlayerTeam: false, drivers: [], info: [] });
+  it('says when the team is not on the grid, without debug ratings', () => {
+    setup({ ...profile, isPlayerTeam: false, drivers: [], carRating: null, reliability: null });
 
-    expect(screen.queryByText('Not on the grid this season.')).not.toBeNull();
-    expect(screen.queryByRole('table', { name: 'This season' })).toBeNull();
+    expect(screen.queryByText('Not on the grid this season')).not.toBeNull();
+    expect(screen.queryByText(/Debug: car rating/)).toBeNull();
   });
 });

@@ -143,10 +143,10 @@ race stops and lets the plan change; it does not rewrite the race model.
 
 **Goal:** one consistent base for every screen, before more features are added to them.
 
-- [ ] Consistent styles across screens
-- [ ] Shared components for the elements screens have in common
-- [ ] One layout pattern for screens
-- [ ] Compound colours wherever tyres are shown
+- [x] Consistent styles across screens
+- [x] Shared components for the elements screens have in common
+- [x] One layout pattern for screens
+- [x] Compound colours wherever tyres are shown
 
 **Done when:** every screen is built from the same shared components and styles.
 

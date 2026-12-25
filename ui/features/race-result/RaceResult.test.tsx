@@ -106,7 +106,7 @@ describe('RaceResult', () => {
     setup();
 
     expect(screen.queryByRole('heading', { name: 'Test Ring' })).not.toBeNull();
-    expect(screen.queryByText('2027, round 4 of 20, Testland')).not.toBeNull();
+    expect(screen.queryByText('2027 · Round 4 of 20 · Testland')).not.toBeNull();
   });
 
   it('shows every row it is given, in order, with grid, places gained, tyres, gap and DNFs', () => {

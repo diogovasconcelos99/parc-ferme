@@ -237,7 +237,7 @@ describe('raceResultView', () => {
     it('gives the race distance for the winner, gaps for the finishers and retirement laps', () => {
       expect(rowsOf().map((row) => [row.driverId, row.gap])).toEqual([
         ['carl', '52 laps'],
-        ['ana', '+1:02.3'],
+        ['ana', '+1:02.349'],
         ['bea', 'Lap 30'],
         ['dan', 'Lap 4'],
       ]);

@@ -3,7 +3,6 @@ import {
   championTitle,
   debutLine,
   lapTime,
-  liveRaceGap,
   decimal,
   NO_VALUE,
   ordinal,
@@ -152,27 +151,15 @@ describe('format', () => {
     ]);
   });
 
-  it('writes race gaps in seconds under a minute, and in minutes from one on', () => {
-    expect([0, 0.04, 12.345, 59.94, 59.96, 62.349, 204.6, 600].map(raceGap)).toEqual([
-      '+0.0 s',
-      '+0.0 s',
-      '+12.3 s',
-      '+59.9 s',
-      '+1:00.0',
-      '+1:02.3',
-      '+3:24.6',
-      '+10:00.0',
-    ]);
-  });
-
-  it('writes live race gaps to the thousandth, with a minus for a car that was ahead', () => {
-    expect([0, -0.0004, 0.4567, -1.4, 59.9996, 62.349].map(liveRaceGap)).toEqual([
+  it('writes race gaps to the thousandth, with a minus for a car that was ahead', () => {
+    expect([0, -0.0004, 0.4567, -1.4, 59.9996, 62.349, 600].map(raceGap)).toEqual([
       '+0.000 s',
       '+0.000 s',
       '+0.457 s',
       '-1.400 s',
       '+1:00.000',
       '+1:02.349',
+      '+10:00.000',
     ]);
   });
 });

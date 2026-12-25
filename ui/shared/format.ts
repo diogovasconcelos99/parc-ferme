@@ -63,22 +63,11 @@ export function lapTime(seconds: number): string {
 }
 
 /**
- * A gap in a race, behind the leader or the car ahead, to the tenth: "+12.3 s" under a minute,
- * "+1:02.3" from a minute on, the way race timing writes them.
+ * A gap in a race, behind the leader or the car ahead, to the thousandth: "+12.345 s" under a
+ * minute, "+1:02.345" from a minute on, the way race timing writes them. A minus sign ("-1.400 s")
+ * means the car was ahead there.
  */
 export function raceGap(seconds: number): string {
-  const tenths = Math.round(seconds * 10);
-  if (tenths < 600) return `+${(tenths / 10).toFixed(1)} s`;
-  const minutes = Math.floor(tenths / 600);
-  const secondsPart = ((tenths % 600) / 10).toFixed(1).padStart(4, '0');
-  return `+${minutes}:${secondsPart}`;
-}
-
-/**
- * A gap in a live race to the thousandth, as raceGap writes it: "+12.345 s" under a minute,
- * "+1:02.345" from a minute on. A minus sign ("-1.400 s") means the car was ahead there.
- */
-export function liveRaceGap(seconds: number): string {
   const thousandths = Math.round(seconds * 1000);
   const sign = thousandths < 0 ? '-' : '+';
   const size = Math.abs(thousandths);

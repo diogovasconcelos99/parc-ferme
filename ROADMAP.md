@@ -175,6 +175,7 @@ race stops and lets the plan change; it does not rewrite the race model.
 - [ ] Contract negotiation: the player negotiates the terms of the offers they get, starting with contract length
 - [ ] Driver traits and driving style affecting different circuit types
 - [ ] Injuries, with a realism toggle
+- [ ] More circuits in the seed data, and a calendar the player can customize
 - [ ] Reputation and press (optional)
 
 **Done when:** the player faces meaningful choices rather than just clicking "next".

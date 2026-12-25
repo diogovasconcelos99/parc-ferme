@@ -121,23 +121,28 @@ describe('strategyOptions', () => {
     expect(times).toEqual([...times].sort((a, b) => a - b));
   });
 
-  it('starts every plan on its softest compound and ends it on its hardest', () => {
+  it('starts every plan on its softest compound and changes compound at the first stop', () => {
     const softness = { soft: 0, medium: 1, hard: 2 };
     for (const { strategy } of strategyOptions(circuit, balance)) {
-      const compounds = [strategy.startingCompound, ...strategy.stops.map((stop) => stop.compound)];
-      const order = compounds.map((compound) => softness[compound]);
-      expect(order).toEqual([...order].sort((a, b) => a - b));
+      const [firstStop, ...laterStops] = strategy.stops;
+      expect(firstStop?.compound).not.toBe(strategy.startingCompound);
+      for (const { compound } of [...(firstStop ? [firstStop] : []), ...laterStops]) {
+        expect(softness[compound]).toBeGreaterThanOrEqual(softness[strategy.startingCompound]);
+      }
     }
   });
 
-  it('picks a two-stop plan when stops are cheap enough', () => {
-    /* At 0.5 s a stop, two 4-lap soft stints (up to 0.6 s a lap) and 2 medium laps are quickest. */
+  it('picks a two-stop plan when stops are cheap enough, changing compound at the first', () => {
+    /*
+     * At 0.5 s a stop, two 4-lap soft stints (up to 0.6 s a lap) and 2 medium laps are quickest.
+     * The medium stint goes between the softs, and each stint keeps its laps.
+     */
     const [fastest] = strategyOptions({ ...circuit, pitLossInSeconds: 0.5 }, balance);
     expect(fastest?.strategy).toEqual({
       startingCompound: 'soft',
       stops: [
-        { lap: 4, compound: 'soft' },
-        { lap: 8, compound: 'medium' },
+        { lap: 4, compound: 'medium' },
+        { lap: 6, compound: 'soft' },
       ],
     });
   });
@@ -325,6 +330,30 @@ describe('replanStops', () => {
     expect(replanStops({ compound: 'soft', tyreAge: 8 }, 9, ['soft'], circuit, balance)).toEqual([
       { lap: 9, compound: 'medium' },
     ]);
+  });
+
+  it('changes compound at the next stop when the car has raced on one only', () => {
+    /* With stops at 0.5 s the quickest plan from a new soft set is soft, soft, medium. */
+    const cheapStops = { ...circuit, pitLossInSeconds: 0.5 };
+
+    expect(replanStops({ compound: 'soft', tyreAge: 0 }, 1, [], cheapStops, balance)).toEqual([
+      { lap: 4, compound: 'medium' },
+      { lap: 6, compound: 'soft' },
+    ]);
+  });
+
+  it('keeps softer stints first once the car has raced on two compounds', () => {
+    const cheapStops = { ...circuit, pitLossInSeconds: 0.5 };
+
+    const [nextStop] = replanStops(
+      { compound: 'soft', tyreAge: 0 },
+      1,
+      ['medium'],
+      cheapStops,
+      balance,
+    );
+
+    expect(nextStop?.compound).toBe('soft');
   });
 
   it('plans the quickest way home once no stop can meet the pit rules any more', () => {

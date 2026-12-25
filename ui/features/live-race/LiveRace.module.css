@@ -88,6 +88,9 @@
 }
 
 .tableColumn {
+  /* Smaller in the tower, so that the whole field still fits above the pit wall. */
+  --compound-badge-size: 1rem;
+
   display: flex;
   align-self: stretch;
   min-height: 0;
@@ -140,9 +143,10 @@
   min-width: 3rem;
 }
 
+/* Wide enough for "…" and three sets of tyres. */
 .tableColumn .tyreHistoryColumn {
-  width: 8.5rem;
-  min-width: 8.5rem;
+  width: 9.75rem;
+  min-width: 9.75rem;
 }
 
 .tableColumn .lapTimeColumn {
@@ -295,35 +299,6 @@
   align-items: center;
   gap: var(--space-1);
   vertical-align: middle;
-}
-
-.badge {
-  display: inline-grid;
-  place-items: center;
-  width: 1.25rem;
-  height: 1.25rem;
-  border: 2px solid;
-  border-radius: var(--radius-round);
-  font-size: var(--font-size-marker);
-  font-weight: var(--font-weight-bold);
-}
-
-/* Smaller in the tower, so that the whole field still fits above the pit wall. */
-.tableColumn .badge {
-  width: 1rem;
-  height: 1rem;
-}
-
-.soft {
-  color: var(--color-compound-soft);
-}
-
-.medium {
-  color: var(--color-compound-medium);
-}
-
-.hard {
-  color: var(--color-compound-hard);
 }
 
 /* Places gained and lost from the grid. The sign says it too, so nothing hangs on the colour. */

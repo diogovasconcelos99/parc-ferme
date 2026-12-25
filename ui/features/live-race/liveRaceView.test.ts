@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { stintLine } from '../../shared/compounds';
 import { namesOf } from '../../shared/names';
 import { fakeCareer, fakeNames } from '../../testing/fakeCareer';
 import { fakeRaceLaps } from '../../testing/fakeRaceLaps';
@@ -12,17 +11,13 @@ import {
   stintsOf,
   stopCostInSeconds,
   type Career,
+  type TyreCompound,
 } from '../../../engine';
 import { liveRaceView, pitCallView } from './liveRaceView';
 import { raceTimelineOf } from './raceTimeline';
 
 vi.mock('../../../engine');
 vi.mock('../../shared/names');
-vi.mock('../../shared/compounds', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../shared/compounds')>()),
-  stintLine: vi.fn(),
-}));
-
 /* The compound a car is on only reads the car, so the real function stands in for the mock. */
 const engine = await vi.importActual<typeof import('../../../engine')>('../../../engine');
 
@@ -32,10 +27,13 @@ beforeEach(() => {
   vi.mocked(namesOf).mockReturnValue(fakeNames);
   vi.mocked(stopCostInSeconds).mockReturnValue(21.25);
   /* A stand-in that says what it was given: the stops made and the laps completed. */
-  vi.mocked(stintLine).mockImplementation(
-    ({ startingCompound, stops }, lapsCompleted) =>
-      `${startingCompound}${stops.map((stop) => `>${stop.compound}@${stop.lap}`).join('')} ${lapsCompleted}`,
-  );
+  vi.mocked(stintsOf).mockImplementation(({ startingCompound, stops }, lapsCompleted) => [
+    {
+      compound:
+        `${startingCompound}${stops.map((stop) => `>${stop.compound}@${stop.lap}`).join('')}` as TyreCompound,
+      laps: lapsCompleted,
+    },
+  ]);
 });
 
 /* Bea, the fake career's player, two races into a season of three: this is round 3, at East. */
@@ -44,10 +42,10 @@ const timeline = raceTimelineOf(fakeRaceLaps);
 const view = (raceTimeInSeconds: number, started = true) =>
   liveRaceView(career, timeline, raceTimeInSeconds, started);
 const rowsAt = (raceTimeInSeconds: number) =>
-  view(raceTimeInSeconds).rows.map(({ driverId, position, tyres, interval, gap }) => [
+  view(raceTimeInSeconds).rows.map(({ driverId, position, stints, interval, gap }) => [
     driverId,
     position,
-    tyres,
+    stints.map(({ compound, laps }) => `${compound} ${laps}`).join(),
     interval,
     gap,
   ]);
@@ -284,7 +282,10 @@ describe('liveRaceView', () => {
         ['carl', null, false, '-', 'Lap 2'],
         ['bea', null, true, '-', 'Pit rules'],
       ]);
-      expect(rows[2]).toMatchObject({ tyres: 'soft>hard@1 2', lastLap: '1:39.000' });
+      expect(rows[2]).toMatchObject({
+        stints: [{ compound: 'soft>hard@1', laps: 2 }],
+        lastLap: '1:39.000',
+      });
     });
 
     it('disqualifies nobody before the flag, whatever the compounds', () => {

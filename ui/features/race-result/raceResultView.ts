@@ -1,11 +1,13 @@
 import {
   compoundsUsed,
+  stintsOf,
   strategyOfCode,
   type Career,
   type Season,
+  type Stint,
   type Strategy,
 } from '../../../engine';
-import { disqualifiedLine, PIT_RULES_GAP, stintLine } from '../../shared/compounds';
+import { disqualifiedLine, PIT_RULES_GAP } from '../../shared/compounds';
 import { NO_VALUE, raceGap } from '../../shared/format';
 import { namesOf } from '../../shared/names';
 
@@ -27,10 +29,10 @@ interface ResultRow {
   /** True when a mechanical failure in qualifying left the car without a time. */
   readonly noQualifyingTime: boolean;
   /**
-   * The car's stints, as each compound's letter and the laps completed on it: "S 26 · M 32".
-   * NO_VALUE for a result recorded before stints were kept.
+   * The car's stints and the laps completed on each. Empty for a result recorded before stints
+   * were kept.
    */
-  readonly tyres: string;
+  readonly stints: readonly Stint[];
   /**
    * The race distance for the winner ("58 laps"), the gap to the winner for the other finishers
    * ("+12.3 s"), the lap a retired car broke down on ("Lap 34"), and PIT_RULES_GAP for a
@@ -109,10 +111,10 @@ export function raceResultView(
       points: position === null ? 0 : (world.points.race[position - 1] ?? 0),
       isPlayer: entry.driverId === playerDriverId,
       noQualifyingTime: withoutTime.has(entry.driverId),
-      tyres:
+      stints:
         strategy === undefined
-          ? NO_VALUE
-          : stintLine(strategy, retiredOnLap === undefined ? laps : retiredOnLap - 1),
+          ? []
+          : stintsOf(strategy, retiredOnLap === undefined ? laps : retiredOnLap - 1),
       gap: isDisqualified ? PIT_RULES_GAP : gapCell({ position, retiredOnLap, gapInSeconds, laps }),
       gapTitle:
         isDisqualified && strategy

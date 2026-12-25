@@ -1,0 +1,14 @@
+.list {
+  --compound-badge-size: 1rem;
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  vertical-align: middle;
+}
+
+.stint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}

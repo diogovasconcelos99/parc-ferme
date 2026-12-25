@@ -3,8 +3,9 @@ import type { CircuitOutline, RaceCall } from '../../../engine';
 import { Screen } from '../../shared/components/Screen';
 import screen from '../../shared/components/Screen.module.css';
 import { Table } from '../../shared/components/Table';
-import { COMPOUND_LETTERS, COMPOUND_NAMES, STINT_SEPARATOR } from '../../shared/compounds';
+import { CompoundBadge } from '../../shared/components/CompoundBadge';
 import { StintBar } from '../../shared/components/StintBar';
+import { StintList } from '../../shared/components/StintList';
 import { finishCell, placesChange } from '../../shared/format';
 import { CircuitMap } from './CircuitMap';
 import { PauseIcon, PlayIcon } from './PlaybackIcons';
@@ -305,7 +306,9 @@ function FullTable({ rows }: { readonly rows: readonly LiveRaceRow[] }) {
             <PlacesCell placesGained={row.placesGained} />
             <td title={row.driverName}>{row.driverName}</td>
             <td title={row.teamName}>{row.teamName}</td>
-            <TyreHistory tyres={row.tyres} />
+            <td>
+              <StintList stints={row.stints} latestShown={TYRE_SETS_SHOWN} />
+            </td>
             <NumberCell>{row.lastLap}</NumberCell>
             <DebugCell>{row.cleanAirLap}</DebugCell>
             <DebugCell>{row.passChance}</DebugCell>
@@ -317,6 +320,9 @@ function FullTable({ rows }: { readonly rows: readonly LiveRaceRow[] }) {
     </Table>
   );
 }
+
+/* The sets the tower has room for. A car that has used more shows the latest, the full list on hover. */
+const TYRE_SETS_SHOWN = 3;
 
 /* The places gained column, the same in both towers. */
 function PlacesHeader() {
@@ -336,29 +342,12 @@ function PlacesCell({ placesGained }: { readonly placesGained: number | null }) 
   );
 }
 
-/* The sets the tower has room for. A car that has used more shows the latest, the full list on hover. */
-const TYRE_SETS_SHOWN = 3;
-
-function TyreHistory({ tyres }: { readonly tyres: string }) {
-  const sets = tyres.split(STINT_SEPARATOR);
-  if (sets.length <= TYRE_SETS_SHOWN) return <td>{tyres}</td>;
-  const latestSets = sets.slice(-TYRE_SETS_SHOWN);
-  return <td title={tyres}>{['…', ...latestSets].join(STINT_SEPARATOR)}</td>;
-}
-
 /* A car's current set: the compound's letter ringed in its colour, then the laps on it. */
 function Tyre({ row: { compound, tyreAge } }: { readonly row: LiveRaceRow }) {
   if (!compound) return '-';
   return (
     <span className={styles.tyre}>
-      <span
-        className={`${styles.badge} ${styles[compound]}`}
-        role="img"
-        aria-label={COMPOUND_NAMES[compound]}
-      >
-        {COMPOUND_LETTERS[compound]}
-      </span>{' '}
-      {tyreAge}
+      <CompoundBadge compound={compound} /> {tyreAge}
     </span>
   );
 }

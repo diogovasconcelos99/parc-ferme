@@ -26,7 +26,10 @@ const race: RaceResultView = {
       points: 25,
       isPlayer: false,
       noQualifyingTime: false,
-      tyres: 'S 20 · M 38',
+      stints: [
+        { compound: 'soft', laps: 20 },
+        { compound: 'medium', laps: 38 },
+      ],
       gap: '58 laps',
       gapTitle: null,
     },
@@ -42,7 +45,10 @@ const race: RaceResultView = {
       points: 18,
       isPlayer: true,
       noQualifyingTime: true,
-      tyres: 'M 30 · H 28',
+      stints: [
+        { compound: 'medium', laps: 30 },
+        { compound: 'hard', laps: 28 },
+      ],
       gap: '+12.3 s',
       gapTitle: null,
     },
@@ -58,7 +64,7 @@ const race: RaceResultView = {
       points: 0,
       isPlayer: false,
       noQualifyingTime: false,
-      tyres: 'H 11',
+      stints: [{ compound: 'hard', laps: 11 }],
       gap: 'Lap 12',
       gapTitle: null,
     },
@@ -74,7 +80,10 @@ const race: RaceResultView = {
       points: 0,
       isPlayer: false,
       noQualifyingTime: false,
-      tyres: 'M 30 · M 28',
+      stints: [
+        { compound: 'medium', laps: 30 },
+        { compound: 'medium', laps: 28 },
+      ],
       gap: 'Pit rules',
       gapTitle: 'Disqualified: raced on 1 compound, fewer than the 2 the pit rules require.',
     },
@@ -103,27 +112,18 @@ describe('RaceResult', () => {
   it('shows every row it is given, in order, with grid, places gained, tyres, gap and DNFs', () => {
     setup();
 
-    expect(rowCells('Ana')).toEqual([
-      '1',
-      'Ana',
-      'Alpha',
-      '3',
-      '+2',
-      'S 20 · M 38',
-      '58 laps',
-      '25',
-    ]);
+    expect(rowCells('Ana')).toEqual(['1', 'Ana', 'Alpha', '3', '+2', 'S20M38', '58 laps', '25']);
     expect(rowCells('Bruno')).toEqual([
       '2',
       'BrunoNT',
       'Beta',
       '2',
       '0',
-      'M 30 · H 28',
+      'M30H28',
       '+12.3 s',
       '18',
     ]);
-    expect(rowCells('Carla')).toEqual(['DNF', 'Carla', 'Alpha', '1', '-', 'H 11', 'Lap 12', '0']);
+    expect(rowCells('Carla')).toEqual(['DNF', 'Carla', 'Alpha', '1', '-', 'H11', 'Lap 12', '0']);
   });
 
   it('marks a disqualified car DSQ, its Gap cell saying why', () => {
@@ -135,7 +135,7 @@ describe('RaceResult', () => {
       'Alpha',
       '4',
       '-',
-      'M 30 · M 28',
+      'M30M28',
       'Pit rules',
       '0',
     ]);

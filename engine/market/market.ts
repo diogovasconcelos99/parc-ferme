@@ -249,12 +249,13 @@ function debutingIn(prospect: Driver, year: number): Driver {
  * 3. Every candidate in the pool draws their winter offset, in world order. Each team then
  *    marks the drivers whose contract just ended there that it wants to keep: those among its
  *    top-ranked candidates, as many as it has seats open.
- * 4. If the player is in the pool, every team that could still sign them when its turn comes in
- *    step 5 offers them a seat, best car first, each offer drawing its contract length: a team
- *    offers if it ranks the player among its top candidates, as many as the seats open at it and
- *    at every team picking before it. So the player gets an offer whenever an AI driver of their
- *    level could be signed. The player either signs one, taking that team's first open seat, or sits out and
- *    cannot be signed this winter. Without offers, they sit out.
+ * 4. If the player is in the pool, every team that would sign them when its turn comes in step 5
+ *    offers them a seat, best car first, each offer drawing its contract length. To find those
+ *    teams, the picks of step 5 are played out as if the player sat out: a team offers if it ranks
+ *    the player above one of the drivers it would sign, or has nobody left to sign. So the player
+ *    gets an offer whenever an AI driver rated below them would be signed in their place. The
+ *    player either signs one, taking that team's first open seat, or sits out and cannot be signed
+ *    this winter. Without offers, they sit out.
  * 5. Teams in order of car rating, best first (ties by id), fill their open seats in entry
  *    order with the candidate they score highest (`candidateScore` of the `ratedPace`, ties by
  *    id) who may join them: a driver their last team wants to keep only joins a team whose car
@@ -355,20 +356,35 @@ export function runMarket(
     seatlessWintersLeft(market, driver, lastSeasonRaced.get(driver.id), year, careerStartYear) <= 1;
 
   /*
-   * 4. The player's offers. The teams picking earlier may take that many better candidates
-   * first, so a team ranking the player lower than its own open seats can still end up wanting them.
+   * A driver their team wants to keep only leaves for a clearly better car. A player sitting out
+   * joins nobody.
    */
+  let sittingOutId: string | undefined;
+  const mayJoin = (candidate: Candidate, teamId: string) =>
+    candidate.driver.id !== sittingOutId &&
+    (candidate.keptBy === undefined ||
+      candidate.keptBy === teamId ||
+      (carRating.get(teamId) ?? 0) > (carRating.get(candidate.keptBy) ?? 0) + market.switchMargin);
+  /* Who `teamId` signs from `candidates`: nobody when none of them may join it. */
+  const pickFor = (candidates: readonly Candidate[], teamId: string) =>
+    rankedFor(market, candidates, teamId).find((candidate) => mayJoin(candidate, teamId));
+
+  /* 4. The player's offers. */
   const playerCandidate = player && pool.find(({ driver }) => driver.id === player.driverId);
   let playerMarket: PlayerMarket | undefined;
-  let sittingOutId: string | undefined;
   if (playerCandidate) {
-    let seatsSoFar = 0;
+    /* The pool as step 5 would empty it if the player sat out. */
+    const others = pool.filter((candidate) => candidate !== playerCandidate);
     const offerSeats = teamOrder.flatMap((teamId) => {
-      const open = openSeatsOf(teamId);
-      if (open === 0) return [];
-      seatsSoFar += open;
-      const wanted = rankedFor(market, pool, teamId).slice(0, seatsSoFar);
-      return wanted.includes(playerCandidate) ? [sign(playerCandidate.driver, teamId)] : [];
+      let wantsPlayer = false;
+      for (let seatsLeft = openSeatsOf(teamId); seatsLeft > 0; seatsLeft--) {
+        const pick = pickFor(others, teamId);
+        if (pick) others.splice(others.indexOf(pick), 1);
+        if (!pick || rankedFor(market, [pick, playerCandidate], teamId)[0] === playerCandidate) {
+          wantsPlayer = true;
+        }
+      }
+      return wantsPlayer ? [sign(playerCandidate.driver, teamId)] : [];
     });
     const offers = offerSeats.map(({ teamId, contractUntil }): ContractOffer => {
       const team = byId(world.teams, teamId);
@@ -400,23 +416,13 @@ export function runMarket(
     }
   }
 
-  /*
-   * A driver their team wants to keep only leaves for a clearly better car. A player sitting out
-   * joins nobody.
-   */
-  const mayJoin = (candidate: Candidate, teamId: string) =>
-    candidate.driver.id !== sittingOutId &&
-    (candidate.keptBy === undefined ||
-      candidate.keptBy === teamId ||
-      (carRating.get(teamId) ?? 0) > (carRating.get(candidate.keptBy) ?? 0) + market.switchMargin);
-
   /* 5. Teams fill their seats, best car first. */
   const rookieIds: string[] = [];
   for (const teamId of teamOrder) {
     world.entries.forEach((original, index) => {
       if (original.teamId !== teamId || seats[index]) return;
 
-      const best = rankedFor(market, pool, teamId).find((c) => mayJoin(c, teamId));
+      const best = pickFor(pool, teamId);
       if (best) pool.splice(pool.indexOf(best), 1);
       let driver = best?.driver ?? addProspect();
 

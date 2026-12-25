@@ -719,6 +719,19 @@ describe('runMarket', () => {
       expect(runWith(second).result.playerMarket?.offers.map((o) => o.teamId)).toEqual(['slow']);
     });
 
+    it('gets an offer past a better driver the team cannot sign', () => {
+      /*
+       * Slow keeps loyal, and fast's car is not better enough to take them. Fast therefore signs
+       * rival, who is rated below the player.
+       */
+      const kept = worldOf(
+        [...onTheMarket.drivers, driver('loyal', 90)],
+        [seat('loyal', 'slow', YEAR - 1), seat('ace', 'fast'), seat('gone', 'fast', YEAR - 1)],
+        { switchMargin: 15 },
+      );
+      expect(runWith(kept).result.playerMarket?.offers.map((o) => o.teamId)).toContain('fast');
+    });
+
     it('sits out when no team wants them, and is then left without a seat', () => {
       const unwanted = worldOf(
         [...onTheMarket.drivers.slice(1), driver('player', 60), driver('other', 79)],

@@ -1,5 +1,6 @@
 import { DriverLink } from '../../shared/components/DriverLink';
 import { Screen } from '../../shared/components/Screen';
+import { StintList } from '../../shared/components/StintList';
 import { Table } from '../../shared/components/Table';
 import { TeamLink } from '../../shared/components/TeamLink';
 import {
@@ -68,7 +69,9 @@ export function RaceResult({ race, onCalendar, onStandings, onDriver, onTeam }: 
               </td>
               <NumberCell>{row.grid}</NumberCell>
               <NumberCell>{placesChange(row.placesGained)}</NumberCell>
-              <td>{row.tyres}</td>
+              <td>
+                <StintList stints={row.stints} />
+              </td>
               <NumberCell title={row.gapTitle ?? undefined}>{row.gap}</NumberCell>
               <NumberCell>{row.points}</NumberCell>
             </TableRow>

@@ -17,7 +17,6 @@ import {
   COMPOUND_NAMES,
   disqualifiedLine,
   PIT_RULES_GAP,
-  stintLine,
 } from '../../shared/compounds';
 import { lapTime, liveRaceGap, NO_VALUE, percent, secondsDifference } from '../../shared/format';
 import { namesOf } from '../../shared/names';
@@ -35,10 +34,10 @@ export interface LiveRaceRow {
   readonly teamName: string;
   readonly isPlayer: boolean;
   /**
-   * The car's stints so far, as each compound's letter and the laps completed on it: "S 26 · M 4".
+   * The car's stints so far and the laps completed on each. Empty when it has none to show.
    * The last number is the age of the set it is on.
    */
-  readonly tyres: string;
+  readonly stints: readonly Stint[];
   /** The compound the car is on, or ended on. Null when it has none to show. */
   readonly compound: TyreCompound | null;
   /** The laps completed on that set. */
@@ -150,7 +149,7 @@ export function liveRaceView(
       position: index + 1,
       placesGained: (car.lapStates[lapsCompleted]?.gridSlot ?? index) - index,
       disqualified: false,
-      tyres: tyresOf(car.lapStates[lapsCompleted], lapsCompleted),
+      stints: stintsSoFar(car.lapStates[lapsCompleted], lapsCompleted),
       ...tyreSetOf(car.lapStates[lapsCompleted]),
       lastLap: lastLapOf(car, lapsCompleted),
       cleanAirLap: cleanAirLapOf(car.lapStates[lapsCompleted]),
@@ -164,7 +163,7 @@ export function liveRaceView(
     position: null,
     placesGained: null,
     disqualified: false,
-    tyres: tyresOf(car.lapStates.at(-1), car.lapStates.length - 1),
+    stints: stintsSoFar(car.lapStates.at(-1), car.lapStates.length - 1),
     ...tyreSetOf(car.lapStates.at(-1)),
     lastLap: NO_VALUE,
     cleanAirLap: NO_VALUE,
@@ -177,7 +176,7 @@ export function liveRaceView(
     position: null,
     placesGained: null,
     disqualified: true,
-    tyres: tyresOf(car.lapStates[lapsCompleted], lapsCompleted),
+    stints: stintsSoFar(car.lapStates[lapsCompleted], lapsCompleted),
     ...tyreSetOf(car.lapStates[lapsCompleted]),
     lastLap: lastLapOf(car, lapsCompleted),
     cleanAirLap: cleanAirLapOf(car.lapStates[lapsCompleted]),
@@ -264,10 +263,10 @@ function cleanAirLapOf(car: CarState | undefined): string {
 }
 
 /* A car's stints over the laps it has completed, from its starting compound and the stops it made. */
-function tyresOf(car: CarState | undefined, lapsCompleted: number): string {
-  if (!car?.startingCompound) return NO_VALUE;
+function stintsSoFar(car: CarState | undefined, lapsCompleted: number): readonly Stint[] {
+  if (!car?.startingCompound) return [];
   const raced: Strategy = { startingCompound: car.startingCompound, stops: car.stopsMade };
-  return stintLine(raced, lapsCompleted);
+  return stintsOf(raced, lapsCompleted);
 }
 
 /* The set of tyres a car is on. */

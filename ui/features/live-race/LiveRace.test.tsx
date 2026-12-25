@@ -153,7 +153,7 @@ describe('LiveRace', () => {
           driverName: 'Ana',
           teamName: 'Alpha',
           isPlayer: true,
-          tyres: 'S 4',
+          stints: [{ compound: 'soft' as const, laps: 4 }],
           compound: 'soft',
           tyreAge: 4,
           lastLap: '1:30.000',
@@ -195,7 +195,10 @@ describe('LiveRace', () => {
           driverName: 'Ana',
           teamName: 'Alpha',
           isPlayer: true,
-          tyres: 'M 30 · M 28',
+          stints: [
+            { compound: 'medium' as const, laps: 30 },
+            { compound: 'medium' as const, laps: 28 },
+          ],
           compound: 'medium',
           tyreAge: 28,
           lastLap: '1:30.000',
@@ -237,7 +240,7 @@ describe('LiveRace', () => {
       driverName,
       teamName: 'Alpha',
       isPlayer: false,
-      tyres: 'M 5',
+      stints: [{ compound: 'medium' as const, laps: 5 }],
       compound: 'medium' as const,
       tyreAge: 5,
       lastLap: '1:30.000',
@@ -271,7 +274,13 @@ describe('LiveRace', () => {
   });
 
   it("shows a car's last three sets of tyres, with every set on hover", () => {
-    const sets = 'S 3 · S 2 · M 12 · S 1 · H 40';
+    const sets = [
+      { compound: 'soft' as const, laps: 3 },
+      { compound: 'soft' as const, laps: 2 },
+      { compound: 'medium' as const, laps: 12 },
+      { compound: 'soft' as const, laps: 1 },
+      { compound: 'hard' as const, laps: 40 },
+    ];
     const manyStopsAt = (raceTimeInSeconds: number, started: boolean): LiveRaceView => ({
       ...viewAt(raceTimeInSeconds, started),
       rows: [
@@ -283,7 +292,7 @@ describe('LiveRace', () => {
           driverName: 'Ana',
           teamName: 'Alpha',
           isPlayer: true,
-          tyres: sets,
+          stints: sets,
           compound: 'hard',
           tyreAge: 40,
           lastLap: '1:30.000',
@@ -307,8 +316,8 @@ describe('LiveRace', () => {
     );
 
     fireEvent.click(button('All columns and debug'));
-    expect(rowCells('Ana')).toContain('… · M 12 · S 1 · H 40');
-    expect(screen.getByTitle(sets).textContent).toBe('… · M 12 · S 1 · H 40');
+    expect(rowCells('Ana')).toContain('…M12S1H40');
+    expect(screen.getByTitle('S 3 · S 2 · M 12 · S 1 · H 40').textContent).toBe('…M12S1H40');
   });
 
   it('shows the circuit map beside the table', () => {

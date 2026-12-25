@@ -44,7 +44,7 @@ describe('raceResultView', () => {
           points: 10,
           isPlayer: false,
           noQualifyingTime: false,
-          tyres: '-',
+          stints: [],
           gap: '-',
           gapTitle: null,
         },
@@ -60,7 +60,7 @@ describe('raceResultView', () => {
           points: 6,
           isPlayer: false,
           noQualifyingTime: false,
-          tyres: '-',
+          stints: [],
           gap: '-',
           gapTitle: null,
         },
@@ -76,7 +76,7 @@ describe('raceResultView', () => {
           points: 0,
           isPlayer: true,
           noQualifyingTime: false,
-          tyres: '-',
+          stints: [],
           gap: '-',
           gapTitle: null,
         },
@@ -92,7 +92,7 @@ describe('raceResultView', () => {
           points: 0,
           isPlayer: false,
           noQualifyingTime: false,
-          tyres: '-',
+          stints: [],
           gap: '-',
           gapTitle: null,
         },
@@ -162,11 +162,16 @@ describe('raceResultView', () => {
     it("writes each car's stints from its own strategy code, up to the laps it completed", () => {
       const rows = rowsOf();
 
-      expect(rows.map((row) => [row.driverId, row.tyres])).toEqual([
-        ['carl', 'S 1 · H 51'],
-        ['ana', 'S 1 · H 51'],
-        ['bea', 'S 1 · H 28'],
-        ['dan', 'S 1 · H 2'],
+      expect(
+        rows.map((row) => [
+          row.driverId,
+          row.stints.map(({ compound, laps }) => `${compound} ${laps}`),
+        ]),
+      ).toEqual([
+        ['carl', ['soft 1', 'hard 51']],
+        ['ana', ['soft 1', 'hard 51']],
+        ['bea', ['soft 1', 'hard 28']],
+        ['dan', ['soft 1', 'hard 2']],
       ]);
       expect(vi.mocked(stintsOf).mock.calls).toEqual([
         [strategyOf('carl-code'), 52],
@@ -217,7 +222,10 @@ describe('raceResultView', () => {
         const ana = disqualifiedRows().find((row) => row.driverId === 'ana');
 
         expect(ana).toMatchObject({
-          tyres: 'S 1 · H 51',
+          stints: [
+            { compound: 'soft', laps: 1 },
+            { compound: 'hard', laps: 51 },
+          ],
           gap: 'Pit rules',
           gapTitle: 'Disqualified: raced on 1 compound, fewer than the 2 the pit rules require.',
         });

@@ -1,0 +1,23 @@
+/* A table that needs tighter rows sets --compound-badge-size. */
+.badge {
+  display: inline-grid;
+  place-items: center;
+  width: var(--compound-badge-size, 1.25rem);
+  height: var(--compound-badge-size, 1.25rem);
+  border: 2px solid;
+  border-radius: var(--radius-round);
+  font-size: var(--font-size-marker);
+  font-weight: var(--font-weight-bold);
+}
+
+.soft {
+  color: var(--color-compound-soft);
+}
+
+.medium {
+  color: var(--color-compound-medium);
+}
+
+.hard {
+  color: var(--color-compound-hard);
+}

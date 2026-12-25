@@ -13,11 +13,11 @@ import {
   rating,
   RETIREMENT_DETAILS,
 } from '../../shared/format';
-import styles from './DriverProfile.module.css';
+import { Headlines } from '../../shared/components/Headlines';
+import { ProfileIntro } from '../../shared/components/ProfileIntro';
 import type { DriverProfileView } from './driverProfileView';
 import { Button } from '../../shared/components/Button';
 import {
-  CellDetail,
   DebugCell,
   DebugHeader,
   EmptyCell,
@@ -66,52 +66,45 @@ export function DriverProfile({
         </>
       }
     >
-      <div className={styles.intro}>
-        <ul className={styles.chips} aria-label="About the driver">
-          {profile.isPlayer && <li>You</li>}
-          <li>{profile.nationality}</li>
-          <li>
-            {profile.teamId ? (
-              <>
-                Drives for{' '}
-                <TeamLink teamId={profile.teamId} name={profile.teamName} onTeam={onTeam} />
-              </>
-            ) : profile.retiredAfter !== null ? (
-              `Retired after ${profile.retiredAfter}${profile.retirementReason === null ? '' : RETIREMENT_DETAILS[profile.retirementReason]}`
-            ) : profile.prospect ? (
-              'Prospect, yet to race: a free agent'
-            ) : (
-              'Not on the grid this season: a free agent'
-            )}
-          </li>
-          {profile.rookie && <li>Rookie season</li>}
-          {debut && <li>{debut}</li>}
-          {profile.titleYears.length > 0 && (
-            <li>
-              {championTitle(profile.titleYears.length)} ({profile.titleYears.join(', ')})
-            </li>
-          )}
-          <li>
-            Age {profile.age} (born {profile.birthYear})
-          </li>
-        </ul>
-        <p>
-          <CellDetail>
+      <ProfileIntro
+        label="About the driver"
+        debugLine={
+          <>
             Debug: qualifying pace{' '}
             {profile.qualifyingPace === null ? NO_VALUE : rating(profile.qualifyingPace)}, race pace{' '}
             {profile.racePace === null ? NO_VALUE : rating(profile.racePace)}
-          </CellDetail>
-        </p>
-      </div>
+          </>
+        }
+      >
+        {profile.isPlayer && <li>You</li>}
+        <li>{profile.nationality}</li>
+        <li>
+          {profile.teamId ? (
+            <>
+              Drives for{' '}
+              <TeamLink teamId={profile.teamId} name={profile.teamName} onTeam={onTeam} />
+            </>
+          ) : profile.retiredAfter !== null ? (
+            `Retired after ${profile.retiredAfter}${profile.retirementReason === null ? '' : RETIREMENT_DETAILS[profile.retirementReason]}`
+          ) : profile.prospect ? (
+            'Prospect, yet to race: a free agent'
+          ) : (
+            'Not on the grid this season: a free agent'
+          )}
+        </li>
+        {profile.rookie && <li>Rookie season</li>}
+        {debut && <li>{debut}</li>}
+        {profile.titleYears.length > 0 && (
+          <li>
+            {championTitle(profile.titleYears.length)} ({profile.titleYears.join(', ')})
+          </li>
+        )}
+        <li>
+          Age {profile.age} (born {profile.birthYear})
+        </li>
+      </ProfileIntro>
 
-      <dl className={styles.headlines}>
-        {profile.headlines.map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <Headlines figures={profile.headlines} />
 
       <TableGrid>
         {profile.statGroups.map(({ caption, rows }) => (

@@ -115,29 +115,49 @@ describe('teamProfileView', () => {
     });
   });
 
-  it("shows this season with the car's current ratings", () => {
-    expect(teamProfileView(career, 'alpha')?.info).toEqual([
-      ['Season', '2027'],
-      ['Position', 'P2 (running)'],
-      ['Points', '20'],
-      ['Car rating (debug)', '90.0'],
-      ['Reliability (debug)', '90%'],
-    ]);
+  it("gives the car's current ratings, formatted", () => {
+    expect(teamProfileView(career, 'alpha')).toMatchObject({
+      carRating: '90.0',
+      reliability: '90%',
+    });
   });
 
-  it('totals the career, with the best final position and the titles of its drivers', () => {
-    expect(teamProfileView(career, 'alpha')?.totals).toEqual([
-      ['Seasons', '2'],
+  it('picks out the headline figures', () => {
+    expect(teamProfileView(career, 'alpha')?.headlines).toEqual([
       ["Constructors' titles", '1'],
-      ["Drivers' titles", '1'],
-      ['Best position', 'P1'],
-      ['Starts', '9'],
       ['Wins', '2'],
       ['Poles', '3'],
       ['Podiums', '5'],
-      ['One-twos', '1'],
-      ['DNFs', '2'],
-      ['Points', '70'],
+    ]);
+  });
+
+  it('groups this season, the career totals and the achievements', () => {
+    expect(teamProfileView(career, 'alpha')?.statGroups).toEqual([
+      {
+        caption: 'This season',
+        rows: [
+          ['Season', '2027'],
+          ['Position', 'P2 (running)'],
+          ['Points', '20'],
+        ],
+      },
+      {
+        caption: 'Career',
+        rows: [
+          ['Seasons', '2'],
+          ['Starts', '9'],
+          ['DNFs', '2'],
+          ['Points', '70'],
+        ],
+      },
+      {
+        caption: 'Achievements',
+        rows: [
+          ['Best position', 'P1'],
+          ["Drivers' titles", '1'],
+          ['One-twos', '1'],
+        ],
+      },
     ]);
   });
 
@@ -229,7 +249,9 @@ describe('teamProfileView', () => {
       fakeCareerStats({ teams: [{ ...alpha, bySeason: alpha.bySeason.slice(0, 1) }] }),
     );
 
-    expect(teamProfileView(career, 'alpha')).toMatchObject({ drivers: [], info: [] });
+    const view = teamProfileView(career, 'alpha');
+    expect(view).toMatchObject({ drivers: [], carRating: null, reliability: null });
+    expect(view?.statGroups.map(({ caption }) => caption)).toEqual(['Career', 'Achievements']);
   });
 
   it('is null for a team without stats', () => {

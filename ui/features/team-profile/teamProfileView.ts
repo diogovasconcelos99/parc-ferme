@@ -34,10 +34,13 @@ export interface TeamProfileView {
   readonly isPlayerTeam: boolean;
   /** This season's drivers. Empty if the team is not entered this season. */
   readonly drivers: readonly DriverRef[];
-  /** This season, ready to display as label and value pairs. Debug ratings included. */
-  readonly info: readonly Fact[];
-  /** Totals since the start of the career, as label and value pairs. */
-  readonly totals: readonly Fact[];
+  /** Debug: the car's current ratings. Null if the team is not entered this season. */
+  readonly carRating: string | null;
+  readonly reliability: string | null;
+  /** The figures shown large: constructors' titles, wins, poles and podiums. */
+  readonly headlines: readonly Fact[];
+  /** This season and the totals since the start of the career, as captioned tables. */
+  readonly statGroups: readonly { readonly caption: string; readonly rows: readonly Fact[] }[];
   /** Oldest first. */
   readonly seasons: readonly TeamSeasonRow[];
 }
@@ -60,27 +63,47 @@ export function teamProfileView(career: Career, teamId: string): TeamProfileView
     name: names.team(teamId),
     isPlayerTeam: teamOfDriver(career.season, career.playerDriverId) === teamId,
     drivers: (current?.driverIds ?? []).map(ref),
-    info: current
-      ? [
-          ['Season', String(current.year)],
-          ['Position', position(current.position, current.complete)],
-          ['Points', String(current.points)],
-          ['Car rating (debug)', car ? rating(car.carRating) : NO_VALUE],
-          ['Reliability (debug)', car ? percent(car.reliability) : NO_VALUE],
-        ]
-      : [],
-    totals: [
-      ['Seasons', String(stats.seasons)],
+    carRating: current ? (car ? rating(car.carRating) : NO_VALUE) : null,
+    reliability: current ? (car ? percent(car.reliability) : NO_VALUE) : null,
+    headlines: [
       ["Constructors' titles", String(stats.titles)],
-      ["Drivers' titles", String(all.champions.filter((c) => c.driverTeamId === teamId).length)],
-      ['Best position', position(bestPosition)],
-      ['Starts', String(stats.starts)],
       ['Wins', String(stats.wins)],
       ['Poles', String(stats.poles)],
       ['Podiums', String(stats.podiums)],
-      ['One-twos', String(stats.oneTwos)],
-      ['DNFs', String(stats.dnfs)],
-      ['Points', String(stats.points)],
+    ],
+    statGroups: [
+      ...(current
+        ? [
+            {
+              caption: 'This season',
+              rows: [
+                ['Season', String(current.year)],
+                ['Position', position(current.position, current.complete)],
+                ['Points', String(current.points)],
+              ] as const,
+            },
+          ]
+        : []),
+      {
+        caption: 'Career',
+        rows: [
+          ['Seasons', String(stats.seasons)],
+          ['Starts', String(stats.starts)],
+          ['DNFs', String(stats.dnfs)],
+          ['Points', String(stats.points)],
+        ],
+      },
+      {
+        caption: 'Achievements',
+        rows: [
+          ['Best position', position(bestPosition)],
+          [
+            "Drivers' titles",
+            String(all.champions.filter((c) => c.driverTeamId === teamId).length),
+          ],
+          ['One-twos', String(stats.oneTwos)],
+        ],
+      },
     ],
     seasons: stats.bySeason.map((line) => {
       const season = seasons.get(line.year);

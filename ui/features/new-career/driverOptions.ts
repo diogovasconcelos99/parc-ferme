@@ -3,6 +3,7 @@ import { ageIn, isRookieIn, type World } from '../../../engine';
 export interface DriverOption {
   readonly driverId: string;
   readonly driverName: string;
+  readonly nationality: string;
   /** The driver's age in the season the career would start. */
   readonly age: number;
   /** True when that season is their first. */
@@ -30,6 +31,7 @@ export function teamOptions(world: World, year: number): TeamOption[] {
       .map((driver) => ({
         driverId: driver.id,
         driverName: driver.name,
+        nationality: driver.nationality,
         age: ageIn(driver, year),
         rookie: isRookieIn(driver, year),
         racePace: driver.racePace,

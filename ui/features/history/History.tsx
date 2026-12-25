@@ -53,7 +53,12 @@ export function History({ rows, onDriver, onTeam, onYear }: HistoryProps) {
                   <TeamLink teamId={row.driverTeamId} name={row.driverTeamName} onTeam={onTeam} />
                 </td>
                 <td>
-                  <TeamLink teamId={row.constructorId} name={row.constructorName} onTeam={onTeam} />
+                  <TeamLink
+                    teamId={row.constructorId}
+                    name={row.constructorName}
+                    onTeam={onTeam}
+                    showFlag
+                  />
                 </td>
               </TableRow>
             ))}

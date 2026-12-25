@@ -175,6 +175,7 @@ export function Calendar({
                     name={r.poleName}
                     onDriver={onDriver}
                     showBadges={false}
+                    showFlag={false}
                   />
                 ) : (
                   ''
@@ -187,6 +188,7 @@ export function Calendar({
                     name={r.winnerName}
                     onDriver={onDriver}
                     showBadges={false}
+                    showFlag={false}
                   />
                 ) : (
                   ''

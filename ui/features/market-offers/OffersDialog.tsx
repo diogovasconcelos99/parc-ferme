@@ -120,7 +120,7 @@ function Offer({ row, busy, onSign, onDriver, onTeam }: OfferProps) {
         <span className={styles.carRank}>{ordinal(row.carRank)}</span>
       </Fact>
       <div>
-        <TeamLink teamId={row.teamId} name={row.teamName} onTeam={onTeam} />
+        <TeamLink teamId={row.teamId} name={row.teamName} onTeam={onTeam} showFlag />
         {row.isCurrentTeam && <span className={styles.label}>Current team</span>}
       </div>
       <Fact label="Teammate" title="Drivers who stay at the team">

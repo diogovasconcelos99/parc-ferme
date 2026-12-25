@@ -17,6 +17,7 @@ const teams: TeamOption[] = [
       {
         driverId: 'ana',
         driverName: 'Ana',
+        nationality: 'Spain',
         age: 21,
         rookie: false,
         racePace: 81.4,
@@ -25,6 +26,7 @@ const teams: TeamOption[] = [
       {
         driverId: 'bruno',
         driverName: 'Bruno',
+        nationality: 'Italy',
         age: 34,
         rookie: false,
         racePace: 82,
@@ -50,6 +52,15 @@ describe('ChooseDriver', () => {
     const figuresOf = (name: string) => screen.getByRole('button', { name }).textContent;
     expect(figuresOf('Ana')).toBe('AnaAge 21Quali 83.0Race 81.4');
     expect(figuresOf('Bruno')).toBe('BrunoAge 34Quali 80.6Race 82.0');
+  });
+
+  it("shows each driver's flag", () => {
+    setup();
+
+    expect(screen.getAllByRole('img').map((flag) => flag.getAttribute('alt'))).toEqual([
+      'Spain',
+      'Italy',
+    ]);
   });
 
   it('reports the id of the chosen driver', () => {

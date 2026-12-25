@@ -47,8 +47,8 @@ export function RetiredDrivers({ rows, onDriver, onTeam }: RetiredDriversProps) 
             </th>
             <NumberHeader title="Age in the last season before retiring">Age</NumberHeader>
             <th scope="col">Last raced</th>
-            <DebugHeader title="Debug: race pace when they retired">Race</DebugHeader>
             <DebugHeader title="Debug: qualifying pace when they retired">Quali</DebugHeader>
+            <DebugHeader title="Debug: race pace when they retired">Race</DebugHeader>
             <CareerTotalsHeaders />
           </tr>
         </thead>
@@ -80,8 +80,8 @@ export function RetiredDrivers({ rows, onDriver, onTeam }: RetiredDriversProps) 
                     />
                   )}
                 </td>
-                <DebugCell>{rating(row.racePace)}</DebugCell>
                 <DebugCell>{rating(row.qualifyingPace)}</DebugCell>
+                <DebugCell>{rating(row.racePace)}</DebugCell>
                 <CareerTotalsCells totals={row} />
               </TableRow>
             ))

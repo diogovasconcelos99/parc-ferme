@@ -177,8 +177,8 @@ export function driverProfileView(career: Career, driverId: string): DriverProfi
     headlines: [
       ['Titles', String(stats.titles)],
       ['Wins', String(stats.wins)],
-      ['Podiums', String(stats.podiums)],
       ['Poles', String(stats.poles)],
+      ['Podiums', String(stats.podiums)],
     ],
     statGroups: [
       {
@@ -193,15 +193,6 @@ export function driverProfileView(career: Career, driverId: string): DriverProfi
         ],
       },
       {
-        caption: 'Race form',
-        rows: [
-          ['Win rate', stats.starts > 0 ? percent(stats.wins / stats.starts, 1) : NO_VALUE],
-          ['Best finish', position(stats.bestFinish)],
-          ['Average finish', decimal(stats.avgFinish)],
-          ['Longest win streak', String(stats.longestWinStreak)],
-        ],
-      },
-      {
         caption: 'Qualifying',
         rows: [
           ['Average grid', decimal(stats.avgGrid)],
@@ -212,6 +203,15 @@ export function driverProfileView(career: Career, driverId: string): DriverProfi
               ? `${stats.winsFromPole} of ${stats.poles} (${percent(stats.winsFromPole / stats.poles, 1)})`
               : NO_VALUE,
           ],
+        ],
+      },
+      {
+        caption: 'Race form',
+        rows: [
+          ['Win rate', stats.starts > 0 ? percent(stats.wins / stats.starts, 1) : NO_VALUE],
+          ['Best finish', position(stats.bestFinish)],
+          ['Average finish', decimal(stats.avgFinish)],
+          ['Longest win streak', String(stats.longestWinStreak)],
         ],
       },
     ],

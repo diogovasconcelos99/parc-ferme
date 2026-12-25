@@ -41,10 +41,10 @@ export function Rookies({ rows, onDriver, onTeam }: RookiesProps) {
             <th scope="col">Driver</th>
             <NumberHeader title="Age in the debut season, or now while waiting">Age</NumberHeader>
             <th scope="col">Debut team</th>
-            <DebugHeader title="Debug: race pace at debut, or now while waiting">Race</DebugHeader>
             <DebugHeader title="Debug: qualifying pace at debut, or now while waiting">
               Quali
             </DebugHeader>
+            <DebugHeader title="Debug: race pace at debut, or now while waiting">Race</DebugHeader>
             <CareerTotalsHeaders />
           </tr>
         </thead>
@@ -70,8 +70,8 @@ export function Rookies({ rows, onDriver, onTeam }: RookiesProps) {
                     <TeamLink teamId={row.debutTeamId} name={row.debutTeamName} onTeam={onTeam} />
                   )}
                 </td>
-                <DebugCell>{rating(row.racePace)}</DebugCell>
                 <DebugCell>{rating(row.qualifyingPace)}</DebugCell>
+                <DebugCell>{rating(row.racePace)}</DebugCell>
                 <CareerTotalsCells totals={row} />
               </tr>
             ))

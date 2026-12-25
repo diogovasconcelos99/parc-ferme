@@ -113,7 +113,7 @@ describe('DriverProfile', () => {
       'Debut in 2020',
       'Age 25 (born 2002)',
     ]);
-    expect(screen.queryByText('Debug: race pace 90.3, qualifying pace 92.6')).not.toBeNull();
+    expect(screen.queryByText('Debug: qualifying pace 92.6, race pace 90.3')).not.toBeNull();
   });
 
   it('shows totals, head-to-head and every season, marking the running one', () => {
@@ -134,8 +134,8 @@ describe('DriverProfile', () => {
     expect(tableRows('Career')).toEqual([['Starts', '40']]);
     expect(tableRows('Qualifying')[0]).toEqual(['Front rows', '7']);
     expect(tableRows('Against teammates').slice(1)).toEqual([
-      ['Races (both finished)', '30', '10'],
       ['Qualifying', '25', '21'],
+      ['Races (both finished)', '30', '10'],
       ['Seasons (standings)', '2', '0'],
     ]);
     expect(tableRows('Season by season').slice(1)).toEqual([
@@ -148,12 +148,12 @@ describe('DriverProfile', () => {
         '15 - 8',
         '13 - 10',
         'P1',
-        '5',
         '3',
+        '5',
         '8',
         '1',
-        '90.0',
         '92.0',
+        '90.0',
         '300',
       ],
       [
@@ -169,8 +169,8 @@ describe('DriverProfile', () => {
         '0',
         '1',
         '0',
-        '90.6',
         '92.4',
+        '90.6',
         '20',
       ],
     ]);
@@ -227,7 +227,7 @@ describe('DriverProfile', () => {
 
     const rows = tableRows('Season by season').slice(1);
     expect(rows[0]).toEqual(['2029', '27', 'No team', '-', '-', '']);
-    expect(rows[1]).toEqual(['2028', '26', 'No team', '79.4', '81.2', '']);
+    expect(rows[1]).toEqual(['2028', '26', 'No team', '81.2', '79.4', '']);
     expect(rows).toHaveLength(4);
     /* Seasons without a seat line up with the seasons raced and the headers. */
     const [headerWidth, ...widths] = rowWidths('Season by season');

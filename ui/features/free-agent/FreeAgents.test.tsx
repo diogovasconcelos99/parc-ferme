@@ -58,8 +58,8 @@ describe('FreeAgents', () => {
 
     expect(screen.queryByText(/without a seat in 2027/)).not.toBeNull();
     expect(tableRows('Pool')).toEqual([
-      ['#', 'Driver', 'Age', 'Race', 'Quali', 'Rated', 'Last raced', 'Winters left'],
-      ['1', 'Vic2× WCFrance', '36', '84.0', '83.0', '83.5', '2026, Beta', '2'],
+      ['#', 'Driver', 'Age', 'Quali', 'Race', 'Rated', 'Last raced', 'Winters left'],
+      ['1', 'Vic2× WCFrance', '36', '83.0', '84.0', '83.5', '2026, Beta', '2'],
       ['2', 'PiaBrazil', '19', '80.0', '80.0', '80.0', 'Prospect since 2027', '3'],
     ]);
   });

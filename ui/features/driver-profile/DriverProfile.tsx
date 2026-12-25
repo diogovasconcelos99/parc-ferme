@@ -97,9 +97,9 @@ export function DriverProfile({
         </ul>
         <p>
           <CellDetail>
-            Debug: race pace {profile.racePace === null ? NO_VALUE : rating(profile.racePace)},
-            qualifying pace{' '}
-            {profile.qualifyingPace === null ? NO_VALUE : rating(profile.qualifyingPace)}
+            Debug: qualifying pace{' '}
+            {profile.qualifyingPace === null ? NO_VALUE : rating(profile.qualifyingPace)}, race pace{' '}
+            {profile.racePace === null ? NO_VALUE : rating(profile.racePace)}
           </CellDetail>
         </p>
       </div>
@@ -130,14 +130,14 @@ export function DriverProfile({
         </thead>
         <tbody>
           <tr>
-            <th scope="row">Races (both finished)</th>
-            <NumberCell>{h2h.racesAhead}</NumberCell>
-            <NumberCell>{h2h.racesBehind}</NumberCell>
-          </tr>
-          <tr>
             <th scope="row">Qualifying</th>
             <NumberCell>{h2h.qualifyingAhead}</NumberCell>
             <NumberCell>{h2h.qualifyingBehind}</NumberCell>
+          </tr>
+          <tr>
+            <th scope="row">Races (both finished)</th>
+            <NumberCell>{h2h.racesAhead}</NumberCell>
+            <NumberCell>{h2h.racesBehind}</NumberCell>
           </tr>
           <tr>
             <th scope="row">Seasons (standings)</th>
@@ -165,12 +165,12 @@ export function DriverProfile({
               Race H2H
             </NumberHeader>
             <NumberHeader>Pos</NumberHeader>
-            <NumberHeader>Poles</NumberHeader>
             <NumberHeader>Wins</NumberHeader>
+            <NumberHeader>Poles</NumberHeader>
             <NumberHeader>Pod</NumberHeader>
             <NumberHeader>DNF</NumberHeader>
-            <DebugHeader title="Debug: race pace that season">Race</DebugHeader>
             <DebugHeader title="Debug: qualifying pace that season">Quali</DebugHeader>
+            <DebugHeader title="Debug: race pace that season">Race</DebugHeader>
             <NumberHeader>Pts</NumberHeader>
           </tr>
         </thead>
@@ -181,10 +181,10 @@ export function DriverProfile({
                 <td>{yearLink(s.year)}</td>
                 <NumberCell>{s.age}</NumberCell>
                 <EmptyCell colSpan={10}>No team</EmptyCell>
-                <DebugCell>{s.racePace === null ? NO_VALUE : rating(s.racePace)}</DebugCell>
                 <DebugCell>
                   {s.qualifyingPace === null ? NO_VALUE : rating(s.qualifyingPace)}
                 </DebugCell>
+                <DebugCell>{s.racePace === null ? NO_VALUE : rating(s.racePace)}</DebugCell>
                 <td />
               </tr>
             ) : (
@@ -203,12 +203,12 @@ export function DriverProfile({
                 <NumberCell>{s.qualifyingHeadToHead}</NumberCell>
                 <NumberCell>{s.raceHeadToHead}</NumberCell>
                 <NumberCell>{position(s.position, s.complete)}</NumberCell>
-                <NumberCell>{s.poles}</NumberCell>
                 <NumberCell>{s.wins}</NumberCell>
+                <NumberCell>{s.poles}</NumberCell>
                 <NumberCell>{s.podiums}</NumberCell>
                 <NumberCell>{s.dnfs}</NumberCell>
-                <DebugCell>{rating(s.racePace)}</DebugCell>
                 <DebugCell>{rating(s.qualifyingPace)}</DebugCell>
+                <DebugCell>{rating(s.racePace)}</DebugCell>
                 <NumberCell>{s.points}</NumberCell>
               </tr>
             ),

@@ -1,4 +1,5 @@
 import { BackButton, CloseButton } from '../../shared/components/ProfileButtons';
+import { CountryFlag } from '../../shared/components/CountryFlag';
 import { DriverListLink } from '../../shared/components/DriverListLink';
 import { FactsTable } from '../../shared/components/FactsTable';
 import { Headlines } from '../../shared/components/Headlines';
@@ -6,6 +7,7 @@ import { ProfileIntro } from '../../shared/components/ProfileIntro';
 import { TableGrid } from '../../shared/components/TableGrid';
 import { Screen } from '../../shared/components/Screen';
 import { Table } from '../../shared/components/Table';
+import { TEAM_COUNTRIES } from '../../shared/countries';
 import { ordinal, percent, position, rating } from '../../shared/format';
 import type { TeamProfileView } from './teamProfileView';
 import {
@@ -30,7 +32,13 @@ export function TeamProfile({ profile, onDriver, onBack, onClose }: TeamProfileP
   return (
     <Screen
       title={profile.name}
-      titleLeading={onBack && <BackButton onBack={onBack} />}
+      tightTitle
+      titleLeading={
+        <>
+          {onBack && <BackButton onBack={onBack} />}
+          <CountryFlag country={TEAM_COUNTRIES[profile.teamId] ?? ''} named large />
+        </>
+      }
       headerActions={<CloseButton onClose={onClose} />}
     >
       <ProfileIntro

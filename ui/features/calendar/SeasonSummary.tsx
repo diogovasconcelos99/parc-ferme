@@ -72,6 +72,7 @@ export function SeasonSummary({
               teamId={constructorsChampion.teamId}
               name={constructorsChampion.name}
               onTeam={onTeam}
+              showFlag
             />
           }
           note={`${constructorsChampion.points} pts`}

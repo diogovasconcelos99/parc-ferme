@@ -20,8 +20,22 @@ describe('teamOptions', () => {
         teamName: 'Alpha',
         carRating: 90,
         drivers: [
-          { driverId: 'ana', driverName: 'Ana', age: 21, racePace: 88, qualifyingPace: 90 },
-          { driverId: 'bea', driverName: 'Bea', age: 22, racePace: 85, qualifyingPace: 84 },
+          {
+            driverId: 'ana',
+            driverName: 'Ana',
+            nationality: 'Spain',
+            age: 21,
+            racePace: 88,
+            qualifyingPace: 90,
+          },
+          {
+            driverId: 'bea',
+            driverName: 'Bea',
+            nationality: 'United Kingdom',
+            age: 22,
+            racePace: 85,
+            qualifyingPace: 84,
+          },
         ],
       },
       {
@@ -29,8 +43,22 @@ describe('teamOptions', () => {
         teamName: 'Beta',
         carRating: 80,
         drivers: [
-          { driverId: 'carl', driverName: 'Carl', age: 23, racePace: 92, qualifyingPace: 91 },
-          { driverId: 'dan', driverName: 'Dan', age: 24, racePace: 80, qualifyingPace: 82 },
+          {
+            driverId: 'carl',
+            driverName: 'Carl',
+            nationality: 'Germany',
+            age: 23,
+            racePace: 92,
+            qualifyingPace: 91,
+          },
+          {
+            driverId: 'dan',
+            driverName: 'Dan',
+            nationality: 'Italy',
+            age: 24,
+            racePace: 80,
+            qualifyingPace: 82,
+          },
         ],
       },
     ]);

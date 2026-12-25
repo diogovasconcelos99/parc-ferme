@@ -33,7 +33,7 @@ export function Records({ tables, onDriver, onTeam }: RecordsProps) {
                       {t.kind === 'driver' ? (
                         <DriverLink driverId={row.id} name={row.name} onDriver={onDriver} />
                       ) : (
-                        <TeamLink teamId={row.id} name={row.name} onTeam={onTeam} />
+                        <TeamLink teamId={row.id} name={row.name} onTeam={onTeam} showFlag />
                       )}
                     </td>
                     <NumberCell>{row.value}</NumberCell>

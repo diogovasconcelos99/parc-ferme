@@ -66,11 +66,15 @@ export function DriverProfile({
       tightTitle
       titleAside={
         <>
-          <CountryFlag country={profile.nationality} named large />
           <DriverBadges driverId={profile.driverId} besideTitle />
         </>
       }
-      titleLeading={onBack && <BackButton onBack={onBack} />}
+      titleLeading={
+        <>
+          {onBack && <BackButton onBack={onBack} />}
+          <CountryFlag country={profile.nationality} named large />
+        </>
+      }
       headerActions={<CloseButton onClose={onClose} />}
     >
       <ProfileIntro

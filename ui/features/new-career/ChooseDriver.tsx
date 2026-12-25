@@ -1,7 +1,9 @@
 import { useId, type ReactNode } from 'react';
 import { isSeedDriver } from '../../../engine';
+import { CountryFlag } from '../../shared/components/CountryFlag';
 import { BadgeIcons } from '../../shared/components/DriverBadges';
 import { Screen } from '../../shared/components/Screen';
+import { TEAM_COUNTRIES } from '../../shared/countries';
 import { rating } from '../../shared/format';
 import styles from './ChooseDriver.module.css';
 import type { DriverOption, TeamOption } from './driverOptions';
@@ -20,7 +22,10 @@ export function ChooseDriver({ teams, onChoose, onBack }: ChooseDriverProps) {
         {teams.map((team) => (
           <section key={team.teamId} aria-label={team.teamName} className={styles.team}>
             <div className={styles.teamHeader}>
-              <h2>{team.teamName}</h2>
+              <h2>
+                <CountryFlag country={TEAM_COUNTRIES[team.teamId] ?? ''} named />
+                {team.teamName}
+              </h2>
               <p className={styles.quiet}>Car {rating(team.carRating)}</p>
             </div>
             {/* Each figure says its own name to screen readers, so these headings are not read. */}
@@ -63,6 +68,7 @@ function DriverRow({
       onClick={() => onChoose(driver.driverId)}
     >
       <span id={badgesId}>
+        <CountryFlag country={driver.nationality} named />
         {driver.driverName}
         <BadgeIcons
           real={isSeedDriver(driver.driverId)}

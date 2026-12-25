@@ -1,5 +1,7 @@
 import { useReducer, useState, type ReactNode } from 'react';
 import type { TeamOption } from '../features/new-career';
+import { driverCountriesOf } from '../shared/countries';
+import { DriverCountryContext } from '../shared/components/DriverCountryContext';
 import { driverBadgesOf } from '../shared/driverBadges';
 import { DriverBadgesContext } from '../shared/components/DriverBadgesContext';
 import { OffersDialog, offersView, playerMarketOf } from '../features/market-offers';
@@ -103,34 +105,36 @@ export function App({ store, teams }: AppProps) {
     career && badgesYear !== undefined ? driverBadgesOf(career, badgesYear) : null;
 
   return (
-    <DriverBadgesContext value={driverBadges}>
-      {state.saveFailed && <SaveWarning />}
-      {actionRefused && <ActionWarning onDismiss={() => setActionRefused(false)} />}
-      {hasSidebar(screen) ? (
-        <SidebarLayout
-          current={screen}
-          onShow={(next) => dispatch({ kind: 'show', screen: next })}
-          onSimSeasons={view.isCurrent ? actions.simSeasons : undefined}
-          busy={saving}
-        >
-          {content}
-        </SidebarLayout>
-      ) : (
-        <main>{content}</main>
-      )}
-      {career && playerMarket && (
-        <OffersDialog
-          open={offersOpen && profiles.length === 0}
-          view={offersView(career, playerMarket)}
-          busy={saving}
-          onSign={actions.sign}
-          onSitOut={actions.sitOut}
-          onClose={() => dispatch({ kind: 'close-offers' })}
-          onDriver={view.openDriver}
-          onTeam={view.openTeam}
-        />
-      )}
-    </DriverBadgesContext>
+    <DriverCountryContext value={career ? driverCountriesOf(career) : null}>
+      <DriverBadgesContext value={driverBadges}>
+        {state.saveFailed && <SaveWarning />}
+        {actionRefused && <ActionWarning onDismiss={() => setActionRefused(false)} />}
+        {hasSidebar(screen) ? (
+          <SidebarLayout
+            current={screen}
+            onShow={(next) => dispatch({ kind: 'show', screen: next })}
+            onSimSeasons={view.isCurrent ? actions.simSeasons : undefined}
+            busy={saving}
+          >
+            {content}
+          </SidebarLayout>
+        ) : (
+          <main>{content}</main>
+        )}
+        {career && playerMarket && (
+          <OffersDialog
+            open={offersOpen && profiles.length === 0}
+            view={offersView(career, playerMarket)}
+            busy={saving}
+            onSign={actions.sign}
+            onSitOut={actions.sitOut}
+            onClose={() => dispatch({ kind: 'close-offers' })}
+            onDriver={view.openDriver}
+            onTeam={view.openTeam}
+          />
+        )}
+      </DriverBadgesContext>
+    </DriverCountryContext>
   );
 }
 

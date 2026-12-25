@@ -1,4 +1,3 @@
-import { DriverBadges } from '../../shared/components/DriverBadges';
 import { DriverLink } from '../../shared/components/DriverLink';
 import { Screen } from '../../shared/components/Screen';
 import { SeasonEndActions } from '../../shared/components/SeasonEndActions';
@@ -149,8 +148,7 @@ export function Standings({
     >
       {complete && champion && constructorsChampion && (
         <p>
-          Champion: <strong>{champion.name}</strong>
-          <DriverBadges driverId={champion.id} />. Constructors' champion:{' '}
+          Champion: <strong>{champion.name}</strong>. Constructors' champion:{' '}
           <strong>{constructorsChampion.name}</strong>.
         </p>
       )}

@@ -1,4 +1,5 @@
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
+import { teamColoursOf } from '../../shared/teamColours';
 import { viewBoxAround } from '../../shared/viewBox';
 import { carPlacesAt } from './carPlaces';
 import styles from './CircuitMap.module.css';
@@ -17,17 +18,16 @@ interface CircuitMapProps {
 
 /* Room around the outline, in grid units, so a dot on its edge is drawn whole. */
 const MARGIN = 40;
-/* The player's dot is bigger, to be found at a glance. */
-const PLAYER_DOT_RADIUS = 23;
 /* Half the length of the start/finish mark across the track, in grid units. */
 const START_FINISH_HALF_LENGTH = 30;
 /* A dot's radius, in grid units. */
 const DOT_RADIUS = 18;
 
 /**
- * The circuit from above, with a dot for each running car where the race clock has it, labelled
- * with its position, the player's bigger, filled and on top. The outline is drawn once; only the dots move. Each dot
- * names its position on hover; the table beside it says the same for screen readers.
+ * The circuit from above, with a dot for each running car where the race clock has it, in its
+ * team's colours and labelled with its position. The player's is on top, with a pulse under every
+ * dot to find it by. The outline is drawn once; only the dots move. Each dot names its position on
+ * hover; the table beside it says the same for screen readers.
  */
 export function CircuitMap({ paths, timeline, preciseTime, playerDriverId }: CircuitMapProps) {
   const raceTimeInSeconds = usePreciseRaceTime(preciseTime);
@@ -36,6 +36,11 @@ export function CircuitMap({ paths, timeline, preciseTime, playerDriverId }: Cir
   const drawingOrder = [...places]
     .reverse()
     .sort((first, second) => Number(first.isPlayer) - Number(second.isPlayer));
+  const teamIds = useMemo(
+    () => new Map(timeline.cars.map(({ entry }) => [entry.driverId, entry.teamId])),
+    [timeline],
+  );
+  const playerPlace = places.find(({ isPlayer }) => isPlayer);
 
   return (
     <svg
@@ -45,19 +50,48 @@ export function CircuitMap({ paths, timeline, preciseTime, playerDriverId }: Cir
       aria-label="Circuit map: where each car is on its lap"
     >
       <Outline paths={paths} />
+      {playerPlace && (
+        <g transform={translateTo(playerPlace.point)} aria-hidden="true">
+          <circle className={styles.pulse} r={DOT_RADIUS} />
+        </g>
+      )}
       {drawingOrder.map(({ driverId, position, point, isPlayer }) => (
-        <g
-          key={driverId}
-          className={isPlayer ? `${styles.dot} ${styles.player}` : styles.dot}
-          transform={`translate(${point[0]} ${point[1]})`}
-        >
+        <g key={driverId} className={styles.dot} transform={translateTo(point)}>
           <title>{isPlayer ? `Position ${position}, your car` : `Position ${position}`}</title>
-          <circle r={isPlayer ? PLAYER_DOT_RADIUS : DOT_RADIUS} />
-          <text>{position}</text>
+          <Dot teamId={teamIds.get(driverId) ?? ''} position={position} />
         </g>
       ))}
     </svg>
   );
+}
+
+/* A car's dot in its team's colours, its position on it. */
+function Dot({ teamId, position }: { readonly teamId: string; readonly position: number }) {
+  const { fill, edge, number, leftHalf } = teamColoursOf(teamId);
+  return (
+    <>
+      <circle r={DOT_RADIUS} style={{ fill }} />
+      {leftHalf && (
+        <path
+          d={`M0 ${-DOT_RADIUS}a${DOT_RADIUS} ${DOT_RADIUS} 0 0 0 0 ${2 * DOT_RADIUS}z`}
+          style={{ fill: leftHalf }}
+        />
+      )}
+      {/* The edge last, so that it goes all the way round a split dot too. */}
+      <circle className={styles.edge} r={DOT_RADIUS} style={{ stroke: edge }} />
+      {/* A number across two halves is outlined in the darker one, to read on both. */}
+      <text
+        className={leftHalf ? styles.outlined : undefined}
+        style={{ fill: number, stroke: leftHalf }}
+      >
+        {position}
+      </text>
+    </>
+  );
+}
+
+function translateTo([x, y]: MapPoint): string {
+  return `translate(${x} ${y})`;
 }
 
 /* The track, the pit lane and the start/finish mark: drawn again only for another circuit. */

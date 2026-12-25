@@ -3,6 +3,7 @@ import type { CircuitOutline, RaceCall } from '../../../engine';
 import { Screen } from '../../shared/components/Screen';
 import screen from '../../shared/components/Screen.module.css';
 import { Table } from '../../shared/components/Table';
+import { TeamColourBar } from '../../shared/components/TeamColourBar';
 import { CompoundBadge } from '../../shared/components/CompoundBadge';
 import { StintBar } from '../../shared/components/StintBar';
 import { StintList } from '../../shared/components/StintList';
@@ -231,7 +232,10 @@ function CompactTable({ rows }: { readonly rows: readonly LiveRaceRow[] }) {
           <TableRow key={row.driverId} highlighted={row.isPlayer}>
             <NumberCell>{finishCell(row)}</NumberCell>
             <PlacesCell placesGained={row.placesGained} />
-            <td>{row.driverName}</td>
+            <td>
+              <TeamColourBar teamId={row.teamId} />
+              {row.driverName}
+            </td>
             <td>
               <Tyre row={row} />
             </td>
@@ -298,7 +302,10 @@ function FullTable({ rows }: { readonly rows: readonly LiveRaceRow[] }) {
           <TableRow key={row.driverId} highlighted={row.isPlayer}>
             <NumberCell>{finishCell(row)}</NumberCell>
             <PlacesCell placesGained={row.placesGained} />
-            <td title={row.driverName}>{row.driverName}</td>
+            <td title={row.driverName}>
+              <TeamColourBar teamId={row.teamId} />
+              {row.driverName}
+            </td>
             <td title={row.teamName}>{row.teamName}</td>
             <td>
               <StintList stints={row.stints} latestShown={TYRE_SETS_SHOWN} />

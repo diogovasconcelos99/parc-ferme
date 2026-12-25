@@ -44,7 +44,7 @@ interface LiveRaceProps {
 /**
  * The player's race, played on its race clock: a map of the circuit with a dot for each car, beside
  * a timing tower of every car in race order, with the player's pit wall across the screen under
- * both. The tower shows position, driver, tyre and interval until asked for all its columns, debug
+ * both. The tower shows position, places gained, driver, tyre and interval until asked for all its columns, debug
  * ones included. It starts paused on the grid, at 1x; the player can play, pause and pick a speed.
  * A tyre circle for each compound boxes the player's car for it, on the lap it is on until it
  * reaches the pit entry and on the next lap
@@ -214,13 +214,14 @@ export function LiveRace({
   );
 }
 
-/* The tower as it opens: who is where, on what, and how far behind the car ahead. */
+/* The tower as it opens: who is where, what they have gained, on what, and how far behind the car ahead. */
 function CompactTable({ rows }: { readonly rows: readonly LiveRaceRow[] }) {
   return (
     <Table>
       <thead>
         <tr>
           <NumberHeader className={styles.positionColumn}>Pos</NumberHeader>
+          <PlacesHeader />
           <th scope="col">Driver</th>
           <th scope="col" className={styles.tyreColumn}>
             Tyre
@@ -234,6 +235,7 @@ function CompactTable({ rows }: { readonly rows: readonly LiveRaceRow[] }) {
         {rows.map((row) => (
           <TableRow key={row.driverId} highlighted={row.isPlayer}>
             <NumberCell>{finishCell(row)}</NumberCell>
+            <PlacesCell placesGained={row.placesGained} />
             <td>{row.driverName}</td>
             <td>
               <Tyre row={row} />
@@ -253,12 +255,7 @@ function FullTable({ rows }: { readonly rows: readonly LiveRaceRow[] }) {
       <thead>
         <tr>
           <NumberHeader className={styles.positionColumn}>Pos</NumberHeader>
-          <NumberHeader
-            className={styles.placesColumn}
-            title="Places gained from the grid so far, or lost with a minus"
-          >
-            +/-
-          </NumberHeader>
+          <PlacesHeader />
           <th scope="col" className={styles.driverColumn}>
             Driver
           </th>
@@ -305,9 +302,7 @@ function FullTable({ rows }: { readonly rows: readonly LiveRaceRow[] }) {
         {rows.map((row) => (
           <TableRow key={row.driverId} highlighted={row.isPlayer}>
             <NumberCell>{finishCell(row)}</NumberCell>
-            <NumberCell className={placesClass(row.placesGained)}>
-              {placesChange(row.placesGained)}
-            </NumberCell>
+            <PlacesCell placesGained={row.placesGained} />
             <td title={row.driverName}>{row.driverName}</td>
             <td title={row.teamName}>{row.teamName}</td>
             <TyreHistory tyres={row.tyres} />
@@ -320,6 +315,24 @@ function FullTable({ rows }: { readonly rows: readonly LiveRaceRow[] }) {
         ))}
       </tbody>
     </Table>
+  );
+}
+
+/* The places gained column, the same in both towers. */
+function PlacesHeader() {
+  return (
+    <NumberHeader
+      className={styles.placesColumn}
+      title="Places gained from the grid so far, or lost with a minus"
+    >
+      +/-
+    </NumberHeader>
+  );
+}
+
+function PlacesCell({ placesGained }: { readonly placesGained: number | null }) {
+  return (
+    <NumberCell className={placesClass(placesGained)}>{placesChange(placesGained)}</NumberCell>
   );
 }
 

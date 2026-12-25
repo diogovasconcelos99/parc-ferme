@@ -86,8 +86,8 @@ describe('liveRaceView', () => {
     expect(view(0, false).lapLine).toBe('On the grid');
     expect(rowsAt(0)).toEqual([
       ['ana', 1, 'soft 0', '-', '-'],
-      ['bea', 2, 'soft 0', '+0.5 s', '+0.5 s'],
-      ['carl', 3, 'soft 0', '+0.5 s', '+1.0 s'],
+      ['bea', 2, 'soft 0', '+0.500 s', '+0.500 s'],
+      ['carl', 3, 'soft 0', '+0.500 s', '+1.000 s'],
     ]);
   });
 
@@ -113,8 +113,8 @@ describe('liveRaceView', () => {
     /* Bea is round lap 2; Ana and Carl have only completed lap 1, 1 s and 2 s after her. */
     expect(rowsAt(199)).toEqual([
       ['bea', 1, 'soft>hard@1 2', '-', '-'],
-      ['ana', 2, 'soft 1', '+1.0 s', '+1.0 s'],
-      ['carl', 3, 'soft 1', '+1.0 s', '+2.0 s'],
+      ['ana', 2, 'soft 1', '+1.000 s', '+1.000 s'],
+      ['carl', 3, 'soft 1', '+1.000 s', '+2.000 s'],
     ]);
   });
 
@@ -122,8 +122,8 @@ describe('liveRaceView', () => {
     /* Bea crosses the end of lap 1 first, having passed Ana on it: Ana led at the grid's line. */
     expect(rowsAt(99)).toEqual([
       ['bea', 1, 'soft>hard@1 1', '-', '-'],
-      ['ana', 2, 'soft 0', '-0.5 s', '-0.5 s'],
-      ['carl', 3, 'soft 0', '+1.0 s', '+0.5 s'],
+      ['ana', 2, 'soft 0', '-0.500 s', '-0.500 s'],
+      ['carl', 3, 'soft 0', '+1.000 s', '+0.500 s'],
     ]);
   });
 
@@ -207,7 +207,7 @@ describe('liveRaceView', () => {
   it('puts a car that broke down at the bottom, with its tyres up to then and its lap', () => {
     expect(rowsAt(200)).toEqual([
       ['bea', 1, 'soft>hard@1 2', '-', '-'],
-      ['ana', 2, 'soft 2', '+2.0 s', '+2.0 s'],
+      ['ana', 2, 'soft 2', '+2.000 s', '+2.000 s'],
       ['carl', null, 'soft 1', '-', 'Lap 2'],
     ]);
   });

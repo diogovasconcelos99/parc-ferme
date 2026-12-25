@@ -129,9 +129,10 @@
   min-width: 2rem;
 }
 
+/* Wide enough for "+59.999 s". */
 .tableColumn .gapColumn {
-  width: 3.5rem;
-  min-width: 3.5rem;
+  width: 4.5rem;
+  min-width: 4.5rem;
 }
 
 .tableColumn .tyreColumn {
@@ -140,8 +141,8 @@
 }
 
 .tableColumn .tyreHistoryColumn {
-  width: 10rem;
-  min-width: 10rem;
+  width: 8.5rem;
+  min-width: 8.5rem;
 }
 
 .tableColumn .lapTimeColumn {
@@ -159,7 +160,7 @@
 }
 
 .tableColumn .teamColumn {
-  width: 6.75rem;
+  width: 6.25rem;
 }
 
 /* Wide enough for "100.0% (-12.51 s)". */
@@ -228,7 +229,7 @@
   font-weight: var(--font-weight-bold);
 }
 
-/* Tabular figures, at the width of the widest value: "P22", "+1:23.4", a badge and two digits. */
+/* Tabular figures, at the width of the widest value: "P22", "+1:23.456", a badge and two digits. */
 .figures dd {
   font-variant-numeric: tabular-nums;
 }
@@ -238,7 +239,7 @@
 }
 
 .figures .gapValue {
-  min-width: 7ch;
+  min-width: 9ch;
 }
 
 .figures .tyreValue {

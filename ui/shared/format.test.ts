@@ -4,6 +4,7 @@ import {
   championTitle,
   debutLine,
   lapTime,
+  liveRaceGap,
   decimal,
   NO_VALUE,
   ordinal,
@@ -165,6 +166,17 @@ describe('format', () => {
       '+1:02.3',
       '+3:24.6',
       '+10:00.0',
+    ]);
+  });
+
+  it('writes live race gaps to the thousandth, with a minus for a car that was ahead', () => {
+    expect([0, -0.0004, 0.4567, -1.4, 59.9996, 62.349].map(liveRaceGap)).toEqual([
+      '+0.000 s',
+      '+0.000 s',
+      '+0.457 s',
+      '-1.400 s',
+      '+1:00.000',
+      '+1:02.349',
     ]);
   });
 });

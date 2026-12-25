@@ -72,9 +72,11 @@ const optionsByCircuit = new WeakMap<Circuit, WeakMap<RaceBalance, readonly Stra
 
 /**
  * The fastest one-stop and two-stop plan for every set of compounds the pit rules allow, fastest
- * first, with each plan's stints from the softest compound to the hardest. In the tyre model a
- * plan takes the same time whatever order its stints come in, so softer first settles the order;
- * plans that take the same time keep the order of their compound sets, softest first.
+ * first. In the tyre model a plan takes the same time whatever order its stints come in, so the
+ * order is a choice: each plan starts on its softest compound, its other stints run from softer to
+ * harder, and the first stop changes compound when the plan can (see
+ * `changeCompoundAtFirstStop`). Plans that take the same time keep the order of their compound
+ * sets, softest first.
  *
  * The options depend only on the circuit and the balance, so they are worked out the first time
  * a circuit and balance are asked for, and that same list is given back every time after.
@@ -110,7 +112,7 @@ function workOutStrategyOptions(circuit: Circuit, balance: RaceBalance): Strateg
   return plans
     .sort((a, b) => a.timeInSeconds - b.timeInSeconds)
     .map(({ stints, timeInSeconds }) => ({
-      strategy: strategyOfStints(stints, 0),
+      strategy: strategyOfStints(changeCompoundAtFirstStop(stints), 0),
       timeBehindFastestInSeconds: timeInSeconds - fastestInSeconds,
     }));
 }
@@ -180,7 +182,8 @@ export function aiStrategies({
  * the stops of the quickest plan in the tyre model with up to two more stops, each on new tyres,
  * that uses enough compounds for the pit rules counting `usedCompounds`, the compounds the car
  * has raced on so far. When no plan can meet the rules any more, the quickest plan at all. The
- * set runs `fromLap` at least, so a stop on `fromLap` is its in-lap.
+ * set runs `fromLap` at least, so a stop on `fromLap` is its in-lap. A car that has raced on one
+ * compound only changes it at the next stop when the plan can (see `changeCompoundAtFirstStop`).
  *
  * No stop comes before `earliestStopLap` (by default `fromLap`), so the team can wait out a stint
  * the player chose to extend. The pit rules come first: when waiting that long leaves no plan that
@@ -234,7 +237,23 @@ export function replanStops(
     if (quickest && plan.timeInSeconds < quickest.timeInSeconds) quickest = plan;
   }
   if (!quickest) throw new RangeError(`No plan fits ${circuit.id}`);
-  return [...strategyOfStints(quickest.stints, fromLap - 1).stops];
+  const hasRacedOneCompound = new Set([...usedCompounds, tyresOn.compound]).size === 1;
+  const stints = hasRacedOneCompound ? changeCompoundAtFirstStop(quickest.stints) : quickest.stints;
+  return [...strategyOfStints(stints, fromLap - 1).stops];
+}
+
+/*
+ * The same stints, ordered so that the first stop changes compound when a later stint allows it:
+ * M-M-H becomes M-H-M. A car then has its two compounds done after one stop, which leaves it any
+ * compound for a later one, such as a stop under a safety car. Each stint keeps its laps, so the
+ * plan takes the same time in the tyre model.
+ */
+function changeCompoundAtFirstStop(stints: readonly StintPlan[]): readonly StintPlan[] {
+  const [first, ...later] = stints;
+  if (!first) return stints;
+  const nextStint = later.find((stint) => stint.compound !== first.compound);
+  if (!nextStint) return stints;
+  return [first, nextStint, ...later.filter((stint) => stint !== nextStint)];
 }
 
 /* Every set of `size` compounds, repeats allowed, from the softest to the hardest within each. */

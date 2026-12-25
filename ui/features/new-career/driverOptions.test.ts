@@ -27,6 +27,7 @@ describe('teamOptions', () => {
             age: 21,
             racePace: 88,
             qualifyingPace: 90,
+            contractUntil: 2027,
           },
           {
             driverId: 'bea',
@@ -35,6 +36,7 @@ describe('teamOptions', () => {
             age: 22,
             racePace: 85,
             qualifyingPace: 84,
+            contractUntil: 2027,
           },
         ],
       },
@@ -50,6 +52,7 @@ describe('teamOptions', () => {
             age: 23,
             racePace: 92,
             qualifyingPace: 91,
+            contractUntil: 2027,
           },
           {
             driverId: 'dan',
@@ -58,6 +61,7 @@ describe('teamOptions', () => {
             age: 24,
             racePace: 80,
             qualifyingPace: 82,
+            contractUntil: 2027,
           },
         ],
       },

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ChooseDriver } from './ChooseDriver';
 import type { TeamOption } from './driverOptions';
@@ -22,6 +22,7 @@ const teams: TeamOption[] = [
         rookie: false,
         racePace: 81.4,
         qualifyingPace: 83,
+        contractUntil: 2027,
       },
       {
         driverId: 'bruno',
@@ -31,6 +32,7 @@ const teams: TeamOption[] = [
         rookie: false,
         racePace: 82,
         qualifyingPace: 80.6,
+        contractUntil: 2029,
       },
     ],
   },
@@ -63,10 +65,26 @@ describe('ChooseDriver', () => {
     ]);
   });
 
-  it('reports the id of the chosen driver', () => {
+  it('only selects a driver on a row click, and shows them in the card', () => {
+    const { onChoose } = setup();
+    const card = within(screen.getByRole('complementary', { name: 'Selected driver' }));
+
+    expect(card.queryByRole('button')).toBeNull();
+    click('Bruno');
+
+    expect(screen.getByRole('button', { name: 'Bruno' }).getAttribute('aria-pressed')).toBe('true');
+    expect(card.queryByRole('heading', { name: 'Bruno' })).not.toBeNull();
+    expect(card.getByText('Teammate').nextSibling?.textContent).toBe('Ana');
+    expect(card.getByText('Contract until').nextSibling?.textContent).toBe('2029');
+    expect(onChoose).not.toHaveBeenCalled();
+  });
+
+  it('reports the id of the selected driver once the career is started', () => {
     const { onChoose, onBack } = setup();
 
+    click('Ana');
     click('Bruno');
+    click('Start career as Bruno');
 
     expect(onChoose).toHaveBeenCalledExactlyOnceWith('bruno');
     expect(onBack).not.toHaveBeenCalled();

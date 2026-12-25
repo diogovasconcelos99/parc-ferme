@@ -19,7 +19,7 @@ const renderApp = async (overrides: Partial<GameStore> = {}) => {
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
 
-/* The first driver offered on Choose driver starts the career. */
+/* The career starts with the first driver offered on Choose driver. */
 const startCareer = async () => {
   click('New game');
   const [firstDriver] = screen
@@ -27,6 +27,7 @@ const startCareer = async () => {
     .flatMap((item) => Array.from(item.querySelectorAll('button')));
   if (!firstDriver) throw new Error('No driver is offered');
   fireEvent.click(firstDriver);
+  click(/^Start career as /);
   await screen.findByRole('navigation', { name: 'Main' });
 };
 

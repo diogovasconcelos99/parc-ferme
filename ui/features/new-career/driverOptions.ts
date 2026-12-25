@@ -10,6 +10,8 @@ export interface DriverOption {
   readonly rookie: boolean;
   readonly racePace: number;
   readonly qualifyingPace: number;
+  /** The last season of the contract with this team. */
+  readonly contractUntil: number;
 }
 
 export interface TeamOption {
@@ -27,8 +29,12 @@ export function teamOptions(world: World, year: number): TeamOption[] {
     carRating: team.carRating,
     drivers: world.entries
       .filter((entry) => entry.teamId === team.id)
-      .flatMap((entry) => world.drivers.filter((driver) => driver.id === entry.driverId))
-      .map((driver) => ({
+      .flatMap(({ driverId, contractUntil }) =>
+        world.drivers
+          .filter((driver) => driver.id === driverId)
+          .map((driver) => ({ driver, contractUntil })),
+      )
+      .map(({ driver, contractUntil }) => ({
         driverId: driver.id,
         driverName: driver.name,
         nationality: driver.nationality,
@@ -36,6 +42,7 @@ export function teamOptions(world: World, year: number): TeamOption[] {
         rookie: isRookieIn(driver, year),
         racePace: driver.racePace,
         qualifyingPace: driver.qualifyingPace,
+        contractUntil,
       })),
   }));
 }

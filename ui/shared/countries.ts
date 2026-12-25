@@ -18,6 +18,6 @@ export const TEAM_COUNTRIES: Readonly<Record<string, string>> = {
 export type DriverCountryLookup = (driverId: string) => string | undefined;
 
 export function driverCountriesOf(career: Career): DriverCountryLookup {
-  const countries = new Map(career.world.drivers.map((d) => [d.id, d.nationality]));
+  const countries = new Map(career.world.drivers.map((driver) => [driver.id, driver.nationality]));
   return (driverId) => countries.get(driverId);
 }

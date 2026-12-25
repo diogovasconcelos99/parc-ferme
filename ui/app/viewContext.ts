@@ -47,7 +47,7 @@ export function viewContext(
     saving,
     viewedSeason,
     isCurrent: viewedSeason === career?.season,
-    years: career ? careerSeasons(career).map((s) => s.year) : [],
+    years: career ? careerSeasons(career).map((season) => season.year) : [],
     toOffers: () =>
       !!game && !!career && isSeasonComplete(career.season) && playerMarketOf(game) !== undefined,
     show: (screen) => () => dispatch({ kind: 'show', screen }),

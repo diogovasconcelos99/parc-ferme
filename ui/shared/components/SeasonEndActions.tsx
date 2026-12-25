@@ -17,6 +17,12 @@ interface SeasonEndActionsProps {
   readonly busy: boolean;
 }
 
+/** The part of those props a screen passes down as one group, being about going on from a season. */
+export type SeasonEndChoices = Pick<
+  SeasonEndActionsProps,
+  'canRetire' | 'onRetire' | 'onNextSeason' | 'toOffers'
+>;
+
 /**
  * What the player can do once the season is over: retire, when they may, and go on to the next
  * season. Shared by Calendar and Standings, which offer both in the same way.

@@ -90,32 +90,39 @@ export function renderScreen({
       );
     case 'choose-driver':
       return <ChooseDriver teams={teams} onChoose={actions.choose} onBack={show('menu')} />;
-    case 'calendar':
+    case 'calendar': {
       // Only reachable once a driver is chosen; this also narrows the type.
       if (!career || !viewedSeason) return null;
+      const { canRetire, ...seat } = playerSeat(career, viewedSeason);
       return (
         <Calendar
           year={viewedSeason.year}
           years={years}
           currentYear={isCurrent}
           onYear={pickYear}
-          {...playerSeat(career, viewedSeason)}
+          {...seat}
           rounds={calendarView(career, viewedSeason)}
           nextRaceTrack={nextTrackOf(viewedSeason)}
           summary={isSeasonComplete(viewedSeason) ? seasonSummaryView(career, viewedSeason) : null}
-          toOffers={isCurrent && toOffers()}
           onStandings={show('standings')}
           onTeam={openTeam}
           busy={saving}
-          onNextRace={actions.nextRace}
-          onSimRace={actions.simRace}
-          onSimToSeasonEnd={actions.simToSeasonEnd}
+          raceActions={{
+            onNextRace: actions.nextRace,
+            onSimRace: actions.simRace,
+            onSimToSeasonEnd: actions.simToSeasonEnd,
+          }}
           onRace={onRace}
           onDriver={openDriver}
-          onNextSeason={actions.nextSeason}
-          onRetire={actions.retire}
+          seasonEnd={{
+            canRetire,
+            onRetire: actions.retire,
+            onNextSeason: actions.nextSeason,
+            toOffers: isCurrent && toOffers(),
+          }}
         />
       );
+    }
     case 'race-strategy': {
       const upcoming = game && upcomingRaceWeekendOf(game);
       if (!career || !upcoming) return null;

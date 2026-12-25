@@ -260,24 +260,24 @@ export function summariseCareer(world: World, seasonCount: number, seed: number)
     });
     const [best] = byCountDescending(
       paces,
-      (s) => s.racePace,
-      (s) => s.driverId,
+      (pace) => pace.racePace,
+      (pace) => pace.driverId,
     );
     const [bestQualifier] = byCountDescending(
       paces,
-      (s) => s.qualifyingPace,
-      (s) => s.driverId,
+      (pace) => pace.qualifyingPace,
+      (pace) => pace.driverId,
     );
 
     return {
       year: season.year,
       regulationYear: isRegulationYear(career.world, season.year),
-      averageRacePace: average(paces.map((s) => s.racePace)),
-      averageAge: average(paces.map((s) => s.age)),
-      racePaceSpread: standardDeviation(paces.map((s) => s.racePace)),
+      averageRacePace: average(paces.map((pace) => pace.racePace)),
+      averageAge: average(paces.map((pace) => pace.age)),
+      racePaceSpread: standardDeviation(paces.map((pace) => pace.racePace)),
       bestDriverId: best?.driverId ?? '',
       bestDriverRacePace: best?.racePace ?? 0,
-      averageQualifyingPace: average(paces.map((s) => s.qualifyingPace)),
+      averageQualifyingPace: average(paces.map((pace) => pace.qualifyingPace)),
       bestQualifierId: bestQualifier?.driverId ?? '',
       bestQualifierPace: bestQualifier?.qualifyingPace ?? 0,
       driverChampionId: champion.driverId,
@@ -320,8 +320,8 @@ export function summariseCareer(world: World, seasonCount: number, seed: number)
           peakYear: peak.year,
         };
       }),
-      (d) => d.lastPace,
-      (d) => d.driverId,
+      (entry) => entry.lastPace,
+      (entry) => entry.driverId,
     );
 
   const titlesById = new Map<string, number>();
@@ -435,7 +435,8 @@ export function summariseCareer(world: World, seasonCount: number, seed: number)
   const seatContractYears = seasons.flatMap((season) =>
     season.entries.flatMap(({ driverId, teamId }) => {
       const covering = signings.findLast(
-        (x) => x.driverId === driverId && x.teamId === teamId && x.year <= season.year,
+        (signing) =>
+          signing.driverId === driverId && signing.teamId === teamId && signing.year <= season.year,
       );
       return covering && covering.year + covering.years > season.year ? [covering.years] : [];
     }),
@@ -454,8 +455,8 @@ export function summariseCareer(world: World, seasonCount: number, seed: number)
     seasons: seasonSummaries,
     driverTitles: byCountDescending(
       driverTitles,
-      (t) => t.titles,
-      (t) => t.id,
+      (team) => team.titles,
+      (team) => team.id,
     ),
   };
 }
@@ -576,11 +577,11 @@ export function summariseCareers(
   for (let firstYear = SEED_YEAR + 1; ; firstYear += 10) {
     const lastDebutYear = firstYear + 9;
     if (lastDebutYear + yearsToPeak > lastYear) break;
-    const inStarYears = (r: CareerRookie) =>
-      r.debutYear >= firstYear && r.debutYear <= lastDebutYear;
-    const rookies = careers.map((c) => c.rookies.filter(inStarYears));
+    const inStarYears = (rookie: CareerRookie) =>
+      rookie.debutYear >= firstYear && rookie.debutYear <= lastDebutYear;
+    const rookies = careers.map((career) => career.rookies.filter(inStarYears));
     const stars = rookies.map(
-      (list) => list.filter((r) => r.peakRacePace >= STAR_RACE_PACE).length,
+      (list) => list.filter((rookie) => rookie.peakRacePace >= STAR_RACE_PACE).length,
     );
     starYears.push({
       firstYear,
@@ -592,8 +593,8 @@ export function summariseCareers(
     });
   }
 
-  const retirements = careers.flatMap((c) => c.retirements);
-  const signings = careers.flatMap((c) => c.signings);
+  const retirements = careers.flatMap((career) => career.retirements);
+  const signings = careers.flatMap((career) => career.signings);
   const contractsByAge = CONTRACT_AGE_RANGES.map(([youngestAge, oldestAge]): ContractAges => {
     const inRange = signings.filter(
       (signing) =>
@@ -610,14 +611,20 @@ export function summariseCareers(
   return {
     careerCount: careers.length,
     seasonCount,
-    retirementsByAge: countsOf(retirements.map((r) => r.age)),
-    seatlessRetirementsByAge: countsOf(retirements.filter((r) => r.withoutSeat).map((r) => r.age)),
-    averageRetirementAge: average(retirements.map((r) => r.age)),
+    retirementsByAge: countsOf(retirements.map((retirement) => retirement.age)),
+    seatlessRetirementsByAge: countsOf(
+      retirements
+        .filter((retirement) => retirement.withoutSeat)
+        .map((retirement) => retirement.age),
+    ),
+    averageRetirementAge: average(retirements.map((retirement) => retirement.age)),
     averageChosenRetirementAge: average(
-      retirements.filter((r) => !r.withoutSeat).map((r) => r.age),
+      retirements
+        .filter((retirement) => !retirement.withoutSeat)
+        .map((retirement) => retirement.age),
     ),
     contractsByYears: countsOf(signings.map((signing) => signing.years)),
-    seatsByContractYears: countsOf(careers.flatMap((c) => c.seatContractYears)),
+    seatsByContractYears: countsOf(careers.flatMap((career) => career.seatContractYears)),
     contractsByAge,
     movesByCarRatingGain: [undefined, ...CAR_RATING_GAIN_BOUNDS].map((lowest, index) => {
       const highest = CAR_RATING_GAIN_BOUNDS[index];
@@ -632,20 +639,20 @@ export function summariseCareers(
         ).length,
       };
     }),
-    rookiesByAge: countsOf(careers.flatMap((c) => c.rookies.map((r) => r.age))),
+    rookiesByAge: countsOf(careers.flatMap((career) => career.rookies.map((rookie) => rookie.age))),
     starYears,
     grid: (careers[0]?.seasons ?? []).map((first, index) => {
-      const sameYear = careers.map((c) => c.seasons[index] ?? first);
+      const sameYear = careers.map((career) => career.seasons[index] ?? first);
       return {
         year: first.year,
-        averageRacePace: average(sameYear.map((s) => s.averageRacePace)),
-        averageAge: average(sameYear.map((s) => s.averageAge)),
-        retirements: average(sameYear.map((s) => s.retirements)),
-        seatlessRetirements: average(sameYear.map((s) => s.seatlessRetirements)),
-        rookies: average(sameYear.map((s) => s.rookies)),
-        teamChanges: average(sameYear.map((s) => s.teamChanges)),
-        dropped: average(sameYear.map((s) => s.dropped)),
-        freeAgents: average(sameYear.map((s) => s.freeAgents)),
+        averageRacePace: average(sameYear.map((season) => season.averageRacePace)),
+        averageAge: average(sameYear.map((season) => season.averageAge)),
+        retirements: average(sameYear.map((season) => season.retirements)),
+        seatlessRetirements: average(sameYear.map((season) => season.seatlessRetirements)),
+        rookies: average(sameYear.map((season) => season.rookies)),
+        teamChanges: average(sameYear.map((season) => season.teamChanges)),
+        dropped: average(sameYear.map((season) => season.dropped)),
+        freeAgents: average(sameYear.map((season) => season.freeAgents)),
       };
     }),
   };

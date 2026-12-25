@@ -16,11 +16,11 @@ interface DriverListLinkProps {
  * a long list breaks between names.
  */
 export function DriverListLink({ drivers, onDriver }: DriverListLinkProps) {
-  return drivers.map((d, index) => (
-    <span key={d.driverId}>
+  return drivers.map((driver, index) => (
+    <span key={driver.driverId}>
       {index > 0 && ', '}
       <span className={table.nowrap}>
-        <DriverLink driverId={d.driverId} name={d.name} onDriver={onDriver} />
+        <DriverLink driverId={driver.driverId} name={driver.name} onDriver={onDriver} />
       </span>
     </span>
   ));

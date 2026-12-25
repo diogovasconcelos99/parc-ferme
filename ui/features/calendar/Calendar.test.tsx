@@ -91,13 +91,16 @@ const setup = (
   },
 ) => {
   const callbacks = callbackMocks();
+  const { canRetire = false, ...playerProps } = seat;
+  const { onNextRace, onSimRace, onSimToSeasonEnd, onRetire, onNextSeason, ...otherCallbacks } =
+    callbacks;
   render(
     <Calendar
       year={2027}
       years={[2026, 2027]}
       currentYear={currentYear}
       driverName="Ana"
-      {...seat}
+      {...playerProps}
       rounds={rounds}
       nextRaceTrack={[
         [0, 0],
@@ -106,7 +109,9 @@ const setup = (
       ]}
       busy={busy}
       summary={summary}
-      {...callbacks}
+      raceActions={{ onNextRace, onSimRace, onSimToSeasonEnd }}
+      seasonEnd={{ canRetire, onRetire, onNextSeason }}
+      {...otherCallbacks}
     />,
   );
   return callbacks;

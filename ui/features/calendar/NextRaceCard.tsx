@@ -6,7 +6,17 @@ import styles from './NextRaceCard.module.css';
 /* Room around the outline, in grid units, so its line is not cut at the edges. */
 const OUTLINE_MARGIN = 20;
 
-interface NextRaceCardProps {
+/** The ways of running the next race. */
+export interface RaceActions {
+  /** Opens the strategy screen for the next race. Offered only while the player has a seat. */
+  readonly onNextRace: () => void;
+  /** Runs the next race at once, with the player's car on its team plan. */
+  readonly onSimRace: () => void;
+  /** Runs every remaining race at once. Offered alongside Sim race. */
+  readonly onSimToSeasonEnd: () => void;
+}
+
+interface NextRaceCardProps extends RaceActions {
   readonly round: number;
   readonly totalRounds: number;
   readonly circuitName: string;
@@ -17,9 +27,6 @@ interface NextRaceCardProps {
   readonly hasSeat: boolean;
   /** Disables every button while true. */
   readonly busy: boolean;
-  readonly onNextRace: () => void;
-  readonly onSimRace: () => void;
-  readonly onSimToSeasonEnd: () => void;
 }
 
 /** The race coming up, and the ways of running it. */

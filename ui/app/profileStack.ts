@@ -25,7 +25,7 @@ export function profileKey(profile: Profile): string {
  * - past `MAX_OPEN_PROFILES`, the oldest is dropped.
  */
 export function openProfile(open: readonly Profile[], profile: Profile): Profile[] {
-  const existing = open.findIndex((p) => same(p, profile));
+  const existing = open.findIndex((openedProfile) => same(openedProfile, profile));
   if (existing >= 0) return open.slice(0, existing + 1);
   return [...open, profile].slice(-MAX_OPEN_PROFILES);
 }

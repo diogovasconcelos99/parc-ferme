@@ -63,9 +63,9 @@ export function retireDrivers(world: World, season: Season, rng: Rng): Retiremen
   };
   const gridAveragePace = average(season.entries.map(({ driverId }) => racedPaceOf(driverId)));
   const entered = new Set(season.entries.map(({ driverId }) => driverId));
-  const freeAgents = world.drivers.filter((d) => isActive(d) && !entered.has(d.id));
+  const freeAgents = world.drivers.filter((driver) => isActive(driver) && !entered.has(driver.id));
 
-  const driversById = new Map(world.drivers.map((d) => [d.id, d]));
+  const driversById = new Map(world.drivers.map((driver) => [driver.id, driver]));
 
   const retiredIds = new Set<string>();
   const roll = (driver: Driver, pace: number) => {

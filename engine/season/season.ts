@@ -45,9 +45,9 @@ export function createSeason(world: World, year: number, rng: Rng): SeasonStep {
    * Only drivers on the grid get a form, in world order, so retired drivers draw nothing. Cars
    * have no form: a car's pace is its rating alone.
    */
-  const enteredDrivers = new Set(world.entries.map((e) => e.driverId));
-  const enteredTeams = new Set(world.entries.map((e) => e.teamId));
-  const onGrid = world.drivers.filter((d) => enteredDrivers.has(d.id));
+  const enteredDrivers = new Set(world.entries.map((entry) => entry.driverId));
+  const enteredTeams = new Set(world.entries.map((entry) => entry.teamId));
+  const onGrid = world.drivers.filter((driver) => enteredDrivers.has(driver.id));
   const drivers = rollForm(onGrid);
 
   const season: Season = {
@@ -58,15 +58,18 @@ export function createSeason(world: World, year: number, rng: Rng): SeasonStep {
     ratings: {
       cars: Object.fromEntries(
         world.teams
-          .filter((t) => enteredTeams.has(t.id))
-          .map((t) => [t.id, { carRating: t.carRating, reliability: t.reliability }]),
+          .filter((team) => enteredTeams.has(team.id))
+          .map((team) => [team.id, { carRating: team.carRating, reliability: team.reliability }]),
       ),
-      race: Object.fromEntries(onGrid.map((d) => [d.id, d.racePace])),
-      qualifying: Object.fromEntries(onGrid.map((d) => [d.id, d.qualifyingPace])),
+      race: Object.fromEntries(onGrid.map((driver) => [driver.id, driver.racePace])),
+      qualifying: Object.fromEntries(onGrid.map((driver) => [driver.id, driver.qualifyingPace])),
       freeAgents: Object.fromEntries(
         world.drivers
-          .filter((d) => isActive(d) && !enteredDrivers.has(d.id))
-          .map((d) => [d.id, { race: d.racePace, qualifying: d.qualifyingPace }]),
+          .filter((driver) => isActive(driver) && !enteredDrivers.has(driver.id))
+          .map((driver) => [
+            driver.id,
+            { race: driver.racePace, qualifying: driver.qualifyingPace },
+          ]),
       ),
     },
     results: [],

@@ -77,7 +77,9 @@ export function liveRaceOf(
  * infinity when they agree on every lap.
  */
 function firstChangedLap(a: readonly RaceCall[], b: readonly RaceCall[]): number {
-  const laps = [...new Set([...a, ...b].map((call) => call.lap))].sort((x, y) => x - y);
+  const laps = [...new Set([...a, ...b].map((call) => call.lap))].sort(
+    (firstLap, secondLap) => firstLap - secondLap,
+  );
   for (const lap of laps) {
     const inA = a.find((call) => call.lap === lap);
     const inB = b.find((call) => call.lap === lap);

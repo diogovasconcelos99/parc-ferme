@@ -63,7 +63,7 @@ export function startCareer(
   playerDriverId: string,
   year: number,
 ): GameState {
-  if (!world.entries.some((e) => e.driverId === playerDriverId)) {
+  if (!world.entries.some((entry) => entry.driverId === playerDriverId)) {
     throw new RangeError(`Driver is not on the grid: ${playerDriverId}`);
   }
   const { season, rng } = createSeason(world, year, state.rng);
@@ -330,8 +330,8 @@ export function serializeGameState(state: GameState): string {
 }
 
 /**
- * Longest save text that is read, in characters. A season adds about 55,000, so this allows careers
- * of roughly 900 seasons. Anything longer is refused before parsing, so a huge save fails at once
+ * Longest save text that is read, in characters. A season adds about 66,000, so this allows careers
+ * of roughly 750 seasons. Anything longer is refused before parsing, so a huge save fails at once
  * instead of freezing the page while it parses.
  */
 export const MAX_SAVE_LENGTH = 50_000_000;

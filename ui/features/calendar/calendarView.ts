@@ -34,12 +34,14 @@ export function calendarView(career: Career, season: Season = career.season): Ca
 
   return season.calendar.map((circuitId, index) => {
     const result = season.results[index];
-    const position = result?.classified.findIndex((e) => e.driverId === playerDriverId) ?? -1;
+    const position = result?.classified.findIndex((car) => car.driverId === playerDriverId) ?? -1;
     const winner = result?.classified[0];
     const pole = result?.grid[0];
-    const grid = result?.grid.findIndex((e) => e.driverId === playerDriverId) ?? -1;
+    const grid = result?.grid.findIndex((car) => car.driverId === playerDriverId) ?? -1;
     /* Results recorded before disqualifications were kept have none. */
-    const disqualified = (result?.disqualified ?? []).some((e) => e.driverId === playerDriverId);
+    const disqualified = (result?.disqualified ?? []).some(
+      (car) => car.driverId === playerDriverId,
+    );
     return {
       round: index + 1,
       circuitName: names.circuit(circuitId),

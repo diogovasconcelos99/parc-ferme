@@ -71,7 +71,6 @@ export function FreeAgents({ view, onDriver, onTeam }: FreeAgentsProps) {
                   driverId={row.driverId}
                   name={row.name}
                   nationality={row.nationality}
-                  titles={row.titles}
                   onDriver={onDriver}
                 />
                 <NumberCell>{row.age}</NumberCell>

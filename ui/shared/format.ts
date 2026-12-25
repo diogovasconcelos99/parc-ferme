@@ -175,23 +175,14 @@ export function playerStatusLine({
   return `${status} ${currentSeason ? 'Retires' : 'Retired'} after this season.`;
 }
 
-/** Marks a driver in their first season. */
-export const ROOKIE_MARK = 'R';
-
 /** Marks a car that set no time in qualifying, after a mechanical failure. */
-export const NO_QUALIFYING_TIME_MARK = 'NT';
+export const NO_QUALIFYING_TIME_MARK = 'No time';
 
 export const NO_QUALIFYING_TIME_TITLE = 'No time in qualifying: mechanical failure';
 
 /** "Champion" for one title, "3-time champion" for more. */
 export function championTitle(titles: number): string {
   return titles === 1 ? 'Champion' : `${titles}-time champion`;
-}
-
-/** Marks a champion by how many titles they have: "WC", "2× WC". Empty for none. */
-export function championMark(titles: number): string {
-  if (titles <= 0) return '';
-  return titles === 1 ? 'WC' : `${titles}× WC`;
 }
 
 /** A head-to-head score as "ahead - behind", such as "13 - 10". */

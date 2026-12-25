@@ -99,7 +99,6 @@ describe('standingsView', () => {
         dnfs: 0,
         debug: { race: 92, qualifying: 91, form: 0, expected: 1 },
         isPlayer: false,
-        markers: { rookie: false, titles: 0 },
       },
       {
         id: 'bea',
@@ -114,7 +113,6 @@ describe('standingsView', () => {
         dnfs: 1,
         debug: { race: 85, qualifying: 84, form: -0.5, expected: 3 },
         isPlayer: true,
-        markers: { rookie: false, titles: 0 },
       },
     ]);
   });
@@ -157,45 +155,6 @@ describe('standingsView', () => {
     expect(statsOf).toHaveBeenCalledWith(career);
     expect(expectedPositions).toHaveBeenCalledWith(career.world, pastSeason);
     expect(namesOf).toHaveBeenCalledWith({ world: career.world, season: pastSeason });
-  });
-
-  it('marks rookies and counts the titles each driver won before this season', () => {
-    vi.mocked(isRookieIn).mockImplementation((driver, year) => driver.debutYear === year);
-    const world = {
-      ...career.world,
-      drivers: career.world.drivers.map((d) => (d.id === 'bea' ? { ...d, debutYear: 2027 } : d)),
-    };
-    vi.mocked(statsOf).mockReturnValue(
-      fakeCareerStats({
-        champions: [
-          { year: 2024, driverId: 'carl', driverTeamId: 'beta', constructorId: 'beta' },
-          { year: 2026, driverId: 'carl', driverTeamId: 'beta', constructorId: 'beta' },
-        ],
-      }),
-    );
-
-    expect(standingsView({ ...career, world }).drivers.map((row) => [row.id, row.markers])).toEqual(
-      [
-        ['carl', { rookie: false, titles: 2 }],
-        ['bea', { rookie: true, titles: 0 }],
-      ],
-    );
-  });
-
-  it("counts only the titles won before the season shown, not that season's own", () => {
-    vi.mocked(statsOf).mockReturnValue(
-      fakeCareerStats({
-        champions: [
-          { year: 2024, driverId: 'carl', driverTeamId: 'beta', constructorId: 'beta' },
-          { year: 2026, driverId: 'carl', driverTeamId: 'beta', constructorId: 'beta' },
-        ],
-      }),
-    );
-
-    expect(standingsView(career, pastSeason).drivers[0]?.markers).toEqual({
-      rookie: false,
-      titles: 1,
-    });
   });
 
   it('is complete once the engine says the season is', () => {

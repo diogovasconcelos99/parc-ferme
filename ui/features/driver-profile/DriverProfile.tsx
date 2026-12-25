@@ -1,3 +1,4 @@
+import { DriverBadges } from '../../shared/components/DriverBadges';
 import { DriverListLink } from '../../shared/components/DriverListLink';
 import { FactsTable } from '../../shared/components/FactsTable';
 import { Screen } from '../../shared/components/Screen';
@@ -59,6 +60,7 @@ export function DriverProfile({
   return (
     <Screen
       title={profile.name}
+      titleAside={<DriverBadges driverId={profile.driverId} besideTitle />}
       headerActions={
         <>
           <Button onClick={onBack}>Back</Button>

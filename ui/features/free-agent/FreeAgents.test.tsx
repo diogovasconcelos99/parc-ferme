@@ -12,7 +12,6 @@ const row = (overrides: Partial<FreeAgentRow>): FreeAgentRow => ({
   name: 'X',
   nationality: 'Italy',
   age: 25,
-  titles: 0,
   racePace: 80,
   qualifyingPace: 80,
   ratedPace: 80,
@@ -33,7 +32,6 @@ const view: FreeAgentsView = {
       name: 'Vic',
       nationality: 'France',
       age: 36,
-      titles: 2,
       racePace: 84.04,
       qualifyingPace: 83,
       ratedPace: 83.52,
@@ -59,7 +57,7 @@ describe('FreeAgents', () => {
     expect(screen.queryByText(/without a seat in 2027/)).not.toBeNull();
     expect(tableRows('Pool')).toEqual([
       ['#', 'Driver', 'Age', 'Quali', 'Race', 'Rated', 'Last raced', 'Winters left'],
-      ['1', 'Vic2× WCFrance', '36', '83.0', '84.0', '83.5', '2026, Beta', '2'],
+      ['1', 'VicFrance', '36', '83.0', '84.0', '83.5', '2026, Beta', '2'],
       ['2', 'PiaBrazil', '19', '80.0', '80.0', '80.0', 'Prospect since 2027', '3'],
     ]);
   });

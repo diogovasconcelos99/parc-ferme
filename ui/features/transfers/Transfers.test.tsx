@@ -13,7 +13,6 @@ const row = (overrides: Partial<TransferRow>): TransferRow => ({
   nationality: 'Italy',
   year: 2030,
   age: 25,
-  titles: 0,
   fromTeamId: 'alpha',
   fromTeamName: 'Alpha',
   fromYear: 2029,

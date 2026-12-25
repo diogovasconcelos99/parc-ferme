@@ -63,7 +63,7 @@ export function Rank({ children }: { readonly children: ReactNode }) {
   return <span className={table.rank}>{children}</span>;
 }
 
-/** A short tag after a name, such as a rookie or champion mark. */
+/** A short tag after a name, such as no time in qualifying. */
 export function Marker({
   title,
   children,

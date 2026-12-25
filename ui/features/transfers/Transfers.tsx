@@ -67,7 +67,6 @@ export function Transfers({ rows, onDriver, onTeam }: TransfersProps) {
                   driverId={row.driverId}
                   name={row.name}
                   nationality={row.nationality}
-                  titles={row.titles}
                   onDriver={onDriver}
                 />
                 <NumberCell>{row.age}</NumberCell>

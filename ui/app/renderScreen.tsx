@@ -121,8 +121,6 @@ export function renderScreen({
           busy={saving}
           onStart={actions.startRace}
           onBack={show('calendar')}
-          onDriver={openDriver}
-          onTeam={openTeam}
         />
       );
     }

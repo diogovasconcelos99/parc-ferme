@@ -1,0 +1,45 @@
+.besideTitle {
+  display: flex;
+  align-items: center;
+  font-size: var(--font-size-figure);
+}
+
+.badge {
+  display: inline-block;
+  margin-left: 0.3em;
+  vertical-align: -0.15em;
+}
+
+.badge svg {
+  display: block;
+  width: 1em;
+  height: 1em;
+  fill: currentcolor;
+}
+
+.real {
+  color: var(--color-accent-tint);
+}
+
+/* The tick of the real-driver seal, drawn in the colour behind it. */
+.real .cutOut {
+  fill: none;
+  stroke: var(--color-background);
+  stroke-width: 1.8;
+}
+
+.champion {
+  color: var(--color-champion);
+}
+
+.rookie {
+  color: var(--color-positive);
+}
+
+/* How many titles, beside the trophy. */
+.count {
+  margin-left: 0.1em;
+  color: var(--color-champion);
+  font-size: var(--font-size-marker);
+  font-weight: var(--font-weight-strong);
+}

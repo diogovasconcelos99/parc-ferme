@@ -1,5 +1,5 @@
+import { DriverBadges } from '../../shared/components/DriverBadges';
 import { DriverLink } from '../../shared/components/DriverLink';
-import { DriverMarkers } from '../../shared/components/DriverMarkers';
 import { Screen } from '../../shared/components/Screen';
 import { SeasonEndActions } from '../../shared/components/SeasonEndActions';
 import { SeasonPicker } from '../../shared/components/SeasonPicker';
@@ -83,7 +83,6 @@ function StandingsTable({
               {onDriver ? (
                 <>
                   <DriverLink driverId={row.id} name={row.name} onDriver={onDriver} />
-                  {row.markers && <DriverMarkers {...row.markers} />}
                 </>
               ) : (
                 <TeamLink teamId={row.id} name={row.name} onTeam={onTeam} />
@@ -150,7 +149,8 @@ export function Standings({
     >
       {complete && champion && constructorsChampion && (
         <p>
-          Champion: <strong>{champion.name}</strong>. Constructors' champion:{' '}
+          Champion: <strong>{champion.name}</strong>
+          <DriverBadges driverId={champion.id} />. Constructors' champion:{' '}
           <strong>{constructorsChampion.name}</strong>.
         </p>
       )}

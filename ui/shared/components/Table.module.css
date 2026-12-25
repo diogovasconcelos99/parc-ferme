@@ -23,7 +23,7 @@
 .table td {
   padding: var(--table-cell-padding-block) var(--table-cell-padding-inline);
   text-align: left;
-  /* Values never wrap: a name with its markers, "By choice", "2030, Alpha Racing" stay whole. */
+  /* Values never wrap: a name with its icons, "By choice", "2030, Alpha Racing" stay whole. */
   white-space: nowrap;
 }
 
@@ -121,13 +121,13 @@
   font-size: inherit;
 }
 
-/* A short tag after a name, such as a rookie or champion mark. */
+/* A short tag after a name, such as no time in qualifying. */
 .marker {
-  margin-left: 0.4em;
-  padding: 0 0.3em;
-  border: 1px solid currentColor;
+  margin-left: 0.5em;
+  padding: 0.1em 0.5em;
   border-radius: var(--radius-small);
+  background: var(--color-track);
+  color: var(--color-text-tag);
   font-size: var(--font-size-marker);
-  font-weight: var(--font-weight-strong);
-  opacity: 0.8;
+  font-weight: var(--font-weight-medium);
 }

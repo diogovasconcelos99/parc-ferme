@@ -1,4 +1,6 @@
 import { useId, type ReactNode } from 'react';
+import { isSeedDriver } from '../../../engine';
+import { BadgeIcons } from '../../shared/components/DriverBadges';
 import { Screen } from '../../shared/components/Screen';
 import { rating } from '../../shared/format';
 import styles from './ChooseDriver.module.css';
@@ -51,15 +53,24 @@ function DriverRow({
   readonly onChoose: (driverId: string) => void;
 }) {
   const figuresId = useId();
+  const badgesId = useId();
   return (
     <button
       type="button"
       className={`${styles.columns} ${styles.driver}`}
       aria-label={driver.driverName}
-      aria-describedby={figuresId}
+      aria-describedby={`${badgesId} ${figuresId}`}
       onClick={() => onChoose(driver.driverId)}
     >
-      <span>{driver.driverName}</span>
+      <span id={badgesId}>
+        {driver.driverName}
+        <BadgeIcons
+          real={isSeedDriver(driver.driverId)}
+          rookie={driver.rookie}
+          titles={0}
+          defendingChampion={false}
+        />
+      </span>
       <span id={figuresId} className={styles.figures}>
         <Figure label="Age">{driver.age}</Figure>
         <Figure label="Quali">{rating(driver.qualifyingPace)}</Figure>

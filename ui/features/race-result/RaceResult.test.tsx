@@ -115,7 +115,7 @@ describe('RaceResult', () => {
     expect(rowCells('Ana')).toEqual(['1', 'Ana', 'Alpha', '3', '+2', 'S20M38', '58 laps', '25']);
     expect(rowCells('Bruno')).toEqual([
       '2',
-      'BrunoNT',
+      'BrunoNo time',
       'Beta',
       '2',
       '0',
@@ -147,7 +147,7 @@ describe('RaceResult', () => {
   it('marks only the drivers who set no time in qualifying, explaining the mark', () => {
     setup();
 
-    const marks = screen.getAllByText('NT');
+    const marks = screen.getAllByText('No time');
     expect(marks).toHaveLength(1);
     expect(marks[0]?.title).toBe('No time in qualifying: mechanical failure');
     expect(screen.getByRole('row', { name: /Bruno/ }).contains(marks[0] ?? null)).toBe(true);

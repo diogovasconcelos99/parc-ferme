@@ -12,8 +12,6 @@ export interface TransferRow {
   readonly year: number;
   /** The driver's age that season. */
   readonly age: number;
-  /** Titles won in the career, for the champion marker. */
-  readonly titles: number;
   /** The team last raced for before the move, and that season. */
   readonly fromTeamId: string;
   readonly fromTeamName: string;
@@ -57,7 +55,6 @@ export function transfersView(career: Career): TransferRow[] {
             nationality: driver.nationality,
             year: line.year,
             age: ageIn(driver, line.year),
-            titles: totals.titles,
             fromTeamId: previous.teamId,
             fromTeamName: names.team(previous.teamId),
             fromYear: previous.year,

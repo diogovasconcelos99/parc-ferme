@@ -6,7 +6,7 @@ interface SeasonPickerProps {
   readonly onYear: (year: number) => void;
 }
 
-/** Chooses which season of the career a screen shows. */
+/** Chooses which season of the career a screen shows, listing the newest first. */
 export function SeasonPicker({ year, years, onYear }: SeasonPickerProps) {
   return (
     <select
@@ -14,9 +14,9 @@ export function SeasonPicker({ year, years, onYear }: SeasonPickerProps) {
       value={year}
       onChange={(event) => onYear(Number(event.target.value))}
     >
-      {years.map((y) => (
-        <option key={y} value={y}>
-          {y}
+      {[...years].reverse().map((seasonYear) => (
+        <option key={seasonYear} value={seasonYear}>
+          {seasonYear}
         </option>
       ))}
     </select>

@@ -27,6 +27,7 @@ export function RaceResult({ race, onCalendar, onStandings, onDriver, onTeam }: 
   return (
     <Screen
       title={race.circuitName}
+      subtitle={`${race.year} · Round ${race.round} of ${race.rounds} · ${race.country}`}
       actions={
         <>
           <Button onClick={onCalendar}>Calendar</Button>
@@ -34,9 +35,6 @@ export function RaceResult({ race, onCalendar, onStandings, onDriver, onTeam }: 
         </>
       }
     >
-      <p>
-        {race.year}, round {race.round} of {race.rounds}, {race.country}
-      </p>
       <Table>
         <thead>
           <tr>

@@ -87,6 +87,20 @@ export function nextGaussian(rng: Rng): Draw {
 }
 
 /**
+ * The index a uniform draw in [0, 1) lands on, each with a chance proportional to its weight.
+ * Weights must be positive; `nextWeightedIndex` checks them.
+ */
+export function weightedIndexAt(weights: readonly number[], uniformDraw: number): number {
+  let remaining = uniformDraw * weights.reduce((total, weight) => total + weight, 0);
+  for (const [index, weight] of weights.entries()) {
+    remaining -= weight;
+    if (remaining < 0) return index;
+  }
+  /* Rounding can leave a sliver past the last weight. */
+  return weights.length - 1;
+}
+
+/**
  * Index of one of `weights`, each picked with a chance proportional to its weight. Weights must
  * be positive.
  */
@@ -94,15 +108,8 @@ export function nextWeightedIndex(rng: Rng, weights: readonly number[]): Draw {
   if (weights.length === 0 || weights.some((weight) => !(weight > 0))) {
     throw new RangeError('Expected at least one weight, all positive');
   }
-  const total = weights.reduce((sum, weight) => sum + weight, 0);
   const draw = nextFloat(rng);
-  let remaining = draw.value * total;
-  for (const [index, weight] of weights.entries()) {
-    remaining -= weight;
-    if (remaining < 0) return { value: index, rng: draw.rng };
-  }
-  /* Rounding can leave a sliver past the last weight. */
-  return { value: weights.length - 1, rng: draw.rng };
+  return { value: weightedIndexAt(weights, draw.value), rng: draw.rng };
 }
 
 /* Mulberry32's output for a state, as an unsigned 32-bit integer. */

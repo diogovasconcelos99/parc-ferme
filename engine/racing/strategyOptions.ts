@@ -8,7 +8,7 @@
  * (see weekendDraws.ts), by grid slot, so a car's strategy depends only on the race seed and its
  * grid slot.
  */
-import { clamp, floatAtDraw, MAX_RATING } from '../shared';
+import { clamp, floatAtDraw, MAX_RATING, weightedIndexAt } from '../shared';
 import type { RaceBalance, TyreBalance } from './balance';
 import {
   tyreCompoundSchema,
@@ -164,7 +164,9 @@ export function aiStrategies({
   return Object.fromEntries(
     grid.map((entry, gridSlot) => {
       const firstDraw = firstDrawOfAll + gridSlot * STRATEGY_DRAWS_PER_CAR;
-      const { strategy } = weightedPick(choices, weights, floatAtDraw(seed, firstDraw));
+      const choice = choices[weightedIndexAt(weights, floatAtDraw(seed, firstDraw))];
+      if (!choice) throw new RangeError(`No strategy to pick for ${circuit.id}`);
+      const { strategy } = choice;
       const stops = shiftStops(strategy.stops, circuit.laps, maxStopLapShift, (stopIndex) =>
         floatAtDraw(seed, firstDraw + 1 + stopIndex),
       );
@@ -379,23 +381,6 @@ function strategyOfStints(stints: readonly StintPlan[], lapsBefore: number): Str
     return stop;
   });
   return { startingCompound: first.compound, stops };
-}
-
-/* The item a uniform draw in [0, 1) lands on, each with a chance proportional to its weight. */
-function weightedPick<Item>(
-  items: readonly Item[],
-  weights: readonly number[],
-  draw: number,
-): Item {
-  let remaining = draw * weights.reduce((total, weight) => total + weight, 0);
-  for (const [index, item] of items.entries()) {
-    remaining -= weights[index] ?? 0;
-    if (remaining < 0) return item;
-  }
-  /* Rounding can leave a sliver past the last weight. */
-  const last = items[items.length - 1];
-  if (last === undefined) throw new RangeError('Nothing to pick from');
-  return last;
 }
 
 /*

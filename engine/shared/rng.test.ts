@@ -7,6 +7,7 @@ import {
   nextInt,
   nextUint32,
   nextWeightedIndex,
+  weightedIndexAt,
   type Rng,
 } from './rng';
 
@@ -105,6 +106,20 @@ describe('nextUint32', () => {
       expect(asInteger.value / 0x1_0000_0000).toBe(asFloat.value);
       expect(asInteger.rng).toEqual(asFloat.rng);
     }
+  });
+});
+
+describe('weightedIndexAt', () => {
+  it.each([
+    [0, 0],
+    [0.2499, 0],
+    [0.25, 1],
+    [0.7499, 1],
+    [0.75, 2],
+    /* Past every weight, as rounding can leave a draw. */
+    [1, 2],
+  ])('puts the draw %d on index %i of the weights 1, 2, 1', (uniformDraw, index) => {
+    expect(weightedIndexAt([1, 2, 1], uniformDraw)).toBe(index);
   });
 });
 

@@ -8,6 +8,7 @@ import {
   driversOfTeam,
   isSeasonComplete,
   lastSeasonsRaced,
+  nextCircuitIdOf,
   prepareRaceWeekend,
   runNextRace,
   simulateSeason,
@@ -330,6 +331,18 @@ describe('simulateSeason', () => {
     let expected = created.rng;
     for (let round = 0; round < world.circuits.length; round++) expected = nextUint32(expected).rng;
     expect(rng).toEqual(expected);
+  });
+});
+
+describe('nextCircuitIdOf', () => {
+  const calendar = ['first', 'second'];
+
+  it('is the circuit of the round after the last one run', () => {
+    expect(nextCircuitIdOf({ calendar, results: [] })).toBe('first');
+  });
+
+  it('is undefined once every round is run', () => {
+    expect(nextCircuitIdOf({ calendar: [], results: [] })).toBeUndefined();
   });
 });
 

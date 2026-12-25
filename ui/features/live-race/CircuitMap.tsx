@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { viewBoxAround } from '../../shared/viewBox';
 import { carPlacesAt } from './carPlaces';
 import styles from './CircuitMap.module.css';
 import type { CircuitPaths, MapPath } from './circuitPaths';
@@ -39,7 +40,7 @@ export function CircuitMap({ paths, timeline, preciseTime, playerDriverId }: Cir
   return (
     <svg
       className={styles.map}
-      viewBox={viewBoxOf(paths)}
+      viewBox={viewBoxAround([...paths.track.points, ...paths.pitLane.points], MARGIN)}
       role="img"
       aria-label="Circuit map: where each car is on its lap"
     >
@@ -76,18 +77,6 @@ const Outline = memo(function Outline({ paths }: { readonly paths: CircuitPaths 
     </g>
   );
 });
-
-/* The outline's bounds with a margin, so the map fills its column without empty bands. */
-function viewBoxOf({ track, pitLane }: CircuitPaths): string {
-  const points = [...track.points, ...pitLane.points];
-  const xs = points.map(([x]) => x);
-  const ys = points.map(([, y]) => y);
-  const left = Math.min(...xs) - MARGIN;
-  const top = Math.min(...ys) - MARGIN;
-  const width = Math.max(...xs) + MARGIN - left;
-  const height = Math.max(...ys) + MARGIN - top;
-  return `${left} ${top} ${width} ${height}`;
-}
 
 /* A short line across the track at its first point, square to the way the track leaves it. */
 function startFinishMarkOf({ points }: MapPath): readonly [MapPoint, MapPoint] {

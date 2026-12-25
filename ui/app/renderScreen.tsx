@@ -1,4 +1,10 @@
-import { circuitOutlineOf, isSeasonComplete, type RaceCall, type Season } from '../../engine';
+import {
+  circuitOutlineOf,
+  isSeasonComplete,
+  nextCircuitIdOf,
+  type RaceCall,
+  type Season,
+} from '../../engine';
 import { Calendar, calendarView, seasonSummaryView } from '../features/calendar';
 import { FreeAgents, freeAgentsView } from '../features/free-agent';
 import {
@@ -28,8 +34,8 @@ import { playerSeat } from './playerSeat';
 import type { ViewContext } from './viewContext';
 
 /* The track of the season's next race, or null once every round is run. */
-function nextTrackOf({ calendar, results }: Season) {
-  const circuitId = calendar[results.length];
+function nextTrackOf(season: Season) {
+  const circuitId = nextCircuitIdOf(season);
   return circuitId === undefined ? null : circuitOutlineOf(circuitId).track;
 }
 
@@ -128,7 +134,7 @@ export function renderScreen({
       /* No race to play once the career has moved on, such as in the render the result takes over. */
       if (!game || !career || !livePlan || !upcomingRaceWeekendOf(game)) return null;
       const round = career.season.results.length + 1;
-      const circuitId = career.season.calendar[round - 1] ?? '';
+      const circuitId = nextCircuitIdOf(career.season) ?? '';
       const outline = circuitOutlineOf(circuitId);
       const timeline = withTimingPoints(liveRaceOf(game, livePlan, liveCalls), outline);
       return (

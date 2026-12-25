@@ -10,6 +10,7 @@ export {
   driversOfTeam,
   isSeasonComplete,
   lastSeasonsRaced,
+  nextCircuitIdOf,
   prepareRaceWeekend,
   runNextRace,
   simulateSeason,

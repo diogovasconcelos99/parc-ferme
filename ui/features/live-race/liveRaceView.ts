@@ -33,6 +33,8 @@ export interface LiveRaceRow {
   readonly disqualified: boolean;
   readonly driverId: string;
   readonly driverName: string;
+  /** For the team's colours. */
+  readonly teamId: string;
   readonly teamName: string;
   readonly isPlayer: boolean;
   /**
@@ -245,6 +247,7 @@ export function liveRaceView(
     return {
       driverId: entry.driverId,
       driverName: names.driver(entry.driverId),
+      teamId: entry.teamId,
       teamName: names.team(entry.teamId),
       isPlayer: entry.driverId === playerDriverId,
     };

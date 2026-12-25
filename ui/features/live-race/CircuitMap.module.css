@@ -30,26 +30,49 @@
   stroke-width: 6;
 }
 
-.dot circle {
-  fill: var(--color-background);
-  stroke: var(--color-text);
-  stroke-width: 3;
-}
-
 .dot text {
-  fill: var(--color-text);
   font-size: 21px;
   font-weight: var(--font-weight-strong);
   text-anchor: middle;
   dominant-baseline: central;
 }
 
-/* The player's car: filled in the accent, the same colour that marks their row in the tower. */
-.player circle {
-  fill: var(--color-accent-tint);
-  stroke: var(--color-accent-tint);
+.edge {
+  fill: none;
+  stroke-width: 2.5;
 }
 
-.player text {
-  fill: var(--color-background);
+.outlined {
+  stroke-width: 5;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+/* A ring that spreads from the player's dot and fades, under every dot so it hides no car. */
+.pulse {
+  fill: none;
+  stroke: var(--color-text);
+  stroke-width: 3;
+  animation: pulse 1.8s ease-out infinite;
+}
+
+@keyframes pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+
+  to {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+
+/* With less motion asked for, the ring stays still round the dot. */
+@media (prefers-reduced-motion: reduce) {
+  .pulse {
+    animation: none;
+    transform: scale(1.5);
+    opacity: 0.7;
+  }
 }

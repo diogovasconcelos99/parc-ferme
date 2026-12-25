@@ -60,6 +60,15 @@ describe('CircuitMap', () => {
     );
   });
 
+  it("puts one pulse under the dots, for the player's car", () => {
+    const { container } = renderMap(150);
+    const playerDot = [...container.querySelectorAll('svg > g')].at(-1);
+    const pulse = container.querySelector('svg > g[aria-hidden="true"]');
+
+    expect(pulse?.getAttribute('transform')).toBe(playerDot?.getAttribute('transform'));
+    expect(container.querySelectorAll('svg > g[aria-hidden="true"]')).toHaveLength(1);
+  });
+
   it('removes a car that has broken down, as the clock moves', () => {
     const { container, moveTo } = renderMap(150);
 

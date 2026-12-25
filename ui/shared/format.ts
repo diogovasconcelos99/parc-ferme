@@ -74,6 +74,20 @@ export function raceGap(seconds: number): string {
   return `+${minutes}:${secondsPart}`;
 }
 
+/**
+ * A gap in a live race to the thousandth, as raceGap writes it: "+12.345 s" under a minute,
+ * "+1:02.345" from a minute on. A minus sign ("-1.400 s") means the car was ahead there.
+ */
+export function liveRaceGap(seconds: number): string {
+  const thousandths = Math.round(seconds * 1000);
+  const sign = thousandths < 0 ? '-' : '+';
+  const size = Math.abs(thousandths);
+  if (size < 60_000) return `${sign}${(size / 1000).toFixed(3)} s`;
+  const minutes = Math.floor(size / 60_000);
+  const secondsPart = ((size % 60_000) / 1000).toFixed(3).padStart(6, '0');
+  return `${sign}${minutes}:${secondsPart}`;
+}
+
 /** A whole number of places with its sign: "+3", "-2", "0", or NO_VALUE for null. */
 export function placesChange(value: number | null): string {
   if (value === null) return NO_VALUE;

@@ -19,14 +19,7 @@ import {
   PIT_RULES_GAP,
   stintLine,
 } from '../../shared/compounds';
-import {
-  lapTime,
-  NO_VALUE,
-  percent,
-  raceGap,
-  secondsBehind,
-  secondsDifference,
-} from '../../shared/format';
+import { lapTime, liveRaceGap, NO_VALUE, percent, secondsDifference } from '../../shared/format';
 import { namesOf } from '../../shared/names';
 import { carAheadAtLine, raceAt, type CarTimeline, type RaceTimeline } from './raceTimeline';
 
@@ -70,7 +63,7 @@ export interface LiveRaceRow {
   readonly passChance: string;
   /**
    * Behind the car ahead, at the line at the end of the car's last lap: NO_VALUE for the leader.
-   * Negative ("-1.4 s") for a car passed on the lap under way, which was still ahead at that line.
+   * Negative ("-1.400 s") for a car passed on the lap under way, which was still ahead at that line.
    */
   readonly interval: string;
   /**
@@ -162,8 +155,8 @@ export function liveRaceView(
       lastLap: lastLapOf(car, lapsCompleted),
       cleanAirLap: cleanAirLapOf(car.lapStates[lapsCompleted]),
       passChance: passChanceOf(car, lapsCompleted),
-      interval: ahead ? liveGap(lineTimeInSeconds - timeAt(ahead.car)) : NO_VALUE,
-      gap: leader && index > 0 ? liveGap(lineTimeInSeconds - timeAt(leader.car)) : NO_VALUE,
+      interval: ahead ? liveRaceGap(lineTimeInSeconds - timeAt(ahead.car)) : NO_VALUE,
+      gap: leader && index > 0 ? liveRaceGap(lineTimeInSeconds - timeAt(leader.car)) : NO_VALUE,
     };
   });
   const retiredRows = retired.map((car) => ({
@@ -255,14 +248,6 @@ export function liveRaceView(
       isPlayer: entry.driverId === playerDriverId,
     };
   }
-}
-
-/*
- * A gap at the line as race timing writes it, or with a minus sign ("-1.4 s") when the car was
- * ahead there: the car ahead got past it on the lap under way and has crossed the next line first.
- */
-function liveGap(seconds: number): string {
-  return seconds < 0 ? secondsBehind(seconds) : raceGap(seconds);
 }
 
 /* How long a car took over its last completed lap: from the line before it to the line after. */

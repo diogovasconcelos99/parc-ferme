@@ -20,6 +20,7 @@ const timeline: RaceTimeline = {
   timingPointShares: [1],
   raceStates: [],
   cars: [],
+  passes: [],
   momentsInSeconds: [5, 10, 20],
   finishInSeconds: 20,
 };

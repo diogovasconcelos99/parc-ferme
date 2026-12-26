@@ -8,6 +8,9 @@
  * - an out-lap is the pit lane from beside the line to the pit exit, then the track to the line;
  * - lap 1 starts behind the line, where the car's grid offset puts it at the pace of its first lap.
  *
+ * A car that passes another, or is passed, is also held to where the two are just short of the pass
+ * and at it, so their dots cross there.
+ *
  * A car that breaks down leaves the map when it does, and a car that takes the flag leaves it then.
  */
 import type { CircuitPaths, MapPath } from './circuitPaths';
@@ -140,7 +143,7 @@ function lapRunOf(timeline: RaceTimeline, paths: CircuitPaths, car: CarTimeline,
     return pitLaneOut + alongTrack - trackFrom;
   };
 
-  const shares = timingPointsOfLap(timeline, car, lap);
+  const shares = withPassPoints(timingPointsOfLap(timeline, car, lap), timeline, car, lap);
   let knots: Knot[] = shares.map(({ seconds, share }) => ({
     seconds,
     distance: distanceAt(share * paths.track.length),
@@ -170,6 +173,53 @@ function timingPointsOfLap(timeline: RaceTimeline, car: CarTimeline, lap: number
     seconds,
     share: timeline.timingPointShares[index] ?? 0,
   }));
+}
+
+/*
+ * A car's timing points on a lap with those of its passes added. A timing point between the
+ * approach to a pass and the pass, or out of step with either, makes way for them.
+ */
+function withPassPoints(
+  timingPoints: readonly { readonly seconds: number; readonly share: number }[],
+  { passes }: RaceTimeline,
+  { entry }: CarTimeline,
+  lap: number,
+) {
+  const passPoints: { seconds: number; share: number }[] = [];
+  const windows: { from: number; to: number }[] = [];
+  for (const pass of passes) {
+    const isAttacker = pass.attackerDriverId === entry.driverId;
+    if (pass.lap !== lap || (!isAttacker && pass.defenderDriverId !== entry.driverId)) continue;
+    windows.push({ from: pass.approachShare, to: pass.share });
+    passPoints.push({
+      share: pass.approachShare,
+      seconds: isAttacker ? pass.attackerApproachInSeconds : pass.defenderApproachInSeconds,
+    });
+    /* A pass at the line needs no point there: the lap already ends on it. */
+    if (pass.share < 1) {
+      passPoints.push({
+        share: pass.share,
+        seconds: isAttacker ? pass.attackerTimeInSeconds : pass.defenderTimeInSeconds,
+      });
+    }
+  }
+  if (passPoints.length === 0) return timingPoints;
+
+  const kept = timingPoints.filter(
+    (point) =>
+      !windows.some(({ from, to }) => point.share >= from && point.share <= to) &&
+      passPoints.every(
+        (pass) => Math.sign(point.share - pass.share) === Math.sign(point.seconds - pass.seconds),
+      ),
+  );
+  let latestSeconds = -Infinity;
+  return [...kept, ...passPoints]
+    .sort((a, b) => a.share - b.share || a.seconds - b.seconds)
+    .filter(({ seconds }) => {
+      if (seconds <= latestSeconds) return false;
+      latestSeconds = seconds;
+      return true;
+    });
 }
 
 /*

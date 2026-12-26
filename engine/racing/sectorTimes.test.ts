@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest';
-import { lapTimingPointsOf, type SectorEnds } from './sectorTimes';
+import { describe, expect, it, vi } from 'vitest';
+import { overtakingSpotsOf } from './overtakingSpots';
+import { lapPassesOf, lapTimingPointsOf, type SectorEnds } from './sectorTimes';
 import type { CarState, RaceState } from './schema';
+
+vi.mock('./overtakingSpots');
+vi.mocked(overtakingSpotsOf).mockReturnValue([{ at: 0.4, strength: 2 }]);
 
 const SECTOR_ENDS: SectorEnds = [0.3, 0.65];
 const PIT_LOSS = 20;
@@ -37,7 +41,7 @@ describe('lapTimingPointsOf', () => {
       balance,
     )['ann'];
 
-    expect(times).toHaveLength(12);
+    expect(times).toHaveLength(6);
     expect(times?.at(-1)).toBe(90);
     expect(times).toEqual([...(times ?? [])].sort((a, b) => a - b));
   });
@@ -77,8 +81,8 @@ describe('lapTimingPointsOf', () => {
       quiet,
     )['ann'];
 
-    expect(inLap?.[7]).toBeCloseTo(90 * 0.65);
-    expect(outLap?.[3]).toBeCloseTo(110 + 90 * 0.3 + 0.7);
+    expect(inLap?.[3]).toBeCloseTo(90 * 0.65);
+    expect(outLap?.[1]).toBeCloseTo(110 + 90 * 0.3 + 0.7);
   });
 
   it('gives no times to a car that has broken down', () => {
@@ -98,5 +102,48 @@ describe('lapTimingPointsOf', () => {
     expect(() => lapTimingPointsOf(race(0, []), race(2, []), SECTOR_ENDS, balance)).toThrow(
       RangeError,
     );
+  });
+});
+
+describe('a lap with battles', () => {
+  /* Bob starts 0.5 s behind Ann and is past her by the one spot, at 0.4 of the lap. */
+  const before = race(0, [car('ann', 0, 0), car('bob', 1, 0.5)]);
+  const after: RaceState = {
+    ...race(1, [
+      { ...car('bob', 1, 89), lastLapSpotTimesInSeconds: [35.8] },
+      { ...car('ann', 0, 90), lastLapSpotTimesInSeconds: [36] },
+    ]),
+    lastLapMoves: [
+      { at: 0.4, attackerDriverId: 'bob', defenderDriverId: 'ann', passed: true },
+      { at: 0.4, attackerDriverId: 'ann', defenderDriverId: 'bob', passed: false },
+    ],
+  };
+
+  it('keeps the old order at every timing point before the spot, and the new one after', () => {
+    for (let seed = 0; seed < 200; seed++) {
+      const times = lapTimingPointsOf(before, { ...after, seed }, SECTOR_ENDS, balance);
+      const bobIsAhead = (times['bob'] ?? []).map(
+        (time, point) => time < (times['ann']?.[point] ?? 0),
+      );
+
+      /* The points at 0.15 and 0.3 are before the spot. */
+      expect(bobIsAhead).toEqual([false, false, true, true, true, true]);
+      for (const own of Object.values(times)) {
+        expect(own).toEqual([...own].sort((a, b) => a - b));
+      }
+    }
+  });
+
+  it('times each pass, leaving out the moves denied', () => {
+    expect(lapPassesOf(after)).toEqual([
+      {
+        share: 0.4,
+        attackerDriverId: 'bob',
+        defenderDriverId: 'ann',
+        attackerTimeInSeconds: 35.8,
+        defenderTimeInSeconds: 36,
+      },
+    ]);
+    expect(lapPassesOf(before)).toEqual([]);
   });
 });

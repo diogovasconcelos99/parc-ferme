@@ -5,7 +5,7 @@
  * and when a car breaks down, and which cars are where at any time on the clock. The line is the
  * only timing point until `withTimingPoints` adds more round the lap.
  */
-import type { CarState, Entry, RaceState } from '../../../engine';
+import type { CarState, Entry, RaceState, TimedPass } from '../../../engine';
 
 /** One car through the race. */
 export interface CarTimeline {
@@ -34,6 +34,18 @@ export interface CarTimeline {
   readonly inLaps: readonly number[];
 }
 
+/** One car passing another on the race clock. */
+export interface TimelinePass extends TimedPass {
+  /** The lap it happened on. */
+  readonly lap: number;
+  /** The timing points both cars had passed since the start when they got to where it happened. */
+  readonly pointsBefore: number;
+  /** A little way short of it, where the two cars are still in their old order. */
+  readonly approachShare: number;
+  readonly attackerApproachInSeconds: number;
+  readonly defenderApproachInSeconds: number;
+}
+
 export interface RaceTimeline {
   /** The race's laps. */
   readonly laps: number;
@@ -45,11 +57,16 @@ export interface RaceTimeline {
   readonly timingPointShares: readonly number[];
   /** The race from the grid to the flag: index k is the race after k laps. */
   readonly raceStates: readonly RaceState[];
+  /**
+   * Every pass of the race, lap by lap in the order the race settled them. None until
+   * `withTimingPoints`, or in a race without battles.
+   */
+  readonly passes: readonly TimelinePass[];
   /** Every car, in the order the finished race keeps them: the finishers, then the retirements. */
   readonly cars: readonly CarTimeline[];
   /**
    * Every time on the clock at which what the view shows changes, in seconds, in order: a car
-   * passing a timing point or breaking down. Ties are kept once.
+   * passing a timing point or another car, or breaking down. Ties are kept once.
    */
   readonly momentsInSeconds: readonly number[];
   /** When the last car takes the flag or breaks down, in seconds: the end of the race on screen. */
@@ -71,7 +88,7 @@ interface CarOnTrack {
 export interface RaceMoment {
   /**
    * The running cars in race order: most timing points passed first, then the one that passed the
-   * last of them first.
+   * last of them first, and a car that has passed another since goes ahead of it.
    */
   readonly running: readonly CarOnTrack[];
   /** The cars that have broken down, the latest to break down first, as the result keeps them. */
@@ -125,14 +142,18 @@ export function raceTimelineOf(laps: readonly RaceState[]): RaceTimeline {
     timingPointShares: [1],
     raceStates: laps,
     cars,
+    passes: [],
     momentsInSeconds,
     finishInSeconds: momentsInSeconds.at(-1) ?? 0,
   };
 }
 
-/** Every time a car passes a timing point or breaks down, in order, ties kept once. */
-export function momentsOf(cars: readonly CarTimeline[]): readonly number[] {
-  const moments = new Set<number>();
+/** Every time a car passes a timing point or another car, or breaks down, in order, ties kept once. */
+export function momentsOf(
+  cars: readonly CarTimeline[],
+  passes: readonly TimelinePass[] = [],
+): readonly number[] {
+  const moments = new Set<number>(passes.map((pass) => pass.attackerTimeInSeconds));
   for (const car of cars) {
     car.timingTimesInSeconds.slice(1).forEach((time) => moments.add(time));
     if (car.retiresAtInSeconds !== null) moments.add(car.retiresAtInSeconds);
@@ -192,8 +213,32 @@ export function raceAt(timeline: RaceTimeline, raceTimeInSeconds: number): RaceM
       lastPointAt(a) - lastPointAt(b) ||
       gridSlotOf(a.car) - gridSlotOf(b.car),
   );
+  applyPasses(running, timeline.passes, raceTimeInSeconds);
   /* `cars` keeps the retirements the latest first already, as the finished race does. */
   return { running, retired };
+}
+
+/*
+ * Moves each car that has passed another ahead of it, in place, in the order the race settled the
+ * passes. Once the car passed is at its next timing point, the points have the order already.
+ */
+function applyPasses(
+  running: CarOnTrack[],
+  passes: readonly TimelinePass[],
+  raceTimeInSeconds: number,
+): void {
+  for (const pass of passes) {
+    if (pass.attackerTimeInSeconds > raceTimeInSeconds) continue;
+    const indexOf = (driverId: string) =>
+      running.findIndex(({ car }) => car.entry.driverId === driverId);
+    const defenderIndex = indexOf(pass.defenderDriverId);
+    const attackerIndex = indexOf(pass.attackerDriverId);
+    const defender = running[defenderIndex];
+    if (!defender || defender.pointsPassed > pass.pointsBefore) continue;
+    if (attackerIndex > defenderIndex) {
+      running.splice(defenderIndex, 0, ...running.splice(attackerIndex, 1));
+    }
+  }
 }
 
 /* The timing points a car has passed at a time on the clock, 0 before any. Halves the list. */

@@ -9,6 +9,7 @@ import { CircuitMap } from './CircuitMap';
 import { pitStaysOf } from './carPlaces';
 import { CompactTower, type TowerMode } from './CompactTower';
 import { FullTower } from './FullTower';
+import { useOvertakingDriverIds } from './overtakes';
 import { PauseIcon, PlayIcon } from './PlaybackIcons';
 import { circuitPathsOf } from './circuitPaths';
 import { PitCallButtons } from './PitCallButtons';
@@ -75,6 +76,7 @@ export function LiveRace({
   );
   const clock = useRaceClock(momentsInSeconds, timeline.finishInSeconds);
   const view = viewAt(clock.shownTimeInSeconds, clock.started);
+  const overtakingDriverIds = useOvertakingDriverIds(clock.preciseTime, timeline.passes);
   const inBoxDriverIds = new Set(
     pitStays
       .filter(
@@ -156,11 +158,17 @@ export function LiveRace({
             )}
           </div>
           {fullTiming ? (
-            <FullTower rows={view.rows} inBoxDriverIds={inBoxDriverIds} debug={debug} />
+            <FullTower
+              rows={view.rows}
+              inBoxDriverIds={inBoxDriverIds}
+              overtakingDriverIds={overtakingDriverIds}
+              debug={debug}
+            />
           ) : (
             <CompactTower
               rows={view.rows}
               inBoxDriverIds={inBoxDriverIds}
+              overtakingDriverIds={overtakingDriverIds}
               mode={towerMode}
               onMode={setTowerMode}
             />

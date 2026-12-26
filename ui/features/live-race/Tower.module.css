@@ -27,7 +27,28 @@
 
 .table .positionCell {
   width: 2rem;
+  position: relative;
   text-align: center;
+}
+
+/* Over the cell's edge, so the column keeps its width. */
+.overtakeArrow {
+  position: absolute;
+  inset-inline-start: 1px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--color-positive);
+  font-size: 0.5rem;
+}
+
+.table tbody .overtaking td {
+  animation: overtake-flash 1.5s ease-out;
+}
+
+@keyframes overtake-flash {
+  from {
+    background: color-mix(in srgb, var(--color-positive) 45%, transparent);
+  }
 }
 
 .code {

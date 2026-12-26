@@ -4,15 +4,21 @@
  * map and the tower both read them from the timeline, so they agree.
  */
 import {
+  lapPassesOf,
   lapTimingPointsOf,
   TIMING_POINTS_PER_SECTOR,
   timingPointShares,
   type SectorEnds,
 } from '../../../engine';
-import { momentsOf, type CarTimeline, type RaceTimeline } from './raceTimeline';
+import { momentsOf, type CarTimeline, type RaceTimeline, type TimelinePass } from './raceTimeline';
 
 /** The timing points round a lap, the line included. */
 export const TIMING_POINTS_PER_LAP = TIMING_POINTS_PER_SECTOR * 3;
+
+/* How far short of a pass, as a share of the lap, the two cars are still in their old order. */
+const APPROACH_SHARE = 0.03;
+/* The closest the car about to pass is shown behind the other there, in seconds. */
+const APPROACH_GAP_IN_SECONDS = 0.1;
 
 type TimingBalance = Parameters<typeof lapTimingPointsOf>[3];
 type LapTimes = ReturnType<typeof lapTimingPointsOf>;
@@ -40,12 +46,14 @@ export function withTimingPoints(
     ...car,
     timingTimesInSeconds: timingTimesOf(car, lapTimes, shares),
   }));
+  const passes = passesOf(timeline, cars, shares);
   const timed = {
     ...timeline,
     timingPointsPerLap: TIMING_POINTS_PER_LAP,
     timingPointShares: shares,
     cars,
-    momentsInSeconds: momentsOf(cars),
+    passes,
+    momentsInSeconds: momentsOf(cars, passes),
   };
   cache.set(timeline, timed);
   return timed;
@@ -72,4 +80,52 @@ function timingTimesOf(
     times.push(...shares.slice(0, -1).map((share) => lapStart + lapInSeconds * share));
   }
   return times;
+}
+
+/* Every pass of the race, placed among the timing points. */
+function passesOf(
+  { raceStates }: RaceTimeline,
+  cars: readonly CarTimeline[],
+  shares: readonly number[],
+): TimelinePass[] {
+  const carsById = new Map(cars.map((car) => [car.entry.driverId, car]));
+  return raceStates.slice(1).flatMap((after, index) => {
+    const lap = index + 1;
+    return lapPassesOf(after).map((pass): TimelinePass => {
+      const approachShare = Math.max(pass.share - APPROACH_SHARE, 0);
+      const approachOf = (driverId: string) =>
+        timeAtShare(carsById.get(driverId), lap, approachShare, shares);
+      const defenderApproachInSeconds = approachOf(pass.defenderDriverId);
+      return {
+        ...pass,
+        lap,
+        pointsBefore: index * shares.length + shares.filter((share) => share < pass.share).length,
+        approachShare,
+        defenderApproachInSeconds,
+        attackerApproachInSeconds: Math.min(
+          Math.max(
+            approachOf(pass.attackerDriverId),
+            defenderApproachInSeconds + APPROACH_GAP_IN_SECONDS,
+          ),
+          pass.attackerTimeInSeconds,
+        ),
+      };
+    });
+  });
+}
+
+/* When a car is a share of the way round a lap, at an even speed between its timing points. */
+function timeAtShare(
+  car: CarTimeline | undefined,
+  lap: number,
+  share: number,
+  shares: readonly number[],
+): number {
+  const first = (lap - 1) * shares.length;
+  const next = shares.findIndex((point) => point >= share);
+  const fromShare = shares[next - 1] ?? 0;
+  const fromTime = car?.timingTimesInSeconds[first + next] ?? 0;
+  const toTime = car?.timingTimesInSeconds[first + next + 1] ?? fromTime;
+  const along = (share - fromShare) / ((shares[next] ?? 1) - fromShare);
+  return fromTime + (toTime - fromTime) * along;
 }

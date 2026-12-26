@@ -14,16 +14,14 @@ const orderAt = (raceTimeInSeconds: number) =>
 
 describe('withTimingPoints', () => {
   it('takes the points round each lap from the sectors, keeping the times at the line', () => {
-    /* Sectors of 30, 35 and 35 s, four points to each. */
-    expect(timesOf('ana').slice(0, 13)).toEqual([
-      0, 7.5, 15, 22.5, 30, 38.75, 47.5, 56.25, 65, 73.75, 82.5, 91.25, 100,
-    ]);
+    /* Sectors of 30, 35 and 35 s, two points to each. */
+    expect(timesOf('ana').slice(0, 7)).toEqual([0, 15, 30, 47.5, 65, 82.5, 100]);
     expect(timesOf('ana')).toHaveLength(3 * TIMING_POINTS_PER_LAP + 1);
     expect(timesOf('bea')[3 * TIMING_POINTS_PER_LAP]).toBe(322);
   });
 
   it('keeps the pace up to the last point on an in-lap, so the stop shows only from there', () => {
-    expect(timesOf('bea')[2 * TIMING_POINTS_PER_LAP - 1]).toBe(193.25);
+    expect(timesOf('bea')[2 * TIMING_POINTS_PER_LAP - 1]).toBe(184.5);
     expect(timesOf('bea')[2 * TIMING_POINTS_PER_LAP]).toBe(222);
   });
 
@@ -40,8 +38,8 @@ describe('withTimingPoints', () => {
 
   it('changes the order in the middle of a lap', () => {
     /* Bea is in the pits while Ana goes by the point Bea has yet to reach. */
-    expect(orderAt(110)).toEqual(['ana', 'bea', 'carl']);
-    expect(timed.momentsInSeconds).toContain(107.5);
+    expect(orderAt(116)).toEqual(['ana', 'bea', 'carl']);
+    expect(timed.momentsInSeconds).toContain(115);
   });
 
   it('gives the same timeline back for the same race', () => {

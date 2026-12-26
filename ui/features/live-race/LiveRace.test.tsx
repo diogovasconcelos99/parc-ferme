@@ -240,9 +240,10 @@ describe('LiveRace', () => {
 
     expect(screen.getByText('Est. time lost per stop').nextElementSibling?.textContent).toBe('-');
     expect(rowCells('ANA')).toEqual(['DSQ', 'ANA', 'Pit rules', 'M', '']);
-    fireEvent.click(button('All columns and debug'));
-    expect(rowCells('Ana')[0]).toBe('DSQ');
-    expect(rowCells('Ana')).toContain('12.5% (-0.25 s)');
+    fireEvent.click(button('Full timing'));
+    expect(rowCells('ANA')[0]).toBe('DSQ');
+    fireEvent.click(button('Debug'));
+    expect(rowCells('ANA')).toContain('12.5% (-0.25 s)');
     expect(screen.getByRole('status').textContent).toBe(
       'Disqualified: raced on 1 compound, fewer than the 2 the pit rules require.',
     );
@@ -287,16 +288,16 @@ describe('LiveRace', () => {
       />,
     );
 
-    fireEvent.click(button('All columns and debug'));
-    expect(['Bea', 'Ana', 'Carl', 'Dan'].map((name) => rowCells(name).slice(0, 2))).toEqual([
-      ['1', '+2'],
-      ['2', '0'],
-      ['3', '-2'],
-      ['DNF', '-'],
+    fireEvent.click(button('Full timing'));
+    expect(['BEA', 'ANA', 'CARL', 'DAN'].map((code) => rowCells(code).slice(0, 3))).toEqual([
+      ['1', 'BEA', '▲ 2'],
+      ['2', 'ANA', '–'],
+      ['3', 'CARL', '▼ 2'],
+      ['OUT', 'DAN', '-'],
     ]);
   });
 
-  it("shows a car's last three sets of tyres, with every set on hover", () => {
+  it("shows a car's last two sets of tyres, with every set on hover", () => {
     const sets = [
       { compound: 'soft' as const, laps: 3 },
       { compound: 'soft' as const, laps: 2 },
@@ -344,9 +345,9 @@ describe('LiveRace', () => {
       />,
     );
 
-    fireEvent.click(button('All columns and debug'));
-    expect(rowCells('Ana')).toContain('…M12S1H40');
-    expect(screen.getByTitle('S 3 · S 2 · M 12 · S 1 · H 40').textContent).toBe('…M12S1H40');
+    fireEvent.click(button('Full timing'));
+    expect(rowCells('ANA')).toContain('…S1H40');
+    expect(screen.getByTitle('S 3 · S 2 · M 12 · S 1 · H 40').textContent).toBe('…S1H40');
   });
 
   it('shows the sector times with all columns, each saying on hover how good it is', () => {
@@ -395,7 +396,7 @@ describe('LiveRace', () => {
     );
     expect(screen.queryByText('28.114')).toBeNull();
 
-    fireEvent.click(button('All columns and debug'));
+    fireEvent.click(button('Full timing'));
 
     expect(screen.getByText('28.114').title).toBe('Best of the race');
     expect(screen.getByText('31.002').title).toBe("Driver's best");
@@ -419,7 +420,7 @@ describe('LiveRace', () => {
     expect(screen.getByRole('table')).toBeTruthy();
   });
 
-  it('keeps the debug columns back until asked for all of them', () => {
+  it('keeps the debug columns back until Debug is pressed in the full timing', () => {
     render(
       <LiveRace
         timeline={timeline}
@@ -434,9 +435,11 @@ describe('LiveRace', () => {
     const header = (name: string) => screen.queryByRole('columnheader', { name });
 
     expect(header('Pass chance')).toBeNull();
-    fireEvent.click(button('All columns and debug'));
+    fireEvent.click(button('Full timing'));
+    expect(header('Pass chance')).toBeNull();
+    fireEvent.click(button('Debug'));
     expect(header('Pass chance')).not.toBeNull();
-    fireEvent.click(button('Fewer columns'));
+    fireEvent.click(button('Compact tower'));
     expect(header('Pass chance')).toBeNull();
   });
 

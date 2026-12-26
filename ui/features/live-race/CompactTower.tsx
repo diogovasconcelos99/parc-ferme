@@ -1,11 +1,18 @@
 import { CompoundBadge } from '../../shared/components/CompoundBadge';
-import { TeamColourBar } from '../../shared/components/TeamColourBar';
 import { Button } from '../../shared/components/Button';
-import { finishCell } from '../../shared/format';
-import { ChequeredFlagIcon } from './ChequeredFlagIcon';
 import styles from './CompactTower.module.css';
 import type { LiveRaceRow } from './liveRaceView';
-import { StopwatchIcon } from './StopwatchIcon';
+import tower from './Tower.module.css';
+import {
+  DriverCell,
+  FlagCell,
+  InBox,
+  Places,
+  PositionCell,
+  rowClassNameOf,
+  showsInBox,
+  withoutUnit,
+} from './towerParts';
 
 /** What the tower's one value column shows. */
 export type TowerMode = 'interval' | 'gap' | 'places' | 'tyres';
@@ -44,8 +51,8 @@ export function CompactTower({ rows, inBoxDriverIds, mode, onMode }: CompactTowe
           </Button>
         ))}
       </div>
-      <div className={styles.scroll}>
-        <table className={styles.table} aria-label="Timing tower">
+      <div className={tower.scroll}>
+        <table className={tower.table} aria-label="Timing tower">
           <thead className={styles.hiddenHeader}>
             <tr>
               <th scope="col">Pos</th>
@@ -80,45 +87,17 @@ function TowerRow({
   readonly inBox: boolean;
   readonly mode: TowerMode;
 }) {
-  const retired = row.position === null && !row.disqualified;
-  const rowClassName = [row.isPlayer && styles.player, retired && styles.retired]
-    .filter(Boolean)
-    .join(' ');
   return (
-    <tr className={rowClassName || undefined}>
-      <td className={styles.positionCell}>
-        <span
-          className={
-            retired
-              ? styles.out
-              : row.disqualified
-                ? styles.disqualified
-                : row.position === 1
-                  ? styles.leader
-                  : styles.position
-          }
-        >
-          {retired ? 'OUT' : finishCell(row)}
-        </span>
-      </td>
-      <td className={styles.driverCell}>
-        <TeamColourBar teamId={row.teamId} />
-        <abbr className={styles.code} title={row.driverName}>
-          {row.driverCode}
-        </abbr>
-        {row.fastestLap && <StopwatchIcon />}
-      </td>
+    <tr className={rowClassNameOf(row)}>
+      <PositionCell row={row} />
+      <DriverCell row={row} className={styles.driverCell} />
       <td className={styles.valueCell}>
-        {inBox && row.position !== null && !row.tookFlag ? (
-          <span className={styles.inBox}>IN BOX</span>
-        ) : (
-          <Value row={row} mode={mode} />
-        )}
+        {showsInBox(row, inBox) ? <InBox /> : <Value row={row} mode={mode} />}
       </td>
       <td className={styles.tyreCell}>
         {row.compound ? <CompoundBadge compound={row.compound} /> : '-'}
       </td>
-      <td className={styles.flagCell}>{row.tookFlag && <ChequeredFlagIcon />}</td>
+      <FlagCell row={row} />
     </tr>
   );
 }
@@ -126,26 +105,9 @@ function TowerRow({
 /* A car out of the order says why, whatever the mode. */
 function Value({ row, mode }: { readonly row: LiveRaceRow; readonly mode: TowerMode }) {
   if (row.position === null) return row.gap;
-  if (mode === 'places') return <Places placesGained={row.placesGained ?? 0} />;
+  if (mode === 'places') return <Places placesGained={row.placesGained} />;
   if (mode === 'tyres') return `${row.tyreAge} ${row.tyreAge === 1 ? 'lap' : 'laps'}`;
   if (row.raceTime !== null) return row.raceTime;
   if (row.position === 1) return mode === 'interval' ? 'Interval' : 'Leader';
-  /* The column is all seconds, so the unit is left off. */
-  return (mode === 'interval' ? row.interval : row.gap).replace(/ s$/, '');
-}
-
-/* The arrow says which way as well as the colour, and is read out as words. */
-function Places({ placesGained }: { readonly placesGained: number }) {
-  if (placesGained === 0) return '–';
-  const places = Math.abs(placesGained);
-  const gained = placesGained > 0;
-  return (
-    <span
-      className={gained ? styles.gained : styles.lost}
-      role="img"
-      aria-label={`${gained ? 'Up' : 'Down'} ${places}`}
-    >
-      {gained ? '▲' : '▼'} {places}
-    </span>
-  );
+  return withoutUnit(mode === 'interval' ? row.interval : row.gap);
 }

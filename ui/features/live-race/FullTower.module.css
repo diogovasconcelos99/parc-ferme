@@ -1,0 +1,114 @@
+/* Every column, at set widths, so that the map beside it does not move as the race runs. */
+.tower {
+  display: flex;
+  min-height: 0;
+}
+
+/* Counted in the tower's width, so a vertical scrollbar never covers the last column. */
+.scroll {
+  scrollbar-gutter: stable;
+}
+
+.table {
+  width: 0;
+  table-layout: fixed;
+}
+
+.table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--space-2) var(--space-1);
+  background: var(--color-surface);
+  color: var(--color-text-debug);
+  font-size: var(--font-size-detail);
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.table .position {
+  width: 2rem;
+}
+
+/* The team bar, the code and the stopwatch. */
+.table .driver {
+  width: 5rem;
+}
+
+/* "▼ 21". */
+.table .places {
+  width: 2.25rem;
+  text-align: right;
+}
+
+/* "…" and two sets of tyres. */
+.table .tyres {
+  width: 6.75rem;
+  padding-inline-start: var(--space-3);
+}
+
+.table .sector {
+  width: 3.25rem;
+  text-align: right;
+}
+
+.table .lapTime {
+  width: 4.25rem;
+  text-align: right;
+}
+
+/* "100.0% (-12.51 s)". */
+.table .passChance {
+  width: 8rem;
+  text-align: right;
+}
+
+/* "+59.999". */
+.table .interval {
+  width: 4rem;
+  text-align: right;
+}
+
+/* "Pit rules" and "+1:23.456". */
+.table .gap {
+  width: 4.75rem;
+  text-align: right;
+}
+
+.table .finish {
+  width: 0.75rem;
+  padding-inline-end: var(--space-2);
+}
+
+.table .number,
+.table .debug {
+  text-align: right;
+}
+
+.table .debug {
+  color: var(--color-text-debug);
+}
+
+.table .tyreCell {
+  padding-inline-start: var(--space-3);
+}
+
+.raceBest,
+.personalBest,
+.neutralSector {
+  display: inline-block;
+  padding-bottom: 1px;
+  border-bottom: 2px solid;
+}
+
+.raceBest {
+  color: var(--color-sector-best);
+}
+
+.personalBest {
+  color: var(--color-positive);
+}
+
+.neutralSector {
+  color: var(--color-warning);
+}

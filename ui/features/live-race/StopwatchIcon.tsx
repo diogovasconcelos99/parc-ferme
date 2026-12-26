@@ -1,4 +1,4 @@
-import styles from './CompactTower.module.css';
+import styles from './Tower.module.css';
 
 /** The mark of the race's fastest lap: a stopwatch on purple, as on a broadcast. */
 export function StopwatchIcon() {

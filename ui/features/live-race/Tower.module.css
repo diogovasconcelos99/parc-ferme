@@ -1,0 +1,117 @@
+/* The look the compact and full timing towers share. */
+.scroll {
+  min-height: 0;
+  overflow: auto;
+  border-end-start-radius: var(--radius-button);
+  border-end-end-radius: var(--radius-button);
+  background: var(--color-row-stripe);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Short enough for the whole field on a 1080p screen, opening up in a taller window. */
+.table td {
+  height: clamp(1.25rem, calc((100dvh - 23rem) / 24), 1.9375rem);
+  padding: 0 var(--space-1);
+  border-bottom: 1px solid var(--color-background);
+  line-height: 1;
+}
+
+.table .positionCell {
+  width: 2rem;
+}
+
+.position,
+.leader,
+.disqualified,
+.out {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.125rem;
+  border-radius: 2px 0.5rem 2px 2px;
+  font-size: var(--font-size-detail);
+  font-weight: var(--font-weight-bold);
+}
+
+/* Only the leader's number is boxed; the rest of the order is plain. */
+.leader {
+  background: var(--color-text);
+  color: var(--color-background);
+}
+
+.disqualified {
+  background: var(--color-danger);
+}
+
+.code {
+  display: inline-block;
+  min-width: 2.5rem;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.03em;
+  text-decoration: none;
+  vertical-align: middle;
+}
+
+.fastestLap {
+  display: inline-grid;
+  place-items: center;
+  width: 1.125rem;
+  height: 1rem;
+  border-radius: 2px;
+  background: var(--color-fastest-lap);
+  vertical-align: middle;
+}
+
+.fastestLap svg {
+  width: 0.75rem;
+  height: 0.75rem;
+  fill: none;
+  stroke: var(--color-text);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+/* Held empty until the flag, so that nothing moves when the flags come out. */
+.table .flagCell {
+  width: 0.75rem;
+  padding-inline-end: var(--space-2);
+}
+
+.flag {
+  display: block;
+  width: 0.75rem;
+  height: 0.75rem;
+  fill: var(--color-background);
+}
+
+.flagCloth {
+  fill: var(--color-text);
+}
+
+.inBox {
+  color: var(--color-accent-tint);
+  font-weight: var(--font-weight-bold);
+}
+
+.player td {
+  background: var(--color-accent);
+}
+
+/* Quieter than a running car, and still readable. */
+.retired td {
+  opacity: 0.75;
+}
+
+.gained {
+  color: var(--color-positive);
+}
+
+.lost {
+  color: var(--color-negative);
+}

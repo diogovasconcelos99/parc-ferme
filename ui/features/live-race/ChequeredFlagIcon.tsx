@@ -1,4 +1,4 @@
-import styles from './CompactTower.module.css';
+import styles from './Tower.module.css';
 
 /** The mark of a car that has taken the flag. */
 export function ChequeredFlagIcon() {

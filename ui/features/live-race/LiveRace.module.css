@@ -1,7 +1,25 @@
 /* How far the race has run, heading the tower, as wide as whatever is under it. */
+.header {
+  position: relative;
+  align-self: stretch;
+}
+
+/* In the header's corner, over the progress rather than inside its label. */
+.debugToggle {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  padding-block: var(--space-1);
+  font-size: var(--font-size-detail);
+  text-transform: uppercase;
+}
+
+.debugToggle[aria-pressed='true'] {
+  background: var(--color-track);
+}
+
 .progress {
   display: grid;
-  align-self: stretch;
   justify-items: center;
   gap: var(--space-1);
   padding: var(--space-2) var(--space-3);
@@ -103,106 +121,6 @@
   min-width: 0;
   min-height: 0;
   font-size: var(--font-size-body);
-}
-
-.tableColumn {
-  /* Smaller in the tower, so that the whole field still fits above the pit wall. */
-  --compound-badge-size: 1rem;
-
-  display: flex;
-  align-self: stretch;
-  min-height: 0;
-}
-
-/*
- * The table's own wrapper scrolls it here, both ways, so its header row can stay in view. The room
- * it usually leaves under a table would only push the scroll further.
- */
-.tableColumn > * {
-  flex: 1;
-  max-height: 100%;
-  overflow: auto;
-  margin-bottom: 0;
-  /* Counted in the tower's width, so a vertical scrollbar never covers the last column. */
-  scrollbar-gutter: stable;
-}
-
-/* Tight rows, so that the whole field fits a laptop's window, opening up in a taller one. */
-.tableColumn th,
-.tableColumn td {
-  padding-block: clamp(0.125rem, calc((100dvh - 50rem) / 60), 0.5rem);
-}
-
-.tableColumn thead th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--color-background);
-}
-
-/*
- * The tower is as wide as its text, and the map takes what is left, so each column whose values
- * change as the race runs holds room for the widest: otherwise both resize with them.
- */
-/* "DNF" is wider than a position. Outweighs the table's shrink-to-fit first column. */
-.tableColumn thead th.positionColumn:first-child {
-  width: 2rem;
-  min-width: 2rem;
-}
-
-/* Wide enough for "+59.999 s". */
-.tableColumn .gapColumn {
-  width: 4.5rem;
-  min-width: 4.5rem;
-}
-
-/* Wide enough for "…" and three sets of tyres. */
-.tableColumn .tyreHistoryColumn {
-  width: 9.75rem;
-  min-width: 9.75rem;
-}
-
-.tableColumn .lapTimeColumn {
-  width: 4.25rem;
-  min-width: 4.25rem;
-}
-
-.tableColumn .sectorColumn {
-  width: 3.5rem;
-  min-width: 3.5rem;
-}
-
-.tableColumn .placesColumn {
-  width: 1.75rem;
-  min-width: 1.75rem;
-}
-
-.tableColumn .driverColumn {
-  width: 9rem;
-}
-
-.tableColumn .teamColumn {
-  width: 6.25rem;
-}
-
-/* Wide enough for "100.0% (-12.51 s)". */
-.tableColumn .passChanceColumn {
-  width: 8rem;
-  min-width: 8rem;
-}
-
-/*
- * All the columns are exactly as wide as set above, whatever they hold, so nothing in the tower
- * moves as the race runs. A name too long for its column is cut short.
- */
-.fixedColumns table {
-  table-layout: fixed;
-  width: 0;
-}
-
-.fixedColumns td {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .map {
@@ -318,27 +236,6 @@
   align-items: center;
   gap: var(--space-1);
   vertical-align: middle;
-}
-
-.raceBest {
-  color: var(--color-sector-best);
-}
-
-.personalBest {
-  color: var(--color-positive);
-}
-
-.neutralSector {
-  color: var(--color-warning);
-}
-
-/* Places gained and lost from the grid. The sign says it too, so nothing hangs on the colour. */
-.gained {
-  color: var(--color-positive);
-}
-
-.lost {
-  color: var(--color-negative);
 }
 
 .pitWall .warning {

@@ -2,15 +2,13 @@ import { useMemo, useState, type ReactNode } from 'react';
 import type { CircuitOutline, RaceCall } from '../../../engine';
 import { Screen } from '../../shared/components/Screen';
 import screen from '../../shared/components/Screen.module.css';
-import { Table } from '../../shared/components/Table';
-import { TeamColourBar } from '../../shared/components/TeamColourBar';
 import { CompoundBadge } from '../../shared/components/CompoundBadge';
 import { StintBar } from '../../shared/components/StintBar';
-import { StintList } from '../../shared/components/StintList';
-import { finishCell, placesChange } from '../../shared/format';
+import { finishCell } from '../../shared/format';
 import { CircuitMap } from './CircuitMap';
 import { pitStaysOf } from './carPlaces';
 import { CompactTower, type TowerMode } from './CompactTower';
+import { FullTower } from './FullTower';
 import { PauseIcon, PlayIcon } from './PlaybackIcons';
 import { circuitPathsOf } from './circuitPaths';
 import { PitCallButtons } from './PitCallButtons';
@@ -19,15 +17,7 @@ import type { LiveRaceRow, LiveRaceView, PitCallView } from './liveRaceView';
 import { callLapAt, playerPitEntriesInSeconds } from './pitCalls';
 import { PLAYBACK_SPEEDS, useRaceClock } from './raceClock';
 import type { RaceTimeline } from './raceTimeline';
-import type { SectorCell } from './sectorCells';
 import { Button } from '../../shared/components/Button';
-import {
-  DebugCell,
-  DebugHeader,
-  NumberCell,
-  NumberHeader,
-  TableRow,
-} from '../../shared/components/TableCells';
 
 interface LiveRaceProps {
   readonly timeline: RaceTimeline;
@@ -50,7 +40,7 @@ interface LiveRaceProps {
  * The player's race, played on its race clock: a map of the circuit with a dot for each car, beside
  * a timing tower of every car in race order, with the player's pit wall across the screen under
  * both. The tower shows position, driver code, tyre and one value of the player's choosing until
- * asked for all its columns, debug ones included. It starts paused on the grid, at 1x; the player can play, pause and pick a speed.
+ * asked for the full timing, where Debug adds the columns for balancing the game. It starts paused on the grid, at 1x; the player can play, pause and pick a speed.
  * A button for each compound boxes the player's car for it, on the lap it is on until it reaches
  * the pit entry and on the next lap after; on a lap the plan stops, the planned compound is already
  * selected, and Cancel stop stays out. The player leaves only through Sim to flag or, at the flag, Race result. Both record
@@ -98,7 +88,8 @@ export function LiveRace({
     callLapAt(timeline, paths, playerDriverId, clock.shownTimeInSeconds),
   );
   const { callLap } = pitCall;
-  const [allColumns, setAllColumns] = useState(false);
+  const [fullTiming, setFullTiming] = useState(false);
+  const [debug, setDebug] = useState(false);
   const [towerMode, setTowerMode] = useState<TowerMode>('interval');
   const player = view.rows.find((row) => row.isPlayer);
 
@@ -147,15 +138,24 @@ export function LiveRace({
     >
       <div className={`${styles.race} ${screen.fill}`}>
         <div className={styles.tower}>
-          <label className={styles.progress}>
-            <span className={styles.brand}>Parc Fermé</span>
-            <strong>{view.lapLine}</strong>
-            <progress value={view.lap} max={view.laps} />
-          </label>
-          {allColumns ? (
-            <div className={`${styles.tableColumn} ${styles.fixedColumns}`}>
-              <FullTable rows={view.rows} />
-            </div>
+          <div className={styles.header}>
+            <label className={styles.progress}>
+              <span className={styles.brand}>Parc Fermé</span>
+              <strong>{view.lapLine}</strong>
+              <progress value={view.lap} max={view.laps} />
+            </label>
+            {fullTiming && (
+              <Button
+                className={styles.debugToggle}
+                aria-pressed={debug}
+                onClick={() => setDebug(!debug)}
+              >
+                Debug
+              </Button>
+            )}
+          </div>
+          {fullTiming ? (
+            <FullTower rows={view.rows} inBoxDriverIds={inBoxDriverIds} debug={debug} />
           ) : (
             <CompactTower
               rows={view.rows}
@@ -164,8 +164,8 @@ export function LiveRace({
               onMode={setTowerMode}
             />
           )}
-          <Button variant="action-link" onClick={() => setAllColumns(!allColumns)}>
-            {allColumns ? 'Fewer columns' : 'All columns and debug'}
+          <Button variant="action-link" onClick={() => setFullTiming(!fullTiming)}>
+            {fullTiming ? 'Compact tower' : 'Full timing'}
           </Button>
         </div>
         <div className={styles.map}>
@@ -237,131 +237,6 @@ export function LiveRace({
   );
 }
 
-function FullTable({ rows }: { readonly rows: readonly LiveRaceRow[] }) {
-  return (
-    <Table variant="dense">
-      <thead>
-        <tr>
-          <NumberHeader className={styles.positionColumn}>Pos</NumberHeader>
-          <PlacesHeader />
-          <th scope="col" className={styles.driverColumn}>
-            Driver
-          </th>
-          <th scope="col" className={styles.teamColumn}>
-            Team
-          </th>
-          <th
-            scope="col"
-            className={styles.tyreHistoryColumn}
-            title="The last sets of tyres: each one's compound and the laps completed on it"
-          >
-            Tyres
-          </th>
-          {SECTOR_LABELS.map((label) => (
-            <NumberHeader
-              key={label}
-              className={styles.sectorColumn}
-              title="Purple: best of the race. Green: the driver's best. Yellow: neither."
-            >
-              {label}
-            </NumberHeader>
-          ))}
-          <NumberHeader
-            className={styles.lapTimeColumn}
-            title="The car's time over the last lap it completed, a stop's whole pit loss included"
-          >
-            Last lap
-          </NumberHeader>
-          <DebugHeader
-            className={styles.lapTimeColumn}
-            title="Debug: what the last lap would have been with nobody ahead"
-          >
-            Clean air
-          </DebugHeader>
-          <DebugHeader
-            className={styles.passChanceColumn}
-            title="Debug: the chance of passing the car ahead on the lap the car is on, if neither stops, and how its lap compares to that car's without lap noise: minus is quicker"
-          >
-            Pass chance
-          </DebugHeader>
-          <NumberHeader className={styles.gapColumn} title="Behind the car ahead">
-            Interval
-          </NumberHeader>
-          <NumberHeader
-            className={styles.gapColumn}
-            title="Behind the leader; for a car that broke down, the lap it broke down on; for a disqualified car, the rule it broke"
-          >
-            Gap
-          </NumberHeader>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <TableRow key={row.driverId} highlighted={row.isPlayer}>
-            <NumberCell>{finishCell(row)}</NumberCell>
-            <PlacesCell placesGained={row.placesGained} />
-            <td title={row.driverName}>
-              <TeamColourBar teamId={row.teamId} />
-              {row.driverName}
-            </td>
-            <td title={row.teamName}>{row.teamName}</td>
-            <td>
-              <StintList stints={row.stints} latestShown={TYRE_SETS_SHOWN} />
-            </td>
-            {SECTOR_LABELS.map((label, sector) => (
-              <SectorTimeCell key={label} cell={row.sectors[sector]} />
-            ))}
-            <NumberCell>{row.lastLap}</NumberCell>
-            <DebugCell>{row.cleanAirLap}</DebugCell>
-            <DebugCell>{row.passChance}</DebugCell>
-            <NumberCell>{row.interval}</NumberCell>
-            <NumberCell>{row.gap}</NumberCell>
-          </TableRow>
-        ))}
-      </tbody>
-    </Table>
-  );
-}
-
-const SECTOR_LABELS = ['S1', 'S2', 'S3'];
-
-/* A sector time in its colour, with the meaning on hover so it does not hang on the colour alone. */
-function SectorTimeCell({ cell }: { readonly cell: SectorCell | undefined }) {
-  const mark = cell?.mark ? SECTOR_MARKS[cell.mark] : null;
-  return (
-    <NumberCell className={mark?.className ?? ''}>
-      <span title={mark?.meaning}>{cell?.time}</span>
-    </NumberCell>
-  );
-}
-
-const SECTOR_MARKS = {
-  'race-best': { className: styles.raceBest, meaning: 'Best of the race' },
-  'personal-best': { className: styles.personalBest, meaning: "Driver's best" },
-  neutral: { className: styles.neutralSector, meaning: 'No best' },
-};
-
-/* The sets the tower has room for. A car that has used more shows the latest, the full list on hover. */
-const TYRE_SETS_SHOWN = 3;
-
-/* The places gained column, the same in both towers. */
-function PlacesHeader() {
-  return (
-    <NumberHeader
-      className={styles.placesColumn}
-      title="Places gained from the grid so far, or lost with a minus"
-    >
-      +/-
-    </NumberHeader>
-  );
-}
-
-function PlacesCell({ placesGained }: { readonly placesGained: number | null }) {
-  return (
-    <NumberCell className={placesClass(placesGained)}>{placesChange(placesGained)}</NumberCell>
-  );
-}
-
 /* A car's current set: the compound's letter ringed in its colour, then the laps on it. */
 function Tyre({ row: { compound, tyreAge } }: { readonly row: LiveRaceRow }) {
   if (!compound) return '-';
@@ -388,10 +263,4 @@ function Figure({
       <dd className={valueClassName}>{children}</dd>
     </div>
   );
-}
-
-/* The colour of a car's places gained: none while it is where it started, or has no position. */
-function placesClass(placesGained: number | null): string {
-  if (!placesGained) return '';
-  return (placesGained > 0 ? styles.gained : styles.lost) ?? '';
 }

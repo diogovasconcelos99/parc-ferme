@@ -79,6 +79,33 @@ export function pitEntryAtInSeconds(
   return valueAt(run.knots, 'distance', 'seconds', run.distanceAt(paths.pitEntryAlongTrack));
 }
 
+/** One visit to the pit lane: from the pit entry on the in-lap to the pit exit on the out-lap. */
+export interface PitStay {
+  readonly driverId: string;
+  readonly fromInSeconds: number;
+  readonly toInSeconds: number;
+}
+
+/**
+ * Every car's visits to the pit lane, on the race clock. A car that breaks down or takes the flag
+ * before it has an out-lap leaves at the line.
+ */
+export function pitStaysOf(timeline: RaceTimeline, paths: CircuitPaths): readonly PitStay[] {
+  return timeline.cars.flatMap((car) =>
+    car.inLaps.flatMap((inLap) => {
+      const fromInSeconds = pitEntryAtInSeconds(timeline, paths, car, inLap);
+      if (fromInSeconds === null) return [];
+      const outLap = lapRunOf(timeline, paths, car, inLap + 1);
+      const laneOut = outLap?.stretches[0];
+      const toInSeconds =
+        outLap && laneOut
+          ? valueAt(outLap.knots, 'distance', 'seconds', lengthOf(laneOut))
+          : (car.lineTimesInSeconds[inLap] ?? fromInSeconds);
+      return [{ driverId: car.entry.driverId, fromInSeconds, toInSeconds }];
+    }),
+  );
+}
+
 /* A time on the clock and how far along its way round the lap the car is then. */
 interface Knot {
   readonly seconds: number;

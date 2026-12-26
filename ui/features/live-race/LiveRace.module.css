@@ -1,21 +1,39 @@
-/* How far the race has run, beside the playback buttons. */
+/* How far the race has run, heading the tower, as wide as whatever is under it. */
 .progress {
   display: grid;
+  align-self: stretch;
+  justify-items: center;
   gap: var(--space-1);
-  width: 11rem;
+  padding: var(--space-2) var(--space-3);
+  border-top: 4px solid var(--color-accent-tint);
+  border-start-start-radius: var(--radius-button);
+  border-start-end-radius: var(--radius-button);
+  background: var(--color-surface);
+}
+
+.progress strong {
+  font-size: var(--font-size-figure);
+  text-transform: uppercase;
+}
+
+.brand {
+  color: var(--color-text-debug);
+  font-size: var(--font-size-detail);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
 }
 
 .progress progress {
   width: 100%;
-  height: 0.375rem;
+  height: 0.1875rem;
   border: 0;
-  border-radius: var(--radius-small);
-  background: var(--color-surface);
+  background: var(--color-track);
   appearance: none;
 }
 
 .progress progress::-webkit-progress-bar {
-  background: var(--color-surface);
+  background: var(--color-track);
 }
 
 .progress progress::-webkit-progress-value {
@@ -136,11 +154,6 @@
 .tableColumn .gapColumn {
   width: 4.5rem;
   min-width: 4.5rem;
-}
-
-.tableColumn .tyreColumn {
-  width: 3rem;
-  min-width: 3rem;
 }
 
 /* Wide enough for "…" and three sets of tyres. */

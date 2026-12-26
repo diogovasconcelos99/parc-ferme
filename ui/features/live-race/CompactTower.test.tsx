@@ -1,0 +1,91 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { rowCells } from '../../testing/tables';
+import { CompactTower, type TowerMode } from './CompactTower';
+import type { LiveRaceRow } from './liveRaceView';
+
+const row = (driverCode: string, overrides: Partial<LiveRaceRow> = {}): LiveRaceRow => ({
+  position: 2,
+  placesGained: 0,
+  disqualified: false,
+  driverId: driverCode.toLowerCase(),
+  driverName: `Driver ${driverCode}`,
+  driverCode,
+  fastestLap: false,
+  tookFlag: false,
+  raceTime: null,
+  teamId: 'alpha',
+  teamName: 'Alpha',
+  isPlayer: false,
+  stints: [{ compound: 'medium', laps: 5 }],
+  compound: 'medium',
+  tyreAge: 5,
+  sectors: [],
+  lastLap: '-',
+  cleanAirLap: '-',
+  passChance: '-',
+  interval: '+0.400 s',
+  gap: '+3.000 s',
+  ...overrides,
+});
+
+const rows = [
+  row('LEA', { position: 1, placesGained: 2 }),
+  row('SEC', { placesGained: -1 }),
+  row('OUT', { position: null, placesGained: null, gap: 'Lap 4' }),
+];
+
+const tower = (mode: TowerMode, shown: readonly LiveRaceRow[] = rows) =>
+  render(<CompactTower rows={shown} inBoxDriverIds={new Set()} mode={mode} onMode={vi.fn()} />);
+const values = () => ['LEA', 'SEC', 'Lap 4'].map((name) => rowCells(name)[2]);
+
+afterEach(cleanup);
+
+describe('CompactTower', () => {
+  it.each([
+    ['interval', ['Interval', '+0.400', 'Lap 4']],
+    ['gap', ['Leader', '+3.000', 'Lap 4']],
+    ['places', ['▲ 2', '▼ 1', 'Lap 4']],
+    ['tyres', ['5 laps', '5 laps', 'Lap 4']],
+  ] as const)('shows %s in its value column, and why a car is out', (mode, expected) => {
+    tower(mode);
+
+    expect(values()).toEqual(expected);
+  });
+
+  it('asks for the mode pressed', () => {
+    const onMode = vi.fn();
+    render(<CompactTower rows={rows} inBoxDriverIds={new Set()} mode="interval" onMode={onMode} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Gap' }));
+
+    expect(onMode).toHaveBeenCalledWith('gap');
+    expect(screen.getByRole('button', { name: 'Interval' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+  });
+
+  it('marks the fastest lap and a car that took the flag', () => {
+    tower('interval', [
+      row('FAST', { fastestLap: true }),
+      row('WIN', { position: 1, tookFlag: true, raceTime: '1:31:04.2' }),
+    ]);
+
+    expect(screen.getByRole('img', { name: 'Fastest lap' }).closest('tr')?.textContent).toContain(
+      'FAST',
+    );
+    expect(screen.getByRole('img', { name: 'Took the flag' }).closest('tr')?.textContent).toContain(
+      'WIN',
+    );
+    expect(rowCells('WIN')[2]).toBe('1:31:04.2');
+  });
+
+  it('says a car is in the box in place of its value, whatever the mode', () => {
+    render(
+      <CompactTower rows={rows} inBoxDriverIds={new Set(['sec'])} mode="gap" onMode={vi.fn()} />,
+    );
+
+    expect(values()).toEqual(['Leader', 'IN BOX', 'Lap 4']);
+  });
+});

@@ -13,6 +13,7 @@ import type { CircuitOutline } from '../../engine';
 
 export const fakeCircuitOutline: CircuitOutline = {
   circuitId: 'east',
+  sectorEnds: [0.3, 0.65],
   track: [
     [500, 100],
     [900, 100],

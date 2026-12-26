@@ -50,6 +50,7 @@ export {
   strategyTimeBehindFastestInSeconds,
   type StrategyOption,
 } from './strategyOptions';
+export { lapTimingPointsOf, TIMING_POINTS_PER_SECTOR, type SectorEnds } from './sectorTimes';
 export { stintsOf, type Stint } from './stints';
 export { strategyOfCode } from './strategyCode';
 export { lastLapBeforeCliff, stopCostInSeconds, currentCompound } from './tyres';

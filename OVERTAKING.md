@@ -1,0 +1,145 @@
+# How overtaking works
+
+The terms in bold are also in the [glossary](GLOSSARY.md).
+
+## The short version
+
+Each lap is cut into stretches at the circuit's **overtaking spots**. At the end of each stretch,
+every car looks at the car directly ahead of it and gets one of three outcomes:
+
+1. **It passes.**
+2. **It tries and is denied.**
+3. **It does nothing**, and follows.
+
+The chance of passing depends on two things: how much quicker the chasing car is, and how close it
+is. A tow, a fight-back and dirty air bend those two.
+
+## A lap, step by step
+
+1. **Retirements.** Cars that break down on this lap drop out.
+2. **Pace.** Each car's lap is worked out from its car, driver, form on the day, tyres and a little
+   randomness.
+3. **Stretch by stretch.** The car drives to the next spot, losing time if it is in dirty air.
+   Traffic is then settled from the front of the field to the back. A car passes at most one car at
+   each spot, but a slow car can be passed by several.
+4. **The run to the line.** Nobody can pass here, except a car far quicker than the one ahead.
+5. **Pit stops.** A pitting car races normally up to the last spot, then leaves for the pits.
+
+A car that does not pass can end a stretch no closer than **0.35 s** behind the car ahead. This is
+the **following gap**: it is what "held up" means.
+
+## The chance of passing
+
+> chance = chance from pace × share kept at this gap
+
+### 1. Pace advantage
+
+This is how much quicker a lap the chasing car is than the car ahead, on pace and tyres alone.
+The lap's randomness is left out, so one lucky lap never earns a pass. A car that is not quicker
+has no chance, unless a tow gives it one.
+
+For a car right behind:
+
+| Quicker by, per lap | Chance from pace |
+| ------------------- | ---------------- |
+| 0.10 s              | under 1%         |
+| 0.27 s              | 6%               |
+| 0.40 s              | 19%              |
+| 0.61 s              | 50%              |
+| 0.90 s              | 83%              |
+| 1.20 s              | 96%              |
+| 1.50 s or more      | 100%             |
+
+Small advantages are worth very little, and the chance climbs steeply around 0.61 s.
+
+### 2. Gap
+
+The gap is measured at the start of the stretch. The share follows a bell curve:
+
+| Gap to the car ahead | Share of the chance kept |
+| -------------------- | ------------------------ |
+| 0.35 s or less       | 100%                     |
+| 0.6 s                | 90%                      |
+| 0.8 s                | 72%                      |
+| 1.0 s                | 50%                      |
+| 1.2 s                | 31%                      |
+| 1.5 s                | 11%                      |
+| 2.0 s                | 1%                       |
+| beyond about 2.7 s   | none                     |
+
+There is no rule that a car must be within a set time to try. The cut at about 2.7 s is only a
+shortcut: under 1 in 8000 of the chance is left there, and skipping it keeps races fast.
+
+So a car 0.90 s a lap quicker has an 83% chance right behind, and about 42% from 1 s back.
+
+### 3. Sharing it out between spots
+
+The chance above is for a **whole lap**. Each spot holds part of it, according to its **strength**
+from 1 to 3. A long straight with heavy braking (3) holds three times the share of a marginal
+corner (1). Two cars that meet at every spot pass about as often as if the lap had a single
+chance. The spots of every circuit are listed in `engine/racing/data/overtakingSpots.json`.
+
+## What helps and hinders
+
+### Tow
+
+The car ahead punches a hole in the air. It is worth up to **0.27 s** of advantage at a strength 3
+spot, 0.18 s at strength 2 and 0.09 s at strength 1.
+
+- A car **no quicker** adds the whole tow to its advantage. This is how two equal cars can swap
+  places.
+- A **quicker** car counts as at least the tow. If it is already quicker than that, the tow adds
+  nothing.
+
+### Fight-back
+
+If a car is passed by a **slower** one, it gets **0.55 s** of extra advantage against that car,
+for the rest of the lap and 3 more. It ends early once the place is retaken, or if the car pits.
+This is why a quicker car that loses a place usually gets it back soon.
+
+### Dirty air
+
+A following car loses lap time: up to **0.2 s a lap**, scaled by the same bell curve as the pass
+chance. It loses all of it right behind, half at 1 s and almost nothing at 2 s.
+
+In practice, a car less than 0.2 s a lap quicker cannot stay right behind, and drifts back. A car
+quicker than that can stay close and keep attacking. Dirty air does not change the pass chance
+directly, only through the gap.
+
+## Moves
+
+A **move** is an attempt, and it either passes or is **denied**.
+
+- Every move costs **both** cars 0.1 s, so a long fight lets other cars close in.
+- Cars close together are denied more often: right behind there is about one denied move for each
+  pass, and fewer as the gap grows.
+- A car that passes moves up to the time of the car it passed, which then drops at least 0.35 s
+  behind it.
+
+### Passing anywhere
+
+A car at least **2.5 s a lap** quicker goes past as soon as it catches the car ahead, even between
+spots. It cannot be denied and loses no time. Today's cars are rarely, if ever, that far apart.
+
+## The pass chance column
+
+With Debug on, the live race shows each car's chance of passing the car ahead on the **next lap**,
+from the current gap. It includes the tow and any fight-back. It is an estimate: dirty air, stops,
+retirements and other passes can change what happens.
+
+## Changing it
+
+| What                               | Where                            | Reaches             |
+| ---------------------------------- | -------------------------------- | ------------------- |
+| Balance values (the figures above) | `engine/world/data/balance.json` | new careers only    |
+| Spots                              | `engine/racing/data/`            | every battle career |
+| Curve shapes, rules                | `engine/racing/`                 | every career        |
+
+The main files are `traffic.ts` (chances) and `battles.ts` (a lap of battles). After a change,
+check the results against the targets with `npm run simulate -- --race-outcomes` and
+`--strategy-metrics`.
+
+The balance values are `evenPassChanceDeltaInSeconds` (0.61), `certainPassAdvantageInSeconds`
+(1.5), `halfPassChanceGapInSeconds` (1), `followingGapInSeconds` (0.35), and under `battles`:
+`towInSeconds` (0.27), `dirtyAirInSecondsPerLap` (0.2), `fightLossInSeconds` (0.1),
+`deniedMovesPerPass` (1), `passAnywhereAdvantageInSeconds` (2.5) and `fightBack` (0.55 s, 3 laps).

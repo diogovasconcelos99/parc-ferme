@@ -1,7 +1,6 @@
 /**
- * Where every running car is on the circuit map at a time on the race clock. The engine knows only
- * when each car crosses the line, so a car is placed by the share of its lap's time that has passed,
- * as if it ran the lap at an even speed by distance along its way round:
+ * Where every running car is on the circuit map at a time on the race clock. A car goes at an even
+ * speed by distance between one timing point and the next, along its way round its lap:
  *
  * - a lap without a stop is the track, from the line back to it;
  * - an in-lap is the track up to the pit entry at the pace of a lap without the stop, then the pit
@@ -49,19 +48,11 @@ export function carPlacesAt(
 ): readonly CarPlace[] {
   const places: CarPlace[] = [];
   raceAt(timeline, raceTimeInSeconds).running.forEach(({ car, lapsCompleted }, index) => {
-    const lapStartInSeconds = car.lineTimesInSeconds[lapsCompleted] ?? 0;
-    const lapEndInSeconds = car.lineTimesInSeconds[lapsCompleted + 1] ?? car.retiresAtInSeconds;
+    const run = lapRunOf(timeline, paths, car, lapsCompleted + 1);
     /* No lap ahead and no breakdown to come: the car has taken the flag. */
-    if (lapEndInSeconds === null) return;
-    const lap = lapsCompleted + 1;
-    const { point, inPitLane } = placeOnLap({
-      stretches: stretchesOf(paths, car, lap),
-      isInLap: car.inLaps.includes(lap),
-      elapsedInSeconds: raceTimeInSeconds - lapStartInSeconds,
-      lapInSeconds: lapEndInSeconds - lapStartInSeconds,
-      pitLossInSeconds: timeline.pitLossInSeconds,
-      paths,
-    });
+    if (!run) return;
+    const distance = valueAt(run.knots, 'seconds', 'distance', raceTimeInSeconds);
+    const { point, inPitLane } = placeAlong(run.stretches, distance);
     places.push({
       driverId: car.entry.driverId,
       position: index + 1,
@@ -83,57 +74,89 @@ export function pitEntryAtInSeconds(
   car: CarTimeline,
   lap: number,
 ): number | null {
-  return trackPointAtInSeconds(timeline, paths, car, lap, paths.pitEntryAlongTrack);
+  const run = lapRunOf(timeline, paths, car, lap);
+  if (!run) return null;
+  return valueAt(run.knots, 'distance', 'seconds', run.distanceAt(paths.pitEntryAlongTrack));
 }
 
-/**
- * When a car is level with the point `alongTrack` of the track on `lap`, on the race clock, in
- * seconds, moving as the map moves it: on an in-lap at the pace of the lap without the stop up to
- * the pit entry, on any other lap at the lap's even pace. While the pit lane stands in for a part of
- * the track, the car goes along that part evenly over the time it is in the lane. Null for a lap the
+/* A time on the clock and how far along its way round the lap the car is then. */
+interface Knot {
+  readonly seconds: number;
+  readonly distance: number;
+}
+
+/*
+ * A car's run of one lap: the way it goes, how far along it each point of the track is, and where
+ * it is at the start, at each timing point, at the pit entry and at the end. Null for a lap the
  * timeline does not have for the car.
  */
-export function trackPointAtInSeconds(
-  timeline: RaceTimeline,
-  paths: CircuitPaths,
-  car: CarTimeline,
-  lap: number,
-  alongTrack: number,
-): number | null {
+function lapRunOf(timeline: RaceTimeline, paths: CircuitPaths, car: CarTimeline, lap: number) {
   const lapStartInSeconds = car.lineTimesInSeconds[lap - 1];
   const lapEndInSeconds = car.lineTimesInSeconds[lap] ?? car.retiresAtInSeconds;
   if (lapStartInSeconds === undefined || lapEndInSeconds === null) return null;
-  const lapInSeconds = lapEndInSeconds - lapStartInSeconds;
+
   const stretches = stretchesOf(paths, car, lap);
   const total = stretches.reduce((sum, stretch) => sum + lengthOf(stretch), 0);
-  const pitStretch = stretches.at(-1);
-  const lapWithoutStopInSeconds = lapInSeconds - timeline.pitLossInSeconds;
-  const inLap =
-    car.inLaps.includes(lap) && pitStretch && lapWithoutStopInSeconds > 0
-      ? inLapToPit(total - lengthOf(pitStretch), paths, lapInSeconds, lapWithoutStopInSeconds)
-      : null;
-  /* How far into the lap the car is `distance` along its way round, up to the pit entry. */
-  const secondsAt = (distance: number) => {
-    if (inLap) return distance / inLap.pacePerSecond;
-    return total > 0 ? (distance / total) * lapInSeconds : 0;
-  };
-
+  const isInLap = car.inLaps.includes(lap);
+  const pitLength = isInLap ? lengthOf(stretches.at(-1) as Stretch) : 0;
+  const beforePit = total - pitLength;
   /* An out-lap starts in the pit lane, which covers the track up to the pit exit. */
   const pitLaneOut = stretches[0]?.inPitLane ? lengthOf(stretches[0]) : 0;
   const trackFrom = pitLaneOut > 0 ? paths.pitExitAlongTrack : 0;
-  if (alongTrack < trackFrom) {
-    return lapStartInSeconds + (alongTrack / trackFrom) * secondsAt(pitLaneOut);
+  const distanceAt = (alongTrack: number) => {
+    if (alongTrack < trackFrom) return (alongTrack / trackFrom) * pitLaneOut;
+    if (isInLap && alongTrack > paths.pitEntryAlongTrack) {
+      const shareOfRest =
+        (alongTrack - paths.pitEntryAlongTrack) / (paths.track.length - paths.pitEntryAlongTrack);
+      return beforePit + shareOfRest * pitLength;
+    }
+    return pitLaneOut + alongTrack - trackFrom;
+  };
+
+  const shares = timingPointsOfLap(timeline, car, lap);
+  let knots: Knot[] = shares.map(({ seconds, share }) => ({
+    seconds,
+    distance: distanceAt(share * paths.track.length),
+  }));
+  knots.unshift({ seconds: lapStartInSeconds, distance: 0 });
+
+  const lapWithoutStopInSeconds = lapEndInSeconds - lapStartInSeconds - timeline.pitLossInSeconds;
+  /* When the stop takes up the whole lap, which only made-up data can do, there is no pace. */
+  if (isInLap && lapWithoutStopInSeconds > 0) {
+    /* The track the pit lane cuts out, from the pit entry to the line. */
+    const skippedTrack = paths.track.length - paths.pitEntryAlongTrack;
+    const distancePerSecond = (beforePit + skippedTrack) / lapWithoutStopInSeconds;
+    knots = knots.filter((knot) => knot.distance < beforePit);
+    const last = knots.at(-1) as Knot;
+    const reachesPit = last.seconds + (beforePit - last.distance) / distancePerSecond;
+    knots.push({ seconds: Math.min(reachesPit, lapEndInSeconds), distance: beforePit });
   }
-  if (inLap && alongTrack > paths.pitEntryAlongTrack) {
-    const shareOfRest =
-      (alongTrack - paths.pitEntryAlongTrack) / (paths.track.length - paths.pitEntryAlongTrack);
-    return (
-      lapStartInSeconds +
-      inLap.reachesPitInSeconds +
-      shareOfRest * (lapInSeconds - inLap.reachesPitInSeconds)
-    );
-  }
-  return lapStartInSeconds + secondsAt(pitLaneOut + alongTrack - trackFrom);
+  knots.push({ seconds: lapEndInSeconds, distance: total });
+  return { stretches, knots, distanceAt };
+}
+
+/* The timing points a car passes on a lap before its line, with how far round the lap each is. */
+function timingPointsOfLap(timeline: RaceTimeline, car: CarTimeline, lap: number) {
+  const perLap = timeline.timingPointsPerLap;
+  const first = (lap - 1) * perLap + 1;
+  return car.timingTimesInSeconds.slice(first, first + perLap - 1).map((seconds, index) => ({
+    seconds,
+    share: timeline.timingPointShares[index] ?? 0,
+  }));
+}
+
+/*
+ * One side of the knots at a value of the other, in a straight line between the two knots round it.
+ * Before the first knot it carries the first stretch's pace back, as on the grid.
+ */
+function valueAt(knots: readonly Knot[], from: keyof Knot, to: keyof Knot, value: number): number {
+  let index = 1;
+  while (index < knots.length - 1 && value > (knots[index] as Knot)[from]) index++;
+  const start = knots[index - 1] as Knot;
+  const end = knots[index] as Knot;
+  const span = end[from] - start[from];
+  if (span <= 0) return start[to];
+  return start[to] + ((value - start[from]) / span) * (end[to] - start[to]);
 }
 
 /* A car's way round `lap`: out of the pit lane after a stop, and into it before one. */
@@ -159,67 +182,6 @@ function stretchesOf(paths: CircuitPaths, car: CarTimeline, lap: number): readon
   });
   if (isInLap) stretches.push({ path: pitLane, from: 0, to: lineAlongPitLane, inPitLane: true });
   return stretches;
-}
-
-/*
- * Where on its way round a car is, `elapsedInSeconds` into a lap of `lapInSeconds`. On an in-lap,
- * the stretches before the pit lane go at the pace of the lap without the stop, the whole lap being
- * the track then, and the pit lane takes the rest of the time. When the stop takes up the whole
- * lap, which only made-up data can do, the lap is run at one even speed instead.
- */
-function placeOnLap({
-  stretches,
-  isInLap,
-  elapsedInSeconds,
-  lapInSeconds,
-  pitLossInSeconds,
-  paths,
-}: {
-  readonly stretches: readonly Stretch[];
-  readonly isInLap: boolean;
-  readonly elapsedInSeconds: number;
-  readonly lapInSeconds: number;
-  readonly pitLossInSeconds: number;
-  readonly paths: CircuitPaths;
-}): { readonly point: MapPoint; readonly inPitLane: boolean } {
-  const total = stretches.reduce((sum, stretch) => sum + lengthOf(stretch), 0);
-  const evenly = () => (lapInSeconds > 0 ? (elapsedInSeconds / lapInSeconds) * total : 0);
-  const pitStretch = stretches.at(-1);
-  const lapWithoutStopInSeconds = lapInSeconds - pitLossInSeconds;
-  if (!isInLap || !pitStretch || lapWithoutStopInSeconds <= 0) {
-    return placeAlong(stretches, evenly());
-  }
-
-  const beforePit = total - lengthOf(pitStretch);
-  const { pacePerSecond, reachesPitInSeconds } = inLapToPit(
-    beforePit,
-    paths,
-    lapInSeconds,
-    lapWithoutStopInSeconds,
-  );
-  if (elapsedInSeconds < reachesPitInSeconds) {
-    return placeAlong(stretches, elapsedInSeconds * pacePerSecond);
-  }
-  const inPitInSeconds = lapInSeconds - reachesPitInSeconds;
-  const shareOfPit =
-    inPitInSeconds > 0 ? (elapsedInSeconds - reachesPitInSeconds) / inPitInSeconds : 1;
-  return placeAlong(stretches, beforePit + Math.min(shareOfPit, 1) * lengthOf(pitStretch));
-}
-
-/*
- * How an in-lap runs up to the pit lane: at the pace of the lap without the stop, over the
- * `beforePit` distance, and never past the end of the lap.
- */
-function inLapToPit(
-  beforePit: number,
-  paths: CircuitPaths,
-  lapInSeconds: number,
-  lapWithoutStopInSeconds: number,
-) {
-  /* The track the pit lane cuts out, from the pit entry to the line. */
-  const skippedTrack = paths.track.length - paths.pitEntryAlongTrack;
-  const pacePerSecond = (beforePit + skippedTrack) / lapWithoutStopInSeconds;
-  return { pacePerSecond, reachesPitInSeconds: Math.min(beforePit / pacePerSecond, lapInSeconds) };
 }
 
 /*

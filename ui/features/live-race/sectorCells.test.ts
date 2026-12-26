@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import { fakeCircuitRaceLaps } from '../../testing/fakeCircuitRaceLaps';
+import { raceAt, raceTimelineOf } from './raceTimeline';
+import { sectorCellsOf } from './sectorCells';
+import { withTimingPoints } from './timingPoints';
+
+/* No noise, so Ana's and Bea's sectors are a round 30, 35 and 35 s. */
+const balance = { lapNoiseInSeconds: 0, tyres: {} } as Parameters<typeof withTimingPoints>[2];
+const raw = raceTimelineOf(fakeCircuitRaceLaps);
+const timed = withTimingPoints(raw, [0.3, 0.65], balance);
+
+const cellsAt = (raceTimeInSeconds: number, driverId: string) => {
+  const { running, retired } = raceAt(timed, raceTimeInSeconds);
+  return sectorCellsOf(
+    running,
+    retired,
+    timed.timingPointsPerLap,
+  )(driverId).map(({ time, mark }) => [time, mark]);
+};
+
+describe('sectorCellsOf', () => {
+  it('sets no sector before a car has passed the first', () => {
+    expect(cellsAt(29, 'ana')).toEqual([
+      ['-', null],
+      ['-', null],
+      ['-', null],
+    ]);
+  });
+
+  it('fills the sectors in during the lap, marking the best of the race', () => {
+    expect(cellsAt(70, 'ana')).toEqual([
+      ['30.000', 'race-best'],
+      ['35.000', 'race-best'],
+      ['-', null],
+    ]);
+  });
+
+  it('keeps the lap before until the car sets the next first sector', () => {
+    expect(cellsAt(120, 'ana').map(([time]) => time)).toEqual(['30.000', '35.000', '35.000']);
+    expect(cellsAt(131, 'ana').map(([time]) => time)).toEqual(['30.000', '-', '-']);
+  });
+
+  it('marks a sector that is no best as neutral', () => {
+    /* Bea's last sector of her in-lap carries the 20 s stop. */
+    expect(cellsAt(223, 'bea')[2]).toEqual(['55.000', 'neutral']);
+  });
+
+  it('has no sectors for a timeline with only the line as a timing point', () => {
+    const { running, retired } = raceAt(raw, 150);
+    expect(sectorCellsOf(running, retired, 1)('ana').map(({ mark }) => mark)).toEqual([
+      null,
+      null,
+      null,
+    ]);
+  });
+});

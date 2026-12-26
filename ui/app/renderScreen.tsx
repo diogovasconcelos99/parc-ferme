@@ -143,7 +143,11 @@ export function renderScreen({
       const round = career.season.results.length + 1;
       const circuitId = nextCircuitIdOf(career.season) ?? '';
       const outline = circuitOutlineOf(circuitId);
-      const timeline = withTimingPoints(liveRaceOf(game, livePlan, liveCalls), outline);
+      const timeline = withTimingPoints(
+        liveRaceOf(game, livePlan, liveCalls),
+        outline.sectorEnds,
+        career.world.balance,
+      );
       return (
         <LiveRace
           key={`${career.season.year}-${round}`}

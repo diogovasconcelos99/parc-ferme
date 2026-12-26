@@ -32,10 +32,10 @@ interface LapSplit {
  * driver id: `TIMING_POINTS_PER_SECTOR` for each sector, the third sector's last one being the
  * line. Cars that broke down on the lap, or before it, have none.
  *
- * A stop's pit loss goes in the third sector of the in-lap, and the out-lap loss in the first
- * sector of the out-lap. Off the pit lane, cars are in the same order at every timing point as if
- * they ran the lap at an even speed: two cars swap once if they swap at the line, and never
- * otherwise. Throws when `after` is not one lap on from `before`.
+ * A stop's pit loss goes in the last stretch before the line on the in-lap, and the out-lap loss
+ * in the first stretch of the out-lap. Off the pit lane, cars are in the same order at every timing
+ * point as if they ran the lap at an even speed: two cars swap once if they swap at the line, and
+ * never otherwise. Throws when `after` is not one lap on from `before`.
  */
 export function lapTimingPointsOf(
   before: RaceState,
@@ -82,7 +82,7 @@ function stoppedOn(car: CarState, lap: number): boolean {
 }
 
 /* How far into the lap's time each timing point is: evenly spaced within its sector. */
-function timingPointShares([firstSectorEnd, secondSectorEnd]: SectorEnds): number[] {
+export function timingPointShares([firstSectorEnd, secondSectorEnd]: SectorEnds): number[] {
   const bounds = [0, firstSectorEnd, secondSectorEnd, 1];
   return bounds.slice(1).flatMap((sectorEnd, sector) => {
     const sectorStart = bounds[sector] ?? 0;
@@ -124,20 +124,19 @@ function splitTimes({
   readonly pitLossInSeconds: number;
 }): number[] {
   const drivingInSeconds = lapInSeconds - outLapLossInSeconds - pitLossInSeconds;
-  const sectorLosses = [outLapLossInSeconds, 0, pitLossInSeconds];
   const bounds = [0, ...sectorEnds, 1];
   const times: number[] = [];
-  let sectorStartTime = start;
+  /* The cold tyres cost their time before the first point, so every point comes that much later. */
+  let sectorStartTime = start + outLapLossInSeconds;
   for (const [sector, variation] of variationInSeconds.entries()) {
     const sectorShare = (bounds[sector + 1] ?? 1) - (bounds[sector] ?? 0);
-    const sectorInSeconds =
-      drivingInSeconds * sectorShare + variation + (sectorLosses[sector] ?? 0);
+    const sectorInSeconds = drivingInSeconds * sectorShare + variation;
     for (let point = 1; point <= TIMING_POINTS_PER_SECTOR; point++) {
       times.push(sectorStartTime + (sectorInSeconds * point) / TIMING_POINTS_PER_SECTOR);
     }
     sectorStartTime += sectorInSeconds;
   }
-  /* The line is the race's own time, free of rounding in the sums above. */
+  /* The line is the race's own time: the pit loss comes just before it. */
   times[times.length - 1] = start + lapInSeconds;
   return times;
 }

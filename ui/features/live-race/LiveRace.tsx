@@ -17,6 +17,7 @@ import type { LiveRaceRow, LiveRaceView, PitCallView } from './liveRaceView';
 import { callLapAt, playerPitEntriesInSeconds } from './pitCalls';
 import { PLAYBACK_SPEEDS, useRaceClock } from './raceClock';
 import type { RaceTimeline } from './raceTimeline';
+import type { SectorCell } from './sectorCells';
 import { Button } from '../../shared/components/Button';
 import {
   DebugCell,
@@ -268,6 +269,15 @@ function FullTable({ rows }: { readonly rows: readonly LiveRaceRow[] }) {
           >
             Tyres
           </th>
+          {SECTOR_LABELS.map((label) => (
+            <NumberHeader
+              key={label}
+              className={styles.sectorColumn}
+              title="Purple: best of the race. Green: the driver's best. Yellow: neither."
+            >
+              {label}
+            </NumberHeader>
+          ))}
           <NumberHeader
             className={styles.lapTimeColumn}
             title="The car's time over the last lap it completed, a stop's whole pit loss included"
@@ -310,6 +320,9 @@ function FullTable({ rows }: { readonly rows: readonly LiveRaceRow[] }) {
             <td>
               <StintList stints={row.stints} latestShown={TYRE_SETS_SHOWN} />
             </td>
+            {SECTOR_LABELS.map((label, sector) => (
+              <SectorTimeCell key={label} cell={row.sectors[sector]} />
+            ))}
             <NumberCell>{row.lastLap}</NumberCell>
             <DebugCell>{row.cleanAirLap}</DebugCell>
             <DebugCell>{row.passChance}</DebugCell>
@@ -321,6 +334,24 @@ function FullTable({ rows }: { readonly rows: readonly LiveRaceRow[] }) {
     </Table>
   );
 }
+
+const SECTOR_LABELS = ['S1', 'S2', 'S3'];
+
+/* A sector time in its colour, with the meaning on hover so it does not hang on the colour alone. */
+function SectorTimeCell({ cell }: { readonly cell: SectorCell | undefined }) {
+  const mark = cell?.mark ? SECTOR_MARKS[cell.mark] : null;
+  return (
+    <NumberCell className={mark?.className ?? ''}>
+      <span title={mark?.meaning}>{cell?.time}</span>
+    </NumberCell>
+  );
+}
+
+const SECTOR_MARKS = {
+  'race-best': { className: styles.raceBest, meaning: 'Best of the race' },
+  'personal-best': { className: styles.personalBest, meaning: "Driver's best" },
+  neutral: { className: styles.neutralSector, meaning: 'No best' },
+};
 
 /* The sets the tower has room for. A car that has used more shows the latest, the full list on hover. */
 const TYRE_SETS_SHOWN = 3;

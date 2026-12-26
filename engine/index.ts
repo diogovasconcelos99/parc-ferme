@@ -53,6 +53,7 @@ export {
   strategyOfCode,
   strategyProblems,
   lapTimingPointsOf,
+  timingPointShares,
   TIMING_POINTS_PER_SECTOR,
   type SectorEnds,
   strategyTimeBehindFastestInSeconds,

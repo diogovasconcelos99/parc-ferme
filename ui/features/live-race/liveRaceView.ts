@@ -22,6 +22,7 @@ import {
 } from '../../shared/compounds';
 import { lapTime, raceGap, NO_VALUE, percent, secondsDifference } from '../../shared/format';
 import { namesOf } from '../../shared/names';
+import { sectorCellsOf, type SectorCell } from './sectorCells';
 import { carAheadAtLine, raceAt, type CarTimeline, type RaceTimeline } from './raceTimeline';
 
 export interface LiveRaceRow {
@@ -46,6 +47,8 @@ export interface LiveRaceRow {
   readonly compound: TyreCompound | null;
   /** The laps completed on that set. */
   readonly tyreAge: number;
+  /** S1, S2 and S3, in order: not set for a car that has broken down. */
+  readonly sectors: readonly SectorCell[];
   /**
    * How long the car took over the last lap it completed, a stop's whole pit loss included:
    * NO_VALUE on the grid and for a car that has broken down.
@@ -144,6 +147,7 @@ export function liveRaceView(
   const classified = running.filter((runner) => !isDisqualified(runner));
   const disqualified = running.filter(isDisqualified);
   const leader = classified[0];
+  const sectorsOf = sectorCellsOf(running, retired, timeline.timingPointsPerLap);
 
   const runningRows = classified.map(({ car, lapsCompleted, pointsPassed }, index) => {
     const ahead = classified[index - 1];
@@ -155,6 +159,7 @@ export function liveRaceView(
       disqualified: false,
       stints: stintsSoFar(car.lapStates[lapsCompleted], lapsCompleted),
       ...tyreSetOf(car.lapStates[lapsCompleted]),
+      sectors: sectorsOf(car.entry.driverId),
       lastLap: lastLapOf(car, lapsCompleted),
       cleanAirLap: cleanAirLapOf(car.lapStates[lapsCompleted]),
       passChance: passChanceOf(car, lapsCompleted),
@@ -169,6 +174,7 @@ export function liveRaceView(
     disqualified: false,
     stints: stintsSoFar(car.lapStates.at(-1), car.lapStates.length - 1),
     ...tyreSetOf(car.lapStates.at(-1)),
+    sectors: sectorsOf(car.entry.driverId),
     lastLap: NO_VALUE,
     cleanAirLap: NO_VALUE,
     passChance: NO_VALUE,
@@ -182,6 +188,7 @@ export function liveRaceView(
     disqualified: true,
     stints: stintsSoFar(car.lapStates[lapsCompleted], lapsCompleted),
     ...tyreSetOf(car.lapStates[lapsCompleted]),
+    sectors: sectorsOf(car.entry.driverId),
     lastLap: lastLapOf(car, lapsCompleted),
     cleanAirLap: cleanAirLapOf(car.lapStates[lapsCompleted]),
     passChance: NO_VALUE,

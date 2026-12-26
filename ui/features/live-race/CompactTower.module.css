@@ -9,27 +9,26 @@
   flex-direction: column;
   width: 15.25rem;
   min-height: 0;
-  gap: 1px;
+  gap: var(--space-2);
 }
 
 .modes {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1px;
+  overflow: hidden;
+  border-radius: var(--radius-button);
 }
 
+/* One segmented control, like the speeds above it. */
 .modes button {
   padding-inline: 0;
   border-radius: 0;
-  font-size: 0.6875rem;
-  font-weight: var(--font-weight-bold);
-  text-transform: uppercase;
+  font-size: var(--font-size-detail);
 }
 
-/* Light on the chosen one, so the accent stays for Play and the player's row. */
 .modes button[aria-pressed='true'] {
-  background: var(--color-text);
-  color: var(--color-background);
+  background: var(--color-track);
 }
 
 /* Read out, not shown: the buttons above already name the value column. */
@@ -46,7 +45,6 @@
 }
 
 .table .valueCell {
-  font-weight: var(--font-weight-strong);
   text-align: right;
 }
 

@@ -38,7 +38,7 @@ export function FullTower({ rows, inBoxDriverIds, debug }: FullTowerProps) {
                 Pos
               </th>
               <th scope="col" className={styles.driver}>
-                Drv
+                Driver
               </th>
               <th
                 scope="col"
@@ -165,7 +165,7 @@ function FullRow({
   );
 }
 
-/* A sector time underlined in its colour, with the meaning on hover. */
+/* A sector time in its colour, with the meaning on hover so it does not hang on the colour alone. */
 function SectorTimeCell({ cell }: { readonly cell: SectorCell | undefined }) {
   const mark = cell?.mark ? SECTOR_MARKS[cell.mark] : null;
   return (

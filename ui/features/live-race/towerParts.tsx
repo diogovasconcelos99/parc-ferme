@@ -8,7 +8,7 @@ import styles from './Tower.module.css';
 /* The parts of a row that the compact and full towers share. */
 
 /** True for a car that broke down: it reads OUT and is dimmed. */
-export function isRetired({ position, disqualified }: LiveRaceRow): boolean {
+function isRetired({ position, disqualified }: LiveRaceRow): boolean {
   return position === null && !disqualified;
 }
 
@@ -21,18 +21,7 @@ export function rowClassNameOf(row: LiveRaceRow): string | undefined {
 }
 
 export function PositionCell({ row }: { readonly row: LiveRaceRow }) {
-  const retired = isRetired(row);
-  return (
-    <td className={styles.positionCell}>
-      <span className={positionClassName(row)}>{retired ? 'OUT' : finishCell(row)}</span>
-    </td>
-  );
-}
-
-function positionClassName(row: LiveRaceRow): string | undefined {
-  if (isRetired(row)) return styles.out;
-  if (row.disqualified) return styles.disqualified;
-  return row.position === 1 ? styles.leader : styles.position;
+  return <td className={styles.positionCell}>{isRetired(row) ? 'OUT' : finishCell(row)}</td>;
 }
 
 export function DriverCell({

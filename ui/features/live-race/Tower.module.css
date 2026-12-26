@@ -1,10 +1,10 @@
-/* The look the compact and full timing towers share. */
+/*
+ * The look the compact and full timing towers share: that of the app's other tables, with tight
+ * rows.
+ */
 .scroll {
   min-height: 0;
   overflow: auto;
-  border-end-start-radius: var(--radius-button);
-  border-end-end-radius: var(--radius-button);
-  background: var(--color-row-stripe);
 }
 
 .table {
@@ -16,44 +16,23 @@
 
 /* Short enough for the whole field on a 1080p screen, opening up in a taller window. */
 .table td {
-  height: clamp(1.25rem, calc((100dvh - 23rem) / 24), 1.9375rem);
+  height: clamp(1.25rem, calc((100dvh - 24rem) / 24), 1.9375rem);
   padding: 0 var(--space-1);
-  border-bottom: 1px solid var(--color-background);
   line-height: 1;
+}
+
+.table tbody tr:nth-child(odd) {
+  background: var(--color-row-stripe);
 }
 
 .table .positionCell {
   width: 2rem;
-}
-
-.position,
-.leader,
-.disqualified,
-.out {
-  display: grid;
-  place-items: center;
-  width: 1.75rem;
-  height: 1.125rem;
-  border-radius: 2px 0.5rem 2px 2px;
-  font-size: var(--font-size-detail);
-  font-weight: var(--font-weight-bold);
-}
-
-/* Only the leader's number is boxed; the rest of the order is plain. */
-.leader {
-  background: var(--color-text);
-  color: var(--color-background);
-}
-
-.disqualified {
-  background: var(--color-danger);
+  text-align: center;
 }
 
 .code {
   display: inline-block;
   min-width: 2.5rem;
-  font-weight: var(--font-weight-bold);
-  letter-spacing: 0.03em;
   text-decoration: none;
   vertical-align: middle;
 }
@@ -99,8 +78,14 @@
   font-weight: var(--font-weight-bold);
 }
 
-.player td {
-  background: var(--color-accent);
+/* The player's row, as in every other table. */
+.table tbody .player td {
+  background: var(--color-row-highlight);
+  font-weight: var(--font-weight-strong);
+}
+
+.table tbody .player td:first-child {
+  box-shadow: inset 3px 0 0 var(--color-accent-tint);
 }
 
 /* Quieter than a running car, and still readable. */

@@ -48,14 +48,13 @@ export function settleTraffic<Run extends TrafficRun>(
   followingGapInSeconds: number,
   getsPast: (run: Run, ahead: Run) => boolean,
 ): Run[] {
-  const placed: Run[] = [];
-  for (const run of runs) {
-    const ahead = placed[placed.length - 1];
-    if (!ahead) {
-      placed.push(run);
-    } else if (getsPast(run, ahead)) {
-      placed.pop();
-      const front = placed[placed.length - 1];
+  /* Settled in one array: the battles do this at every spot of every lap. */
+  const placed = runs.slice();
+  for (let index = 1; index < placed.length; index++) {
+    const run = placed[index] as Run;
+    const ahead = placed[index - 1] as Run;
+    if (getsPast(run, ahead)) {
+      const front = placed[index - 2];
       /* It ends no later than the car it passed would have, and never past the next. */
       run.finishInSeconds = Math.min(run.cleanAirFinishInSeconds, ahead.finishInSeconds);
       if (front) {
@@ -68,13 +67,13 @@ export function settleTraffic<Run extends TrafficRun>(
         ahead.finishInSeconds,
         run.finishInSeconds + followingGapInSeconds,
       );
-      placed.push(run, ahead);
+      placed[index - 1] = run;
+      placed[index] = ahead;
     } else {
       run.finishInSeconds = Math.max(
         run.cleanAirFinishInSeconds,
         ahead.finishInSeconds + followingGapInSeconds,
       );
-      placed.push(run);
     }
   }
   return placed;
@@ -107,6 +106,21 @@ export function gapShareOf(gapInSeconds: number, overtaking: OvertakingBalance):
   return low + ((SHARES[below + 1] as number) - low) * (step - below);
 }
 
+/**
+ * A gap from beyond which a car has no chance to pass, whatever its pace, in seconds: a little past
+ * where its share first counts as none, so no gap short of it is ever mistaken for one beyond.
+ */
+export function outOfReachGapInSeconds(overtaking: OvertakingBalance): number {
+  const {
+    halfPassChanceGapInSeconds,
+    gapThresholdInSeconds = 0,
+    followingGapInSeconds,
+  } = overtaking;
+  if (halfPassChanceGapInSeconds === undefined) return gapThresholdInSeconds;
+  const halvingDistanceInSeconds = halfPassChanceGapInSeconds - followingGapInSeconds;
+  return followingGapInSeconds + halvingDistanceInSeconds * Math.sqrt(NEGLIGIBLE_HALVINGS + 1);
+}
+
 /*
  * The chance that a car passes the car ahead on a lap, from the gap between them at its start and
  * how much quicker the car is on it (negative when slower): the chance its pace gives it, times the
@@ -136,8 +150,8 @@ export function passChanceOf(
   return paceChance === 0 ? 0 : paceChance * (gapShareOf(gapInSeconds, overtaking) ?? 0);
 }
 
-/* The pass chance the pace advantage gives a car right behind. */
-function paceChanceOf(advantageInSeconds: number, overtaking: OvertakingBalance): number {
+/** The pass chance the pace advantage gives a car right behind. */
+export function paceChanceOf(advantageInSeconds: number, overtaking: OvertakingBalance): number {
   const { evenPassChanceDeltaInSeconds, certainPassAdvantageInSeconds } = overtaking;
   if (evenPassChanceDeltaInSeconds === undefined) {
     return paceDeltaPassChance(advantageInSeconds, overtaking);

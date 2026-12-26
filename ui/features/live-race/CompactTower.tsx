@@ -28,6 +28,8 @@ interface CompactTowerProps {
   readonly rows: readonly LiveRaceRow[];
   /** The cars in the pit lane now. */
   readonly inBoxDriverIds: ReadonlySet<string>;
+  /** The cars that have just overtaken, which are highlighted. */
+  readonly overtakingDriverIds?: ReadonlySet<string>;
   readonly mode: TowerMode;
   readonly onMode: (mode: TowerMode) => void;
 }
@@ -36,7 +38,13 @@ interface CompactTowerProps {
  * The tower as it opens, after a broadcast's: position, team, driver code and tyre, with one value
  * column that the buttons above it switch.
  */
-export function CompactTower({ rows, inBoxDriverIds, mode, onMode }: CompactTowerProps) {
+export function CompactTower({
+  rows,
+  inBoxDriverIds,
+  overtakingDriverIds,
+  mode,
+  onMode,
+}: CompactTowerProps) {
   const modeLabel = MODES.find((option) => option.mode === mode)?.label;
   return (
     <div className={styles.tower}>
@@ -68,6 +76,7 @@ export function CompactTower({ rows, inBoxDriverIds, mode, onMode }: CompactTowe
                 key={row.driverId}
                 row={row}
                 inBox={inBoxDriverIds.has(row.driverId)}
+                overtaking={overtakingDriverIds?.has(row.driverId) ?? false}
                 mode={mode}
               />
             ))}
@@ -81,15 +90,17 @@ export function CompactTower({ rows, inBoxDriverIds, mode, onMode }: CompactTowe
 function TowerRow({
   row,
   inBox,
+  overtaking,
   mode,
 }: {
   readonly row: LiveRaceRow;
   readonly inBox: boolean;
+  readonly overtaking: boolean;
   readonly mode: TowerMode;
 }) {
   return (
-    <tr className={rowClassNameOf(row)}>
-      <PositionCell row={row} />
+    <tr className={rowClassNameOf(row, overtaking)}>
+      <PositionCell row={row} overtaking={overtaking} />
       <DriverCell row={row} className={styles.driverCell} />
       <td className={styles.valueCell}>
         {showsInBox(row, inBox) ? <InBox /> : <Value row={row} mode={mode} />}

@@ -19,6 +19,8 @@ interface FullTowerProps {
   readonly rows: readonly LiveRaceRow[];
   /** The cars in the pit lane now. */
   readonly inBoxDriverIds: ReadonlySet<string>;
+  /** The cars that have just overtaken, which are highlighted. */
+  readonly overtakingDriverIds?: ReadonlySet<string>;
   /** Shows the columns kept for balancing the game. */
   readonly debug: boolean;
 }
@@ -27,7 +29,7 @@ interface FullTowerProps {
  * Every column of the timing, in the compact tower's rows: each column is as wide as its widest
  * value, so nothing moves as the race runs.
  */
-export function FullTower({ rows, inBoxDriverIds, debug }: FullTowerProps) {
+export function FullTower({ rows, inBoxDriverIds, overtakingDriverIds, debug }: FullTowerProps) {
   return (
     <div className={styles.tower}>
       <div className={`${tower.scroll} ${styles.scroll}`}>
@@ -108,6 +110,7 @@ export function FullTower({ rows, inBoxDriverIds, debug }: FullTowerProps) {
                 key={row.driverId}
                 row={row}
                 inBox={inBoxDriverIds.has(row.driverId)}
+                overtaking={overtakingDriverIds?.has(row.driverId) ?? false}
                 debug={debug}
               />
             ))}
@@ -126,15 +129,17 @@ const TYRE_SETS_SHOWN = 2;
 function FullRow({
   row,
   inBox,
+  overtaking,
   debug,
 }: {
   readonly row: LiveRaceRow;
   readonly inBox: boolean;
+  readonly overtaking: boolean;
   readonly debug: boolean;
 }) {
   return (
-    <tr className={rowClassNameOf(row)}>
-      <PositionCell row={row} />
+    <tr className={rowClassNameOf(row, overtaking)}>
+      <PositionCell row={row} overtaking={overtaking} />
       <DriverCell row={row} />
       <td className={styles.number}>
         <Places placesGained={row.placesGained} />

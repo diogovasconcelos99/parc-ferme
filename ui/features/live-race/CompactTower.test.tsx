@@ -54,6 +54,20 @@ describe('CompactTower', () => {
     expect(values()).toEqual(expected);
   });
 
+  it('marks a car that has just overtaken', () => {
+    render(
+      <CompactTower
+        rows={rows}
+        inBoxDriverIds={new Set()}
+        overtakingDriverIds={new Set(['sec'])}
+        mode="interval"
+        onMode={vi.fn()}
+      />,
+    );
+
+    expect(screen.getAllByRole('img', { name: 'Overtook' })).toHaveLength(1);
+  });
+
   it('asks for the mode pressed', () => {
     const onMode = vi.fn();
     render(<CompactTower rows={rows} inBoxDriverIds={new Set()} mode="interval" onMode={onMode} />);

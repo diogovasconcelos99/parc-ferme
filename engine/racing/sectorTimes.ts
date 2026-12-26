@@ -1,21 +1,38 @@
 /**
- * Sector times: when each car passes the timing points of a lap already run. The race is worked out
- * a whole lap at a time, and this splits that lap afterwards, so it never changes a result: every
- * car's last timing point is its race time at the line.
+ * Sector times: when each car passes the timing points of a lap already run, and when each pass of
+ * it happened. The race is worked out a whole lap at a time, and this splits that lap afterwards,
+ * so it never changes a result: every car's last timing point is its race time at the line.
  */
 import { floatAtDraw } from '../shared';
 import type { RaceBalance } from './balance';
+import { overtakingSpotsOf } from './overtakingSpots';
 import { firstSectorDraw, SECTOR_DRAWS_PER_CAR_LAP } from './raceState';
 import type { CarState, RaceState } from './schema';
 
 /** The timing points in each of a lap's three sectors, its end included. */
-export const TIMING_POINTS_PER_SECTOR = 4;
+export const TIMING_POINTS_PER_SECTOR = 2;
 
 /* The closest two cars are shown at a timing point between the lines, in seconds. */
 const CLOSEST_GAP_IN_SECONDS = 0.1;
 
 /** When sector 1 and sector 2 end, as shares of a clean lap's time from 0 to 1. */
 export type SectorEnds = readonly [firstSectorEnd: number, secondSectorEnd: number];
+
+/** A pass of a lap already run, with the time each of the two cars was where it happened. */
+export interface TimedPass {
+  /** How far into the lap it happened, from 0 to 1: a spot, or 1 for the line. */
+  readonly share: number;
+  readonly attackerDriverId: string;
+  readonly defenderDriverId: string;
+  readonly attackerTimeInSeconds: number;
+  readonly defenderTimeInSeconds: number;
+}
+
+/* A time the race itself has for a car, part way round a lap: the start, a spot or the line. */
+interface Knot {
+  readonly share: number;
+  readonly seconds: number;
+}
 
 /** One car's lap while its timing points are worked out. */
 interface LapSplit {
@@ -27,6 +44,12 @@ interface LapSplit {
   readonly timesInSeconds: number[];
 }
 
+/** One car's lap with battles, which the race has a time for at every overtaking spot. */
+interface SpotSplit extends LapSplit {
+  /** Its start, spot and line times as the race has them. */
+  readonly raceKnots: readonly Knot[];
+}
+
 /**
  * The race time of every car at each timing point of the lap between two states of a race, by
  * driver id: `TIMING_POINTS_PER_SECTOR` for each sector, the third sector's last one being the
@@ -35,7 +58,12 @@ interface LapSplit {
  * A stop's pit loss goes in the last stretch before the line on the in-lap, and the out-lap loss
  * in the first stretch of the out-lap. Off the pit lane, cars are in the same order at every timing
  * point as if they ran the lap at an even speed: two cars swap once if they swap at the line, and
- * never otherwise. Throws when `after` is not one lap on from `before`.
+ * never otherwise.
+ *
+ * A lap raced as battles has a time for each car at every overtaking spot, and cars are at an even
+ * speed between those instead. Each timing point then has the order of the last spot before it, so
+ * cars swap only where the race says they passed. Throws when `after` is not one lap on from
+ * `before`.
  */
 export function lapTimingPointsOf(
   before: RaceState,
@@ -50,31 +78,73 @@ export function lapTimingPointsOf(
   const shares = timingPointShares(sectorEnds);
   const startTimes = new Map(before.cars.map((car) => [car.entry.driverId, car.raceTimeInSeconds]));
 
+  const hasSpotTimes = after.cars.some((car) => car.lastLapSpotTimesInSeconds);
+  const spots = hasSpotTimes ? overtakingSpotsOf(after.circuit.id) : [];
+
   const splits = after.cars
     .filter((car) => car.retiredOnLap === null)
-    .map((car): LapSplit => {
+    .map((car): SpotSplit => {
       const { driverId } = car.entry;
       const start = startTimes.get(driverId);
       if (start === undefined) throw new RangeError(`${driverId} did not start lap ${lap}`);
       const lapInSeconds = car.raceTimeInSeconds - start;
       const isInLap = stoppedOn(car, lap);
+      const lapParts = {
+        start,
+        lapInSeconds,
+        sectorEnds,
+        variationInSeconds: sectorVariation(after, car, lapNoiseInSeconds),
+        outLapLossInSeconds: stoppedOn(car, lap - 1) ? (tyres.outLapLossInSeconds ?? 0) : 0,
+        pitLossInSeconds: isInLap ? after.circuit.pitLossInSeconds : 0,
+      };
+      const raceKnots = [
+        { share: 0, seconds: start },
+        ...spots.map((spot, index) => ({
+          share: spot.at,
+          seconds: car.lastLapSpotTimesInSeconds?.[index] ?? start + lapInSeconds * spot.at,
+        })),
+        { share: 1, seconds: car.raceTimeInSeconds },
+      ];
       return {
         driverId,
         isInLap,
+        raceKnots,
         evenPaceTimesInSeconds: shares.map((share) => start + lapInSeconds * share),
-        timesInSeconds: splitTimes({
-          start,
-          lapInSeconds,
-          sectorEnds,
-          variationInSeconds: sectorVariation(after, car, lapNoiseInSeconds),
-          outLapLossInSeconds: stoppedOn(car, lap - 1) ? (tyres.outLapLossInSeconds ?? 0) : 0,
-          pitLossInSeconds: isInLap ? after.circuit.pitLossInSeconds : 0,
-        }),
+        timesInSeconds: hasSpotTimes
+          ? splitBetweenSpots(shares, raceKnots, lapParts)
+          : splitTimes(lapParts),
       };
     });
 
-  keepEvenPaceOrder(splits.filter((split) => !split.isInLap));
+  if (hasSpotTimes) keepSpotOrder(splits, shares);
+  else keepEvenPaceOrder(splits.filter((split) => !split.isInLap));
   return Object.fromEntries(splits.map((split) => [split.driverId, split.timesInSeconds]));
+}
+
+/**
+ * Every pass of the last lap run, in the order the race settled them: none for a lap without
+ * battles.
+ */
+export function lapPassesOf({ circuit, cars, lastLapMoves = [] }: RaceState): readonly TimedPass[] {
+  const spots = overtakingSpotsOf(circuit.id);
+  const carsById = new Map(cars.map((car) => [car.entry.driverId, car]));
+  const timeAt = (driverId: string, share: number): number => {
+    const car = carsById.get(driverId);
+    const spotIndex = spots.findIndex((spot) => spot.at === share);
+    const time =
+      spotIndex < 0 ? car?.raceTimeInSeconds : car?.lastLapSpotTimesInSeconds?.[spotIndex];
+    if (time === undefined) throw new RangeError(`${driverId} has no time where it passed`);
+    return time;
+  };
+  return lastLapMoves
+    .filter((move) => move.passed)
+    .map(({ at, attackerDriverId, defenderDriverId }) => ({
+      share: at,
+      attackerDriverId,
+      defenderDriverId,
+      attackerTimeInSeconds: timeAt(attackerDriverId, at),
+      defenderTimeInSeconds: timeAt(defenderDriverId, at),
+    }));
 }
 
 function stoppedOn(car: CarState, lap: number): boolean {
@@ -139,6 +209,103 @@ function splitTimes({
   /* The line is the race's own time: the pit loss comes just before it. */
   times[times.length - 1] = start + lapInSeconds;
   return times;
+}
+
+/*
+ * A lap's timing points between the race's own times: an even speed from one to the next, with the
+ * sector variation on top, which is nothing at each of those times. The line is the race's own.
+ */
+function splitBetweenSpots(
+  shares: readonly number[],
+  raceKnots: readonly Knot[],
+  {
+    start,
+    sectorEnds,
+    variationInSeconds,
+    outLapLossInSeconds,
+    pitLossInSeconds,
+  }: Parameters<typeof splitTimes>[0],
+): number[] {
+  /* The cold tyres cost their time before the first point, and the pit loss comes at the end. */
+  const knots = raceKnots.map(({ share, seconds }) => ({
+    share,
+    seconds:
+      share === 0
+        ? start + outLapLossInSeconds
+        : share === 1
+          ? seconds - pitLossInSeconds
+          : seconds,
+  }));
+  const variationAt = variationThrough(sectorEnds, variationInSeconds);
+  const line = raceKnots.at(-1)?.seconds ?? start;
+
+  return shares.map((share) => {
+    if (share === 1) return line;
+    const nextIndex = knots.findIndex((knot) => knot.share >= share);
+    const from = knots[nextIndex - 1] as Knot;
+    const to = knots[nextIndex] as Knot;
+    const along = (share - from.share) / (to.share - from.share);
+    const variationBetween =
+      variationAt(from.share) + (variationAt(to.share) - variationAt(from.share)) * along;
+    return (
+      from.seconds + (to.seconds - from.seconds) * along + variationAt(share) - variationBetween
+    );
+  });
+}
+
+/* The sector variation built up by a share of the lap, evenly through each sector. */
+function variationThrough(sectorEnds: SectorEnds, variationInSeconds: readonly number[]) {
+  const bounds = [0, ...sectorEnds, 1];
+  return (share: number): number =>
+    variationInSeconds.reduce((total, variation, sector) => {
+      const sectorStart = bounds[sector] ?? 0;
+      const sectorShare = (bounds[sector + 1] ?? 1) - sectorStart;
+      const run = Math.min(Math.max((share - sectorStart) / sectorShare, 0), 1);
+      return total + variation * run;
+    }, 0);
+}
+
+/*
+ * Delays cars, in place, so that each timing point before the line has the order of the last time
+ * the race has before it, without letting a car reach a point after the race has it further on.
+ * Past the last spot, cars going into the pits race no one.
+ */
+function keepSpotOrder(splits: readonly SpotSplit[], shares: readonly number[]): void {
+  for (const [point, share] of shares.entries()) {
+    if (share === 1) continue;
+    const nextIndex = splits[0]?.raceKnots.findIndex((knot) => knot.share >= share) ?? 0;
+    const isPastLastSpot = splits[0]?.raceKnots[nextIndex]?.share === 1;
+    const orderTime = (split: SpotSplit) => split.raceKnots[nextIndex - 1]?.seconds ?? 0;
+    const inOrder = splits
+      .filter((split) => !(isPastLastSpot && split.isInLap))
+      .sort((a, b) => orderTime(a) - orderTime(b));
+    /* The closest each car is shown behind the one ahead of it. */
+    const gaps = inOrder.map((split, index) => {
+      const ahead = inOrder[index - 1];
+      if (!ahead) return 0;
+      return Math.min(orderTime(split) - orderTime(ahead), CLOSEST_GAP_IN_SECONDS);
+    });
+    /*
+     * The latest each car can be here: before the race has it further on, and ahead of every car
+     * behind it, such as one about to pass a car ahead of it.
+     */
+    const latest = inOrder.map((split) => split.raceKnots[nextIndex]?.seconds ?? Infinity);
+    for (let index = latest.length - 2; index >= 0; index--) {
+      latest[index] = Math.min(
+        latest[index] ?? 0,
+        (latest[index + 1] ?? 0) - (gaps[index + 1] ?? 0),
+      );
+    }
+    let aheadInSeconds = -Infinity;
+    for (const [index, split] of inOrder.entries()) {
+      const delayed = Math.max(
+        split.timesInSeconds[point] ?? 0,
+        aheadInSeconds + (gaps[index] ?? 0),
+      );
+      aheadInSeconds = Math.min(delayed, latest[index] ?? delayed);
+      split.timesInSeconds[point] = aheadInSeconds;
+    }
+  }
 }
 
 /*

@@ -12,16 +12,35 @@ function isRetired({ position, disqualified }: LiveRaceRow): boolean {
   return position === null && !disqualified;
 }
 
-/** Stands out the player's row and dims a car that broke down. */
-export function rowClassNameOf(row: LiveRaceRow): string | undefined {
-  const className = [row.isPlayer && styles.player, isRetired(row) && styles.retired]
+/** Stands out the player's row, dims a car that broke down and flashes one that has overtaken. */
+export function rowClassNameOf(row: LiveRaceRow, overtaking = false): string | undefined {
+  const className = [
+    row.isPlayer && styles.player,
+    isRetired(row) && styles.retired,
+    overtaking && styles.overtaking,
+  ]
     .filter(Boolean)
     .join(' ');
   return className || undefined;
 }
 
-export function PositionCell({ row }: { readonly row: LiveRaceRow }) {
-  return <td className={styles.positionCell}>{isRetired(row) ? 'OUT' : finishCell(row)}</td>;
+export function PositionCell({
+  row,
+  overtaking = false,
+}: {
+  readonly row: LiveRaceRow;
+  readonly overtaking?: boolean;
+}) {
+  return (
+    <td className={styles.positionCell}>
+      {overtaking && (
+        <span className={styles.overtakeArrow} role="img" aria-label="Overtook">
+          ▲
+        </span>
+      )}
+      {isRetired(row) ? 'OUT' : finishCell(row)}
+    </td>
+  );
 }
 
 export function DriverCell({

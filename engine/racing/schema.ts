@@ -98,6 +98,28 @@ const carStateSchema = z
     plannedStops: z.array(plannedStopSchema).readonly(),
     /** The lap on which the car broke down, or null while it is running or once it has finished. */
     retiredOnLap: z.number().int().min(1).nullable(),
+    /**
+     * The car's race time at each overtaking spot on the last lap, in seconds. Only in a race
+     * with battles. Kept for showing: the race never reads it.
+     */
+    lastLapSpotTimesInSeconds: z.array(z.number().min(0)).readonly().optional(),
+  })
+  .readonly();
+
+/**
+ * A car trying to pass the one ahead: it gets past, or is denied. At an overtaking spot, unless it
+ * is quick enough to pass anywhere.
+ */
+const overtakingMoveSchema = z
+  .strictObject({
+    /**
+     * How far round the lap it was settled, from 0 to 1: at a spot, or 1 for a car that passed
+     * between the last spot and the line.
+     */
+    at: z.number().gt(0).max(1),
+    attackerDriverId: id,
+    defenderDriverId: id,
+    passed: z.boolean(),
   })
   .readonly();
 
@@ -115,6 +137,11 @@ export const raceStateSchema = z
      * the retired ones, the latest to retire first.
      */
     cars: z.array(carStateSchema).readonly(),
+    /**
+     * The last lap's passes and denied passes, in the order they happened. Only in a race with
+     * battles. Kept for showing: the race never reads it.
+     */
+    lastLapMoves: z.array(overtakingMoveSchema).readonly().optional(),
   })
   .readonly();
 
@@ -224,6 +251,7 @@ export type Entry = z.infer<typeof entrySchema>;
 export type PlannedStop = z.infer<typeof plannedStopSchema>;
 export type Strategy = z.infer<typeof strategySchema>;
 export type CarState = z.infer<typeof carStateSchema>;
+export type OvertakingMove = z.infer<typeof overtakingMoveSchema>;
 export type RaceState = z.infer<typeof raceStateSchema>;
 export type RaceAction = z.infer<typeof raceActionSchema>;
 export type RaceDetails = z.infer<typeof raceDetailsSchema>;

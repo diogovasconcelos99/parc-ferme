@@ -95,6 +95,12 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
   much quicker the car is, through an even chance at the **even pass chance delta**, and a car that
   is no quicker has none. Older saves keep the **pace delta** instead: a car quicker by more always
   passes. `[racing]`
+- **Overtaking spot**: a place round a circuit where a car can try to pass, with a **strength**
+  from 1 to 3 that sets how much of the lap's pass chance it holds. `[racing]`
+- **Battle**: passing raced at the overtaking spots. A car makes a **move** on the one ahead,
+  which passes it or is **denied**. The chasing car gets a **tow** that adds to its pace advantage,
+  and loses time in **dirty air**. A car far quicker passes
+  wherever it catches the other. Off unless the balance has it. `[racing]`
 - **Race state**: a race in progress: lap, gaps, each car's tyres and its strategy. It moves on
   only through race actions, so the same seed and actions always give the same race. `[racing]`
 - **Race action**: a choice that changes a race state, such as choosing the starting compound or

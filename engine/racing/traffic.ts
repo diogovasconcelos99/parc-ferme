@@ -2,9 +2,21 @@
  * Cars on track getting in each other's way: who is held up behind whom, and the chance of getting
  * past. The race settles traffic once at the line, or at every overtaking spot (see battles.ts).
  */
-import { integerPower, square } from '../shared';
-import type { OvertakingBalance } from './balance';
+import { integerPower, portableExp, square } from '../shared';
+import type { BattleBalance, OvertakingBalance } from './balance';
+import { STRONGEST_SPOT, type OvertakingSpot } from './overtakingSpots';
 import type { CarState } from './schema';
+
+/* Halved this often, a share is under 1 in 8000 and counts as none. */
+const NEGLIGIBLE_HALVINGS = 13;
+/*
+ * The bell curve, worked out ahead: every car needs its share at every spot. Reading it between two
+ * steps is within a millionth of the curve.
+ */
+const STEPS_PER_HALVING = 256;
+const SHARES = Array.from({ length: NEGLIGIBLE_HALVINGS * STEPS_PER_HALVING + 2 }, (_, step) =>
+  portableExp((-Math.LN2 * step) / STEPS_PER_HALVING),
+);
 
 /* How sharply the pass chance climbs around an even chance: 3 keeps small advantages worth little. */
 const PASS_CHANCE_STEEPNESS = 3;
@@ -68,11 +80,39 @@ export function settleTraffic<Run extends TrafficRun>(
   return placed;
 }
 
+/**
+ * The share of its pass chance a car keeps at a gap behind the car ahead: all of it up to the
+ * following gap, half at `halfPassChanceGapInSeconds`, and next to nothing from twice that on,
+ * along a bell curve. In saves with a gap threshold instead, all of it up to the threshold and null
+ * beyond it.
+ */
+export function gapShareOf(gapInSeconds: number, overtaking: OvertakingBalance): number | null {
+  const {
+    halfPassChanceGapInSeconds,
+    gapThresholdInSeconds = 0,
+    followingGapInSeconds,
+  } = overtaking;
+  if (halfPassChanceGapInSeconds === undefined) {
+    return gapInSeconds > gapThresholdInSeconds ? null : 1;
+  }
+  if (gapInSeconds <= followingGapInSeconds) return 1;
+  const halvings = square(
+    (gapInSeconds - followingGapInSeconds) / (halfPassChanceGapInSeconds - followingGapInSeconds),
+  );
+  /* Most cars are this far apart: a share that changes nothing is not worth working out. */
+  if (halvings > NEGLIGIBLE_HALVINGS) return 0;
+  const step = halvings * STEPS_PER_HALVING;
+  const below = Math.floor(step);
+  const low = SHARES[below] as number;
+  return low + ((SHARES[below + 1] as number) - low) * (step - below);
+}
+
 /*
  * The chance that a car passes the car ahead on a lap, from the gap between them at its start and
- * how much quicker the car is on it (negative when slower): null outside the gap threshold and 0 for
- * a car that is no quicker. From there it climbs along an S-shaped curve, through an even chance at
- * `evenPassChanceDeltaInSeconds`, always short of 1. Both cars are weighed on their clean-air laps
+ * how much quicker the car is on it (negative when slower): the chance its pace gives it, times the
+ * share its gap leaves it (see `gapShareOf`), so null outside an older save's gap threshold and 0 for
+ * a car that is no quicker. The pace's chance climbs along an S-shaped curve, through an even chance
+ * at `evenPassChanceDeltaInSeconds`, always short of 1. Both cars are weighed on their clean-air laps
  * without the lap noise, so only a car with more pace on the day, from its car, its driver or its
  * tyres, gets by: never one that is only quicker through the lap's noise, or one behind a car held
  * up by another car's unlucky lap.
@@ -85,9 +125,20 @@ export function passChanceOf(
   advantageInSeconds: number,
   overtaking: OvertakingBalance,
 ): number | null {
-  const { gapThresholdInSeconds, evenPassChanceDeltaInSeconds, certainPassAdvantageInSeconds } =
-    overtaking;
-  if (gapInSeconds > gapThresholdInSeconds) return null;
+  /* A save with a gap threshold has no chance to give beyond it, whatever the pace. */
+  const { halfPassChanceGapInSeconds } = overtaking;
+  if (halfPassChanceGapInSeconds === undefined) {
+    return gapShareOf(gapInSeconds, overtaking) === null
+      ? null
+      : paceChanceOf(advantageInSeconds, overtaking);
+  }
+  const paceChance = paceChanceOf(advantageInSeconds, overtaking);
+  return paceChance === 0 ? 0 : paceChance * (gapShareOf(gapInSeconds, overtaking) ?? 0);
+}
+
+/* The pass chance the pace advantage gives a car right behind. */
+function paceChanceOf(advantageInSeconds: number, overtaking: OvertakingBalance): number {
+  const { evenPassChanceDeltaInSeconds, certainPassAdvantageInSeconds } = overtaking;
   if (evenPassChanceDeltaInSeconds === undefined) {
     return paceDeltaPassChance(advantageInSeconds, overtaking);
   }
@@ -101,6 +152,32 @@ export function passChanceOf(
       (certainPassAdvantageInSeconds - advantageInSeconds);
   }
   return odds / (1 + odds);
+}
+
+/**
+ * The pace advantage a car is judged on at an overtaking spot, in seconds: its own, helped by the
+ * spot's tow and, against a car it is fighting back against, by the fight-back. The tow makes up
+ * the whole of it for a car no quicker, and is the least a quicker car counts as, so more pace
+ * never means less of a chance.
+ */
+export function spotAdvantageInSeconds({
+  paceAdvantageInSeconds,
+  spot,
+  battles,
+  isFightingBack,
+}: {
+  readonly paceAdvantageInSeconds: number;
+  readonly spot: OvertakingSpot;
+  readonly battles: BattleBalance;
+  readonly isFightingBack: boolean;
+}): number {
+  const towInSeconds = (battles.towInSeconds * spot.strength) / STRONGEST_SPOT;
+  const towedInSeconds =
+    paceAdvantageInSeconds > 0
+      ? Math.max(paceAdvantageInSeconds, towInSeconds)
+      : paceAdvantageInSeconds + towInSeconds;
+  const fightsBack = isFightingBack && paceAdvantageInSeconds > 0;
+  return towedInSeconds + (fightsBack ? (battles.fightBack?.advantageInSeconds ?? 0) : 0);
 }
 
 /*

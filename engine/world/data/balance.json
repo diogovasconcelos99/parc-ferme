@@ -11,9 +11,18 @@
     "gapInSecondsPerGridSlot": 0.35
   },
   "overtaking": {
-    "gapThresholdInSeconds": 1,
-    "evenPassChanceDeltaInSeconds": 0.5,
-    "followingGapInSeconds": 0.35
+    "halfPassChanceGapInSeconds": 1,
+    "evenPassChanceDeltaInSeconds": 0.61,
+    "followingGapInSeconds": 0.35,
+    "certainPassAdvantageInSeconds": 1.5,
+    "battles": {
+      "towInSeconds": 0.27,
+      "dirtyAirInSecondsPerLap": 0.2,
+      "fightLossInSeconds": 0.1,
+      "deniedMovesPerPass": 1,
+      "passAnywhereAdvantageInSeconds": 2.5,
+      "fightBack": { "advantageInSeconds": 0.55, "laps": 3 }
+    }
   },
   "tyres": {
     "referenceLapInSeconds": 90,

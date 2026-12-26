@@ -19,6 +19,7 @@ import {
 } from '../engine/racing';
 import { CLOSE_GAP_IN_SECONDS } from './callPolicies';
 import { seasonRaces, type SeasonRace } from './seasonRaces';
+import { passesOf, RETAKE_PACE_BANDS, retakesOf } from './retakes';
 import { median } from './stats';
 import { aheadOnceBothStopped, GAP_BANDS, gapBandOf } from './pitstopBattles';
 
@@ -32,10 +33,28 @@ export interface RaceOutcomes {
   readonly averagePlacesMoved: number;
   /** Share of starters that did not finish. */
   readonly notClassifiedShare: number;
-  /** On-track passes a race from lap 2 on. */
+  /**
+   * Passes a race from lap 2 on. With battles it counts every pass where it happens, so a place
+   * taken and taken back counts twice; without them it is the net figure below.
+   */
   readonly overtakesPerRace: number;
-  /** On-track passes a race, lap 1 included. */
-  readonly overtakesPerRaceWithLapOne: number;
+  /** Pairs of cars that swapped places on track between the ends of a lap, a race from lap 2 on. */
+  readonly netOvertakesPerRace: number;
+  /**
+   * Share of the places a quicker car lost to a slower one that it took back within
+   * `RETAKE_LAPS` laps: null when no quicker car was passed, as in races without battles.
+   */
+  readonly retakeShare: number | null;
+  /** The same by how much quicker the passed car was, for the bands of `RETAKE_PACE_BANDS`. */
+  readonly retakesByPace: readonly {
+    readonly paceBand: string;
+    readonly chances: number;
+    readonly retakeShare: number;
+  }[];
+  /** Share of passes that carry on a fight in an unwanted way (see `retakesOf`). */
+  readonly unwantedSwapShare: number;
+  /** The net figure with lap 1 included. */
+  readonly netOvertakesPerRaceWithLapOne: number;
   /** Share of the running cars' laps that ended held up behind the car ahead. */
   readonly heldUpShare: number;
   /** Changes of leader a race from lap 2 on, on track or through stops. */
@@ -78,6 +97,11 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
   const gapsToTenth: number[] = [];
   const winnersByStops = { one: 0, two: 0, threeOrMore: 0 };
   const undercuts: Undercut[] = [];
+  let moves = 0;
+  let retakeChances = 0;
+  let retaken = 0;
+  let unwantedSwaps = 0;
+  const bandTotals = RETAKE_PACE_BANDS.map(() => ({ chances: 0, retaken: 0 }));
 
   for (const { raceInput, result } of seasonRaces(world, seasons, firstSeed, {
     checkPlayerPlan: false,
@@ -94,6 +118,18 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
       runningCarLaps += after.cars.filter((car) => car.retiredOnLap === null).length;
     });
     undercuts.push(...undercutsOf(laps));
+    const passes = passesOf(laps, raceInput.balance);
+    const retakes = retakesOf(passes);
+    moves += passes.length;
+    retakeChances += retakes.chances;
+    retaken += retakes.retaken;
+    unwantedSwaps += retakes.unwantedSwaps;
+    retakes.byPaceBand.forEach((band, index) => {
+      const total = bandTotals[index];
+      if (!total) return;
+      total.chances += band.chances;
+      total.retaken += band.retaken;
+    });
 
     const [, secondGap, ...laterGaps] = result.details?.gapsToLeaderInSeconds ?? [];
     if (secondGap !== undefined) winningMargins.push(secondGap);
@@ -127,8 +163,16 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
     frontRowWinShare: frontRowWins / races,
     averagePlacesMoved: placesMoved / finishes,
     notClassifiedShare: notClassified / starters,
-    overtakesPerRace: (overtakes - overtakesOnLapOne) / races,
-    overtakesPerRaceWithLapOne: overtakes / races,
+    overtakesPerRace:
+      (world.balance.overtaking.battles ? moves : overtakes - overtakesOnLapOne) / races,
+    netOvertakesPerRace: (overtakes - overtakesOnLapOne) / races,
+    retakeShare: retakeChances === 0 ? null : retaken / retakeChances,
+    retakesByPace: RETAKE_PACE_BANDS.map(({ label }, index) => {
+      const { chances, retaken: taken } = bandTotals[index] ?? { chances: 0, retaken: 0 };
+      return { paceBand: label, chances, retakeShare: chances === 0 ? 0 : taken / chances };
+    }),
+    unwantedSwapShare: moves === 0 ? 0 : unwantedSwaps / moves,
+    netOvertakesPerRaceWithLapOne: overtakes / races,
     heldUpShare: heldUp / runningCarLaps,
     leadChangesPerRace: leadChanges / races,
     winningMarginInSeconds: median(winningMargins),

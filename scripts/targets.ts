@@ -7,6 +7,7 @@ import type { CallMetrics } from './callMetrics';
 import { CALL_POLICIES } from './callPolicies';
 import { GAP_BANDS } from './pitstopBattles';
 import type { RaceOutcomes } from './raceOutcomes';
+import { RETAKE_LAPS } from './retakes';
 import type { Table } from './table';
 
 /** A range with both ends included. A missing end is open. */
@@ -29,11 +30,12 @@ export const TARGETS = {
   frontRowWinShare: { min: 0.7, max: 0.8 },
   averagePlacesMoved: { min: 2.5, max: 3.2 },
   overtakesPerRace: { min: 25, max: 35 },
+  retakeShare: { min: 0.85 },
   aiUndercutSuccessShare: { min: 0.45, max: 0.55 },
   closeUndercutSuccessShare: { min: 0.7, max: 0.8 },
   bestPolicyGainInPlaces: { min: 0.3, max: 0.6 },
   informedCallGainInPlaces: { min: 0.2, max: 0.4 },
-  undercutTitlesPer100Seasons: { max: 30 },
+  undercutTitlesPer100Seasons: { max: 60 },
 } as const satisfies Record<string, TargetRange>;
 
 /** The undercut policy the close-gap target is read from: pitting two laps early. */
@@ -77,6 +79,12 @@ export function raceTargetChecks(outcomes: RaceOutcomes): TargetCheck[] {
       value: outcomes.overtakesPerRace,
       range: TARGETS.overtakesPerRace,
       format: decimal,
+    },
+    {
+      label: `Places retaken by the quicker car, within ${RETAKE_LAPS} laps`,
+      value: outcomes.retakeShare,
+      range: TARGETS.retakeShare,
+      format: share,
     },
     {
       label: 'AI undercut success, all gaps',

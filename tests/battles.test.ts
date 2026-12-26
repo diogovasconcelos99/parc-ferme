@@ -1,5 +1,5 @@
 /*
- * Races with battles on, round the seed world's circuits, and their overtaking spots against the
+ * Races with battles on, as the seed world has them, round the seed world's circuits, and their overtaking spots against the
  * circuits' outlines.
  */
 import { describe, expect, it } from 'vitest';
@@ -9,20 +9,7 @@ import { createSeason } from '../engine/season';
 
 const world = loadSeedWorld();
 const { entries, form, ratings } = createSeason(world, SEED_YEAR, createRng(1)).season;
-const balance = {
-  ...world.balance,
-  overtaking: {
-    ...world.balance.overtaking,
-    certainPassAdvantageInSeconds: 1.5,
-    battles: {
-      towInSeconds: 0.25,
-      dirtyAirInSecondsPerLap: 0.2,
-      fightLossInSeconds: 0.1,
-      deniedMovesPerPass: 1,
-      passAnywhereAdvantageInSeconds: 2.5,
-    },
-  },
-};
+const { balance } = world;
 
 type Point = readonly [number, number];
 

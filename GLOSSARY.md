@@ -90,19 +90,20 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
 - **Undercut**: stopping before the car ahead to gain time on fresh tyres and come out ahead of
   it once it stops. **Overcut**: staying out longer to the same end. `[racing]`
 - **Held up**: a car close behind the car ahead but not quick enough to pass it, so it ends the
-  lap the **following gap** behind. To pass, a car must start the lap within the **gap
-  threshold** of the car ahead and be quicker on the lap, judged on both cars' pace and tyres in
-  clean air, without the lap's noise. `[racing]`
+  lap the **following gap** behind. To pass, a car must be quicker on the lap, judged on both
+  cars' pace and tyres in clean air, without the lap's noise. `[racing]`
 - **Pass chance**: how likely a car is to pass the car ahead on a lap. It grows smoothly with how
   much quicker the car is, through an even chance at the **even pass chance delta**, and a car that
-  is no quicker has none. Older saves keep the **pace delta** instead: a car quicker by more always
-  passes. `[racing]`
+  is no quicker has none. It also falls with the gap, to half at the **halving gap** and next to
+  nothing at twice that. Older saves keep the **gap threshold** instead, with no chance beyond it,
+  and the **pace delta**: a car quicker by more always passes. `[racing]`
 - **Overtaking spot**: a place round a circuit where a car can try to pass, with a **strength**
   from 1 to 3 that sets how much of the lap's pass chance it holds. `[racing]`
 - **Battle**: passing raced at the overtaking spots. A car makes a **move** on the one ahead,
-  which passes it or is **denied**. The chasing car gets a **tow** that adds to its pace advantage,
-  and loses time in **dirty air**. A car far quicker passes
-  wherever it catches the other. Off unless the balance has it. `[racing]`
+  which passes it or is **denied**. A **tow** helps the chasing car, up to what it is worth at that
+  spot, and it loses time in **dirty air**, less the further back it is. A car passed by a slower one gets a **fight-back** on it
+  for a few laps. A car far quicker passes wherever it catches the other. On for new careers;
+  careers saved before battles keep passing once a lap. `[racing]`
 - **Race state**: a race in progress: lap, gaps, each car's tyres and its strategy. It moves on
   only through race actions, so the same seed and actions always give the same race. `[racing]`
 - **Race action**: a choice that changes a race state, such as choosing the starting compound or

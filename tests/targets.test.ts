@@ -15,6 +15,7 @@ const outcomes = (overrides: Partial<RaceOutcomes> = {}) =>
     frontRowWinShare: 0.75,
     averagePlacesMoved: 2.8,
     overtakesPerRace: 30,
+    retakeShare: 0.9,
     undercuts: [
       { gapBand: '0-1s', attempts: 30, successShare: 0.6 },
       { gapBand: '1-3s', attempts: 10, successShare: 0.2 },
@@ -46,6 +47,15 @@ describe('targets', () => {
 
   it('never counts a missing value as met', () => {
     expect(meetsTarget(null, {})).toBe(false);
+  });
+
+  it('checks the share of places the quicker car takes back', () => {
+    const retaken = (retakeShare: number | null) =>
+      raceTargetChecks(outcomes({ retakeShare })).find(({ label }) => label.includes('retaken'));
+
+    expect(meetsTarget(retaken(0.9)?.value ?? null, TARGETS.retakeShare)).toBe(true);
+    expect(meetsTarget(retaken(0.5)?.value ?? null, TARGETS.retakeShare)).toBe(false);
+    expect(retaken(null)?.value).toBeNull();
   });
 
   it("weighs the AI's undercut success by the attempts in each gap band", () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BattleBalance, OvertakingBalance } from './balance';
 import { runBattleLap, type BattleRun } from './battles';
+import type { CarState } from './schema';
 import type { OvertakingSpot } from './overtakingSpots';
 
 const overtaking: OvertakingBalance = {
@@ -26,12 +27,12 @@ function runOf(
   gridSlot: number,
   startInSeconds: number,
   quickerInSeconds = 0,
-  { pitting = false } = {},
+  { pitting = false, fightBack }: { pitting?: boolean; fightBack?: CarState['fightBack'] } = {},
 ): BattleRun {
   const lapInSeconds = 90 - quickerInSeconds;
   const pitLossInSeconds = pitting ? 20 : 0;
   return {
-    car: { entry: { driverId, teamId: 'team' }, gridSlot },
+    car: { entry: { driverId, teamId: 'team' }, gridSlot, fightBack },
     startInSeconds,
     cleanAirFinishInSeconds: startInSeconds + lapInSeconds + pitLossInSeconds,
     finishInSeconds: startInSeconds + lapInSeconds + pitLossInSeconds,
@@ -140,6 +141,69 @@ describe('runBattleLap', () => {
     });
   });
 
+  describe('with a fight-back', () => {
+    const fightBack = { advantageInSeconds: 1, laps: 3 };
+    /* bob is slower, and only the tow lets him past ann, who is 0.1 s quicker. */
+    const passedBySlower = () => [runOf('ann', 0, 0, 0.1), runOf('bob', 1, 0.3)];
+    const withTow = { towInSeconds: 0.5, fightBack };
+
+    it('lets a car passed by a slower one take the place back at the next spot', () => {
+      const lap = battle(passedBySlower(), { battles: withTow, roll: 0.2 });
+      const withoutIt = battle(passedBySlower(), { battles: { towInSeconds: 0.5 }, roll: 0.2 });
+
+      expect(withoutIt.moves.map((move) => move.attackerDriverId)).toEqual(['bob']);
+      expect(lap.moves.map((move) => move.attackerDriverId)).toEqual(['bob', 'ann']);
+      /* The fight is over once the place is back. */
+      expect(lap.fightBacks.size).toBe(0);
+    });
+
+    it('keeps a new fight-back for the laps of the balance', () => {
+      /* The one spot is where bob gets by, so ann has no spot left to answer at. */
+      const lap = runBattleLap({
+        runs: passedBySlower(),
+        spots: [{ at: 0.5, strength: 3 }],
+        overtaking,
+        battles: { ...quiet, ...withTow },
+        rollOf: () => 0,
+      });
+
+      expect([...lap.fightBacks]).toEqual([[0, { againstDriverId: 'bob', lapsLeft: 3 }]]);
+    });
+
+    it('uses up a lap of it on each later lap, then drops it', () => {
+      const fighting = (lapsLeft: number) =>
+        battle([
+          runOf('bob', 1, 0),
+          runOf('ann', 0, 5, 0.1, { fightBack: { againstDriverId: 'bob', lapsLeft } }),
+        ]).fightBacks;
+
+      expect([...fighting(3)]).toEqual([[0, { againstDriverId: 'bob', lapsLeft: 2 }]]);
+      expect(fighting(1).size).toBe(0);
+    });
+
+    it('starts none for a car passed by a quicker one', () => {
+      const lap = battle([runOf('ann', 0, 0), runOf('bob', 1, 0.5, 2)], { battles: { fightBack } });
+
+      expect(orderOf(lap)).toEqual(['bob', 'ann']);
+      expect(lap.fightBacks.size).toBe(0);
+    });
+
+    it('ends it when the car pits', () => {
+      const lap = battle(
+        [
+          runOf('bob', 1, 0),
+          runOf('ann', 0, 0.3, 0.1, {
+            pitting: true,
+            fightBack: { againstDriverId: 'bob', lapsLeft: 2 },
+          }),
+        ],
+        { battles: { fightBack } },
+      );
+
+      expect(lap.fightBacks.size).toBe(0);
+    });
+  });
+
   it('shows the same spots whether or not a car pits at the end of the lap', () => {
     const lapWith = (pitting: boolean) =>
       battle([runOf('ann', 0, 0), runOf('bob', 1, 0.5, 2, { pitting }), runOf('cat', 2, 0.9)]);
@@ -150,5 +214,35 @@ describe('runBattleLap', () => {
     expect(pits.moves).toEqual(staysOut.moves);
     expect(pits.spotTimesInSeconds).toEqual(staysOut.spotTimesInSeconds);
     expect(orderOf(pits)).toEqual(['ann', 'cat', 'bob']);
+  });
+});
+
+describe('runBattleLap with a halving gap', () => {
+  const halving: OvertakingBalance = {
+    halfPassChanceGapInSeconds: 1,
+    evenPassChanceDeltaInSeconds: 0.5,
+    followingGapInSeconds: 0.4,
+  };
+  const battleAt = (gapInSeconds: number, roll: number, quickerInSeconds = 0) =>
+    runBattleLap({
+      runs: [runOf('ann', 0, 0), runOf('bob', 1, gapInSeconds, quickerInSeconds)],
+      spots: [{ at: 0.5, strength: 1 }],
+      overtaking: halving,
+      battles: { ...quiet, dirtyAirInSecondsPerLap: 1, deniedMovesPerPass: 1 },
+      rollOf: () => roll,
+    });
+
+  it('fades the dirty air with the gap', () => {
+    const [, chasing] = battleAt(1, 0.999).finishers;
+
+    /* Half the share over the first half of the lap, and half again from about there on. */
+    expect(chasing?.finishInSeconds).toBeGreaterThan(91.3);
+    expect(chasing?.finishInSeconds).toBeLessThan(92);
+  });
+
+  it('denies a car close behind more often than one further back', () => {
+    /* An even chance right behind, and about a half of it after the dirty air at 1 s. */
+    expect(battleAt(0.4, 0.8, 0.5).moves).toMatchObject([{ passed: false }]);
+    expect(battleAt(1, 0.8, 0.5).moves).toEqual([]);
   });
 });

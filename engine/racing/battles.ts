@@ -7,12 +7,21 @@
  */
 import { integerPower } from '../shared';
 import type { BattleBalance, OvertakingBalance } from './balance';
-import { STRONGEST_SPOT, type OvertakingSpot } from './overtakingSpots';
-import type { OvertakingMove } from './schema';
-import { passChanceOf, settleTraffic, type TrafficRun } from './traffic';
+import type { OvertakingSpot } from './overtakingSpots';
+import type { CarState, OvertakingMove } from './schema';
+import {
+  gapShareOf,
+  passChanceOf,
+  settleTraffic,
+  spotAdvantageInSeconds,
+  type TrafficRun,
+} from './traffic';
+
+type FightBack = NonNullable<CarState['fightBack']>;
 
 /** One car's lap as the battles need it. */
 export interface BattleRun extends TrafficRun {
+  readonly car: Pick<CarState, 'entry' | 'gridSlot' | 'fightBack'>;
   readonly pitting: boolean;
   /** The part of its clean-air lap that cold tyres cost, all of it before the first spot. */
   readonly outLapLossInSeconds: number;
@@ -28,6 +37,8 @@ export interface BattleLap<Run extends BattleRun> {
   readonly spotTimesInSeconds: ReadonlyMap<number, readonly number[]>;
   /** Every pass and denied pass of the lap, in the order they happened. */
   readonly moves: readonly OvertakingMove[];
+  /** The fight-backs still on after the lap, by grid slot. */
+  readonly fightBacks: ReadonlyMap<number, FightBack>;
 }
 
 /* A car over one stretch: one object a car for the whole lap, set again for each stretch. */
@@ -36,15 +47,19 @@ interface Stretch<Run> extends TrafficRun {
   startInSeconds: number;
   /** Its race time at the end of each stretch up to a spot. */
   readonly spotTimesInSeconds: number[];
+  /** The fight-back it is on, if any, and whether it started on this lap. */
+  fightBack: FightBack | undefined;
+  isFightBackNew: boolean;
 }
 
 /**
  * Runs one lap's battles. `runs` are the cars still running, in running order, and `rollOf` gives
  * a car's roll at a spot, uniform in [0, 1). Sets each run's `finishInSeconds`.
  *
- * At a spot, a car's chance is its chance over a whole lap, with the tow added to its pace
- * advantage (all of it at the strongest spot), shared out by the spot's strength: two cars alone
- * that meet at every spot pass about as often as over an unshared lap. A car that does not get
+ * At a spot, a car's chance is its chance over a whole lap, on its pace advantage as the tow and
+ * any fight-back help it (see `spotAdvantageInSeconds`), shared out by the spot's strength: two
+ * cars alone that meet at every spot pass about as often as over an unshared lap. A car passed by
+ * a slower one fights back against it, until it is past it again, pits, or runs out of laps. A car that does not get
  * past may have tried and been denied, more often the closer it is. A move costs both cars
  * `fightLossInSeconds`, and a car close behind another at the start of a stretch loses its share
  * of `dirtyAirInSecondsPerLap` on it.
@@ -62,7 +77,7 @@ export function runBattleLap<Run extends BattleRun>({
   readonly battles: BattleBalance;
   readonly rollOf: (run: Run, spotIndex: number) => number;
 }): BattleLap<Run> {
-  const { followingGapInSeconds, gapThresholdInSeconds } = overtaking;
+  const { followingGapInSeconds, gapThresholdInSeconds, halfPassChanceGapInSeconds } = overtaking;
   const totalStrength = spots.reduce((sum, spot) => sum + spot.strength, 0);
   const moves: OvertakingMove[] = [];
   let order = runs.map((run): Stretch<Run> => ({
@@ -73,6 +88,9 @@ export function runBattleLap<Run extends BattleRun>({
     finishInSeconds: run.startInSeconds,
     lapWithoutNoiseInSeconds: run.lapWithoutNoiseInSeconds,
     spotTimesInSeconds: [],
+    /* A stop ends the fight: the two are no longer racing from where the pass left them. */
+    fightBack: run.pitting ? undefined : run.car.fightBack,
+    isFightBackNew: false,
   }));
 
   /* Moves every car on to the next stretch, with the dirty air of a car it starts close behind. */
@@ -82,7 +100,7 @@ export function runBattleLap<Run extends BattleRun>({
       const { run } = stretch;
       /* Where the last stretch ended: the start of the lap, on the first. */
       const startInSeconds = stretch.finishInSeconds;
-      const isInDirtyAir = startInSeconds - aheadStartInSeconds <= gapThresholdInSeconds;
+      const dirtyAirShare = gapShareOf(startInSeconds - aheadStartInSeconds, overtaking) ?? 0;
       const drivingInSeconds =
         run.cleanAirFinishInSeconds -
         run.startInSeconds -
@@ -93,9 +111,31 @@ export function runBattleLap<Run extends BattleRun>({
         startInSeconds +
         drivingInSeconds * (to - from) +
         (from === 0 ? run.outLapLossInSeconds : 0) +
-        (isInDirtyAir ? battles.dirtyAirInSecondsPerLap * (to - from) : 0);
+        battles.dirtyAirInSecondsPerLap * dirtyAirShare * (to - from);
       stretch.finishInSeconds = stretch.cleanAirFinishInSeconds;
       aheadStartInSeconds = startInSeconds;
+    }
+  };
+
+  /* How close a car is, from 1 right behind towards 0: it sets how often it is denied. */
+  const closenessAt = (gapInSeconds: number) => {
+    if (halfPassChanceGapInSeconds !== undefined) {
+      return gapShareOf(gapInSeconds, overtaking) ?? 0;
+    }
+    return gapThresholdInSeconds ? 1 - gapInSeconds / gapThresholdInSeconds : 1;
+  };
+
+  const isFightingBack = (attacker: Stretch<Run>, defender: Stretch<Run>) =>
+    attacker.fightBack?.againstDriverId === defender.car.entry.driverId;
+
+  /* A pass settles the attacker's fight-back, and starts one for a quicker car it has passed. */
+  const recordPass = (attacker: Stretch<Run>, defender: Stretch<Run>) => {
+    if (isFightingBack(attacker, defender)) attacker.fightBack = undefined;
+    const isDefenderQuicker = defender.lapWithoutNoiseInSeconds < attacker.lapWithoutNoiseInSeconds;
+    if (battles.fightBack && isDefenderQuicker && !defender.run.pitting) {
+      const { laps } = battles.fightBack;
+      defender.fightBack = { againstDriverId: attacker.car.entry.driverId, lapsLeft: laps };
+      defender.isFightBackNew = true;
     }
   };
 
@@ -117,23 +157,29 @@ export function runBattleLap<Run extends BattleRun>({
       defenderDriverId: defender.car.entry.driverId,
       passed: true,
     });
+    recordPass(attacker, defender);
     return true;
   };
 
   let from = 0;
   for (const [spotIndex, spot] of spots.entries()) {
-    const towInSeconds = (battles.towInSeconds * spot.strength) / STRONGEST_SPOT;
     startStretch(from, spot.at);
     order = settleTraffic(order, followingGapInSeconds, (attacker, defender) => {
       if (breezesPast(attacker, defender, spot.at)) return true;
       const gapInSeconds = attacker.startInSeconds - defender.startInSeconds;
       const lapChance = passChanceOf(
         gapInSeconds,
-        defender.lapWithoutNoiseInSeconds - attacker.lapWithoutNoiseInSeconds + towInSeconds,
+        spotAdvantageInSeconds({
+          paceAdvantageInSeconds:
+            defender.lapWithoutNoiseInSeconds - attacker.lapWithoutNoiseInSeconds,
+          spot,
+          battles,
+          isFightingBack: isFightingBack(attacker, defender),
+        }),
         overtaking,
       );
       if (lapChance === null || lapChance <= 0) return false;
-      const closeness = gapThresholdInSeconds > 0 ? 1 - gapInSeconds / gapThresholdInSeconds : 1;
+      const closeness = closenessAt(gapInSeconds);
       const movesPerPass = 1 + battles.deniedMovesPerPass * closeness;
       const roll = rollOf(attacker.run, spotIndex);
       /*
@@ -154,6 +200,7 @@ export function runBattleLap<Run extends BattleRun>({
         defenderDriverId: defender.car.entry.driverId,
         passed,
       });
+      if (passed) recordPass(attacker, defender);
       return passed;
     });
     for (const stretch of order) stretch.spotTimesInSeconds.push(stretch.finishInSeconds);
@@ -175,7 +222,15 @@ export function runBattleLap<Run extends BattleRun>({
   for (const { run, finishInSeconds } of pitting) {
     run.finishInSeconds = finishInSeconds + run.pitLossInSeconds;
   }
+  /* A fight-back that started on an earlier lap has used up one of its laps. */
+  const fightBacks = new Map<number, FightBack>();
+  for (const { car, fightBack, isFightBackNew } of order) {
+    if (!fightBack) continue;
+    const lapsLeft = isFightBackNew ? fightBack.lapsLeft : fightBack.lapsLeft - 1;
+    if (lapsLeft > 0) fightBacks.set(car.gridSlot, { ...fightBack, lapsLeft });
+  }
   return {
+    fightBacks,
     finishers: [...onTrack, ...pitting].map(({ run }) => run),
     spotTimesInSeconds: new Map(
       order.map(({ car, spotTimesInSeconds }) => [car.gridSlot, spotTimesInSeconds]),

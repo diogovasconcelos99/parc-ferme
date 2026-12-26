@@ -11,7 +11,8 @@ import type { OvertakingSpot } from './overtakingSpots';
 import type { CarState, OvertakingMove } from './schema';
 import {
   gapShareOf,
-  passChanceOf,
+  outOfReachGapInSeconds,
+  paceChanceOf,
   settleTraffic,
   spotAdvantageInSeconds,
   type TrafficRun,
@@ -45,6 +46,8 @@ export interface BattleLap<Run extends BattleRun> {
 interface Stretch<Run> extends TrafficRun {
   readonly run: Run;
   startInSeconds: number;
+  /** Its clean-air lap less the out-lap and pit losses, which the stretches share out. */
+  readonly drivingInSeconds: number;
   /** Its race time at the end of each stretch up to a spot. */
   readonly spotTimesInSeconds: number[];
   /** The fight-back it is on, if any, and whether it started on this lap. */
@@ -80,10 +83,17 @@ export function runBattleLap<Run extends BattleRun>({
   const { followingGapInSeconds, gapThresholdInSeconds, halfPassChanceGapInSeconds } = overtaking;
   const totalStrength = spots.reduce((sum, spot) => sum + spot.strength, 0);
   const moves: OvertakingMove[] = [];
+  /* Most pairs of cars are further apart than this, or too slow even with the strongest tow. */
+  const outOfReachInSeconds = outOfReachGapInSeconds(overtaking);
   let order = runs.map((run): Stretch<Run> => ({
     run,
     car: run.car,
     startInSeconds: run.startInSeconds,
+    drivingInSeconds:
+      run.cleanAirFinishInSeconds -
+      run.startInSeconds -
+      run.outLapLossInSeconds -
+      run.pitLossInSeconds,
     cleanAirFinishInSeconds: run.startInSeconds,
     finishInSeconds: run.startInSeconds,
     lapWithoutNoiseInSeconds: run.lapWithoutNoiseInSeconds,
@@ -100,29 +110,18 @@ export function runBattleLap<Run extends BattleRun>({
       const { run } = stretch;
       /* Where the last stretch ended: the start of the lap, on the first. */
       const startInSeconds = stretch.finishInSeconds;
-      const dirtyAirShare = gapShareOf(startInSeconds - aheadStartInSeconds, overtaking) ?? 0;
-      const drivingInSeconds =
-        run.cleanAirFinishInSeconds -
-        run.startInSeconds -
-        run.outLapLossInSeconds -
-        run.pitLossInSeconds;
+      const gapInSeconds = startInSeconds - aheadStartInSeconds;
+      const dirtyAirShare =
+        gapInSeconds > outOfReachInSeconds ? 0 : (gapShareOf(gapInSeconds, overtaking) ?? 0);
       stretch.startInSeconds = startInSeconds;
       stretch.cleanAirFinishInSeconds =
         startInSeconds +
-        drivingInSeconds * (to - from) +
+        stretch.drivingInSeconds * (to - from) +
         (from === 0 ? run.outLapLossInSeconds : 0) +
         battles.dirtyAirInSecondsPerLap * dirtyAirShare * (to - from);
       stretch.finishInSeconds = stretch.cleanAirFinishInSeconds;
       aheadStartInSeconds = startInSeconds;
     }
-  };
-
-  /* How close a car is, from 1 right behind towards 0: it sets how often it is denied. */
-  const closenessAt = (gapInSeconds: number) => {
-    if (halfPassChanceGapInSeconds !== undefined) {
-      return gapShareOf(gapInSeconds, overtaking) ?? 0;
-    }
-    return gapThresholdInSeconds ? 1 - gapInSeconds / gapThresholdInSeconds : 1;
   };
 
   const isFightingBack = (attacker: Stretch<Run>, defender: Stretch<Run>) =>
@@ -167,19 +166,29 @@ export function runBattleLap<Run extends BattleRun>({
     order = settleTraffic(order, followingGapInSeconds, (attacker, defender) => {
       if (breezesPast(attacker, defender, spot.at)) return true;
       const gapInSeconds = attacker.startInSeconds - defender.startInSeconds;
-      const lapChance = passChanceOf(
-        gapInSeconds,
-        spotAdvantageInSeconds({
-          paceAdvantageInSeconds:
-            defender.lapWithoutNoiseInSeconds - attacker.lapWithoutNoiseInSeconds,
-          spot,
-          battles,
-          isFightingBack: isFightingBack(attacker, defender),
-        }),
-        overtaking,
-      );
-      if (lapChance === null || lapChance <= 0) return false;
-      const closeness = closenessAt(gapInSeconds);
+      if (gapInSeconds > outOfReachInSeconds) return false;
+      const paceAdvantageInSeconds =
+        defender.lapWithoutNoiseInSeconds - attacker.lapWithoutNoiseInSeconds;
+      if (paceAdvantageInSeconds + battles.towInSeconds <= 0) return false;
+      const share = gapShareOf(gapInSeconds, overtaking);
+      if (!share) return false;
+      const lapChance =
+        share *
+        paceChanceOf(
+          spotAdvantageInSeconds({
+            paceAdvantageInSeconds,
+            spot,
+            battles,
+            isFightingBack: isFightingBack(attacker, defender),
+          }),
+          overtaking,
+        );
+      if (lapChance <= 0) return false;
+      /* How close it is, from 1 right behind towards 0: it sets how often it is denied. */
+      const closeness =
+        halfPassChanceGapInSeconds === undefined && gapThresholdInSeconds
+          ? 1 - gapInSeconds / gapThresholdInSeconds
+          : share;
       const movesPerPass = 1 + battles.deniedMovesPerPass * closeness;
       const roll = rollOf(attacker.run, spotIndex);
       /*

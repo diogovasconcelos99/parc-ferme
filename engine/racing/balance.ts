@@ -85,6 +85,29 @@ const startBalanceSchema = z
   })
   .readonly();
 
+/** How cars fight over a place at overtaking spots. */
+const battleBalanceSchema = z
+  .strictObject({
+    /**
+     * What a tow adds to the chasing car's pace advantage at the strongest spot, in seconds a lap:
+     * weaker spots add their share of it. It is what lets a car just passed fight back.
+     */
+    towInSeconds: z.number().min(0),
+    /** What a car close behind another loses over a whole lap in its dirty air, in seconds. */
+    dirtyAirInSecondsPerLap: z.number().min(0),
+    /** What a move costs both cars, whether it passes or is denied, in seconds. */
+    fightLossInSeconds: z.number().min(0),
+    /** The denied moves for each pass, for a car right on the tail of the one ahead. */
+    deniedMovesPerPass: z.number().min(0),
+    /**
+     * How much quicker a lap than the car ahead, on pace and tyres alone, a car must be to get past
+     * wherever it catches it, without waiting for a spot, in seconds. Optional: without it, every
+     * pass is at a spot.
+     */
+    passAnywhereAdvantageInSeconds: z.number().positive().optional(),
+  })
+  .readonly();
+
 /** When a car in the race state gets past the one ahead, and what happens when it cannot. */
 const overtakingBalanceSchema = z
   .strictObject({
@@ -111,7 +134,23 @@ const overtakingBalanceSchema = z
      * seconds. It keeps the running order the order of race times.
      */
     followingGapInSeconds: z.number().min(0),
+    /**
+     * How much quicker than the car ahead a car must be to be sure to pass, in seconds, on the even
+     * pass chance's curve. Optional: without it the chance never reaches 1.
+     */
+    certainPassAdvantageInSeconds: z.number().positive().optional(),
+    /**
+     * Battles at the circuit's overtaking spots. Optional: without it, passing is settled once a
+     * lap, at the line.
+     */
+    battles: battleBalanceSchema.optional(),
   })
+  .refine(
+    ({ evenPassChanceDeltaInSeconds = 0, certainPassAdvantageInSeconds }) =>
+      certainPassAdvantageInSeconds === undefined ||
+      certainPassAdvantageInSeconds > evenPassChanceDeltaInSeconds,
+    'A certain pass needs a bigger advantage than an even chance',
+  )
   .refine(
     ({ evenPassChanceDeltaInSeconds, paceDeltaInSeconds }) =>
       evenPassChanceDeltaInSeconds !== undefined || paceDeltaInSeconds !== undefined,
@@ -153,3 +192,4 @@ export const raceBalanceSchema = z.strictObject({
 export type RaceBalance = Readonly<z.infer<typeof raceBalanceSchema>>;
 export type TyreBalance = z.infer<typeof tyreBalanceSchema>;
 export type OvertakingBalance = z.infer<typeof overtakingBalanceSchema>;
+export type BattleBalance = z.infer<typeof battleBalanceSchema>;

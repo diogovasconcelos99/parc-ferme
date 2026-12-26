@@ -11,8 +11,10 @@
  * changing one car's strategy never changes another car's luck.
  */
 import type { Season } from '../season';
-import { floatAtDraw, integerPower, isUint32, square, wholeRoot } from '../shared';
+import { floatAtDraw, isUint32, wholeRoot } from '../shared';
 import type { OvertakingBalance, RaceBalance, TyreBalance } from './balance';
+import { runBattleLap, type BattleRun } from './battles';
+import { MOST_SPOTS_PER_CIRCUIT, overtakingSpotsOf } from './overtakingSpots';
 import { carAndDriverPace, carRatingsOf } from './pace';
 import {
   failuresAreBackOfGrid,
@@ -26,6 +28,7 @@ import {
   type TyreCompound,
 } from './schema';
 import { strategyCode } from './strategyCode';
+import { passChanceOf, settleTraffic, type TrafficRun } from './traffic';
 import { circuitLapValues, currentCompound, lapTime, type CircuitLapValues } from './tyres';
 import { firstRaceDraw } from './weekendDraws';
 
@@ -45,40 +48,28 @@ export interface RaceSetup {
 
 /* A race state while a lap is being worked out: the same data, which `advanceLap` may change. */
 type WorkingCar = { -readonly [Key in keyof CarState]: CarState[Key] };
-interface WorkingRace extends Omit<RaceState, 'cars' | 'lapsCompleted'> {
+interface WorkingRace extends Omit<RaceState, 'cars' | 'lapsCompleted' | 'lastLapMoves'> {
+  lastLapMoves?: RaceState['lastLapMoves'];
   lapsCompleted: number;
   cars: WorkingCar[];
 }
 
 /* One running car's lap. */
-interface LapRun {
+interface LapRun extends BattleRun {
   readonly car: WorkingCar;
-  /** The car's race time when the lap starts, in seconds. */
-  readonly startInSeconds: number;
-  /** When the car would finish the lap in clean air, with nobody in its way, in seconds. */
-  readonly cleanAirFinishInSeconds: number;
-  /** When it does finish the lap, once traffic is settled, in seconds. */
-  finishInSeconds: number;
-  readonly pitting: boolean;
-  /**
-   * The lap the car would run in clean air without the lap's noise or a stop, in seconds: its pace
-   * on the day and its tyres, cold ones included. Passing is judged on this.
-   */
-  readonly lapWithoutNoiseInSeconds: number;
 }
 
 /*
  * The draws a race takes from its seed, from `firstRaceDraw` on: first each car's pace noise for
  * the race, in grid order, then, lap by lap, each car's failure roll and lap noise. After those of
  * every lap come each car's pass rolls, one a lap, so races without a pass chance never use them.
+ * The sector times' draws follow, and then each car's rolls at the overtaking spots.
  */
 const PACE_NOISE_DRAWS = 12;
 const DRAWS_PER_CAR_LAP = 3;
 const PASS_DRAWS_PER_CAR_LAP = 1;
 /** The draws each car's sector times take on each lap, after every other draw of the race. */
 export const SECTOR_DRAWS_PER_CAR_LAP = 3;
-/* How sharply the pass chance climbs around an even chance: 3 keeps small advantages worth little. */
-const PASS_CHANCE_STEEPNESS = 3;
 /* Two uniform draws minus 1 spread with a standard deviation of 1 / sqrt(6): this makes it 1. */
 const TRIANGULAR_SCALE = Math.sqrt(6);
 
@@ -88,6 +79,11 @@ export function firstSectorDraw(carCount: number, laps: number): number {
     firstRaceDraw(carCount) +
     carCount * (PACE_NOISE_DRAWS + laps * (DRAWS_PER_CAR_LAP + PASS_DRAWS_PER_CAR_LAP))
   );
+}
+
+/* Where the rolls at overtaking spots start: after the sector times' draws. */
+function firstBattleDraw(carCount: number, laps: number): number {
+  return firstSectorDraw(carCount, laps) + carCount * laps * SECTOR_DRAWS_PER_CAR_LAP;
 }
 
 /**
@@ -247,6 +243,10 @@ function applyRaceActionTo(
  * `passChanceOf`); a car that does not pass is held up `followingGapInSeconds` behind. Pitting cars
  * take no part in that and rejoin wherever their race time puts them, on their new compound from
  * the next lap. Throws once the race is over.
+ *
+ * With `overtaking.battles` in the balance, a circuit with overtaking spots settles traffic at each
+ * of them instead (see `runBattleLap`), and the race records the lap's moves and each car's time at
+ * each spot.
  */
 export function stepLap(race: RaceState, balance: RaceBalance): RaceState {
   if (isRaceFinished(race)) throw new RangeError('The race is already over');
@@ -375,8 +375,8 @@ function advanceLap(race: WorkingRace, balance: RaceBalance): void {
   const passRollOf: PassRoll = ({ gridSlot }) => floatAtDraw(seed, firstPassDrawOfLap + gridSlot);
   const lapValues = circuitLapValues(circuit, balance.tyres);
 
-  const onTrack: LapRun[] = [];
-  const pitting: LapRun[] = [];
+  /* Every running car's lap, in running order. */
+  const runs: LapRun[] = [];
   const newlyRetired: WorkingCar[] = [];
   const retiredBefore: WorkingCar[] = [];
   for (const car of race.cars) {
@@ -387,6 +387,8 @@ function advanceLap(race: WorkingRace, balance: RaceBalance): void {
     const draw = firstDrawOfLap + car.gridSlot * DRAWS_PER_CAR_LAP;
     if (floatAtDraw(seed, draw) < car.failureChancePerLap) {
       car.retiredOnLap = lap;
+      /* Only when it has one: deleting a property slows the object down for good. */
+      if (car.lastLapSpotTimesInSeconds) delete car.lastLapSpotTimesInSeconds;
       newlyRetired.push(car);
       continue;
     }
@@ -396,6 +398,7 @@ function advanceLap(race: WorkingRace, balance: RaceBalance): void {
     const isPitting = car.plannedStops[0]?.lap === lap;
     const lapInSeconds =
       lapWithoutNoiseInSeconds + noise + (isPitting ? circuit.pitLossInSeconds : 0);
+    const isOutLap = car.tyreAge === 0 && car.stopsMade.length > 0;
     const run: LapRun = {
       car,
       startInSeconds: car.raceTimeInSeconds,
@@ -403,17 +406,44 @@ function advanceLap(race: WorkingRace, balance: RaceBalance): void {
       finishInSeconds: car.raceTimeInSeconds + lapInSeconds,
       pitting: isPitting,
       lapWithoutNoiseInSeconds,
+      outLapLossInSeconds: isOutLap ? (balance.tyres.outLapLossInSeconds ?? 0) : 0,
+      pitLossInSeconds: isPitting ? circuit.pitLossInSeconds : 0,
     };
-    (isPitting ? pitting : onTrack).push(run);
+    runs.push(run);
   }
 
-  /*
-   * The cars on track, once traffic is settled, and the cars in the pits, together in finishing
-   * order. The sort is stable, so on a tie a car on track stays ahead of a car that pitted.
-   */
-  const finishers = [...settleTraffic(onTrack, balance.overtaking, passRollOf), ...pitting].sort(
-    (a, b) => a.finishInSeconds - b.finishInSeconds,
-  );
+  const { battles } = balance.overtaking;
+  const spots = battles ? overtakingSpotsOf(circuit.id) : [];
+  /* The cars on track, once traffic is settled, then the cars in the pits. */
+  let settled: LapRun[];
+  if (battles && spots.length > 0) {
+    const firstBattleDrawOfLap =
+      firstBattleDraw(carCount, circuit.laps) + (lap - 1) * carCount * MOST_SPOTS_PER_CIRCUIT;
+    const battleLap = runBattleLap({
+      runs,
+      spots,
+      overtaking: balance.overtaking,
+      battles,
+      rollOf: ({ car }, spotIndex) =>
+        floatAtDraw(seed, firstBattleDrawOfLap + car.gridSlot * MOST_SPOTS_PER_CIRCUIT + spotIndex),
+    });
+    for (const { car } of runs) {
+      const spotTimes = battleLap.spotTimesInSeconds.get(car.gridSlot);
+      if (spotTimes) car.lastLapSpotTimesInSeconds = spotTimes;
+    }
+    race.lastLapMoves = battleLap.moves;
+    settled = [...battleLap.finishers];
+  } else {
+    settled = settleTraffic(
+      runs.filter((run) => !run.pitting),
+      balance.overtaking.followingGapInSeconds,
+      (run, ahead) => overtakes(run, ahead, balance.overtaking, passRollOf),
+    );
+    for (const run of runs) if (run.pitting) settled.push(run);
+  }
+
+  /* In finishing order. The sort is stable, so on a tie a car on track stays ahead of a pitting one. */
+  const finishers = settled.sort((a, b) => a.finishInSeconds - b.finishInSeconds);
   for (const run of finishers) {
     const { car, finishInSeconds, pitting: isPitting } = run;
     car.cleanAirLastLapInSeconds = run.cleanAirFinishInSeconds - run.startInSeconds;
@@ -453,53 +483,10 @@ function nextLapWithoutNoiseInSeconds(
 /* A car's roll for passing the car ahead this lap, uniform in [0, 1). */
 type PassRoll = (car: Pick<CarState, 'gridSlot'>) => number;
 
-/*
- * The cars on track this lap, from the front, in their order at the line, with their finish times
- * settled. Each car is weighed against the car now ahead of it only, so it passes at most one car a
- * lap, though a slow car can be passed by several.
- */
-function settleTraffic(
-  runs: readonly LapRun[],
-  overtaking: OvertakingBalance,
-  passRollOf: PassRoll,
-): LapRun[] {
-  const { followingGapInSeconds } = overtaking;
-  const placed: LapRun[] = [];
-  for (const run of runs) {
-    const ahead = placed[placed.length - 1];
-    if (!ahead) {
-      placed.push(run);
-    } else if (overtakes(run, ahead, overtaking, passRollOf)) {
-      placed.pop();
-      const front = placed[placed.length - 1];
-      /* It crosses the line no later than the car it passed would have, and never past the next. */
-      run.finishInSeconds = Math.min(run.cleanAirFinishInSeconds, ahead.finishInSeconds);
-      if (front) {
-        run.finishInSeconds = Math.max(
-          run.finishInSeconds,
-          front.finishInSeconds + followingGapInSeconds,
-        );
-      }
-      ahead.finishInSeconds = Math.max(
-        ahead.finishInSeconds,
-        run.finishInSeconds + followingGapInSeconds,
-      );
-      placed.push(run, ahead);
-    } else {
-      run.finishInSeconds = Math.max(
-        run.cleanAirFinishInSeconds,
-        ahead.finishInSeconds + followingGapInSeconds,
-      );
-      placed.push(run);
-    }
-  }
-  return placed;
-}
-
 /* Whether a car gets past the car ahead on the lap: whether its roll is under its pass chance. */
 function overtakes(
-  run: LapRun,
-  ahead: LapRun,
+  run: TrafficRun,
+  ahead: TrafficRun,
   overtaking: OvertakingBalance,
   passRollOf: PassRoll,
 ): boolean {
@@ -542,47 +529,6 @@ export function passOddsOnNextLap(
     advantageInSeconds,
     passChance: passChanceOf(gapInSeconds, advantageInSeconds, overtaking),
   };
-}
-
-/*
- * The chance that a car passes the car ahead on a lap, from the gap between them at its start and
- * how much quicker the car is on it (negative when slower): null outside the gap threshold and 0 for
- * a car that is no quicker. From there it climbs along an S-shaped curve, through an even chance at
- * `evenPassChanceDeltaInSeconds`, always short of 1. Both cars are weighed on their clean-air laps
- * without the lap noise, so only a car with more pace on the day, from its car, its driver or its
- * tyres, gets by: never one that is only quicker through the lap's noise, or one behind a car held
- * up by another car's unlucky lap.
- */
-function passChanceOf(
-  gapInSeconds: number,
-  advantageInSeconds: number,
-  overtaking: OvertakingBalance,
-): number | null {
-  const { gapThresholdInSeconds, evenPassChanceDeltaInSeconds } = overtaking;
-  if (gapInSeconds > gapThresholdInSeconds) return null;
-  if (evenPassChanceDeltaInSeconds === undefined) {
-    return paceDeltaPassChance(advantageInSeconds, overtaking);
-  }
-  if (advantageInSeconds <= 0) return 0;
-  /* The odds of passing against not passing: 1 to 1 at the even chance's advantage. */
-  const odds = integerPower(
-    advantageInSeconds / evenPassChanceDeltaInSeconds,
-    PASS_CHANCE_STEEPNESS,
-  );
-  return odds / (1 + odds);
-}
-
-/*
- * The pass chance in saves from before the even pass chance: 1 above the pace delta, and up to it
- * the balance's pass chance, 0 for a slower car or without one.
- */
-function paceDeltaPassChance(
-  advantageInSeconds: number,
-  { paceDeltaInSeconds = Infinity, passChanceDeltaInSeconds }: OvertakingBalance,
-): number {
-  if (advantageInSeconds > paceDeltaInSeconds) return 1;
-  if (passChanceDeltaInSeconds === undefined || advantageInSeconds <= 0) return 0;
-  return square(Math.min(1, advantageInSeconds / passChanceDeltaInSeconds));
 }
 
 /* A car's pace noise for the race, about standard normal: an Irwin-Hall sum, like nextGaussian. */

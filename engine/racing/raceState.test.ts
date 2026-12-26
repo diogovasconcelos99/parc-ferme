@@ -721,6 +721,33 @@ describe('stepLap', () => {
   });
 });
 
+describe('a certain pass advantage', () => {
+  const even: RaceBalance = {
+    ...oneCompound,
+    overtaking: {
+      gapThresholdInSeconds: 1,
+      evenPassChanceDeltaInSeconds: 0.5,
+      certainPassAdvantageInSeconds: 1.5,
+      followingGapInSeconds: 0.3,
+    },
+  };
+  const chanceAt = (pace: number) => {
+    const [ahead, behind] = createRace(setupOf({ paces: [80, pace], balance: even })).cars;
+    return passOddsOnNextLap(behind as CarState, ahead as CarState, circuit, even).passChance;
+  };
+
+  it('keeps the even chance, and makes the pass certain from that advantage on', () => {
+    expect(chanceAt(85)).toBeCloseTo(0.5);
+    expect(chanceAt(95.1)).toBe(1);
+    expect(chanceAt(99)).toBe(1);
+  });
+
+  it('climbs towards certain below it', () => {
+    /* 1 s quicker: odds of 8, doubled by (1.5 - 0.5) / (1.5 - 1). */
+    expect(chanceAt(90)).toBeCloseTo(16 / 17);
+  });
+});
+
 describe('passOddsOnNextLap', () => {
   const withPassChance: RaceBalance = {
     ...balance,

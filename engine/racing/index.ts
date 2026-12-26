@@ -4,6 +4,7 @@
  * A race weekend: circuits, entries, qualifying and the race, their results, points and standings.
  */
 export { raceBalanceSchema } from './balance';
+export { overtakingSpotsOf, type OvertakingSpot } from './overtakingSpots';
 export { carAndDriverPace } from './pace';
 export { simulateQualifying } from './qualifying';
 export { raceOnGrid, simulateRace, type PlayerStrategy, type RaceInput } from './race';
@@ -37,6 +38,7 @@ export {
   type CarState,
   type Circuit,
   type Entry,
+  type OvertakingMove,
   type PlannedStop,
   type PointsSystem,
   type RaceResult,

@@ -46,6 +46,9 @@ run `npx vitest run -u` and commit the updated snapshots.
 
 `npm run check` runs formatting, lint, type checks and tests. `npm run format` fixes formatting.
 
+`npm test` runs every test. `npm run test:unit` runs only those next to the code in `engine/` and
+`ui/`, and `npm run test:simulation` the slower ones in `tests/`, which run whole races and seasons.
+
 ## Project layout
 
 | Path       | Contents                                                                 |

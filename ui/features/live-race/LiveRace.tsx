@@ -146,6 +146,7 @@ export function LiveRace({
             </label>
             {fullTiming && (
               <Button
+                variant="debug"
                 className={styles.debugToggle}
                 aria-pressed={debug}
                 onClick={() => setDebug(!debug)}

@@ -39,8 +39,12 @@ export interface RaceTimeline {
   readonly laps: number;
   /** The circuit's pit loss, in seconds: the time a stop adds to its in-lap. */
   readonly pitLossInSeconds: number;
-  /** The timing points round a lap, the line included: they are evenly spaced along the track. */
+  /** The timing points round a lap, the line included. */
   readonly timingPointsPerLap: number;
+  /** How far into the lap's time, and so round the track, each of them is: the last is 1. */
+  readonly timingPointShares: readonly number[];
+  /** The race from the grid to the flag: index k is the race after k laps. */
+  readonly raceStates: readonly RaceState[];
   /** Every car, in the order the finished race keeps them: the finishers, then the retirements. */
   readonly cars: readonly CarTimeline[];
   /**
@@ -118,6 +122,8 @@ export function raceTimelineOf(laps: readonly RaceState[]): RaceTimeline {
     laps: grid.circuit.laps,
     pitLossInSeconds: grid.circuit.pitLossInSeconds,
     timingPointsPerLap: 1,
+    timingPointShares: [1],
+    raceStates: laps,
     cars,
     momentsInSeconds,
     finishInSeconds: momentsInSeconds.at(-1) ?? 0,

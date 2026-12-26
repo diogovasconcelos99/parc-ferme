@@ -10,11 +10,15 @@ import type { RaceTimeline } from './raceTimeline';
 
 vi.mock('./pitCalls');
 
+const NO_SECTORS = Array.from({ length: 3 }, () => ({ time: '-', mark: null }));
+
 /* A race whose screen changes at 5 s, 10 s and 20 s on its clock, and ends at 20 s. */
 const timeline: RaceTimeline = {
   laps: 2,
   pitLossInSeconds: 20,
   timingPointsPerLap: 1,
+  timingPointShares: [1],
+  raceStates: [],
   cars: [],
   momentsInSeconds: [5, 10, 20],
   finishInSeconds: 20,
@@ -158,6 +162,7 @@ describe('LiveRace', () => {
           stints: [{ compound: 'soft' as const, laps: 4 }],
           compound: 'soft',
           tyreAge: 4,
+          sectors: NO_SECTORS,
           lastLap: '1:30.000',
           cleanAirLap: '1:29.500',
           passChance: '-',
@@ -204,6 +209,7 @@ describe('LiveRace', () => {
           ],
           compound: 'medium',
           tyreAge: 28,
+          sectors: NO_SECTORS,
           lastLap: '1:30.000',
           cleanAirLap: '1:29.500',
           passChance: '12.5% (-0.25 s)',
@@ -247,6 +253,7 @@ describe('LiveRace', () => {
       stints: [{ compound: 'medium' as const, laps: 5 }],
       compound: 'medium' as const,
       tyreAge: 5,
+      sectors: NO_SECTORS,
       lastLap: '1:30.000',
       cleanAirLap: '1:30.000',
       passChance: '-',
@@ -300,6 +307,7 @@ describe('LiveRace', () => {
           stints: sets,
           compound: 'hard',
           tyreAge: 40,
+          sectors: NO_SECTORS,
           lastLap: '1:30.000',
           cleanAirLap: '1:30.000',
           passChance: '-',
@@ -323,6 +331,55 @@ describe('LiveRace', () => {
     fireEvent.click(button('All columns and debug'));
     expect(rowCells('Ana')).toContain('…M12S1H40');
     expect(screen.getByTitle('S 3 · S 2 · M 12 · S 1 · H 40').textContent).toBe('…M12S1H40');
+  });
+
+  it('shows the sector times with all columns, each saying on hover how good it is', () => {
+    const sectors = [
+      { time: '28.114', mark: 'race-best' as const },
+      { time: '31.002', mark: 'personal-best' as const },
+      { time: '19.480', mark: 'neutral' as const },
+    ];
+    render(
+      <LiveRace
+        timeline={timeline}
+        outline={fakeCircuitOutline}
+        playerDriverId="ana"
+        viewAt={(raceTimeInSeconds, started) => ({
+          ...viewAt(raceTimeInSeconds, started),
+          rows: [
+            {
+              position: 1,
+              placesGained: 0,
+              disqualified: false,
+              driverId: 'ana',
+              driverName: 'Ana',
+              teamId: 'alpha',
+              teamName: 'Alpha',
+              isPlayer: true,
+              stints: [{ compound: 'medium', laps: 5 }],
+              compound: 'medium',
+              tyreAge: 5,
+              sectors,
+              lastLap: '1:18.596',
+              cleanAirLap: '1:18.500',
+              passChance: '-',
+              interval: '-',
+              gap: '-',
+            },
+          ],
+        })}
+        pitCallAt={pitCallAt}
+        onCall={vi.fn()}
+        onFinish={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText('28.114')).toBeNull();
+
+    fireEvent.click(button('All columns and debug'));
+
+    expect(screen.getByText('28.114').title).toBe('Best of the race');
+    expect(screen.getByText('31.002').title).toBe("Driver's best");
+    expect(screen.getByText('19.480').title).toBe('No best');
   });
 
   it('shows the circuit map beside the table', () => {

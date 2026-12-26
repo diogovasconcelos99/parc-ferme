@@ -154,6 +154,11 @@
   min-width: 4.25rem;
 }
 
+.tableColumn .sectorColumn {
+  width: 3.5rem;
+  min-width: 3.5rem;
+}
+
 .tableColumn .placesColumn {
   width: 1.75rem;
   min-width: 1.75rem;
@@ -300,6 +305,18 @@
   align-items: center;
   gap: var(--space-1);
   vertical-align: middle;
+}
+
+.raceBest {
+  color: var(--color-sector-best);
+}
+
+.personalBest {
+  color: var(--color-positive);
+}
+
+.neutralSector {
+  color: var(--color-warning);
 }
 
 /* Places gained and lost from the grid. The sign says it too, so nothing hangs on the colour. */

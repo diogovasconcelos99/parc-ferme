@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fakeCircuitOutline } from '../../testing/fakeCircuitOutline';
 import { fakeCircuitRaceLaps } from '../../testing/fakeCircuitRaceLaps';
-import { carPlacesAt } from './carPlaces';
+import { carPlacesAt, pitStaysOf } from './carPlaces';
 import { circuitPathsOf } from './circuitPaths';
 import { raceTimelineOf, type RaceTimeline } from './raceTimeline';
 
@@ -108,5 +108,20 @@ describe('carPlacesAt', () => {
       ['bea', 2, true],
       ['carl', 3, false],
     ]);
+  });
+});
+
+describe('pitStaysOf', () => {
+  it('runs from where the map puts a car into the pit lane until it puts it back out', () => {
+    const stays = pitStaysOf(fakeRaceTimeline, paths);
+
+    expect(stays.length).toBeGreaterThan(0);
+    for (const { driverId, fromInSeconds, toInSeconds } of stays) {
+      const inLaneAt = (seconds: number) => placeOf(driverId, seconds)?.inPitLane;
+      expect(inLaneAt(fromInSeconds - 0.01)).toBe(false);
+      expect(inLaneAt(fromInSeconds + 0.01)).toBe(true);
+      expect(inLaneAt(toInSeconds - 0.01)).toBe(true);
+      expect(inLaneAt(toInSeconds + 0.01)).toBe(false);
+    }
   });
 });

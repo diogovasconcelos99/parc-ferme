@@ -249,6 +249,25 @@ describe('liveRaceView', () => {
     ).toBeNull();
   });
 
+  it('gives the fastest lap to whoever has set it, none on the grid', () => {
+    const holders = (raceTimeInSeconds: number) =>
+      view(raceTimeInSeconds)
+        .rows.filter((row) => row.fastestLap)
+        .map((row) => row.driverId);
+
+    expect(holders(0)).toEqual([]);
+    expect(holders(99)).toEqual(['bea']);
+  });
+
+  it("gives the winner's race time once they take the flag, and marks who has taken it", () => {
+    const flag = (raceTimeInSeconds: number) =>
+      view(raceTimeInSeconds).rows.map(({ tookFlag, raceTime }) => [tookFlag, raceTime]);
+
+    expect(flag(199)[0]).toEqual([true, '3:18.0']);
+    expect(flag(199)[1]).toEqual([false, null]);
+    expect(flag(200)[1]).toEqual([true, null]);
+  });
+
   describe('at the flag, against the pit rules', () => {
     const withPitRules: Career = {
       ...career,

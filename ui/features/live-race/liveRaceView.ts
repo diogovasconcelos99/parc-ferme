@@ -22,6 +22,7 @@ import {
 } from '../../shared/compounds';
 import { lapTime, raceGap, NO_VALUE, percent, secondsDifference } from '../../shared/format';
 import { namesOf } from '../../shared/names';
+import { driverCodesOf } from './driverCodes';
 import { sectorCellsOf, type SectorCell } from './sectorCells';
 import { carAheadAtLine, raceAt, type CarTimeline, type RaceTimeline } from './raceTimeline';
 
@@ -34,6 +35,14 @@ export interface LiveRaceRow {
   readonly disqualified: boolean;
   readonly driverId: string;
   readonly driverName: string;
+  /** The driver's three letters in the tower, "LEC". */
+  readonly driverCode: string;
+  /** True for the car that has set the fastest lap of the race so far. */
+  readonly fastestLap: boolean;
+  /** True once a car has run every lap. */
+  readonly tookFlag: boolean;
+  /** The winner's time for the whole race, "1:31:04.2", once they take the flag. Null otherwise. */
+  readonly raceTime: string | null;
   /** For the team's colours. */
   readonly teamId: string;
   readonly teamName: string;
@@ -148,12 +157,24 @@ export function liveRaceView(
   const disqualified = running.filter(isDisqualified);
   const leader = classified[0];
   const sectorsOf = sectorCellsOf(running, retired, timeline.timingPointsPerLap);
+  const codes = driverCodesOf(
+    timeline.cars.map(({ entry }) => ({
+      driverId: entry.driverId,
+      name: names.driver(entry.driverId),
+    })),
+  );
+  const fastestDriverId = fastestLapDriverId(running, retired);
 
   const runningRows = classified.map(({ car, lapsCompleted, pointsPassed }, index) => {
     const ahead = classified[index - 1];
     const timeAt = (other: CarTimeline) => other.timingTimesInSeconds[pointsPassed] ?? 0;
     return {
       ...namesOfCar(car),
+      tookFlag: lapsCompleted === timeline.laps,
+      raceTime:
+        index === 0 && lapsCompleted === timeline.laps
+          ? raceTimeOf(car.lineTimesInSeconds[lapsCompleted] ?? 0)
+          : null,
       position: index + 1,
       placesGained: (car.lapStates[lapsCompleted]?.gridSlot ?? index) - index,
       disqualified: false,
@@ -169,6 +190,8 @@ export function liveRaceView(
   });
   const retiredRows = retired.map((car) => ({
     ...namesOfCar(car),
+    tookFlag: false,
+    raceTime: null,
     position: null,
     placesGained: null,
     disqualified: false,
@@ -183,6 +206,8 @@ export function liveRaceView(
   }));
   const disqualifiedRows = disqualified.map(({ car, lapsCompleted }) => ({
     ...namesOfCar(car),
+    tookFlag: false,
+    raceTime: null,
     position: null,
     placesGained: null,
     disqualified: true,
@@ -254,11 +279,53 @@ export function liveRaceView(
     return {
       driverId: entry.driverId,
       driverName: names.driver(entry.driverId),
+      driverCode: codes.get(entry.driverId) ?? '',
+      fastestLap: entry.driverId === fastestDriverId,
       teamId: entry.teamId,
       teamName: names.team(entry.teamId),
       isPlayer: entry.driverId === playerDriverId,
     };
   }
+}
+
+/*
+ * Who has set the quickest lap so far, cars since broken down included, to the thousandth. A time
+ * only equalled stays with whoever set it first. Null before a lap is complete.
+ */
+function fastestLapDriverId(
+  running: readonly { readonly car: CarTimeline; readonly lapsCompleted: number }[],
+  retired: readonly CarTimeline[],
+): string | null {
+  const runners = [
+    ...running,
+    ...retired.map((car) => ({ car, lapsCompleted: car.lapStates.length - 1 })),
+  ];
+  let fastest: { driverId: string; milliseconds: number; setAtInSeconds: number } | null = null;
+  for (const { car, lapsCompleted } of runners) {
+    for (let lap = 1; lap <= lapsCompleted; lap++) {
+      const start = car.lineTimesInSeconds[lap - 1];
+      const end = car.lineTimesInSeconds[lap];
+      if (start === undefined || end === undefined) continue;
+      const milliseconds = Math.round((end - start) * 1000);
+      if (
+        !fastest ||
+        milliseconds < fastest.milliseconds ||
+        (milliseconds === fastest.milliseconds && end < fastest.setAtInSeconds)
+      ) {
+        fastest = { driverId: car.entry.driverId, milliseconds, setAtInSeconds: end };
+      }
+    }
+  }
+  return fastest?.driverId ?? null;
+}
+
+/* A whole race's time, "1:31:04.2", or "58:12.7" under the hour. */
+function raceTimeOf(seconds: number): string {
+  const tenths = Math.round(seconds * 10);
+  const hours = Math.floor(tenths / 36_000);
+  const minutes = Math.floor(tenths / 600) % 60;
+  const rest = ((tenths % 600) / 10).toFixed(1).padStart(4, '0');
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`;
 }
 
 /* How long a car took over its last completed lap: from the line before it to the line after. */

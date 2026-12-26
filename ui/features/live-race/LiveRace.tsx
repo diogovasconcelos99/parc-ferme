@@ -9,6 +9,8 @@ import { StintBar } from '../../shared/components/StintBar';
 import { StintList } from '../../shared/components/StintList';
 import { finishCell, placesChange } from '../../shared/format';
 import { CircuitMap } from './CircuitMap';
+import { pitStaysOf } from './carPlaces';
+import { CompactTower, type TowerMode } from './CompactTower';
 import { PauseIcon, PlayIcon } from './PlaybackIcons';
 import { circuitPathsOf } from './circuitPaths';
 import { PitCallButtons } from './PitCallButtons';
@@ -47,8 +49,8 @@ interface LiveRaceProps {
 /**
  * The player's race, played on its race clock: a map of the circuit with a dot for each car, beside
  * a timing tower of every car in race order, with the player's pit wall across the screen under
- * both. The tower shows position, places gained, driver, tyre and interval until asked for all its columns, debug
- * ones included. It starts paused on the grid, at 1x; the player can play, pause and pick a speed.
+ * both. The tower shows position, driver code, tyre and one value of the player's choosing until
+ * asked for all its columns, debug ones included. It starts paused on the grid, at 1x; the player can play, pause and pick a speed.
  * A button for each compound boxes the player's car for it, on the lap it is on until it reaches
  * the pit entry and on the next lap after; on a lap the plan stops, the planned compound is already
  * selected, and Cancel stop stays out. The player leaves only through Sim to flag or, at the flag, Race result. Both record
@@ -65,25 +67,39 @@ export function LiveRace({
   onFinish,
 }: LiveRaceProps) {
   const paths = useMemo(() => circuitPathsOf(outline), [outline]);
-  /* The screen is drawn again as the player's car reaches the pit entry, where a call moves on. */
+  const pitStays = useMemo(() => pitStaysOf(timeline, paths), [timeline, paths]);
+  /*
+   * The screen is drawn again as the player's car reaches the pit entry, where a call moves on,
+   * and as any car enters or leaves the pit lane, which the tower shows.
+   */
   const momentsInSeconds = useMemo(
     () =>
       [
         ...new Set([
           ...timeline.momentsInSeconds,
           ...playerPitEntriesInSeconds(timeline, paths, playerDriverId),
+          ...pitStays.flatMap((stay) => [stay.fromInSeconds, stay.toInSeconds]),
         ]),
       ].sort((a, b) => a - b),
-    [timeline, paths, playerDriverId],
+    [timeline, paths, playerDriverId, pitStays],
   );
   const clock = useRaceClock(momentsInSeconds, timeline.finishInSeconds);
   const view = viewAt(clock.shownTimeInSeconds, clock.started);
+  const inBoxDriverIds = new Set(
+    pitStays
+      .filter(
+        ({ fromInSeconds, toInSeconds }) =>
+          clock.shownTimeInSeconds >= fromInSeconds && clock.shownTimeInSeconds < toInSeconds,
+      )
+      .map(({ driverId }) => driverId),
+  );
   const pitCall = pitCallAt(
     clock.shownTimeInSeconds,
     callLapAt(timeline, paths, playerDriverId, clock.shownTimeInSeconds),
   );
   const { callLap } = pitCall;
   const [allColumns, setAllColumns] = useState(false);
+  const [towerMode, setTowerMode] = useState<TowerMode>('interval');
   const player = view.rows.find((row) => row.isPlayer);
 
   return (
@@ -94,10 +110,6 @@ export function LiveRace({
       subtitle={`${view.year} · Round ${view.round} of ${view.rounds} · ${view.country}`}
       headerActions={
         <>
-          <label className={styles.progress}>
-            <strong>{view.lapLine}</strong>
-            <progress value={view.lap} max={view.laps} />
-          </label>
           {!view.finished && (
             <div className={styles.controls} role="toolbar" aria-label="Playback">
               <Button
@@ -135,9 +147,23 @@ export function LiveRace({
     >
       <div className={`${styles.race} ${screen.fill}`}>
         <div className={styles.tower}>
-          <div className={`${styles.tableColumn} ${allColumns ? styles.fixedColumns : ''}`}>
-            {allColumns ? <FullTable rows={view.rows} /> : <CompactTable rows={view.rows} />}
-          </div>
+          <label className={styles.progress}>
+            <span className={styles.brand}>Parc Fermé</span>
+            <strong>{view.lapLine}</strong>
+            <progress value={view.lap} max={view.laps} />
+          </label>
+          {allColumns ? (
+            <div className={`${styles.tableColumn} ${styles.fixedColumns}`}>
+              <FullTable rows={view.rows} />
+            </div>
+          ) : (
+            <CompactTower
+              rows={view.rows}
+              inBoxDriverIds={inBoxDriverIds}
+              mode={towerMode}
+              onMode={setTowerMode}
+            />
+          )}
           <Button variant="action-link" onClick={() => setAllColumns(!allColumns)}>
             {allColumns ? 'Fewer columns' : 'All columns and debug'}
           </Button>
@@ -208,44 +234,6 @@ export function LiveRace({
         </section>
       </div>
     </Screen>
-  );
-}
-
-/* The tower as it opens: who is where, what they have gained, on what, and how far behind the car ahead. */
-function CompactTable({ rows }: { readonly rows: readonly LiveRaceRow[] }) {
-  return (
-    <Table>
-      <thead>
-        <tr>
-          <NumberHeader className={styles.positionColumn}>Pos</NumberHeader>
-          <PlacesHeader />
-          <th scope="col">Driver</th>
-          <th scope="col" className={styles.tyreColumn}>
-            Tyre
-          </th>
-          <NumberHeader className={styles.gapColumn} title="Behind the car ahead">
-            Int.
-          </NumberHeader>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <TableRow key={row.driverId} highlighted={row.isPlayer}>
-            <NumberCell>{finishCell(row)}</NumberCell>
-            <PlacesCell placesGained={row.placesGained} />
-            <td>
-              <TeamColourBar teamId={row.teamId} />
-              {row.driverName}
-            </td>
-            <td>
-              <Tyre row={row} />
-            </td>
-            {/* A car out of the order says why in its place. */}
-            <NumberCell>{row.position === null ? row.gap : row.interval}</NumberCell>
-          </TableRow>
-        ))}
-      </tbody>
-    </Table>
   );
 }
 

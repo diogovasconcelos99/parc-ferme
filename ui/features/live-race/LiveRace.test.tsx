@@ -156,6 +156,10 @@ describe('LiveRace', () => {
           disqualified: false,
           driverId: 'ana',
           driverName: 'Ana',
+          driverCode: 'ANA',
+          fastestLap: false,
+          tookFlag: false,
+          raceTime: null,
           teamId: 'alpha',
           teamName: 'Alpha',
           isPlayer: true,
@@ -200,6 +204,10 @@ describe('LiveRace', () => {
           disqualified: true,
           driverId: 'ana',
           driverName: 'Ana',
+          driverCode: 'ANA',
+          fastestLap: false,
+          tookFlag: false,
+          raceTime: null,
           teamId: 'alpha',
           teamName: 'Alpha',
           isPlayer: true,
@@ -231,7 +239,7 @@ describe('LiveRace', () => {
     );
 
     expect(screen.getByText('Est. time lost per stop').nextElementSibling?.textContent).toBe('-');
-    expect(rowCells('Ana')).toEqual(['DSQ', '-', 'Ana', 'M 28', 'Pit rules']);
+    expect(rowCells('ANA')).toEqual(['DSQ', 'ANA', 'Pit rules', 'M', '']);
     fireEvent.click(button('All columns and debug'));
     expect(rowCells('Ana')[0]).toBe('DSQ');
     expect(rowCells('Ana')).toContain('12.5% (-0.25 s)');
@@ -247,6 +255,10 @@ describe('LiveRace', () => {
       disqualified: false,
       driverId: driverName.toLowerCase(),
       driverName,
+      driverCode: driverName.toUpperCase(),
+      fastestLap: false,
+      tookFlag: false,
+      raceTime: null,
       teamId: 'alpha',
       teamName: 'Alpha',
       isPlayer: false,
@@ -301,6 +313,10 @@ describe('LiveRace', () => {
           disqualified: false,
           driverId: 'ana',
           driverName: 'Ana',
+          driverCode: 'ANA',
+          fastestLap: false,
+          tookFlag: false,
+          raceTime: null,
           teamId: 'alpha',
           teamName: 'Alpha',
           isPlayer: true,
@@ -353,6 +369,10 @@ describe('LiveRace', () => {
               disqualified: false,
               driverId: 'ana',
               driverName: 'Ana',
+              driverCode: 'ANA',
+              fastestLap: false,
+              tookFlag: false,
+              raceTime: null,
               teamId: 'alpha',
               teamName: 'Alpha',
               isPlayer: true,

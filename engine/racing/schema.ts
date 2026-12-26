@@ -103,6 +103,14 @@ const carStateSchema = z
      * with battles. Kept for showing: the race never reads it.
      */
     lastLapSpotTimesInSeconds: z.array(z.number().min(0)).readonly().optional(),
+    /**
+     * The slower car that passed this one and that it is fighting to get back past, with the laps
+     * still to come on which it does. Only in a race with battles.
+     */
+    fightBack: z
+      .strictObject({ againstDriverId: id, lapsLeft: z.number().int().min(1) })
+      .readonly()
+      .optional(),
   })
   .readonly();
 

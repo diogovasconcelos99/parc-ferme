@@ -11,20 +11,7 @@ import { withTimingPoints } from '../ui/features/live-race/timingPoints';
 
 const world = loadSeedWorld();
 const { entries, form, ratings } = createSeason(world, SEED_YEAR, createRng(1)).season;
-const balance = {
-  ...world.balance,
-  overtaking: {
-    ...world.balance.overtaking,
-    certainPassAdvantageInSeconds: 1.5,
-    battles: {
-      towInSeconds: 0.25,
-      dirtyAirInSecondsPerLap: 0.2,
-      fightLossInSeconds: 0.1,
-      deniedMovesPerPass: 1,
-      passAnywhereAdvantageInSeconds: 2.5,
-    },
-  },
-};
+const { balance } = world;
 
 describe('the live race of a race with battles', () => {
   it.each(world.circuits.slice(0, 8))('agrees with the race at $id', (circuit) => {

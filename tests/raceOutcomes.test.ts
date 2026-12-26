@@ -74,7 +74,13 @@ describe('raceOutcomes', () => {
     expect(outcomes.notClassifiedShare).toBeLessThan(1);
     expect(outcomes.averagePlacesMoved).toBeGreaterThan(0);
     expect(outcomes.overtakesPerRace).toBeGreaterThan(0);
-    expect(outcomes.overtakesPerRaceWithLapOne).toBeGreaterThanOrEqual(outcomes.overtakesPerRace);
+    expect(outcomes.netOvertakesPerRaceWithLapOne).toBeGreaterThanOrEqual(
+      outcomes.netOvertakesPerRace,
+    );
+    /* The seed world races with battles, where passes are counted where they happen. */
+    expect(outcomes.overtakesPerRace).toBeGreaterThanOrEqual(outcomes.netOvertakesPerRace);
+    expect(outcomes.retakeShare).toBeGreaterThan(0);
+    expect(outcomes.unwantedSwapShare).toBeLessThan(1);
     expect(outcomes.heldUpShare).toBeGreaterThan(0);
     expect(outcomes.heldUpShare).toBeLessThan(1);
     expect(outcomes.leadChangesPerRace).toBeGreaterThan(0);

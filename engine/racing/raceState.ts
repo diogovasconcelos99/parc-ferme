@@ -11,7 +11,7 @@
  * changing one car's strategy never changes another car's luck.
  */
 import type { Season } from '../season';
-import { floatAtDraw, isUint32, wholeRoot } from '../shared';
+import { floatAtDraw, integerPower, isUint32, wholeRoot } from '../shared';
 import type { OvertakingBalance, RaceBalance, TyreBalance } from './balance';
 import { runBattleLap, type BattleRun } from './battles';
 import { MOST_SPOTS_PER_CIRCUIT, overtakingSpotsOf } from './overtakingSpots';
@@ -28,7 +28,13 @@ import {
   type TyreCompound,
 } from './schema';
 import { strategyCode } from './strategyCode';
-import { passChanceOf, settleTraffic, type TrafficRun } from './traffic';
+import {
+  gapShareOf,
+  passChanceOf,
+  settleTraffic,
+  spotAdvantageInSeconds,
+  type TrafficRun,
+} from './traffic';
 import { circuitLapValues, currentCompound, lapTime, type CircuitLapValues } from './tyres';
 import { firstRaceDraw } from './weekendDraws';
 
@@ -238,8 +244,8 @@ function applyRaceActionTo(
  * The race after its next lap. Every running car may break down, with its failure chance per lap,
  * and otherwise laps in the tyre model's time with its lap noise, plus the pit loss if it pits and
  * `outLapLossInSeconds` on the lap after a stop. Cars on track then settle their places from the
- * front: a car that starts the lap within `gapThresholdInSeconds` of the car ahead has a chance of
- * passing it that grows with how much quicker it would lap in clean air without the lap noise (see
+ * front: a car has a chance of passing the car ahead that grows with how much quicker it would lap in
+ * clean air without the lap noise, and falls with the gap it starts the lap with (see
  * `passChanceOf`); a car that does not pass is held up `followingGapInSeconds` behind. Pitting cars
  * take no part in that and rejoin wherever their race time puts them, on their new compound from
  * the next lap. Throws once the race is over.
@@ -389,6 +395,7 @@ function advanceLap(race: WorkingRace, balance: RaceBalance): void {
       car.retiredOnLap = lap;
       /* Only when it has one: deleting a property slows the object down for good. */
       if (car.lastLapSpotTimesInSeconds) delete car.lastLapSpotTimesInSeconds;
+      if (car.fightBack) car.fightBack = undefined;
       newlyRetired.push(car);
       continue;
     }
@@ -430,6 +437,10 @@ function advanceLap(race: WorkingRace, balance: RaceBalance): void {
     for (const { car } of runs) {
       const spotTimes = battleLap.spotTimesInSeconds.get(car.gridSlot);
       if (spotTimes) car.lastLapSpotTimesInSeconds = spotTimes;
+      const fightBack = battleLap.fightBacks.get(car.gridSlot);
+      if (fightBack) car.fightBack = fightBack;
+      /* Cleared rather than deleted: deleting a property slows the object down for good. */
+      else if (car.fightBack) car.fightBack = undefined;
     }
     race.lastLapMoves = battleLap.moves;
     settled = [...battleLap.finishers];
@@ -505,19 +516,23 @@ export interface PassOdds {
    * seconds: negative when it is slower.
    */
   readonly advantageInSeconds: number;
-  /** Its chance of passing, from 0 to 1. Null when it is too far behind to try. */
+  /**
+   * Its chance of passing, from 0 to 1, with the tow and any fight-back in a race with battles.
+   * Null when it is too far behind to try.
+   */
   readonly passChance: number | null;
 }
 
 /**
- * A car's odds of passing the car ahead of it on their next lap if neither stops on it: the very
- * chance the race rolls against, unless a car stopping, breaking down or changing places ahead of
- * them leaves it another car to pass.
+ * A car's odds of passing the car ahead of it on their next lap if neither stops on it, worked out
+ * as the race works them out, unless a car stopping, breaking down or changing places ahead of
+ * them leaves it another car to pass. With battles they are the chance of passing at one of the
+ * circuit's spots or another, from the gap the lap starts with.
  */
 export function passOddsOnNextLap(
   car: CarState,
   ahead: CarState,
-  circuit: Pick<Circuit, 'tyreStress' | 'referenceLapInSeconds'>,
+  circuit: Pick<Circuit, 'id' | 'tyreStress' | 'referenceLapInSeconds'>,
   { overtaking, tyres }: Pick<RaceBalance, 'overtaking' | 'tyres'>,
 ): PassOdds {
   const lapValues = circuitLapValues(circuit, tyres);
@@ -525,10 +540,41 @@ export function passOddsOnNextLap(
     nextLapWithoutNoiseInSeconds(ahead, lapValues, tyres) -
     nextLapWithoutNoiseInSeconds(car, lapValues, tyres);
   const gapInSeconds = car.raceTimeInSeconds - ahead.raceTimeInSeconds;
-  return {
-    advantageInSeconds,
-    passChance: passChanceOf(gapInSeconds, advantageInSeconds, overtaking),
-  };
+  const { battles } = overtaking;
+  const spots = battles ? overtakingSpotsOf(circuit.id) : [];
+  if (!battles || spots.length === 0) {
+    return {
+      advantageInSeconds,
+      passChance: passChanceOf(gapInSeconds, advantageInSeconds, overtaking),
+    };
+  }
+  if (gapShareOf(gapInSeconds, overtaking) === null) {
+    return { advantageInSeconds, passChance: null };
+  }
+  const { passAnywhereAdvantageInSeconds = Infinity } = battles;
+  /* Passing anywhere takes catching the car ahead on the lap. */
+  const catches = gapInSeconds < advantageInSeconds + overtaking.followingGapInSeconds;
+  if (advantageInSeconds >= passAnywhereAdvantageInSeconds && catches) {
+    return { advantageInSeconds, passChance: 1 };
+  }
+  const isFightingBack = car.fightBack?.againstDriverId === ahead.entry.driverId;
+  const totalStrength = spots.reduce((sum, spot) => sum + spot.strength, 0);
+  /* The chances of missing at each spot, all to the power of the total strength. */
+  let missPower = 1;
+  for (const spot of spots) {
+    const chanceOverALap = passChanceOf(
+      gapInSeconds,
+      spotAdvantageInSeconds({
+        paceAdvantageInSeconds: advantageInSeconds,
+        spot,
+        battles,
+        isFightingBack,
+      }),
+      overtaking,
+    );
+    missPower *= integerPower(1 - (chanceOverALap ?? 0), spot.strength);
+  }
+  return { advantageInSeconds, passChance: 1 - wholeRoot(missPower, totalStrength) };
 }
 
 /* A car's pace noise for the race, about standard normal: an Irwin-Hall sum, like nextGaussian. */

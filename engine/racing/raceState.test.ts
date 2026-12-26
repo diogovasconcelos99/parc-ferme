@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Season } from '../season';
 import { integerPower } from '../shared';
 import { fakeBalance } from '../testing/fakeWorld';
 import type { RaceBalance } from './balance';
+import { overtakingSpotsOf } from './overtakingSpots';
 import { carAndDriverPace } from './pace';
 import {
   applyRaceAction,
@@ -28,6 +29,8 @@ import {
   type Strategy,
 } from './schema';
 import { currentCompound, lapTime } from './tyres';
+
+vi.mock('./overtakingSpots', { spy: true });
 
 /*
  * Round values set here, so retuning balance.json cannot break these tests: no randomness, no
@@ -846,6 +849,63 @@ describe('passOddsOnNextLap', () => {
     }
 
     expect(Math.abs(passes / races - (chanceOf([80, 82.4]) ?? 0))).toBeLessThan(0.03);
+  });
+});
+
+describe('passOddsOnNextLap with battles', () => {
+  const withBattles: RaceBalance = {
+    ...balance,
+    overtaking: {
+      gapThresholdInSeconds: 1,
+      evenPassChanceDeltaInSeconds: 0.5,
+      followingGapInSeconds: 0.3,
+      battles: {
+        towInSeconds: 0,
+        dirtyAirInSecondsPerLap: 0,
+        fightLossInSeconds: 0,
+        deniedMovesPerPass: 0,
+        fightBack: { advantageInSeconds: 0.4, laps: 3 },
+      },
+    },
+  };
+  /* Car ann, `gapInSeconds` behind car bob and 0.1 s a lap quicker. */
+  const carsAt = (gapInSeconds: number) => {
+    const race = createRace(setupOf({ paces: [80, 81], balance: oneCompound }));
+    const [ahead, chasing] = race.cars as [CarState, CarState];
+    return {
+      ahead,
+      chasing: { ...chasing, raceTimeInSeconds: ahead.raceTimeInSeconds + gapInSeconds },
+    };
+  };
+
+  beforeEach(() => {
+    vi.mocked(overtakingSpotsOf).mockReturnValue([{ at: 0.4, strength: 2 }]);
+  });
+  afterEach(() => {
+    vi.mocked(overtakingSpotsOf).mockReset();
+  });
+
+  it('adds the fight-back against the car that passed it, and no other', () => {
+    const { ahead, chasing } = carsAt(0.5);
+    const oddsWith = (againstDriverId: string) =>
+      passOddsOnNextLap(
+        { ...chasing, fightBack: { againstDriverId, lapsLeft: 1 } },
+        ahead,
+        circuit,
+        withBattles,
+      ).passChance;
+    const without = passOddsOnNextLap(chasing, ahead, circuit, withBattles).passChance ?? 0;
+
+    /* 0.1 s quicker, and 0.5 s with the fight-back: the even chance. */
+    expect(oddsWith(ahead.entry.driverId)).toBeCloseTo(0.5);
+    expect(oddsWith('someone-else')).toBeCloseTo(without);
+    expect(without).toBeLessThan(0.05);
+  });
+
+  it('has no chance to give a car too far behind', () => {
+    const { ahead, chasing } = carsAt(2);
+
+    expect(passOddsOnNextLap(chasing, ahead, circuit, withBattles).passChance).toBeNull();
   });
 });
 

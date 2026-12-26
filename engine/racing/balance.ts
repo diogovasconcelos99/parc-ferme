@@ -89,8 +89,9 @@ const startBalanceSchema = z
 const battleBalanceSchema = z
   .strictObject({
     /**
-     * What a tow adds to the chasing car's pace advantage at the strongest spot, in seconds a lap:
-     * weaker spots add their share of it. It is what lets a car just passed fight back.
+     * What a tow is worth at the strongest spot, in seconds a lap of pace advantage: weaker spots
+     * are worth their share of it. A car no quicker than the one ahead gains all of it. A quicker
+     * car only counts as at least this much quicker, so a tow never adds to a big advantage.
      */
     towInSeconds: z.number().min(0),
     /** What a car close behind another loses over a whole lap in its dirty air, in seconds. */
@@ -105,14 +106,34 @@ const battleBalanceSchema = z
      * pass is at a spot.
      */
     passAnywhereAdvantageInSeconds: z.number().positive().optional(),
+    /**
+     * What a car gains on a slower car that passed it, to take the place back: `advantageInSeconds`
+     * added to its pace advantage on that car, for the rest of the lap and `laps` more. Optional:
+     * without it, a car passed has no more chance than any other.
+     */
+    fightBack: z
+      .strictObject({ advantageInSeconds: z.number().min(0), laps: z.number().int().min(1) })
+      .readonly()
+      .optional(),
   })
   .readonly();
 
 /** When a car in the race state gets past the one ahead, and what happens when it cannot. */
 const overtakingBalanceSchema = z
   .strictObject({
-    /** How close behind the car ahead a car must start a lap to try a pass, in seconds. */
-    gapThresholdInSeconds: z.number().min(0),
+    /**
+     * The gap to the car ahead, at the start of a lap or of the way to an overtaking spot, at which a
+     * car keeps half of its pass chance, in seconds. A car held up right behind keeps all of it, and
+     * the share falls along a bell curve from there (see `gapShareOf`). The dirty air and the denied
+     * moves fade along the same curve. Optional, as older saves do not have it and keep the gap
+     * threshold below, which it replaces.
+     */
+    halfPassChanceGapInSeconds: z.number().positive().optional(),
+    /**
+     * Older saves only: how close behind the car ahead a car must start a lap to try a pass, in
+     * seconds.
+     */
+    gapThresholdInSeconds: z.number().min(0).optional(),
     /**
      * How much quicker than the car ahead a car must be on the lap for an even chance (50%) to pass
      * it, in seconds: both laps as they would be in clean air without the lap noise, so a car passes
@@ -155,6 +176,17 @@ const overtakingBalanceSchema = z
     ({ evenPassChanceDeltaInSeconds, paceDeltaInSeconds }) =>
       evenPassChanceDeltaInSeconds !== undefined || paceDeltaInSeconds !== undefined,
     'Overtaking needs an even pass chance delta, or a pace delta',
+  )
+  .refine(
+    ({ halfPassChanceGapInSeconds, gapThresholdInSeconds }) =>
+      halfPassChanceGapInSeconds !== undefined || gapThresholdInSeconds !== undefined,
+    'Overtaking needs a half pass chance gap, or a gap threshold',
+  )
+  .refine(
+    ({ halfPassChanceGapInSeconds, followingGapInSeconds }) =>
+      halfPassChanceGapInSeconds === undefined ||
+      halfPassChanceGapInSeconds > followingGapInSeconds,
+    'The pass chance must halve further back than the following gap',
   )
   .readonly();
 

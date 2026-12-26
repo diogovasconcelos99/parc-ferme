@@ -156,13 +156,12 @@ race stops and lets the plan change; it does not rewrite the race model.
 
 **Goal:** things happen during a race that change the outcome and call for a decision.
 
-- [ ] Real sector times from the engine, replacing the live race's estimated gaps between timing points
-- [ ] Safety car
-- [ ] Weather
+- [ ] Real sector times from the engine, shown in the live race, replacing the estimated gaps between timing points (race results stay the same)
 - [ ] Crashes, with a realism toggle
-- [ ] Calls during these events, on top of the pit calls on any lap
-- [ ] Qualifying, with a simple strategy choice (e.g. aggressive vs. conservative)
-- [ ] Better AI strategy that thinks like a human: AI cars change their plans during the race, going for the undercut or overcut, covering a rival's stop and reacting to race events
+- [ ] Safety car, with the player's calls and the AI's reaction to it, on top of the pit calls on any lap
+- [ ] Better AI strategy that thinks like a human: AI cars change their plans during the race, going for the undercut or overcut and covering a rival's stop
+- [ ] Weather, with the calls and AI reactions it brings
+- [ ] Qualifying engine, run like the race engine (`state + action -> new state`): the track gains grip through the session, so leaving later is faster but risks a yellow or red flag mid-lap
 
 **Done when:** race events change results and the player has to react to them.
 

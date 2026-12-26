@@ -162,7 +162,7 @@ race stops and lets the plan change; it does not rewrite the race model.
 - [ ] Safety car, with the player's calls and the AI's reaction to it, on top of the pit calls on any lap
 - [ ] Better AI strategy that thinks like a human: AI cars change their plans during the race, going for the undercut or overcut and covering a rival's stop
 - [ ] Weather, with the calls and AI reactions it brings
-- [ ] Qualifying engine, run like the race engine (`state + action -> new state`): the track gains grip through the session, so leaving later is faster but risks a yellow or red flag mid-lap
+- [ ] Qualifying engine, run like the race engine (`state + action -> new state`): the track gains grip through the session, so leaving later is faster but risks a yellow or red flag mid-lap. Comes with fuel load: low fuel in qualifying, and a race that starts heavy and gets faster as it burns off (changes results)
 
 **Done when:** race events change results and the player has to react to them.
 

@@ -28,6 +28,11 @@ export const circuitOutlineSchema = z
     track: z.array(outlinePointSchema).min(3).readonly(),
     /** The pit lane, alongside the track, from where it leaves the track to where it rejoins. */
     pitLane: z.array(outlinePointSchema).min(2).readonly(),
+    /** When sector 1 and sector 2 end, as shares of a clean lap's time from 0 to 1. */
+    sectorEnds: z
+      .tuple([z.number().gt(0).lt(1), z.number().gt(0).lt(1)])
+      .refine(([first, second]) => first < second, 'Sector 1 must end before sector 2')
+      .readonly(),
   })
   .readonly();
 

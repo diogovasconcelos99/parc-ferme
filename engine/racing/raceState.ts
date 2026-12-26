@@ -75,10 +75,20 @@ interface LapRun {
 const PACE_NOISE_DRAWS = 12;
 const DRAWS_PER_CAR_LAP = 3;
 const PASS_DRAWS_PER_CAR_LAP = 1;
+/** The draws each car's sector times take on each lap, after every other draw of the race. */
+export const SECTOR_DRAWS_PER_CAR_LAP = 3;
 /* How sharply the pass chance climbs around an even chance: 3 keeps small advantages worth little. */
 const PASS_CHANCE_STEEPNESS = 3;
 /* Two uniform draws minus 1 spread with a standard deviation of 1 / sqrt(6): this makes it 1. */
 const TRIANGULAR_SCALE = Math.sqrt(6);
+
+/** Where the draws for sector times start: after every draw the race itself takes. */
+export function firstSectorDraw(carCount: number, laps: number): number {
+  return (
+    firstRaceDraw(carCount) +
+    carCount * (PACE_NOISE_DRAWS + laps * (DRAWS_PER_CAR_LAP + PASS_DRAWS_PER_CAR_LAP))
+  );
+}
 
 /**
  * A race on its grid before the first lap. Each car gets its race pace for the day (with the

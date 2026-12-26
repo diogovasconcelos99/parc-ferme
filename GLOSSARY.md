@@ -42,6 +42,8 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
 
 - **Lap**: one time round the circuit. A race is a fixed number of laps, set per circuit.
   `[racing]`
+- **Sector**: one of the three parts of a lap. Its **timing points** are where the live race reads
+  each car's time. Both are worked out after the lap, and never change a result. `[racing]`
 - **Lap time**: how long a car takes for one lap, in seconds: its pace, its tyres and noise.
   Gaps between cars are the sums of their lap times. `[racing]`
 - **Reference lap**: the quickest lap the tyre model can give at a circuit: the top pace on fresh

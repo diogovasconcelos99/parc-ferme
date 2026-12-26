@@ -1,6 +1,7 @@
 [
   {
     "circuitId": "albert-park",
+    "sectorEnds": [0.3502, 0.5703],
     "track": [
       [414, 738],
       [284, 608],
@@ -83,6 +84,7 @@
   },
   {
     "circuitId": "shanghai",
+    "sectorEnds": [0.2608, 0.5613],
     "track": [
       [500, 789],
       [265, 844],
@@ -189,6 +191,7 @@
   },
   {
     "circuitId": "suzuka",
+    "sectorEnds": [0.3588, 0.8031],
     "track": [
       [854, 518],
       [994, 689],
@@ -277,6 +280,7 @@
   },
   {
     "circuitId": "miami",
+    "sectorEnds": [0.3388, 0.7195],
     "track": [
       [494, 413],
       [630, 497],
@@ -368,6 +372,7 @@
   },
   {
     "circuitId": "gilles-villeneuve",
+    "sectorEnds": [0.2838, 0.5994],
     "track": [
       [610, 724],
       [637, 855],
@@ -435,6 +440,7 @@
   },
   {
     "circuitId": "monaco",
+    "sectorEnds": [0.2628, 0.7345],
     "track": [
       [122, 658],
       [120, 615],
@@ -548,6 +554,7 @@
   },
   {
     "circuitId": "barcelona-catalunya",
+    "sectorEnds": [0.2926, 0.6958],
     "track": [
       [737, 447],
       [424, 942],
@@ -653,6 +660,7 @@
   },
   {
     "circuitId": "red-bull-ring",
+    "sectorEnds": [0.2484, 0.6964],
     "track": [
       [667, 748],
       [415, 813],
@@ -741,6 +749,7 @@
   },
   {
     "circuitId": "silverstone",
+    "sectorEnds": [0.3217, 0.7249],
     "track": [
       [244, 676],
       [372, 510],
@@ -842,6 +851,7 @@
   },
   {
     "circuitId": "spa-francorchamps",
+    "sectorEnds": [0.289, 0.7303],
     "track": [
       [377, 106],
       [321, 10],
@@ -926,6 +936,7 @@
   },
   {
     "circuitId": "hungaroring",
+    "sectorEnds": [0.3544, 0.7122],
     "track": [
       [277, 753],
       [62, 584],
@@ -1032,6 +1043,7 @@
   },
   {
     "circuitId": "zandvoort",
+    "sectorEnds": [0.3437, 0.6935],
     "track": [
       [122, 464],
       [277, 96],
@@ -1153,6 +1165,7 @@
   },
   {
     "circuitId": "monza",
+    "sectorEnds": [0.3279, 0.6667],
     "track": [
       [227, 635],
       [252, 355],
@@ -1216,6 +1229,7 @@
   },
   {
     "circuitId": "madring",
+    "sectorEnds": [0.3074, 0.6646],
     "track": [
       [583, 945],
       [480, 963],
@@ -1332,6 +1346,7 @@
   },
   {
     "circuitId": "baku",
+    "sectorEnds": [0.3512, 0.7575],
     "track": [
       [920, 320],
       [993, 289],
@@ -1394,6 +1409,7 @@
   },
   {
     "circuitId": "sepang",
+    "sectorEnds": [0.2587, 0.5899],
     "track": [
       [293, 533],
       [34, 554],
@@ -1505,6 +1521,7 @@
   },
   {
     "circuitId": "marina-bay",
+    "sectorEnds": [0.2955, 0.7172],
     "track": [
       [978, 423],
       [954, 225],
@@ -1590,6 +1607,7 @@
   },
   {
     "circuitId": "circuit-of-the-americas",
+    "sectorEnds": [0.2692, 0.6658],
     "track": [
       [201, 680],
       [291, 752],
@@ -1673,6 +1691,7 @@
   },
   {
     "circuitId": "hermanos-rodriguez",
+    "sectorEnds": [0.3509, 0.7434],
     "track": [
       [183, 156],
       [742, 228],
@@ -1749,6 +1768,7 @@
   },
   {
     "circuitId": "interlagos",
+    "sectorEnds": [0.2595, 0.7707],
     "track": [
       [244, 718],
       [306, 957],
@@ -1882,6 +1902,7 @@
   },
   {
     "circuitId": "las-vegas",
+    "sectorEnds": [0.2836, 0.6209],
     "track": [
       [751, 888],
       [790, 842],
@@ -1957,6 +1978,7 @@
   },
   {
     "circuitId": "lusail",
+    "sectorEnds": [0.3693, 0.7061],
     "track": [
       [223, 605],
       [76, 339],
@@ -2064,6 +2086,7 @@
   },
   {
     "circuitId": "yas-marina",
+    "sectorEnds": [0.2048, 0.6322],
     "track": [
       [494, 560],
       [634, 541],

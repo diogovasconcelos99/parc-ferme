@@ -117,8 +117,8 @@ and plays on a race clock, where at 1x a second on screen is a second of the rac
 is measured there against the cars ahead's times at the same line. Beside the table, a map of the
 circuit (its outline from `circuitOutlines.json`) shows a dot for each running car, labelled with
 its position, the player's filled. A dot runs its lap at an even speed by distance, from line to
-line; on an in-lap it reaches the pit entry at the pace of a lap without the stop and spends the
-stop's time in the pit lane, and an out-lap starts there. A car leaves the map when it breaks down
+line; on an in-lap it keeps the pace of a lap without the stop into the pit lane, stands beside
+the line for the rest of the lap, and an out-lap starts there. A car leaves the map when it breaks down
 or takes the flag. The screen fills the window: the table scrolls in its own column and the map is
 drawn whole beside it. The table changes only as cars cross the line or break down, while the dots
 move on every frame.

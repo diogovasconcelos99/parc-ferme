@@ -113,11 +113,3 @@
 .retired td {
   opacity: 0.75;
 }
-
-.gained {
-  color: var(--color-positive);
-}
-
-.lost {
-  color: var(--color-negative);
-}

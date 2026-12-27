@@ -1,4 +1,5 @@
 import { CompoundBadge } from '../../shared/components/CompoundBadge';
+import { Places } from '../../shared/components/Places';
 import { StintList } from '../../shared/components/StintList';
 import styles from './FullTower.module.css';
 import type { LiveRaceRow } from './liveRaceView';
@@ -8,7 +9,6 @@ import {
   DriverCell,
   FlagCell,
   InBox,
-  Places,
   PositionCell,
   rowClassNameOf,
   showsInBox,

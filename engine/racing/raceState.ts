@@ -485,16 +485,18 @@ function advanceLap(race: WorkingRace, balance: RaceBalance): void {
     }
     race.lastLapMoves = battleLap.moves;
     race.lastLapIncidents = battleLap.incidents;
-    for (const run of battleLap.crashed) {
-      run.car.retiredOnLap = lap;
-      run.car.retirementCause = 'crash';
-      run.car.fightBack = undefined;
-      newlyRetired.push(run.car);
-    }
-    /* Cars that retire on the same lap keep the order they started it in. */
-    newlyRetired.sort((a, b) => race.cars.indexOf(a) - race.cars.indexOf(b));
-    for (const run of battleLap.finishers) {
-      run.cleanAirFinishInSeconds += battleLap.lostTimesInSeconds.get(run.car.gridSlot) ?? 0;
+    if (battleLap.incidents.length > 0) {
+      for (const run of battleLap.crashed) {
+        run.car.retiredOnLap = lap;
+        run.car.retirementCause = 'crash';
+        run.car.fightBack = undefined;
+        newlyRetired.push(run.car);
+      }
+      /* Cars that retire on the same lap keep the order they started it in. */
+      newlyRetired.sort((a, b) => race.cars.indexOf(a) - race.cars.indexOf(b));
+      for (const run of battleLap.finishers) {
+        run.cleanAirFinishInSeconds += battleLap.lostTimesInSeconds.get(run.car.gridSlot) ?? 0;
+      }
     }
     settled = [...battleLap.finishers];
   } else {

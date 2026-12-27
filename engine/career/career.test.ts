@@ -8,6 +8,7 @@ const seasonOf = (year: number) => ({ year }) as Season;
 const careerIn = (season: Season, history: readonly Season[] = []): Career => ({
   playerDriverId: 'ana-alves',
   world: fakeWorld,
+  crashesEnabled: true,
   season,
   history,
 });

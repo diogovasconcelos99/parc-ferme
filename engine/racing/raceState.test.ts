@@ -1058,6 +1058,7 @@ describe('raceResultOf', () => {
     expect(raceResultOf(atTheFlag, [], balance.pitRules).details).toEqual({
       strategyCodes: ['S5M', 'S3H6S', 'S4H', 'S'],
       retiredOnLaps: [7, 3],
+      retirementCauses: ['mechanical', 'mechanical'],
       gapsToLeaderInSeconds: [0, 12.346],
     });
   });
@@ -1118,6 +1119,7 @@ describe('raceResultOf', () => {
       expect(result.details).toEqual({
         strategyCodes: ['S5M', 'S4H', 'S', 'S6S'],
         retiredOnLaps: [3],
+        retirementCauses: ['mechanical'],
         gapsToLeaderInSeconds: [0, 10.5],
       });
       expect(raceResultSchema.parse(result)).toEqual(result);
@@ -1220,5 +1222,54 @@ describe('held-up gaps', () => {
       0.42,
       10,
     );
+  });
+});
+
+describe('crashes', () => {
+  /* The first of the circuit's spots sees a move from any car close behind. */
+  const crashing = (contactChanceAtEqualPace: number): RaceBalance => ({
+    ...oneCompound,
+    overtaking: {
+      ...oneCompound.overtaking,
+      evenPassChanceDeltaInSeconds: 0.5,
+      battles: {
+        towInSeconds: 0.5,
+        dirtyAirInSecondsPerLap: 0,
+        fightLossInSeconds: 0,
+        deniedMovesPerPass: 100,
+      },
+    },
+    crashes: {
+      ...oneCompound.crashes,
+      contactChanceAtEqualPace,
+      oneRetiresShare: 0,
+      bothRetireShare: 1,
+    },
+  });
+  const raced = (raceBalance: RaceBalance, crashesEnabled?: boolean) => {
+    const setup = setupOf({
+      paces: [80, 80, 80, 80],
+      balance: raceBalance,
+      circuit: { ...circuit, id: 'albert-park' },
+    });
+    return stepLapsToFlag(createRace({ ...setup, crashesEnabled }), raceBalance);
+  };
+
+  it('retires cars that hit each other, with the cause, on the lap it happened', () => {
+    const race = raced(crashing(1));
+    const retired = race.cars.filter((car) => car.retiredOnLap !== null);
+
+    expect(retired.length).toBeGreaterThanOrEqual(2);
+    expect(retired.every((car) => car.retirementCause === 'crash')).toBe(true);
+    expect(raceResultOf(race, [], oneCompound.pitRules).details?.retirementCauses).toEqual(
+      retired.map(() => 'crash'),
+    );
+  });
+
+  it('runs a race with crashes off just as one where contact never happens', () => {
+    const off = raced(crashing(1), false);
+
+    expect(off).toEqual({ ...raced(crashing(0)), crashesEnabled: false });
+    expect(off.cars.every((car) => car.retiredOnLap === null)).toBe(true);
   });
 });

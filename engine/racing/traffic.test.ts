@@ -140,4 +140,40 @@ describe('settleTraffic', () => {
     expect(orderOf(settled)).toEqual(['bob', 'cat', 'ann']);
     expect(settled.map((run) => run.finishInSeconds)).toEqual([11, 11.5, 12]);
   });
+
+  describe('with a contact', () => {
+    /* bob and cat hit each other; `out` names those that leave the queue. */
+    const settle = (...out: string[]) =>
+      settleTraffic(
+        [runOf('ann', 12), runOf('bob', 11), runOf('cat', 10), runOf('dan', 9)],
+        0.5,
+        (run) => (run.car.entry.driverId === 'cat' ? 'contact' : false),
+        (run) => out.includes(run.car.entry.driverId),
+      );
+    const timesOf = (runs: readonly TrafficRun[]) => runs.map((run) => run.finishInSeconds);
+
+    it('holds the next car up behind the one that carries on, not the one that left', () => {
+      expect(orderOf(settle('bob'))).toEqual(['ann', 'cat', 'dan']);
+      expect(timesOf(settle('bob'))).toEqual([12, 12.5, 13]);
+      expect(orderOf(settle('cat'))).toEqual(['ann', 'bob', 'dan']);
+      expect(timesOf(settle('cat'))).toEqual([12, 12.5, 13]);
+    });
+
+    it('holds it up behind the car ahead of both when both leave', () => {
+      expect(orderOf(settle('bob', 'cat'))).toEqual(['ann', 'dan']);
+      expect(timesOf(settle('bob', 'cat'))).toEqual([12, 12.5]);
+    });
+
+    it('lets the next car lead when both cars at the front leave', () => {
+      const settled = settleTraffic(
+        [runOf('ann', 12), runOf('bob', 11), runOf('cat', 10)],
+        0.5,
+        (run) => (run.car.entry.driverId === 'bob' ? 'contact' : false),
+        (run) => run.car.entry.driverId !== 'cat',
+      );
+
+      expect(orderOf(settled)).toEqual(['cat']);
+      expect(timesOf(settled)).toEqual([10]);
+    });
+  });
 });

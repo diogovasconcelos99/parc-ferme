@@ -67,7 +67,11 @@ export function startCareer(
     throw new RangeError(`Driver is not on the grid: ${playerDriverId}`);
   }
   const { season, rng } = createSeason(world, year, state.rng);
-  return { ...state, career: { playerDriverId, world, season, history: [] }, rng };
+  return {
+    ...state,
+    career: { playerDriverId, world, crashesEnabled: true, season, history: [] },
+    rng,
+  };
 }
 
 /* The guards every career action starts with; each throws the RangeError that refuses it. */
@@ -81,6 +85,11 @@ function requireCompleteSeason(state: GameState): Career {
   const career = careerOf(state);
   if (!isSeasonComplete(career.season)) throw new RangeError('The season is not complete yet');
   return career;
+}
+
+/** Turns crashes on or off for the races still to come. */
+export function setCrashesEnabled(state: GameState, crashesEnabled: boolean): GameState {
+  return { ...state, career: { ...careerOf(state), crashesEnabled } };
 }
 
 /** The player's next race once qualifying has set its grid, for the player to plan it. */
@@ -143,12 +152,10 @@ export function advanceRace(
   const { world, season } = career;
   if (calls && !strategy) throw new RangeError('Calls need the plan they were made on');
   const playerStrategy = playerStrategyOf(career, strategy);
-  const next = runNextRace(
-    world,
-    season,
-    state.rng,
-    playerStrategy && calls ? { ...playerStrategy, calls } : playerStrategy,
-  );
+  const next = runNextRace(world, season, state.rng, {
+    playerStrategy: playerStrategy && calls ? { ...playerStrategy, calls } : playerStrategy,
+    crashesEnabled: career.crashesEnabled,
+  });
   return { ...state, career: { ...career, season: next.season }, rng: next.rng };
 }
 
@@ -161,7 +168,10 @@ export function advanceRace(
 export function raceAtStart(state: GameState, strategy?: Strategy): RaceState {
   const career = careerOf(state);
   const { world, season } = career;
-  return startNextRace(world, season, state.rng, playerStrategyOf(career, strategy)).race;
+  return startNextRace(world, season, state.rng, {
+    playerStrategy: playerStrategyOf(career, strategy),
+    crashesEnabled: career.crashesEnabled,
+  }).race;
 }
 
 /*

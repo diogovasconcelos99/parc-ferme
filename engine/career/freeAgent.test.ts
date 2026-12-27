@@ -40,6 +40,7 @@ const market = { seatlessOffSeasonsToRetire: 3 } as World['balance']['market'];
 const balance = { market } as World['balance'];
 const career = {
   playerDriverId: 'ana',
+  crashesEnabled: true,
   world: { drivers: Object.values(drivers), balance } as unknown as World,
   history: [
     season(2028, [

@@ -16,6 +16,7 @@ const car = (id: string, stops = 0, retiredOnLap: number | null = null): CarStat
   stopsMade: Array.from({ length: stops }, () => ({ lap: 1, compound: 'hard' as const })),
   plannedStops: [],
   retiredOnLap,
+  retirementCause: null,
 });
 
 /* A race state holding these cars in this order, with nothing else that matters here. */
@@ -30,6 +31,7 @@ const raceOf = (...cars: CarState[]): RaceState => ({
   },
   seed: 1,
   lapsCompleted: 0,
+  crashesEnabled: true,
   cars,
 });
 

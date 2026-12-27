@@ -23,6 +23,14 @@
       "fightBack": { "advantageInSeconds": 0.55, "laps": 3 }
     }
   },
+  "crashes": {
+    "contactChanceAtEqualPace": 0,
+    "noContactPaceGapInSeconds": 0.9,
+    "oneRetiresShare": 0.6,
+    "bothRetireShare": 0.1,
+    "minimumLostTimeInSeconds": 5,
+    "maximumLostTimeInSeconds": 15
+  },
   "tyres": {
     "referenceLapInSeconds": 90,
     "pacePointInSeconds": 0.12,

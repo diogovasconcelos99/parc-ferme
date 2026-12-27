@@ -17,6 +17,7 @@ export const car = (
   stopsMade: [],
   plannedStops: [],
   retiredOnLap: null,
+  retirementCause: null,
   ...overrides,
 });
 
@@ -35,4 +36,5 @@ export const raceRoundEast =
     seed: 1,
     lapsCompleted,
     cars,
+    crashesEnabled: true,
   });

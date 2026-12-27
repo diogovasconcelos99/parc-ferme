@@ -6,9 +6,10 @@
  * pit entry changes nothing that has already happened on the lap.
  */
 import { integerPower } from '../shared';
-import type { BattleBalance, OvertakingBalance } from './balance';
+import type { BattleBalance, CrashBalance, OvertakingBalance } from './balance';
+import { contactChanceOf, contactDamageOf, type ContactRolls } from './contact';
 import type { OvertakingSpot } from './overtakingSpots';
-import type { CarState, OvertakingMove } from './schema';
+import type { CarState, Incident, OvertakingMove } from './schema';
 import {
   gapShareOf,
   outOfReachGapInSeconds,
@@ -30,14 +31,27 @@ export interface BattleRun extends TrafficRun {
   readonly pitLossInSeconds: number;
 }
 
+/** How moves can end in contact on a lap. */
+export interface BattleCrashes<Run> {
+  readonly balance: CrashBalance;
+  /** A car's rolls for a move at a spot: one for contact itself, then what it does. */
+  readonly rollsOf: (run: Run, spotIndex: number) => ContactRolls & { readonly contact: number };
+}
+
 /** A lap once its battles are settled. */
 export interface BattleLap<Run extends BattleRun> {
-  /** The cars not pitting, in their order at the line, then those pitting. */
+  /** The cars still running: those not pitting, in their order at the line, then those pitting. */
   readonly finishers: readonly Run[];
   /** Each car's race time at each spot, by grid slot. */
   readonly spotTimesInSeconds: ReadonlyMap<number, readonly number[]>;
   /** Every pass and denied pass of the lap, in the order they happened. */
   readonly moves: readonly OvertakingMove[];
+  /** The lap's contacts, in the order they happened. */
+  readonly incidents: readonly Incident[];
+  /** The cars contact retired on the lap. Their spot times end where they retired. */
+  readonly crashed: readonly Run[];
+  /** The time contact cost each car that carries on, by grid slot. */
+  readonly lostTimesInSeconds: ReadonlyMap<number, number>;
   /** The fight-backs still on after the lap, by grid slot. */
   readonly fightBacks: ReadonlyMap<number, FightBack>;
 }
@@ -53,6 +67,10 @@ interface Stretch<Run> extends TrafficRun {
   /** The fight-back it is on, if any, and whether it started on this lap. */
   fightBack: FightBack | undefined;
   isFightBackNew: boolean;
+  isCrashedOut: boolean;
+  /* The time a contact has just cost it, until it takes its new place. */
+  delayInSeconds: number;
+  lostTimeInSeconds: number;
 }
 
 /**
@@ -92,12 +110,15 @@ export function runBattleLap<Run extends BattleRun>({
   overtaking,
   battles,
   rollOf,
+  crashes,
 }: {
   readonly runs: readonly Run[];
   readonly spots: readonly OvertakingSpot[];
   readonly overtaking: OvertakingBalance;
   readonly battles: BattleBalance;
   readonly rollOf: (run: Run, spotIndex: number) => number;
+  /** Without it, no move ends in contact. */
+  readonly crashes?: BattleCrashes<Run> | undefined;
 }): BattleLap<Run> {
   const { followingGapInSeconds, gapThresholdInSeconds, halfPassChanceGapInSeconds } = overtaking;
   const totalStrength = spots.reduce((sum, spot) => sum + spot.strength, 0);
@@ -121,7 +142,54 @@ export function runBattleLap<Run extends BattleRun>({
     /* A stop ends the fight: the two are no longer racing from where the pass left them. */
     fightBack: run.pitting ? undefined : run.car.fightBack,
     isFightBackNew: false,
+    isCrashedOut: false,
+    delayInSeconds: 0,
+    lostTimeInSeconds: 0,
   }));
+  const incidents: Incident[] = [];
+  const crashed: Stretch<Run>[] = [];
+  const isOutOfQueue = (stretch: Stretch<Run>) =>
+    stretch.isCrashedOut || stretch.delayInSeconds > 0;
+
+  /*
+   * Whether a move ends in contact, and if so what it does to the two cars. It takes the place of
+   * the pass or the denial.
+   */
+  const hasContact = (
+    attacker: Stretch<Run>,
+    defender: Stretch<Run>,
+    spotIndex: number,
+    at: number,
+  ) => {
+    if (!crashes) return false;
+    const chance = contactChanceOf(
+      defender.lapWithoutNoiseInSeconds - attacker.lapWithoutNoiseInSeconds,
+      crashes.balance,
+    );
+    if (chance <= 0) return false;
+    const rolls = crashes.rollsOf(attacker.run, spotIndex);
+    if (rolls.contact >= chance) return false;
+    const damage = contactDamageOf(rolls, crashes.balance);
+    const hit = [
+      [attacker, damage.attacker],
+      [defender, damage.defender],
+    ] as const;
+    for (const [stretch, { retired, lostTimeInSeconds }] of hit) {
+      stretch.isCrashedOut = retired;
+      stretch.delayInSeconds = lostTimeInSeconds;
+      stretch.lostTimeInSeconds += lostTimeInSeconds;
+      if (retired || lostTimeInSeconds > 0) stretch.fightBack = undefined;
+    }
+    incidents.push({
+      at,
+      cars: hit.map(([stretch, { retired, lostTimeInSeconds }]) => ({
+        driverId: stretch.car.entry.driverId,
+        retired,
+        lostTimeInSeconds,
+      })),
+    });
+    return true;
+  };
 
   /* Moves every car on to the next stretch, with the dirty air of a car it starts close behind. */
   const startStretch = (from: number, to: number) => {
@@ -186,10 +254,28 @@ export function runBattleLap<Run extends BattleRun>({
     return true;
   };
 
+  /* Puts a delayed car back where its time now places it, holding nobody up on the way. */
+  const rejoin = (queue: Stretch<Run>[], stretch: Stretch<Run>) => {
+    stretch.finishInSeconds += stretch.delayInSeconds;
+    stretch.delayInSeconds = 0;
+    const behind = queue.findIndex((other) => other.finishInSeconds > stretch.finishInSeconds);
+    const place = behind < 0 ? queue.length : behind;
+    const ahead = queue[place - 1];
+    if (ahead) {
+      const gapInSeconds = stretch.run.followingGapInSeconds ?? followingGapInSeconds;
+      stretch.finishInSeconds = Math.max(
+        stretch.finishInSeconds,
+        ahead.finishInSeconds + gapInSeconds,
+      );
+    }
+    queue.splice(place, 0, stretch);
+  };
+
   let from = 0;
   for (const [spotIndex, spot] of spots.entries()) {
     startStretch(from, spot.at);
-    order = settleTraffic(order, followingGapInSeconds, (attacker, defender) => {
+    const hitOnThisStretch: Stretch<Run>[] = [];
+    const getsPast = (attacker: Stretch<Run>, defender: Stretch<Run>) => {
       if (breezesPast(attacker, defender, spot.at)) return true;
       const gapInSeconds = attacker.startInSeconds - defender.startInSeconds;
       if (gapInSeconds > outOfReachInSeconds) return false;
@@ -224,6 +310,10 @@ export function runBattleLap<Run extends BattleRun>({
       const missAtSpot = integerPower(1 - lapChance, spot.strength);
       const isUnder = (value: number) => integerPower(1 - value, totalStrength) > missAtSpot;
       if (!isUnder(roll / movesPerPass)) return false;
+      if (hasContact(attacker, defender, spotIndex, spot.at)) {
+        hitOnThisStretch.push(attacker, defender);
+        return 'contact';
+      }
 
       const passed = isUnder(roll);
       attacker.cleanAirFinishInSeconds += battles.fightLossInSeconds;
@@ -237,7 +327,16 @@ export function runBattleLap<Run extends BattleRun>({
       });
       if (passed) recordPass(attacker, defender);
       return passed;
-    });
+    };
+    order = settleTraffic(order, followingGapInSeconds, getsPast, isOutOfQueue);
+    for (const stretch of hitOnThisStretch) {
+      if (stretch.isCrashedOut) {
+        crashed.push(stretch);
+        stretch.spotTimesInSeconds.push(stretch.finishInSeconds);
+      } else if (stretch.delayInSeconds > 0) {
+        rejoin(order, stretch);
+      }
+    }
     for (const stretch of order) stretch.spotTimesInSeconds.push(stretch.finishInSeconds);
     from = spot.at;
   }
@@ -268,8 +367,16 @@ export function runBattleLap<Run extends BattleRun>({
     fightBacks,
     finishers: [...onTrack, ...pitting].map(({ run }) => run),
     spotTimesInSeconds: new Map(
-      order.map(({ car, spotTimesInSeconds }) => [car.gridSlot, spotTimesInSeconds]),
+      [...order, ...crashed].map(({ car, spotTimesInSeconds }) => [
+        car.gridSlot,
+        spotTimesInSeconds,
+      ]),
     ),
     moves,
+    incidents,
+    crashed: crashed.map(({ run }) => run),
+    lostTimesInSeconds: new Map(
+      order.map(({ car, lostTimeInSeconds }) => [car.gridSlot, lostTimeInSeconds]),
+    ),
   };
 }

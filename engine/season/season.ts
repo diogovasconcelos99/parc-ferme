@@ -164,6 +164,12 @@ export function prepareRaceWeekend(
   };
 }
 
+/** What the player decides about a race: their car's plan, and whether cars can crash. */
+export interface RaceChoices {
+  readonly playerStrategy?: PlayerStrategy | undefined;
+  readonly crashesEnabled?: boolean | undefined;
+}
+
 /**
  * The next race weekend of the calendar: `prepareRaceWeekend`, then the race on its grid, with the
  * player's car on the player's plan if one is given and on its AI strategy otherwise. Throws as
@@ -173,10 +179,10 @@ export function runNextRace(
   world: World,
   season: Season,
   rng: Rng,
-  playerStrategy?: PlayerStrategy,
+  choices: RaceChoices = {},
 ): SeasonStep {
   const prepared = prepareRaceWeekend(world, season, rng);
-  const result = simulateRace(raceInputOf(world, season, prepared.weekend, playerStrategy));
+  const result = simulateRace(raceInputOf(world, season, prepared.weekend, choices));
   return { season: { ...season, results: [...season.results, result] }, rng: prepared.rng };
 }
 
@@ -190,10 +196,10 @@ export function startNextRace(
   world: World,
   season: Season,
   rng: Rng,
-  playerStrategy?: PlayerStrategy,
+  choices: RaceChoices = {},
 ): { readonly race: RaceState; readonly weekend: RaceWeekend; readonly rng: Rng } {
   const prepared = prepareRaceWeekend(world, season, rng);
-  const race = raceOnGrid(raceInputOf(world, season, prepared.weekend, playerStrategy));
+  const race = raceOnGrid(raceInputOf(world, season, prepared.weekend, choices));
   return { race, weekend: prepared.weekend, rng: prepared.rng };
 }
 
@@ -205,7 +211,7 @@ function raceInputOf(
   world: World,
   season: Season,
   weekend: RaceWeekend,
-  playerStrategy: PlayerStrategy | undefined,
+  { playerStrategy, crashesEnabled }: RaceChoices,
 ): RaceInput {
   return {
     ...weekend,
@@ -214,6 +220,7 @@ function raceInputOf(
     form: season.form,
     ratings: season.ratings,
     playerStrategy,
+    crashesEnabled,
   };
 }
 

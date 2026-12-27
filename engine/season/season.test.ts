@@ -181,7 +181,7 @@ describe('runNextRace', () => {
     };
     const { weekend } = prepareRaceWeekend(world, start.season, start.rng);
 
-    runNextRace(world, start.season, start.rng, playerStrategy);
+    runNextRace(world, start.season, start.rng, { playerStrategy });
     const [input] = vi.mocked(simulateRace).mock.calls[0] ?? [];
 
     expect(input).toMatchObject({ ...weekend, playerStrategy });
@@ -236,9 +236,9 @@ describe('startNextRace', () => {
       },
     };
     const { weekend } = prepareRaceWeekend(world, start.season, start.rng);
-    const ran = runNextRace(world, start.season, start.rng, playerStrategy);
+    const ran = runNextRace(world, start.season, start.rng, { playerStrategy });
 
-    const started = startNextRace(world, start.season, start.rng, playerStrategy);
+    const started = startNextRace(world, start.season, start.rng, { playerStrategy });
 
     expect(started).toEqual({ race: startingRace, weekend, rng: ran.rng });
     expect(vi.mocked(raceOnGrid).mock.calls[0]?.[0]).toEqual(

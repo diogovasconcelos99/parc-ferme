@@ -40,11 +40,13 @@ export {
   type CarState,
   type Circuit,
   type Entry,
+  type Incident,
   type OvertakingMove,
   type PlannedStop,
   type PointsSystem,
   type RaceResult,
   type RaceState,
+  type RetirementCause,
   type Strategy,
   type TyreCompound,
 } from './schema';

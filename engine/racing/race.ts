@@ -38,6 +38,8 @@ export interface RaceInput {
   readonly qualifyingFailures: readonly Entry[];
   /** The player's plan for their car. Without one, the player's car races its AI strategy. */
   readonly playerStrategy?: PlayerStrategy | undefined;
+  /** Whether moves can end in contact. Without it they can. */
+  readonly crashesEnabled?: boolean | undefined;
 }
 
 /** What a race needs to start: the race input without the qualifying failures, which only its result records. */
@@ -64,7 +66,8 @@ export function raceOnGrid(input: RaceStartInput): RaceState {
   const strategies = playerStrategy
     ? { ...aiPicks, [playerStrategy.driverId]: playerStrategy.strategy }
     : aiPicks;
-  return createRace({ seed, circuit, grid, strategies, balance, form, ratings });
+  const { crashesEnabled } = input;
+  return createRace({ seed, circuit, grid, strategies, balance, form, ratings, crashesEnabled });
 }
 
 /**

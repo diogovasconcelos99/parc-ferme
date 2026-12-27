@@ -182,6 +182,12 @@ cars have more to gain, so the field tightens year after year, as it did from 20
 regulations (every 5 years from 2031) shuffle the order, put the field's average back where it
 started and spread it out wider than the 2026 grid, with no car above 95 so even the best one has
 room to develop. Car ratings keep their decimals, like driver paces, and screens show one decimal.
+
+Reliability develops on the same cycle, with its own rolls, so a fast car can be a fragile one. Each
+ordinary winter every team closes part of its gap to the top reliability, plus a small seeded change.
+New regulations draw every team's failure rate afresh: most teams land close together, and now and
+then one is very fragile.
+
 Tuning lives under `development` in `engine/world/data/balance.json`.
 Each season records the ratings it was raced with.
 

@@ -171,6 +171,7 @@ describe('career summary', () => {
     );
     for (const car of summary.carRatings) {
       expect([...car.ratingByYear.keys()]).toEqual(years);
+      expect([...car.reliabilityByYear.keys()]).toEqual(years);
     }
   });
 

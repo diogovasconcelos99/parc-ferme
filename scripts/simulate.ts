@@ -5,7 +5,7 @@
  * By default every season is an independent run of the seed year, reported as a drivers' table and
  * a constructors' table, averaged per season, with how the seasons play out (see seasonMetrics.ts). With --career, one career is
  * played for that many seasons in a row and reported season by season: driver race pace, driver
- * qualifying pace, car ratings, the grid, retirements and rookies. Every season gets a column, and
+ * qualifying pace, car ratings, reliability, the grid, retirements and rookies. Every season gets a column, and
  * seasons under new regulations are highlighted. With --runs as well, that many careers are played
  * from consecutive seeds and only their retirements, rookies and grid are summed up. With
  * --race-outcomes, the outcomes of the races of that many independent seasons are counted (see
@@ -263,6 +263,19 @@ function printCareer(seedWorld: World) {
         ...cellsByYear((year) => {
           const carRating = car.ratingByYear.get(year);
           return carRating === undefined ? undefined : decimal(carRating);
+        }),
+      ],
+    })),
+  });
+
+  printTable('Reliability by season', {
+    columns: [{ header: 'Team' }, ...yearColumns],
+    rows: summary.carRatings.map((car) => ({
+      cells: [
+        nameOf(world.teams, car.teamId),
+        ...cellsByYear((year) => {
+          const reliability = car.reliabilityByYear.get(year);
+          return reliability === undefined ? undefined : percent(reliability);
         }),
       ],
     })),

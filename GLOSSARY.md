@@ -162,10 +162,13 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
   more of them than their teammate, over the last five seasons the two spent together at the team,
   is less likely to have the next one, and the teammate more likely. The five is a balance value.
   `[racing]`
-- **Development**: the change in car ratings each winter. Within a regulation set every car closes
-  part of its gap to the top (**catch-up**), so the field tightens. `[team]`
+- **Development**: the change in car ratings and reliability each winter. Within a regulation set
+  every car closes part of its gap to the top (**catch-up**), so the field tightens. `[team]`
+- **Failure rate**: the chance that a car has a mechanical failure in a race, one minus its
+  reliability. New regulations draw each team's afresh. `[team]`
 - **Regulation set**: the years between two regulation changes. **Regulation year**: the first
-  season of a new set, when the order shuffles and the field spreads out again. `[team]`
+  season of a new set, when the order shuffles and the field spreads out again, in pace and in
+  reliability. `[team]`
 
 ## The market
 

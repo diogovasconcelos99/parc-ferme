@@ -41,11 +41,13 @@ interface DriverPaceHistory {
   readonly peakYear: number;
 }
 
-/** One car's rating in every season its team was entered. */
+/** One car's rating and reliability in every season its team was entered. */
 interface CarRatingHistory {
   readonly teamId: string;
   /** Keyed by year. Years the team was not entered are missing. */
   readonly ratingByYear: ReadonlyMap<number, number>;
+  /** Keyed like `ratingByYear`. */
+  readonly reliabilityByYear: ReadonlyMap<number, number>;
 }
 
 interface CareerSeasonSummary {
@@ -215,6 +217,7 @@ export function summariseCareer(world: World, seasonCount: number, seed: number)
   const racePacesByDriver = new Map<string, Map<number, number>>();
   const qualifyingPacesByDriver = new Map<string, Map<number, number>>();
   const ratingsByTeam = new Map<string, Map<number, number>>();
+  const reliabilitiesByTeam = new Map<string, Map<number, number>>();
   const record = (
     histories: Map<string, Map<number, number>>,
     id: string,
@@ -250,6 +253,12 @@ export function summariseCareer(world: World, seasonCount: number, seed: number)
       record(racePacesByDriver, driverId, season.year, racePace);
       record(qualifyingPacesByDriver, driverId, season.year, qualifyingPace);
       record(ratingsByTeam, teamId, season.year, season.ratings.cars[teamId]?.carRating ?? 0);
+      record(
+        reliabilitiesByTeam,
+        teamId,
+        season.year,
+        season.ratings.cars[teamId]?.reliability ?? 0,
+      );
       const driver = byId(career.world.drivers, driverId);
       return {
         driverId,
@@ -451,7 +460,11 @@ export function summariseCareer(world: World, seasonCount: number, seed: number)
     seatContractYears,
     driverRacePaces: paceHistories(racePacesByDriver),
     driverQualifyingPaces: paceHistories(qualifyingPacesByDriver),
-    carRatings: [...ratingsByTeam].map(([teamId, ratingByYear]) => ({ teamId, ratingByYear })),
+    carRatings: [...ratingsByTeam].map(([teamId, ratingByYear]) => ({
+      teamId,
+      ratingByYear,
+      reliabilityByYear: reliabilitiesByTeam.get(teamId) ?? new Map<number, number>(),
+    })),
     seasons: seasonSummaries,
     driverTitles: byCountDescending(
       driverTitles,

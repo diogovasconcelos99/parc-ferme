@@ -158,8 +158,7 @@ race stops and lets the plan change; it does not rewrite the race model.
 
 - [x] Real sector times from the engine, shown in the live race, replacing the estimated gaps between timing points (race results stay the same)
 - [x] Overtaking worked out at several points round the lap instead of once per lap, so battles and passes happen where they are shown (changes results)
-- [ ] Cars choosing not to defend when a fight would cost their race more than the place is worth
-- [ ] Crashes, with a realism toggle
+- [ ] Crashes, with a realism toggle; very unlikely when one car is much quicker than the other
 - [ ] Safety car, with the player's calls and the AI's reaction to it, on top of the pit calls on any lap
 - [ ] Better AI strategy that thinks like a human: AI cars change their plans during the race, going for the undercut or overcut and covering a rival's stop
 - [ ] Weather, with the calls and AI reactions it brings

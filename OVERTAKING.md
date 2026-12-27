@@ -124,14 +124,15 @@ spots. It cannot be denied and loses no time. Today's cars are rarely, if ever, 
 
 ## The pass chance column
 
-With Debug on, the live race shows each car's chance of passing the car ahead over a **whole lap**,
-from the gap between them. It includes the tow and any fight-back.
+With Debug on, the live race shows each car's chance of passing the car in the row above over a
+**whole lap**, from the gap the interval column shows. It includes the tow and any fight-back.
 
-It is worked out at the line. When a car overtakes, it is worked out again for both cars and for the
-car just behind them, against the car now ahead, from the gap where the pass happened. A car passed
-by a slower one shows its fight-back straight away.
+It changes whenever the interval or the car above does: at each timing point and at each overtake.
+The car above may be a lap ahead or behind, or on its way into the pits. A car passed by a slower
+one shows its fight-back straight away.
 
-It is an estimate: dirty air, stops and retirements can change what happens.
+It is an estimate: the race itself judges a pass from the gap at the start of the stretch to each
+spot, and dirty air, stops and retirements can change what happens.
 
 ## Changing it
 

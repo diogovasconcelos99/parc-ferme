@@ -57,7 +57,6 @@ export {
 export {
   lapPassesOf,
   lapTimingPointsOf,
-  timeAtSpotInSeconds,
   timingPointShares,
   TIMING_POINTS_PER_SECTOR,
   type SectorEnds,

@@ -93,6 +93,35 @@ export function pointAtDistance(path: MapPath, distance: number): MapPoint {
 }
 
 /**
+ * The point `away` to one side of the path at `distance` along it, square to the way the path runs
+ * there: outside a closed path, so that it is off a track and not across its infield.
+ */
+export function pointBesidePath(path: MapPath, distance: number, away: number): MapPoint {
+  const [x, y] = pointAtDistance(path, distance);
+  const before = pointAtDistance(path, distance - DIRECTION_STEP);
+  const after = pointAtDistance(path, distance + DIRECTION_STEP);
+  const [dx, dy] = [after[0] - before[0], after[1] - before[1]];
+  const length = Math.hypot(dx, dy) || 1;
+  const [acrossX, acrossY] = [(-dy / length) * away, (dx / length) * away];
+  const side: MapPoint = [x + acrossX, y + acrossY];
+  return path.closed && isInside(path.points, side) ? [x - acrossX, y - acrossY] : side;
+}
+
+/* How far either side of a point its direction is taken from, in grid units. */
+const DIRECTION_STEP = 5;
+
+/* Whether a point is inside a loop: a ray from it then crosses the loop an odd number of times. */
+function isInside(loop: readonly MapPoint[], [x, y]: MapPoint): boolean {
+  let inside = false;
+  for (const [index, [startX, startY]] of loop.entries()) {
+    const [endX, endY] = pointOf(loop, (index + 1) % loop.length);
+    if (startY > y === endY > y) continue;
+    if (x < startX + ((y - startY) / (endY - startY)) * (endX - startX)) inside = !inside;
+  }
+  return inside;
+}
+
+/**
  * How far along the path its nearest point to `point` is. When two segments are equally near, the
  * one earlier along the path wins.
  */

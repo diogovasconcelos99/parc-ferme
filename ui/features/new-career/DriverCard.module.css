@@ -39,6 +39,22 @@
   text-align: right;
 }
 
+.setting {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-track);
+}
+
+.switch {
+  justify-content: space-between;
+}
+
+.help {
+  color: var(--color-text-debug);
+  font-size: var(--font-size-detail);
+}
+
 /* A window too narrow for both keeps the card, and its button, at the bottom. */
 @media (max-width: 64rem) {
   .card {

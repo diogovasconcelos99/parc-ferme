@@ -1,9 +1,10 @@
 /**
  * Who is fighting back on a lap still under way, for the pass chance column: the race records its
- * passes, and this replays the ones the clock has reached.
+ * passes and contacts, and this replays the ones the clock has reached.
  */
 import {
   fightBackStartedByPass,
+  lapContactsOf,
   passOddsOnNextLap,
   type Career,
   type CarState,
@@ -15,7 +16,7 @@ export type FightBack = CarState['fightBack'];
 
 /**
  * Each car's fight-back on the lap after `lapsCompleted`, by driver id, at `raceTimeInSeconds` on
- * the race clock: the one it started the lap with, as the passes since have left it. A car without
+ * the race clock: the one it started the lap with, as the passes and contacts since have left it. A car without
  * one maps to undefined.
  */
 export function fightBacksOf({
@@ -56,10 +57,14 @@ export function fightBacksOf({
   const passes = timeline.passes.filter(
     (pass) => pass.lap === lap && pass.attackerTimeInSeconds <= raceTimeInSeconds,
   );
-  for (const { attackerDriverId, defenderDriverId } of passes) {
+  const afterLap = timeline.raceStates[lap];
+  const contacts = (afterLap ? lapContactsOf(afterLap) : []).filter(
+    (contact) => contact.timeInSeconds <= raceTimeInSeconds,
+  );
+  const replayPass = ({ attackerDriverId, defenderDriverId }: (typeof passes)[number]) => {
     const attacker = lineStates.get(attackerDriverId);
     const defender = lineStates.get(defenderDriverId);
-    if (!attacker || !defender) continue;
+    if (!attacker || !defender) return;
     if (fightBacks.get(attackerDriverId)?.againstDriverId === defenderDriverId) {
       fightBacks.set(attackerDriverId, undefined);
     }
@@ -72,6 +77,18 @@ export function fightBacksOf({
       battles,
     });
     if (started) fightBacks.set(defenderDriverId, started);
-  }
+  };
+  /* A car a contact harms drops its fight-back, so passes and contacts go in the order they came. */
+  const events = [
+    ...passes.map((pass) => ({
+      timeInSeconds: pass.attackerTimeInSeconds,
+      replay: () => replayPass(pass),
+    })),
+    ...contacts.map(({ timeInSeconds, harmedDriverIds }) => ({
+      timeInSeconds,
+      replay: () => harmedDriverIds.forEach((driverId) => fightBacks.set(driverId, undefined)),
+    })),
+  ].sort((a, b) => a.timeInSeconds - b.timeInSeconds);
+  for (const event of events) event.replay();
   return fightBacks;
 }

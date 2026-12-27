@@ -71,12 +71,12 @@ function timingTimesOf(
     times.push(...(lapTimes[lap - 1]?.[driverId] ?? []));
   }
   /*
-   * The engine has no times for the lap a car breaks down on: it runs it at an even speed, up to
-   * the last point before the line, which it never reaches.
+   * The engine has no times for the lap a car retires on: it runs it at an even speed, up to the
+   * last point before where it stops, and the points past that are never reached.
    */
-  if (car.retiresAtInSeconds !== null) {
+  if (car.lastLapEndsAtInSeconds !== null) {
     const lapStart = times.at(-1) ?? 0;
-    const lapInSeconds = car.retiresAtInSeconds - lapStart;
+    const lapInSeconds = car.lastLapEndsAtInSeconds - lapStart;
     times.push(...shares.slice(0, -1).map((share) => lapStart + lapInSeconds * share));
   }
   return times;

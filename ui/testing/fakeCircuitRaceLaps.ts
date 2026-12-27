@@ -41,3 +41,29 @@ export const fakeCircuitRaceLaps: RaceState[] = [
     car('carl', 2, { raceTimeInSeconds: 104, tyreAge: 1, retiredOnLap: 2 }),
   ]),
 ];
+
+/*
+ * The same race with Carl crashing out instead: into Bea, half way round lap 2, at 154 s, on a lap
+ * he would have ended at 204 s. He is cleared away a leader's lap (100 s) later.
+ */
+export const fakeCrashRaceLaps: RaceState[] = fakeCircuitRaceLaps.map((lapState) => {
+  if (lapState.lapsCompleted < 2) return lapState;
+  const cars = lapState.cars.map((raceCar) =>
+    raceCar.entry.driverId === 'carl'
+      ? {
+          ...raceCar,
+          retirementCause: 'crash' as const,
+          ...(lapState.lapsCompleted === 2 && { lastLapSpotTimesInSeconds: [154] }),
+        }
+      : raceCar,
+  );
+  if (lapState.lapsCompleted > 2) return { ...lapState, cars };
+  const incident = {
+    at: 0.5,
+    cars: [
+      { driverId: 'carl', retired: true, lostTimeInSeconds: 0 },
+      { driverId: 'bea', retired: false, lostTimeInSeconds: 0 },
+    ],
+  };
+  return { ...lapState, cars, lastLapIncidents: [incident] };
+});

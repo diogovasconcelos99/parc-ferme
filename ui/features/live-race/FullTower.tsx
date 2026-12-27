@@ -97,7 +97,7 @@ export function FullTower({ rows, inBoxDriverIds, overtakingDriverIds, debug }: 
               <th
                 scope="col"
                 className={styles.gap}
-                title="Behind the leader; for a car that broke down, the lap it broke down on; for a disqualified car, the rule it broke"
+                title="Behind the leader; for a car that retired, why; for a disqualified car, the rule it broke"
               >
                 Gap
               </th>

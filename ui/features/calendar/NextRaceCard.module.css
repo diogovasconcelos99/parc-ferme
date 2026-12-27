@@ -38,3 +38,8 @@
   gap: var(--space-3);
   margin-left: auto;
 }
+
+/* A setting of the races, set apart from the buttons that run them. */
+.setting {
+  margin-inline-end: var(--space-6);
+}

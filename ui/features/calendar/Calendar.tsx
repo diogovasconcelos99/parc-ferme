@@ -35,6 +35,9 @@ interface CalendarProps {
   readonly nextRaceTrack: readonly OutlinePoint[] | null;
   /** Buttons that change the game are disabled while true, for example while the last race is being saved. */
   readonly busy?: boolean;
+  /** Whether the races still to come can end a move in contact. */
+  readonly crashesEnabled: boolean;
+  readonly onCrashesEnabled: (crashesEnabled: boolean) => void;
   /** Offered while a round is left to run. Next race also needs a seat, so a non-null `teamName`. */
   readonly raceActions: RaceActions;
   /** Opens the result of a round already run, by its 1-based number. */
@@ -62,6 +65,8 @@ export function Calendar({
   rounds,
   nextRaceTrack,
   busy = false,
+  crashesEnabled,
+  onCrashesEnabled,
   raceActions,
   onRace,
   onDriver,
@@ -92,6 +97,8 @@ export function Calendar({
           trackPoints={nextRaceTrack}
           hasSeat={teamName !== null}
           busy={busy}
+          crashesEnabled={crashesEnabled}
+          onCrashesEnabled={onCrashesEnabled}
           {...raceActions}
         />
       )}

@@ -12,6 +12,7 @@ const car = (changes: Partial<Car> = {}): Car => ({
   stints: [],
   gap: '+4.0 s',
   gapTitle: null,
+  retirementCause: null,
   ...changes,
 });
 
@@ -30,6 +31,13 @@ describe('raceStory', () => {
 
   it('says on which lap a car broke down', () => {
     expect(story(car({ position: null }), undefined, 38).headline).toBe('You retired on lap 38');
+  });
+
+  it('says a car crashed out, in the headline and the result', () => {
+    const crashed = story(car({ position: null, retirementCause: 'crash' }), undefined, 12);
+
+    expect(crashed.headline).toBe('You crashed out on lap 12');
+    expect(crashed.result).toEqual({ value: 'DNF', detail: 'Crash' });
   });
 
   it('says a winner won', () => {

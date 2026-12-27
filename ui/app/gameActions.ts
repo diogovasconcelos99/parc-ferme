@@ -22,7 +22,10 @@ export function gameActions({ store, game, dispatch, run }: GameActionsContext) 
   const raceRun = () => dispatch({ kind: 'race-run' });
 
   return {
-    choose: (driverId: string) => run(() => store.startCareer(driverId), play('calendar')),
+    choose: (driverId: string, crashesEnabled: boolean) =>
+      run(() => store.startCareer(driverId, crashesEnabled), play('calendar')),
+    setCrashesEnabled: (crashesEnabled: boolean) =>
+      run(() => store.setCrashesEnabled(crashesEnabled)),
     continueCareer: play('calendar'),
     /* Next race, offered only to a player with a seat, plans the race; Start race there plays it. */
     nextRace: () => dispatch({ kind: 'show', screen: 'race-strategy' }),

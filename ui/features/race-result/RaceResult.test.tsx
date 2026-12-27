@@ -33,6 +33,7 @@ const race: RaceResultView = {
       ],
       gap: '58 laps',
       gapTitle: null,
+      retirementCause: null,
     },
     {
       position: 2,
@@ -52,6 +53,7 @@ const race: RaceResultView = {
       ],
       gap: '+12.3 s',
       gapTitle: null,
+      retirementCause: null,
     },
     {
       position: null,
@@ -66,8 +68,9 @@ const race: RaceResultView = {
       isPlayer: false,
       noQualifyingTime: false,
       stints: [{ compound: 'hard', laps: 11 }],
-      gap: 'Lap 12',
+      gap: 'Mechanical · lap 12',
       gapTitle: null,
+      retirementCause: null,
     },
     {
       position: null,
@@ -87,6 +90,7 @@ const race: RaceResultView = {
       ],
       gap: 'Pit rules',
       gapTitle: 'Disqualified: raced on 1 compound, fewer than the 2 the pit rules require.',
+      retirementCause: null,
     },
   ],
 };
@@ -123,7 +127,15 @@ describe('RaceResult', () => {
       '+12.3 s',
       '18',
     ]);
-    expect(rowCells('Carla')).toEqual(['DNF', 'Carla', 'Alpha', '1', 'H11', 'Lap 12', '0']);
+    expect(rowCells('Carla')).toEqual([
+      'DNF',
+      'Carla',
+      'Alpha',
+      '1',
+      'H11',
+      'Mechanical · lap 12',
+      '0',
+    ]);
   });
 
   it('marks a disqualified car DSQ, its Gap cell saying why', () => {

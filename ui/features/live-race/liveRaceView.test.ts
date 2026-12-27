@@ -239,8 +239,19 @@ describe('liveRaceView', () => {
     expect(rowsAt(200)).toEqual([
       ['bea', 1, 'soft>hard@1 2', '-', '-'],
       ['ana', 2, 'soft 2', '+2.000 s', '+2.000 s'],
-      ['carl', null, 'soft 1', '-', 'Lap 2'],
+      ['carl', null, 'soft 1', '-', 'Mechanical'],
     ]);
+  });
+
+  it('says a car that crashed out did', () => {
+    const crashed = {
+      ...timeline,
+      cars: timeline.cars.map((timed) =>
+        timed.entry.driverId === 'carl' ? { ...timed, retirementCause: 'crash' as const } : timed,
+      ),
+    };
+
+    expect(liveRaceView(career, crashed, 200, true).rows.at(-1)?.gap).toBe('Crash');
   });
 
   it("follows the leader's lap, never past the last, and finishes once every car is home", () => {
@@ -331,7 +342,7 @@ describe('liveRaceView', () => {
         ]),
       ).toEqual([
         ['ana', 1, false, '-', '-'],
-        ['carl', null, false, '-', 'Lap 2'],
+        ['carl', null, false, '-', 'Mechanical'],
         ['bea', null, true, '-', 'Pit rules'],
       ]);
       expect(rows[2]).toMatchObject({

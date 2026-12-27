@@ -1,5 +1,6 @@
 import type { OutlinePoint } from '../../../engine';
 import { Button } from '../../shared/components/Button';
+import { OnOffSwitch } from '../../shared/components/OnOffSwitch';
 import { viewBoxAround } from '../../shared/viewBox';
 import styles from './NextRaceCard.module.css';
 
@@ -27,6 +28,9 @@ interface NextRaceCardProps extends RaceActions {
   readonly hasSeat: boolean;
   /** Disables every button while true. */
   readonly busy: boolean;
+  /** The career's crashes setting, which the races still to come are run with. */
+  readonly crashesEnabled: boolean;
+  readonly onCrashesEnabled: (crashesEnabled: boolean) => void;
 }
 
 /** The race coming up, and the ways of running it. */
@@ -38,6 +42,8 @@ export function NextRaceCard({
   trackPoints,
   hasSeat,
   busy,
+  crashesEnabled,
+  onCrashesEnabled,
   onNextRace,
   onSimRace,
   onSimToSeasonEnd,
@@ -53,6 +59,13 @@ export function NextRaceCard({
         <p className={styles.label}>{country}</p>
       </div>
       <div className={styles.actions}>
+        <OnOffSwitch
+          label="Crashes"
+          on={crashesEnabled}
+          onChange={onCrashesEnabled}
+          disabled={busy}
+          className={styles.setting}
+        />
         <Button variant="quiet" onClick={onSimToSeasonEnd} disabled={busy}>
           Sim to season end
         </Button>

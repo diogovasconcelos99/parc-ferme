@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fakeCircuitOutline } from '../../testing/fakeCircuitOutline';
-import { fakeCircuitRaceLaps } from '../../testing/fakeCircuitRaceLaps';
-import { carPlacesAt, pitStaysOf } from './carPlaces';
+import { fakeCircuitRaceLaps, fakeCrashRaceLaps } from '../../testing/fakeCircuitRaceLaps';
+import { carPlacesAt, crashedCarPlacesAt, pitStaysOf } from './carPlaces';
 import { circuitPathsOf } from './circuitPaths';
 import { raceTimelineOf, type RaceTimeline } from './raceTimeline';
 
@@ -133,5 +133,28 @@ describe('pitStaysOf', () => {
       expect(inLaneAt(toInSeconds - 0.01)).toBe(true);
       expect(inLaneAt(toInSeconds + 0.01)).toBe(false);
     }
+  });
+});
+
+describe('crashedCarPlacesAt', () => {
+  const crashed = raceTimelineOf(fakeCrashRaceLaps);
+  const crashedAt = (raceTimeInSeconds: number) =>
+    crashedCarPlacesAt(crashed, paths, raceTimeInSeconds, 'bea');
+
+  it('runs a car at its pace up to where it crashes, and takes it off the track there', () => {
+    /* 40 s into the lap, at 32 a second: 1280 round, 80 down the bottom straight. */
+    expect(placeOf('carl', 144, crashed)?.point).toEqual([820, 900]);
+    expect(placeOf('carl', 154, crashed)).toBeUndefined();
+  });
+
+  it('leaves it outside the track where it stopped, until it is cleared away', () => {
+    expect(crashedAt(153.9)).toEqual([]);
+    expect(crashedAt(154)).toEqual([{ driverId: 'carl', point: [500, 942], isPlayer: false }]);
+    expect(crashedAt(253.9)).toHaveLength(1);
+    expect(crashedAt(254)).toEqual([]);
+  });
+
+  it('has none for a car that breaks down', () => {
+    expect(crashedCarPlacesAt(fakeRaceTimeline, paths, 210, 'bea')).toEqual([]);
   });
 });

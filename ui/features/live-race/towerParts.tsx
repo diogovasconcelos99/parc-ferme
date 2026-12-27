@@ -7,12 +7,12 @@ import styles from './Tower.module.css';
 
 /* The parts of a row that the compact and full towers share. */
 
-/** True for a car that broke down: it reads OUT and is dimmed. */
+/** True for a car that retired: it reads OUT and is dimmed. */
 function isRetired({ position, disqualified }: LiveRaceRow): boolean {
   return position === null && !disqualified;
 }
 
-/** Stands out the player's row, dims a car that broke down and flashes one that has overtaken. */
+/** Stands out the player's row, dims a car that retired and flashes one that has overtaken. */
 export function rowClassNameOf(row: LiveRaceRow, overtaking = false): string | undefined {
   const className = [
     row.isPlayer && styles.player,

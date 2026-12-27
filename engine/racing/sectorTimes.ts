@@ -130,13 +130,10 @@ export function lapTimingPointsOf(
  * battles.
  */
 export function lapPassesOf({ circuit, cars, lastLapMoves = [] }: RaceState): readonly TimedPass[] {
-  const spots = overtakingSpotsOf(circuit.id);
   const carsById = new Map(cars.map((car) => [car.entry.driverId, car]));
   const timeAt = (driverId: string, share: number): number => {
     const car = carsById.get(driverId);
-    const spotIndex = spots.findIndex((spot) => spot.at === share);
-    const time =
-      spotIndex < 0 ? car?.raceTimeInSeconds : car?.lastLapSpotTimesInSeconds?.[spotIndex];
+    const time = car && timeAtSpotInSeconds(car, circuit.id, share);
     if (time === undefined) throw new RangeError(`${driverId} has no time where it passed`);
     return time;
   };
@@ -149,6 +146,22 @@ export function lapPassesOf({ circuit, cars, lastLapMoves = [] }: RaceState): re
       attackerTimeInSeconds: timeAt(attackerDriverId, at),
       defenderTimeInSeconds: timeAt(defenderDriverId, at),
     }));
+}
+
+/**
+ * A car's race time where a move of its last lap was settled: at the overtaking spot `share` of the
+ * way round, or at the line for 1. Undefined without a time there, as for a car that has broken
+ * down.
+ */
+export function timeAtSpotInSeconds(
+  car: CarState,
+  circuitId: string,
+  share: number,
+): number | undefined {
+  if (car.retiredOnLap !== null) return undefined;
+  if (share === 1) return car.raceTimeInSeconds;
+  const spotIndex = overtakingSpotsOf(circuitId).findIndex((spot) => spot.at === share);
+  return car.lastLapSpotTimesInSeconds?.[spotIndex];
 }
 
 function stoppedOn(car: CarState, lap: number): boolean {

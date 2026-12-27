@@ -23,6 +23,7 @@ import {
 import { lapTime, raceGap, NO_VALUE, percent, secondsDifference } from '../../shared/format';
 import { namesOf } from '../../shared/names';
 import { driverCodesOf } from './driverCodes';
+import { passPairsOf, type PassPair } from './passPairs';
 import { sectorCellsOf, type SectorCell } from './sectorCells';
 import { carAheadAtLine, raceAt, type CarTimeline, type RaceTimeline } from './raceTimeline';
 
@@ -69,11 +70,12 @@ export interface LiveRaceRow {
    */
   readonly cleanAirLap: string;
   /**
-   * Debug: the chance of passing the car ahead on the lap the car is on, if neither stops on it, and
-   * how its lap compares to that car's without lap noise, with a minus when it is quicker
-   * ("2.6% (-0.20 s)"). The car ahead is the one ahead at the line at the start of that lap. A car
+   * Debug: the chance of passing the car ahead over a whole lap, if neither stops on it, and how
+   * its lap compares to that car's without lap noise, with a minus when it is quicker
+   * ("2.6% (-0.20 s)"). The car ahead and the gap are those at the line at the start of the lap,
+   * until a pass changes them: from then, those where the pass happened (see `passPairsOf`). A car
    * too far behind to try has no chance, only the difference ("- (-0.20 s)"). NO_VALUE for the
-   * leader there, a car that has broken down and once the race is over.
+   * leader, a car that has broken down and once the race is over.
    */
   readonly passChance: string;
   /**
@@ -164,6 +166,9 @@ export function liveRaceView(
     })),
   );
   const fastestDriverId = fastestLapDriverId(running, retired);
+
+  /* The pairs the passes have changed, worked out once for each lap the cars are on. */
+  const passPairsByLap = new Map<number, ReadonlyMap<string, PassPair>>();
 
   const runningRows = classified.map(({ car, lapsCompleted, pointsPassed }, index) => {
     const ahead = classified[index - 1];
@@ -259,10 +264,13 @@ export function liveRaceView(
     return disqualifiedLine(compoundsUsed(state).length, pitRules.minimumDryCompounds);
   }
 
-  /* A running car's odds of passing the car ahead on the lap after `lapsCompleted`. */
+  /* A running car's odds of passing the car now ahead on the lap after `lapsCompleted`. */
   function passChanceOf(car: CarTimeline, lapsCompleted: number): string {
-    const state = car.lapStates[lapsCompleted];
-    const ahead = carAheadAtLine(timeline, car, lapsCompleted)?.lapStates[lapsCompleted];
+    const pair = passPairOf(car.entry.driverId, lapsCompleted);
+    const state = pair ? pair.car : car.lapStates[lapsCompleted];
+    const ahead = pair
+      ? pair.ahead
+      : carAheadAtLine(timeline, car, lapsCompleted)?.lapStates[lapsCompleted];
     if (!circuit || !state || !ahead || lapsCompleted >= timeline.laps) return NO_VALUE;
     const { passChance, advantageInSeconds } = passOddsOnNextLap(
       state,
@@ -273,6 +281,22 @@ export function liveRaceView(
     const chance = passChance === null ? NO_VALUE : percent(passChance, 1);
     /* As a lap time: a car quicker than the one ahead takes less time, so it shows a minus. */
     return `${chance} (${secondsDifference(-advantageInSeconds)})`;
+  }
+
+  function passPairOf(driverId: string, lapsCompleted: number): PassPair | undefined {
+    if (!circuit) return undefined;
+    let pairs = passPairsByLap.get(lapsCompleted);
+    if (!pairs) {
+      pairs = passPairsOf({
+        timeline,
+        lapsCompleted,
+        raceTimeInSeconds,
+        circuit,
+        balance: world.balance,
+      });
+      passPairsByLap.set(lapsCompleted, pairs);
+    }
+    return pairs.get(driverId);
   }
 
   function namesOfCar({ entry }: CarTimeline) {

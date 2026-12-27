@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BattleBalance, OvertakingBalance } from './balance';
-import { runBattleLap, type BattleRun } from './battles';
+import { fightBackStartedByPass, runBattleLap, type BattleRun } from './battles';
 import type { CarState } from './schema';
 import type { OvertakingSpot } from './overtakingSpots';
 
@@ -244,5 +244,26 @@ describe('runBattleLap with a halving gap', () => {
     /* An even chance right behind, and about a half of it after the dirty air at 1 s. */
     expect(battleAt(0.4, 0.8, 0.5).moves).toMatchObject([{ passed: false }]);
     expect(battleAt(1, 0.8, 0.5).moves).toEqual([]);
+  });
+});
+
+describe('fightBackStartedByPass', () => {
+  const pass = {
+    attackerDriverId: 'slower',
+    isDefenderQuicker: true,
+    isDefenderPitting: false,
+    battles: { fightBack: { advantageInSeconds: 1, laps: 3 } },
+  };
+
+  it('has a quicker car fight back against the car that passed it', () => {
+    expect(fightBackStartedByPass(pass)).toEqual({ againstDriverId: 'slower', lapsLeft: 3 });
+  });
+
+  it('starts none for a car no quicker, one going into the pits or a race without them', () => {
+    expect([
+      fightBackStartedByPass({ ...pass, isDefenderQuicker: false }),
+      fightBackStartedByPass({ ...pass, isDefenderPitting: true }),
+      fightBackStartedByPass({ ...pass, battles: {} }),
+    ]).toEqual([undefined, undefined, undefined]);
   });
 });

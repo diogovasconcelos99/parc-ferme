@@ -13,13 +13,16 @@ import {
   stintsOf,
   stopCostInSeconds,
   type Career,
+  type CarState,
   type TyreCompound,
 } from '../../../engine';
 import { liveRaceView, pitCallView } from './liveRaceView';
+import { passPairsOf } from './passPairs';
 import { raceTimelineOf } from './raceTimeline';
 
 vi.mock('../../../engine');
 vi.mock('../../shared/names');
+vi.mock('./passPairs');
 /* These only read what they are given, so the real functions stand in for the mocks. */
 const engine = await vi.importActual<typeof import('../../../engine')>('../../../engine');
 
@@ -29,6 +32,7 @@ beforeEach(() => {
   vi.mocked(nextCircuitIdOf).mockImplementation(engine.nextCircuitIdOf);
   vi.mocked(passOddsOnNextLap).mockReturnValue({ advantageInSeconds: 0, passChance: null });
   vi.mocked(namesOf).mockReturnValue(fakeNames);
+  vi.mocked(passPairsOf).mockReturnValue(new Map());
   vi.mocked(stopCostInSeconds).mockReturnValue(21.25);
   /* A stand-in that says what it was given: the stops made and the laps completed. */
   vi.mocked(stintsOf).mockImplementation(({ startingCompound, stops }, lapsCompleted) => [
@@ -174,6 +178,23 @@ describe('liveRaceView', () => {
         ['bea', '100.0% (-1.50 s)'],
         ['carl', '- (+0.07 s)'],
       ]);
+    });
+
+    it('is against the car now ahead, once a pass has changed it', () => {
+      vi.mocked(passOddsOnNextLap).mockReturnValue({ advantageInSeconds: 0.25, passChance: 0.125 });
+      const lapOne = fakeRaceLaps[1]?.cars ?? [];
+      /* Carl has passed Ana on lap 2: she now chases him, and he chases Bea. */
+      vi.mocked(passPairsOf).mockReturnValue(
+        new Map([
+          ['carl', { car: lapOne[2] as CarState, ahead: lapOne[0] as CarState }],
+          ['ana', { car: lapOne[1] as CarState, ahead: null }],
+        ]),
+      );
+
+      expect(passChances(150)).toContainEqual(['ana', '-']);
+      expect(
+        vi.mocked(passOddsOnNextLap).mock.calls.map(([chaser, ahead]) => [chaser, ahead]),
+      ).toEqual([[lapOne[2], lapOne[0]]]);
     });
 
     it('is none once a car has run every lap or broken down', () => {

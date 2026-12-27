@@ -2,7 +2,7 @@
  * How numbers and short lines of text are written on screen, so every screen writes them the same
  * way.
  */
-import type { RetirementReason } from '../../engine';
+import type { RetirementCause, RetirementReason } from '../../engine';
 
 /** Shown where there is no value yet, such as an average with nothing to average. */
 export const NO_VALUE = '-';
@@ -99,6 +99,12 @@ export function finishCell({
   if (position !== null) return String(position);
   return disqualified ? 'DSQ' : 'DNF';
 }
+
+/** Why a car retired from a race, in a word for a table cell. */
+export const RETIREMENT_CAUSE_LABELS: Readonly<Record<RetirementCause, string>> = {
+  crash: 'Crash',
+  mechanical: 'Mechanical',
+};
 
 /** Why a driver retired, in a word or two for a table cell. */
 export const RETIREMENT_REASON_LABELS: Readonly<Record<RetirementReason, string>> = {

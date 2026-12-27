@@ -7,6 +7,7 @@ import {
   retirePlayer,
   SEED_YEAR,
   serializeGameState,
+  setCrashesEnabled,
   simulateSeasons,
   startCareer,
   startNextSeason,
@@ -40,6 +41,7 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   vi.mocked(createGameState).mockReturnValue(newGame);
   vi.mocked(startCareer).mockReturnValue(afterStart);
+  vi.mocked(setCrashesEnabled).mockImplementation((state) => state);
   vi.mocked(advanceRace).mockReturnValue(afterRace);
   vi.mocked(serializeGameState).mockImplementation(savedAs);
   vi.mocked(deserializeGameState).mockImplementation((json) => {
@@ -61,7 +63,7 @@ async function loaded(slot = memorySaveSlot()) {
 /** A store with a career started, its save finished. */
 async function playing(slot = memorySaveSlot()) {
   const result = await loaded(slot);
-  await result.store.startCareer('ana');
+  await result.store.startCareer('ana', true);
   return result;
 }
 
@@ -125,7 +127,7 @@ describe('loading', () => {
     const loading = store.load();
 
     expect(store.getState()).toEqual({ status: 'open-elsewhere' });
-    await expect(store.startCareer('ana')).rejects.toThrow(RangeError);
+    await expect(store.startCareer('ana', true)).rejects.toThrow(RangeError);
     await slot.save(savedAs(afterRace));
     release();
     await loading;
@@ -138,7 +140,7 @@ describe('loading', () => {
     const { store } = await loaded(slot);
     slot.failing = false;
 
-    await store.startCareer('ana');
+    await store.startCareer('ana', true);
 
     expect(game(store)).toBe(afterStart);
     expect(store.getState()).toMatchObject({ saving: false, saveFailed: true });
@@ -159,13 +161,33 @@ describe('saving', () => {
   it('starts the career from a new game with a fresh seed, and saves it', async () => {
     const { store, slot } = await loaded();
 
-    await store.startCareer('ana');
+    await store.startCareer('ana', true);
 
     expect(createGameState).toHaveBeenCalledExactlyOnceWith(SEED);
     expect(startCareer).toHaveBeenCalledExactlyOnceWith(world, newGame, 'ana', SEED_YEAR);
     expect(game(store)).toBe(afterStart);
     expect(slot.writes).toBe(1);
     expect(slot.peek()).toBe(savedAs(afterStart));
+  });
+
+  it('starts the career with crashes set as chosen', async () => {
+    const { store } = await loaded();
+
+    await store.startCareer('ana', false);
+
+    expect(setCrashesEnabled).toHaveBeenCalledExactlyOnceWith(afterStart, false);
+  });
+
+  it('turns crashes on or off, and saves it', async () => {
+    const { store, slot } = await playing();
+    const withoutCrashes = fakeGame('without crashes');
+    vi.mocked(setCrashesEnabled).mockReturnValue(withoutCrashes);
+
+    await store.setCrashesEnabled(false);
+
+    expect(setCrashesEnabled).toHaveBeenLastCalledWith(afterStart, false);
+    expect(game(store)).toBe(withoutCrashes);
+    expect(slot.peek()).toBe(savedAs(withoutCrashes));
   });
 
   it('saves after every action', async () => {
@@ -198,7 +220,7 @@ describe('saving', () => {
       saveFailed: false,
     });
     await expect(store.recordRace()).rejects.toThrow(RangeError);
-    await expect(store.startCareer('bea')).rejects.toThrow(RangeError);
+    await expect(store.startCareer('bea', true)).rejects.toThrow(RangeError);
     finishSave();
     await pending;
     expect(store.getState()).toMatchObject({ saving: false, saveFailed: false });
@@ -222,7 +244,7 @@ describe('saving', () => {
     const listener = vi.fn();
     const unsubscribe = store.subscribe(listener);
 
-    await store.startCareer('ana');
+    await store.startCareer('ana', true);
     unsubscribe();
     await store.recordRace();
 
@@ -306,7 +328,7 @@ describe('actions', () => {
   it('refuses actions before loading finishes', async () => {
     const store = createGameStore(world, () => 1, memorySaveSlot());
 
-    await expect(store.startCareer('ana')).rejects.toThrow(RangeError);
+    await expect(store.startCareer('ana', true)).rejects.toThrow(RangeError);
     expect(startCareer).not.toHaveBeenCalled();
   });
 

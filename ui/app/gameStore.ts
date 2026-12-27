@@ -6,6 +6,7 @@ import {
   retirePlayer,
   SEED_YEAR,
   serializeGameState,
+  setCrashesEnabled,
   simulateSeasons,
   startCareer,
   startNextSeason,
@@ -57,7 +58,9 @@ export interface GameStore {
    */
   load(): Promise<void>;
   /** Starts a new career as this driver, replacing any current one, and saves it. */
-  startCareer(driverId: string): Promise<void>;
+  startCareer(driverId: string, crashesEnabled: boolean): Promise<void>;
+  /** Turns crashes on or off for the races still to come, and saves. Same guards as `recordRace`. */
+  setCrashesEnabled(crashesEnabled: boolean): Promise<void>;
   /**
    * Runs the next race, records its result and saves. With a `strategy`, the player's car races
    * that plan; without one, its own AI strategy. With `calls`, the race runs with the player's
@@ -173,9 +176,13 @@ export function createGameStore(world: World, newSeed: () => number, slot: SaveS
      * yet complete) rejects the promise instead of throwing at the caller. It happens before
      * anything is committed or saved, and `commit` updates the state before its first await.
      */
-    async startCareer(driverId) {
+    async startCareer(driverId, crashesEnabled) {
       ready();
-      await commit(startCareer(world, createGameState(newSeed()), driverId, SEED_YEAR));
+      const started = startCareer(world, createGameState(newSeed()), driverId, SEED_YEAR);
+      await commit(setCrashesEnabled(started, crashesEnabled));
+    },
+    async setCrashesEnabled(crashesEnabled) {
+      await commit(setCrashesEnabled(playing(), crashesEnabled));
     },
     async recordRace(strategy, calls) {
       await commit(advanceRace(playing(), strategy, calls));

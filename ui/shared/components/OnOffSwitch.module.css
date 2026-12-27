@@ -1,0 +1,27 @@
+.switch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.label {
+  color: var(--color-text-debug);
+}
+
+/* One segmented control, like the tower's modes. */
+.options {
+  display: flex;
+  gap: 1px;
+  overflow: hidden;
+  border-radius: var(--radius-button);
+}
+
+.options button {
+  border-radius: 0;
+  font-size: var(--font-size-detail);
+}
+
+.options button[aria-pressed='true'] {
+  background: var(--color-track);
+  font-weight: var(--font-weight-strong);
+}

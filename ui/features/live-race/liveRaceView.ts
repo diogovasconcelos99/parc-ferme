@@ -20,7 +20,14 @@ import {
   disqualifiedLine,
   PIT_RULES_GAP,
 } from '../../shared/compounds';
-import { lapTime, raceGap, NO_VALUE, percent, secondsDifference } from '../../shared/format';
+import {
+  lapTime,
+  raceGap,
+  NO_VALUE,
+  percent,
+  RETIREMENT_CAUSE_LABELS,
+  secondsDifference,
+} from '../../shared/format';
 import { namesOf } from '../../shared/names';
 import { driverCodesOf } from './driverCodes';
 import { fightBacksOf, type FightBack } from './fightBacks';
@@ -216,7 +223,7 @@ export function liveRaceView(
     cleanAirLap: NO_VALUE,
     passChance: NO_VALUE,
     interval: NO_VALUE,
-    gap: `Lap ${car.retiredOnLap ?? 0}`,
+    gap: RETIREMENT_CAUSE_LABELS[car.retirementCause ?? 'mechanical'],
   }));
   const disqualifiedRows = disqualified.map(({ car, lapsCompleted }) => ({
     ...namesOfCar(car),

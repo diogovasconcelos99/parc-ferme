@@ -12,12 +12,14 @@ import { Button } from '../../shared/components/Button';
 
 interface ChooseDriverProps {
   readonly teams: readonly TeamOption[];
-  readonly onChoose: (driverId: string) => void;
+  /** Starts a career as this driver, with crashes on or off. */
+  readonly onChoose: (driverId: string, crashesEnabled: boolean) => void;
   readonly onBack: () => void;
 }
 
 export function ChooseDriver({ teams, onChoose, onBack }: ChooseDriverProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [crashesEnabled, setCrashesEnabled] = useState(true);
   const selected =
     teams
       .flatMap((team) => team.drivers.map((driver) => ({ driver, team })))
@@ -57,7 +59,12 @@ export function ChooseDriver({ teams, onChoose, onBack }: ChooseDriverProps) {
             </section>
           ))}
         </div>
-        <DriverCard selected={selected} onStart={onChoose} />
+        <DriverCard
+          selected={selected}
+          crashesEnabled={crashesEnabled}
+          onCrashesEnabled={setCrashesEnabled}
+          onStart={(driverId) => onChoose(driverId, crashesEnabled)}
+        />
       </div>
     </Screen>
   );

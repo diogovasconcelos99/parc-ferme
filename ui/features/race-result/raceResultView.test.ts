@@ -54,6 +54,7 @@ describe('raceResultView', () => {
           isPlayer: false,
           noQualifyingTime: false,
           stints: [],
+          retirementCause: null,
           gap: '-',
           gapTitle: null,
         },
@@ -70,6 +71,7 @@ describe('raceResultView', () => {
           isPlayer: false,
           noQualifyingTime: false,
           stints: [],
+          retirementCause: null,
           gap: '-',
           gapTitle: null,
         },
@@ -86,6 +88,7 @@ describe('raceResultView', () => {
           isPlayer: true,
           noQualifyingTime: false,
           stints: [],
+          retirementCause: null,
           gap: '-',
           gapTitle: null,
         },
@@ -102,6 +105,7 @@ describe('raceResultView', () => {
           isPlayer: false,
           noQualifyingTime: false,
           stints: [],
+          retirementCause: null,
           gap: '-',
           gapTitle: null,
         },
@@ -264,12 +268,12 @@ describe('raceResultView', () => {
       });
     });
 
-    it('gives the race distance for the winner, gaps for the finishers and retirement laps', () => {
+    it('gives the race distance for the winner, gaps for the finishers and why cars retired', () => {
       expect(rowsOf().map((row) => [row.driverId, row.gap])).toEqual([
         ['carl', '52 laps'],
         ['ana', '+1:02.349'],
-        ['bea', 'Lap 30'],
-        ['dan', 'Lap 4'],
+        ['bea', 'Mechanical · lap 30'],
+        ['dan', 'Crash · lap 4'],
       ]);
     });
   });

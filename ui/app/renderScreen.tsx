@@ -107,6 +107,8 @@ export function renderScreen({
           onStandings={show('standings')}
           onTeam={openTeam}
           busy={saving}
+          crashesEnabled={career.crashesEnabled}
+          onCrashesEnabled={actions.setCrashesEnabled}
           raceActions={{
             onNextRace: actions.nextRace,
             onSimRace: actions.simRace,

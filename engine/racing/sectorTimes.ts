@@ -30,6 +30,13 @@ export interface TimedPass {
   readonly defenderTimeInSeconds: number;
 }
 
+/** A contact of a lap already run, with when it happened. */
+export interface TimedContact {
+  readonly timeInSeconds: number;
+  /** The cars in it that retired or lost time: an unharmed car carries on as it was. */
+  readonly harmedDriverIds: readonly string[];
+}
+
 /* A time the race itself has for a car, part way round a lap: the start, a spot or the line. */
 interface Knot {
   readonly share: number;
@@ -148,14 +155,37 @@ export function lapPassesOf({ circuit, cars, lastLapMoves = [] }: RaceState): re
     }));
 }
 
+/** Every contact of the last lap run, in the order they happened. */
+export function lapContactsOf({
+  circuit,
+  cars,
+  lastLapIncidents = [],
+}: RaceState): readonly TimedContact[] {
+  const carsById = new Map(cars.map((car) => [car.entry.driverId, car]));
+  return lastLapIncidents.map(({ at, cars: hit }) => {
+    const [attacker] = hit;
+    const car = attacker && carsById.get(attacker.driverId);
+    const spotTime = car && timeAtSpotInSeconds(car, circuit.id, at);
+    if (!attacker || spotTime === undefined) {
+      throw new RangeError('A contact has no time where it happened');
+    }
+    return {
+      /* A delayed car's time there already holds what the contact cost it. */
+      timeInSeconds: spotTime - attacker.lostTimeInSeconds,
+      harmedDriverIds: hit
+        .filter(({ retired, lostTimeInSeconds }) => retired || lostTimeInSeconds > 0)
+        .map(({ driverId }) => driverId),
+    };
+  });
+}
+
 /*
  * A car's race time where a move of its last lap was settled: at the overtaking spot `share` of the
  * way round, or at the line for 1. Undefined without a time there, as for a car that has broken
- * down.
+ * down. A car that crashed out on the lap still has its times up to the spot where it did.
  */
 function timeAtSpotInSeconds(car: CarState, circuitId: string, share: number): number | undefined {
-  if (car.retiredOnLap !== null) return undefined;
-  if (share === 1) return car.raceTimeInSeconds;
+  if (share === 1) return car.retiredOnLap === null ? car.raceTimeInSeconds : undefined;
   const spotIndex = overtakingSpotsOf(circuitId).findIndex((spot) => spot.at === share);
   return car.lastLapSpotTimesInSeconds?.[spotIndex];
 }

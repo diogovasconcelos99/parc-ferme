@@ -86,8 +86,18 @@ describe('ChooseDriver', () => {
     click('Bruno');
     click('Start career as Bruno');
 
-    expect(onChoose).toHaveBeenCalledExactlyOnceWith('bruno');
+    expect(onChoose).toHaveBeenCalledExactlyOnceWith('bruno', true);
     expect(onBack).not.toHaveBeenCalled();
+  });
+
+  it('starts the career without crashes once they are turned off', () => {
+    const { onChoose } = setup();
+
+    click('Ana');
+    click('Off');
+    click('Start career as Ana');
+
+    expect(onChoose).toHaveBeenCalledExactlyOnceWith('ana', false);
   });
 
   it('reports Back without choosing anyone', () => {

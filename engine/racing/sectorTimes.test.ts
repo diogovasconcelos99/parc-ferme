@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { overtakingSpotsOf } from './overtakingSpots';
 import { lapNoiseDeviationInSeconds } from './raceNoise';
-import { lapPassesOf, lapTimingPointsOf, type SectorEnds } from './sectorTimes';
+import { lapContactsOf, lapPassesOf, lapTimingPointsOf, type SectorEnds } from './sectorTimes';
 import type { CarState, RaceState } from './schema';
 
 vi.mock('./overtakingSpots');
@@ -158,8 +158,70 @@ describe('a lap with battles', () => {
   });
 
   it('refuses a pass by a car with no time there, as one that has broken down', () => {
-    const cars = after.cars.map((ran) => ({ ...ran, retiredOnLap: 1 }));
+    const cars = after.cars.map((ran) => ({
+      ...ran,
+      retiredOnLap: 1,
+      lastLapSpotTimesInSeconds: undefined,
+    }));
 
     expect(() => lapPassesOf({ ...after, cars })).toThrow(RangeError);
+  });
+});
+
+describe('a lap with contact', () => {
+  const crashedCar = (driverId: string): CarState => ({
+    ...car(driverId, 1, 0),
+    retiredOnLap: 1,
+    lastLapSpotTimesInSeconds: [37],
+  });
+  const runningCar = (driverId: string, spotTimeInSeconds: number): CarState => ({
+    ...car(driverId, 0, 90),
+    lastLapSpotTimesInSeconds: [spotTimeInSeconds],
+  });
+
+  it('keeps the pass a car made before it crashed out on the same lap', () => {
+    const after = {
+      ...race(1, [runningCar('ann', 36), crashedCar('bob')]),
+      circuit: { id: 'ring' },
+      lastLapMoves: [{ at: 0.4, attackerDriverId: 'bob', defenderDriverId: 'ann', passed: true }],
+    } as unknown as RaceState;
+
+    expect(lapPassesOf(after)).toEqual([
+      {
+        share: 0.4,
+        attackerDriverId: 'bob',
+        defenderDriverId: 'ann',
+        attackerTimeInSeconds: 37,
+        defenderTimeInSeconds: 36,
+      },
+    ]);
+  });
+
+  it('times each contact, without the time it cost, and names the cars it harmed', () => {
+    const after = {
+      ...race(1, [runningCar('ann', 46), crashedCar('bob')]),
+      circuit: { id: 'ring' },
+      lastLapIncidents: [
+        {
+          at: 0.4,
+          cars: [
+            { driverId: 'ann', retired: false, lostTimeInSeconds: 8 },
+            { driverId: 'bob', retired: true, lostTimeInSeconds: 0 },
+          ],
+        },
+        {
+          at: 0.4,
+          cars: [
+            { driverId: 'bob', retired: true, lostTimeInSeconds: 0 },
+            { driverId: 'ann', retired: false, lostTimeInSeconds: 0 },
+          ],
+        },
+      ],
+    } as unknown as RaceState;
+
+    expect(lapContactsOf(after)).toEqual([
+      { timeInSeconds: 38, harmedDriverIds: ['ann', 'bob'] },
+      { timeInSeconds: 37, harmedDriverIds: ['bob'] },
+    ]);
   });
 });

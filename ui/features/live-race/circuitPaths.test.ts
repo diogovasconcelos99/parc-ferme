@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { fakeCircuitOutline } from '../../testing/fakeCircuitOutline';
-import { circuitPathsOf, distanceAlong, mapPathOf, pointAtDistance } from './circuitPaths';
+import {
+  circuitPathsOf,
+  distanceAlong,
+  mapPathOf,
+  pointBesidePath,
+  pointAtDistance,
+} from './circuitPaths';
 
 /* A 100 by 100 square, closed: 400 round. */
 const square = mapPathOf(
@@ -115,5 +121,26 @@ describe('circuitPathsOf', () => {
 
   it('works an outline out once', () => {
     expect(circuitPathsOf(fakeCircuitOutline)).toBe(paths);
+  });
+});
+
+describe('pointBesidePath', () => {
+  const corners = [
+    [0, 0],
+    [100, 0],
+    [100, 100],
+    [0, 100],
+  ] as const;
+
+  it('is square to a closed path and outside it, whichever way round it runs', () => {
+    for (const loop of [mapPathOf(corners, true), mapPathOf([...corners].reverse(), true)]) {
+      /* The point half way along the first side, wherever the loop starts. */
+      const distance = distanceAlong(loop, [50, 0]);
+      expect(pointBesidePath(loop, distance, 10)).toEqual([50, -10]);
+    }
+  });
+
+  it('keeps to one side of an open path', () => {
+    expect(pointBesidePath(mapPathOf(corners.slice(0, 2), false), 50, 10)).toEqual([50, 10]);
   });
 });

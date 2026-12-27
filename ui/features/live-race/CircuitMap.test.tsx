@@ -2,7 +2,7 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { fakeCircuitOutline } from '../../testing/fakeCircuitOutline';
-import { fakeCircuitRaceLaps } from '../../testing/fakeCircuitRaceLaps';
+import { fakeCircuitRaceLaps, fakeCrashRaceLaps } from '../../testing/fakeCircuitRaceLaps';
 import { CircuitMap } from './CircuitMap';
 import { circuitPathsOf } from './circuitPaths';
 import type { PreciseRaceTime } from './raceClock';
@@ -35,12 +35,12 @@ function dotsShown(container: HTMLElement): string[] {
   return [...container.querySelectorAll('svg g > title')].map((title) => title.textContent).sort();
 }
 
-const renderMap = (startInSeconds: number) => {
+const renderMap = (startInSeconds: number, raced: typeof timeline = timeline) => {
   const clock = handClock(startInSeconds);
   const { container } = render(
     <CircuitMap
       paths={paths}
-      timeline={timeline}
+      timeline={raced}
       preciseTime={clock.preciseTime}
       playerDriverId="bea"
     />,
@@ -73,6 +73,18 @@ describe('CircuitMap', () => {
     const { container, moveTo } = renderMap(150);
 
     moveTo(210);
+
+    expect(dotsShown(container)).toEqual(['Position 1', 'Position 2, your car']);
+  });
+
+  it('marks a crashed car, without a position, until it is cleared away', () => {
+    const { container, moveTo } = renderMap(150, raceTimelineOf(fakeCrashRaceLaps));
+
+    moveTo(160);
+
+    expect(dotsShown(container)).toEqual(['Crashed car', 'Position 1', 'Position 2, your car']);
+
+    moveTo(260);
 
     expect(dotsShown(container)).toEqual(['Position 1', 'Position 2, your car']);
   });

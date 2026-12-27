@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fakeCircuitRaceLaps, fakeCrashRaceLaps } from '../../testing/fakeCircuitRaceLaps';
 import { fakeRaceLaps } from '../../testing/fakeRaceLaps';
 import { raceAt, raceTimelineOf } from './raceTimeline';
 
@@ -73,5 +74,28 @@ describe('raceAt', () => {
     expect(raceAt(timeline, 199).running.map((car) => car.lineTimeInSeconds)).toEqual([
       198, 100, 101,
     ]);
+  });
+});
+
+describe('a car that retires', () => {
+  const carlIn = (laps: typeof fakeCircuitRaceLaps) =>
+    raceTimelineOf(laps).cars.find(({ entry }) => entry.driverId === 'carl');
+
+  it("breaks down a leader's lap after it last crossed the line", () => {
+    expect(carlIn(fakeCircuitRaceLaps)).toMatchObject({
+      retirementCause: 'mechanical',
+      retiresAtInSeconds: 204,
+      lastLapEndsAtInSeconds: 204,
+      crash: null,
+    });
+  });
+
+  it('crashes out where and when the race has it, and is cleared away a lap later', () => {
+    expect(carlIn(fakeCrashRaceLaps)).toMatchObject({
+      retirementCause: 'crash',
+      retiresAtInSeconds: 154,
+      lastLapEndsAtInSeconds: 204,
+      crash: { share: 0.5, clearedAtInSeconds: 254 },
+    });
   });
 });

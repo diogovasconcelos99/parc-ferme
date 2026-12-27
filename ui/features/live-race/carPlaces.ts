@@ -12,9 +12,10 @@
  * and at it, so their dots cross there.
  *
  * A car that breaks down leaves the map when it does, and a car that takes the flag leaves it then.
+ * A car that crashes out stays beside the track where it did, until it is cleared away.
  */
 import type { CircuitPaths, MapPath } from './circuitPaths';
-import { pointAtDistance } from './circuitPaths';
+import { pointAtDistance, pointBesidePath } from './circuitPaths';
 import type { MapPoint } from './geometry';
 import { raceAt, type CarTimeline, type RaceTimeline } from './raceTimeline';
 
@@ -26,6 +27,41 @@ export interface CarPlace {
   readonly point: MapPoint;
   readonly inPitLane: boolean;
   readonly isPlayer: boolean;
+}
+
+/** A crashed car on the map, beside the track. */
+export interface CrashedCarPlace {
+  readonly driverId: string;
+  readonly point: MapPoint;
+  readonly isPlayer: boolean;
+}
+
+/* How far a crashed car is from the middle of the track, in grid units: clear of it. */
+const CRASHED_OFF_TRACK_DISTANCE = 42;
+
+/** The crashed cars still beside the track at `raceTimeInSeconds`. */
+export function crashedCarPlacesAt(
+  timeline: RaceTimeline,
+  paths: CircuitPaths,
+  raceTimeInSeconds: number,
+  playerDriverId: string,
+): readonly CrashedCarPlace[] {
+  return timeline.cars.flatMap(({ entry, crash, retiresAtInSeconds }) => {
+    if (!crash || retiresAtInSeconds === null) return [];
+    if (raceTimeInSeconds < retiresAtInSeconds) return [];
+    if (raceTimeInSeconds >= crash.clearedAtInSeconds) return [];
+    return [
+      {
+        driverId: entry.driverId,
+        point: pointBesidePath(
+          paths.track,
+          crash.share * paths.track.length,
+          CRASHED_OFF_TRACK_DISTANCE,
+        ),
+        isPlayer: entry.driverId === playerDriverId,
+      },
+    ];
+  });
 }
 
 /*
@@ -122,7 +158,7 @@ interface Knot {
  */
 function lapRunOf(timeline: RaceTimeline, paths: CircuitPaths, car: CarTimeline, lap: number) {
   const lapStartInSeconds = car.lineTimesInSeconds[lap - 1];
-  const lapEndInSeconds = car.lineTimesInSeconds[lap] ?? car.retiresAtInSeconds;
+  const lapEndInSeconds = car.lineTimesInSeconds[lap] ?? car.lastLapEndsAtInSeconds;
   if (lapStartInSeconds === undefined || lapEndInSeconds === null) return null;
 
   const stretches = stretchesOf(paths, car, lap);

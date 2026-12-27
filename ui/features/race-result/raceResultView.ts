@@ -4,12 +4,13 @@ import {
   stintsOf,
   strategyOfCode,
   type Career,
+  type RetirementCause,
   type Season,
   type Stint,
   type Strategy,
 } from '../../../engine';
 import { disqualifiedLine, PIT_RULES_GAP } from '../../shared/compounds';
-import { NO_VALUE, raceGap } from '../../shared/format';
+import { NO_VALUE, raceGap, RETIREMENT_CAUSE_LABELS } from '../../shared/format';
 import { namesOf } from '../../shared/names';
 import { raceStory, type RaceStory } from './raceStory';
 
@@ -37,7 +38,8 @@ interface ResultRow {
   readonly stints: readonly Stint[];
   /**
    * The race distance for the winner ("58 laps"), the gap to the winner for the other finishers
-   * ("+12.3 s"), the lap a retired car broke down on ("Lap 34"), and PIT_RULES_GAP for a
+   * ("+12.3 s"), why and on which lap a retired car retired ("Crash · lap 34"), and PIT_RULES_GAP
+   * for a
    * disqualified car. NO_VALUE for a result recorded before gaps were kept.
    */
   readonly gap: string;
@@ -46,6 +48,8 @@ interface ResultRow {
    * for a result without details.
    */
   readonly gapTitle: string | null;
+  /** Why the car retired; null for a car that did not, and for a result without details. */
+  readonly retirementCause: RetirementCause | null;
 }
 
 export interface RaceResultView {
@@ -99,6 +103,10 @@ export function raceResultView(
       position === null && !isDisqualified
         ? details?.retiredOnLaps[indexInResult - result.classified.length]
         : undefined;
+    const retirementCause =
+      position === null && !isDisqualified
+        ? (details?.retirementCauses[indexInResult - result.classified.length] ?? null)
+        : null;
     const code = details?.strategyCodes[indexInResult];
     const strategy = code === undefined ? undefined : strategyOfCode(code);
     const gapInSeconds =
@@ -119,7 +127,10 @@ export function raceResultView(
         strategy === undefined
           ? []
           : stintsOf(strategy, retiredOnLap === undefined ? laps : retiredOnLap - 1),
-      gap: isDisqualified ? PIT_RULES_GAP : gapCell({ position, retiredOnLap, gapInSeconds, laps }),
+      gap: isDisqualified
+        ? PIT_RULES_GAP
+        : gapCell({ position, retiredOnLap, retirementCause, gapInSeconds, laps }),
+      retirementCause,
       gapTitle:
         isDisqualified && strategy
           ? disqualificationOf(strategy, world.balance.pitRules.minimumDryCompounds)
@@ -162,22 +173,26 @@ export function raceResultView(
 }
 
 /*
- * What the Gap column shows for a car: the lap a retired car broke down on, the race distance for
- * the winner, the gap to the winner for the other finishers, or NO_VALUE when the result has no
+ * What the Gap column shows for a car: why and on which lap a retired car retired, the race
+ * distance for the winner, the gap to the winner for the other finishers, or NO_VALUE when the result has no
  * gaps.
  */
 function gapCell({
   position,
   retiredOnLap,
+  retirementCause,
   gapInSeconds,
   laps,
 }: {
   readonly position: number | null;
   readonly retiredOnLap: number | undefined;
+  readonly retirementCause: RetirementCause | null;
   readonly gapInSeconds: number | undefined;
   readonly laps: number;
 }): string {
-  if (retiredOnLap !== undefined) return `Lap ${retiredOnLap}`;
+  if (retiredOnLap !== undefined) {
+    return `${RETIREMENT_CAUSE_LABELS[retirementCause ?? 'mechanical']} · lap ${retiredOnLap}`;
+  }
   if (gapInSeconds === undefined) return NO_VALUE;
   return position === 1 ? `${laps} laps` : raceGap(gapInSeconds);
 }

@@ -48,6 +48,31 @@
   paint-order: stroke;
 }
 
+.crashedDot {
+  opacity: 0.55;
+}
+
+.warningRing {
+  fill: none;
+  stroke: var(--color-warning);
+  stroke-width: 3.5;
+}
+
+.warningSign {
+  fill: var(--color-warning);
+  stroke: var(--color-background);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.warningText {
+  fill: var(--color-background);
+  font-size: 15px;
+  font-weight: var(--font-weight-bold);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
 /* A ring that spreads from the player's dot and fades, under every dot so it hides no car. */
 .pulse {
   fill: none;

@@ -1,4 +1,4 @@
-import type { Stint } from '../../../engine';
+import type { RetirementCause, Stint } from '../../../engine';
 import { NO_VALUE, ordinal } from '../../shared/format';
 
 /** A figure about the player's race, with the line under it. */
@@ -27,6 +27,7 @@ interface StoryCar {
   readonly stints: readonly Stint[];
   readonly gap: string;
   readonly gapTitle: string | null;
+  readonly retirementCause: RetirementCause | null;
 }
 
 export function raceStory({
@@ -38,7 +39,7 @@ export function raceStory({
 }: {
   readonly player: StoryCar;
   readonly teammate: StoryCar | undefined;
-  /** The lap the player's car broke down on, where the result kept it. */
+  /** The lap the player's car retired on, where the result kept it. */
   readonly retiredOnLap: number | undefined;
   /** The player's points in the season once this race was run. */
   readonly seasonPoints: number;
@@ -57,7 +58,9 @@ export function raceStory({
 function headlineOf(car: StoryCar, retiredOnLap: number | undefined): string {
   if (car.disqualified) return 'You were disqualified';
   if (car.position === null) {
-    return retiredOnLap === undefined ? 'You did not finish' : `You retired on lap ${retiredOnLap}`;
+    if (retiredOnLap === undefined) return 'You did not finish';
+    const retired = car.retirementCause === 'crash' ? 'crashed out' : 'retired';
+    return `You ${retired} on lap ${retiredOnLap}`;
   }
   const finished = `You finished ${ordinal(car.position)}`;
   const gained = car.grid - car.position;
@@ -69,7 +72,10 @@ function headlineOf(car: StoryCar, retiredOnLap: number | undefined): string {
 
 function resultOf(car: StoryCar): StoryFact {
   if (car.disqualified) return { value: 'DSQ', detail: car.gapTitle ?? 'Against the pit rules' };
-  if (car.position === null) return { value: 'DNF', detail: 'Mechanical failure' };
+  if (car.position === null) {
+    const detail = car.retirementCause === 'crash' ? 'Crash' : 'Mechanical failure';
+    return { value: 'DNF', detail };
+  }
   const value = `P${car.position}`;
   if (car.position === 1) return { value, detail: 'Won the race' };
   return { value, detail: car.gap === NO_VALUE ? '' : `${car.gap} behind the winner` };

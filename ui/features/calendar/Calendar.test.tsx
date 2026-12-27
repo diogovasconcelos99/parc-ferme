@@ -72,6 +72,7 @@ const callbackMocks = () => ({
   onYear: vi.fn(),
   onStandings: vi.fn(),
   onTeam: vi.fn(),
+  onCrashesEnabled: vi.fn(),
 });
 
 const summary = {
@@ -96,6 +97,7 @@ const setup = (
     callbacks;
   render(
     <Calendar
+      crashesEnabled
       year={2027}
       years={[2026, 2027]}
       currentYear={currentYear}
@@ -130,6 +132,17 @@ describe('Calendar', () => {
     for (const [name, callback] of Object.entries(callbacks)) {
       expect(callback).toHaveBeenCalledTimes(name === expected ? 1 : 0);
     }
+  });
+
+  it('shows the crashes setting on the next race, and reports a change to it', () => {
+    const { onCrashesEnabled } = setup();
+    const card = within(screen.getByRole('region', { name: 'Next race' }));
+    const crashes = within(card.getByRole('group', { name: 'Crashes' }));
+
+    expect(crashes.getByRole('button', { name: 'On' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(crashes.getByRole('button', { name: 'Off' }));
+
+    expect(onCrashesEnabled).toHaveBeenCalledExactlyOnceWith(false);
   });
 
   it('names the year and the next race', () => {

@@ -1,8 +1,8 @@
 /**
  * How the races of simulated seasons play out: wins from pole and from the front row, places moved
- * from the grid, cars not classified, overtakes, traffic, gaps and the AI's undercuts.
+ * from the grid, cars not classified, contact, overtakes, traffic, gaps and the AI's undercuts.
  *
- * What a result does not keep (overtakes, cars held up, lead changes and undercuts) needs the laps,
+ * What a result does not keep (contacts, overtakes, cars held up, lead changes and undercuts) needs the laps,
  * so each race is run again, lap by lap, and must end in the very result the season recorded.
  */
 import { isDeepStrictEqual } from 'node:util';
@@ -20,7 +20,7 @@ import {
 } from '../engine/racing';
 import { CLOSE_GAP_IN_SECONDS } from './callPolicies';
 import { seasonRaces, type SeasonRace } from './seasonRaces';
-import { passesOf, RETAKE_PACE_BANDS, retakesOf } from './retakes';
+import { contactsOf, passesOf, RETAKE_PACE_BANDS, retakesOf } from './retakes';
 import { median } from './stats';
 import { aheadOnceBothStopped, GAP_BANDS, gapBandOf } from './pitstopBattles';
 
@@ -34,6 +34,10 @@ export interface RaceOutcomes {
   readonly averagePlacesMoved: number;
   /** Share of starters that did not finish. */
   readonly notClassifiedShare: number;
+  /** Moves that ended in contact, a race. */
+  readonly contactsPerRace: number;
+  /** Cars contact retired, a race. */
+  readonly crashRetirementsPerRace: number;
   /**
    * Passes a race from lap 2 on. With battles it counts every pass where it happens, so a place
    * taken and taken back counts twice; without them it is the net figure below.
@@ -43,7 +47,8 @@ export interface RaceOutcomes {
   readonly netOvertakesPerRace: number;
   /**
    * Share of the places a quicker car lost to a slower one that it took back within
-   * `RETAKE_LAPS` laps: null when no quicker car was passed, as in races without battles.
+   * `RETAKE_LAPS` laps, not counting those contact cut short (see `retakesOf`): null when there is
+   * none to count, as in races without battles.
    */
   readonly retakeShare: number | null;
   /** The same by how much quicker the passed car was, for the bands of `RETAKE_PACE_BANDS`. */
@@ -89,6 +94,8 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
   let finishes = 0;
   let starters = 0;
   let notClassified = 0;
+  let contacts = 0;
+  let crashRetirements = 0;
   let overtakes = 0;
   let overtakesOnLapOne = 0;
   let heldUp = 0;
@@ -122,7 +129,11 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
     });
     undercuts.push(...undercutsOf(laps));
     const passes = passesOf(laps, raceInput.balance);
-    const retakes = retakesOf(passes);
+    const raceContacts = contactsOf(laps);
+    contacts += raceContacts.length;
+    crashRetirements +=
+      result.details?.retirementCauses?.filter((cause) => cause === 'crash').length ?? 0;
+    const retakes = retakesOf(passes, raceContacts);
     moves += passes.length;
     retakeChances += retakes.chances;
     retaken += retakes.retaken;
@@ -166,6 +177,8 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
     frontRowWinShare: frontRowWins / races,
     averagePlacesMoved: placesMoved / finishes,
     notClassifiedShare: notClassified / starters,
+    contactsPerRace: contacts / races,
+    crashRetirementsPerRace: crashRetirements / races,
     overtakesPerRace:
       (world.balance.overtaking.battles ? moves : overtakes - overtakesOnLapOne) / races,
     netOvertakesPerRace: (overtakes - overtakesOnLapOne) / races,

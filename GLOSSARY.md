@@ -104,6 +104,9 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
   spot, and it loses time in **dirty air**, less the further back it is. A car passed by a slower one gets a **fight-back** on it
   for a few laps. A car far quicker passes wherever it catches the other. On for new careers;
   careers saved before battles keep passing once a lap. `[racing]`
+- **Contact**: a move that ends with the two cars touching, in place of the pass or the denial.
+  Each may retire (a **crash**, unlike a **mechanical** failure) or lose time. The closer the two
+  are on pace, the likelier it is. A career can turn it off. `[racing]`
 - **Race state**: a race in progress: lap, gaps, each car's tyres and its strategy. It moves on
   only through race actions, so the same seed and actions always give the same race. `[racing]`
 - **Race action**: a choice that changes a race state, such as choosing the starting compound or

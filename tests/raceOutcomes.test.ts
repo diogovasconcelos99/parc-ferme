@@ -74,6 +74,8 @@ describe('raceOutcomes', () => {
     expect(outcomes.frontRowWinShare).toBeLessThanOrEqual(1);
     expect(outcomes.notClassifiedShare).toBeGreaterThan(0);
     expect(outcomes.notClassifiedShare).toBeLessThan(1);
+    expect(outcomes.contactsPerRace).toBeGreaterThan(0);
+    expect(outcomes.crashRetirementsPerRace).toBeGreaterThan(0);
     expect(outcomes.averagePlacesMoved).toBeGreaterThan(0);
     expect(outcomes.overtakesPerRace).toBeGreaterThan(0);
     expect(outcomes.netOvertakesPerRaceWithLapOne).toBeGreaterThanOrEqual(

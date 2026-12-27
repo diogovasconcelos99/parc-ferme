@@ -24,7 +24,7 @@
     }
   },
   "crashes": {
-    "contactChanceAtEqualPace": 0,
+    "contactChanceAtEqualPace": 0.04,
     "noContactPaceGapInSeconds": 0.9,
     "oneRetiresShare": 0.6,
     "bothRetireShare": 0.1,

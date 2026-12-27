@@ -11,6 +11,7 @@ import {
 } from '../racing';
 import { byId, nextGaussian, nextUint32, type Rng } from '../shared';
 import type { World } from '../world';
+import { failureLeadsOf } from './failureLeads';
 import { type Season } from './schema';
 
 export interface SeasonStep {
@@ -168,6 +169,8 @@ export function prepareRaceWeekend(
 export interface RaceChoices {
   readonly playerStrategy?: PlayerStrategy | undefined;
   readonly crashesEnabled?: boolean | undefined;
+  /** The career's seasons before this one, oldest first: their failures count between teammates. */
+  readonly pastSeasons?: readonly Season[] | undefined;
 }
 
 /**
@@ -211,7 +214,7 @@ function raceInputOf(
   world: World,
   season: Season,
   weekend: RaceWeekend,
-  { playerStrategy, crashesEnabled }: RaceChoices,
+  { playerStrategy, crashesEnabled, pastSeasons = [] }: RaceChoices,
 ): RaceInput {
   return {
     ...weekend,
@@ -221,6 +224,7 @@ function raceInputOf(
     ratings: season.ratings,
     playerStrategy,
     crashesEnabled,
+    failureLeads: failureLeadsOf(pastSeasons, season, world.balance.failureBalancing.seasons),
   };
 }
 

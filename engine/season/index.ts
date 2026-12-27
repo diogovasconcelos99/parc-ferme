@@ -4,6 +4,7 @@
  * One season: its calendar, entries, form and ratings, and running it race by race.
  */
 export { seasonBalanceSchema } from './balance';
+export { failureLeadsOf } from './failureLeads';
 export { seasonSchema, type Season } from './schema';
 export {
   createSeason,

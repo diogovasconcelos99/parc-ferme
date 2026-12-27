@@ -179,6 +179,30 @@ describe('createRace', () => {
     expect(race.lapsCompleted).toBe(0);
   });
 
+  it("lowers the failure chance of a driver ahead on failures, and raises the teammate's", () => {
+    const setup = setupOf({
+      reliability: 0.8,
+      balance: { ...oneCompound, failureBalancing: { chanceChangePerFailure: 0.25, seasons: 5 } },
+    });
+
+    const race = createRace({ ...setup, failureLeads: { a: 2, b: -2 } });
+
+    /* Over the whole race: 0.2 halved for one car, and half as much again for the other. */
+    const overTheRace = (driverId: string) =>
+      1 - (1 - carOf(race, driverId).failureChancePerLap) ** circuit.laps;
+    expect(overTheRace('a')).toBeCloseTo(0.1);
+    expect(overTheRace('b')).toBeCloseTo(0.3);
+  });
+
+  it('keeps the failure chance between none and twice the usual', () => {
+    const setup = setupOf({ reliability: 0.8 });
+
+    const race = createRace({ ...setup, failureLeads: { a: 100, b: -100 } });
+
+    expect(carOf(race, 'a').failureChancePerLap).toBe(0);
+    expect(1 - (1 - carOf(race, 'b').failureChancePerLap) ** circuit.laps).toBeCloseTo(0.4);
+  });
+
   it('applies each strategy as race actions', () => {
     const race = createRace(setupOf({ balance, strategies: { a: oneStop(4), b: oneStop(6) } }));
 

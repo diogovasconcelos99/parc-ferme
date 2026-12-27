@@ -53,6 +53,11 @@ export interface RaceSetup {
   readonly ratings: Season['ratings'];
   /** Whether moves can end in contact. Without it they can. */
   readonly crashesEnabled?: boolean | undefined;
+  /**
+   * By driver id, how many more mechanical failures a driver has had than their teammate. A driver
+   * left out is level with theirs.
+   */
+  readonly failureLeads?: Readonly<Record<string, number>> | undefined;
 }
 
 /* A race state while a lap is being worked out: the same data, which `advanceLap` may change. */
@@ -123,6 +128,23 @@ export function followingGapOf(
   return noisyFollowingGapInSeconds(followingGapInSeconds, roll);
 }
 
+/*
+ * A car's chance of breaking down on each lap, from its chance over the whole race: one minus its
+ * reliability, scaled down for a driver who has had more failures than their teammate and up for
+ * one who has had fewer, so the two together fail about as often as before.
+ */
+function failureChancePerLapOf(
+  reliability: number,
+  laps: number,
+  failureLead: number,
+  { chanceChangePerFailure }: RaceBalance['failureBalancing'],
+): number {
+  const scale = Math.min(2, Math.max(0, 1 - chanceChangePerFailure * failureLead));
+  /* A level driver keeps the reliability as it is, free of rounding. */
+  const reliabilityInRace = scale === 1 ? reliability : Math.max(0, 1 - (1 - reliability) * scale);
+  return 1 - wholeRoot(reliabilityInRace, laps);
+}
+
 /**
  * A race on its grid before the first lap. Each car gets its race pace for the day (with the
  * race's noise, `raceNoise`, drawn from the seed), its failure chance per lap and its place off the
@@ -130,7 +152,7 @@ export function followingGapOf(
  * has no strategy or a car not on the grid has one, or when a strategy breaks the pit rules.
  */
 export function createRace(setup: RaceSetup): RaceState {
-  const { seed, circuit, grid, strategies, balance, form, ratings } = setup;
+  const { seed, circuit, grid, strategies, balance, form, ratings, failureLeads = {} } = setup;
   if (!isUint32(seed)) throw new RangeError(`Seed must be an unsigned 32-bit integer, got ${seed}`);
   const onGrid = new Set(grid.map((entry) => entry.driverId));
   if (onGrid.size !== grid.length) throw new RangeError('The grid holds a car more than once');
@@ -147,7 +169,12 @@ export function createRace(setup: RaceSetup): RaceState {
       racePace:
         carAndDriverPace(balance.weights, { form, ratings }, entry, 'race') +
         balance.raceNoise * paceNoise(seed, grid.length, gridSlot),
-      failureChancePerLap: 1 - wholeRoot(reliability, circuit.laps),
+      failureChancePerLap: failureChancePerLapOf(
+        reliability,
+        circuit.laps,
+        failureLeads[entry.driverId] ?? 0,
+        balance.failureBalancing,
+      ),
       raceTimeInSeconds: gridSlot * balance.start.gapInSecondsPerGridSlot,
       startingCompound: null,
       tyreAge: 0,

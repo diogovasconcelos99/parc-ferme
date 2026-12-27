@@ -6,6 +6,10 @@
   "raceNoise": 1,
   "qualifyingNoise": 2,
   "qualifyingFailureShare": 0.2,
+  "failureBalancing": {
+    "chanceChangePerFailure": 0.15,
+    "seasons": 5
+  },
   "start": {
     "gapInSecondsPerGridSlot": 0.35
   },

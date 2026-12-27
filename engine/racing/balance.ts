@@ -217,6 +217,19 @@ const overtakingBalanceSchema = z
   )
   .readonly();
 
+/**
+ * How teammates' mechanical failures are evened out: for each one more failure a driver has had
+ * than their teammate over the last `seasons` seasons, their failure chance falls by
+ * `chanceChangePerFailure` of itself and the teammate's rises by the same share.
+ */
+export const failureBalancingSchema = z
+  .strictObject({
+    chanceChangePerFailure: z.number().min(0).max(1),
+    /** How many seasons count, the one being raced included. */
+    seasons: z.number().int().min(1),
+  })
+  .readonly();
+
 /*
  * A plain object, not read-only, so the world's balance can spread its fields: they sit at the top
  * level of balance.json.
@@ -240,6 +253,7 @@ export const raceBalanceSchema = z.strictObject({
    * Older saves only: ignored. A lap's noise is a share of the circuit's lap (see raceNoise.ts).
    */
   lapNoiseInSeconds: z.number().min(0).optional(),
+  failureBalancing: failureBalancingSchema,
   start: startBalanceSchema,
   overtaking: overtakingBalanceSchema,
   crashes: crashBalanceSchema,

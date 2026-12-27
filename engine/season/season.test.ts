@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { raceOnGrid, simulateQualifying, simulateRace, type RaceState } from '../racing';
+import {
+  raceOnGrid,
+  simulateQualifying,
+  simulateRace,
+  type RaceState,
+  type RaceResult,
+} from '../racing';
 import { byId, createRng, nextUint32 } from '../shared';
 import { fakeWorld } from '../testing/fakeWorld';
 import {
@@ -164,6 +170,7 @@ describe('runNextRace', () => {
       grid,
       qualifyingFailures,
       playerStrategy: undefined,
+      failureLeads: Object.fromEntries(season.entries.map(({ driverId }) => [driverId, 0])),
     });
     expect(step.season.results).toEqual([
       { circuitId: season.calendar[0], grid, classified: grid, retired: [], qualifyingFailures },
@@ -193,6 +200,22 @@ describe('runNextRace', () => {
 
     expect(input?.circuit).toBe(world.circuits.find((c) => c.id === start.season.calendar[0]));
     expect(input?.balance).toBe(world.balance);
+  });
+
+  it("hands the race each driver's lead in failures, past seasons included", () => {
+    const [driver, teammate] = start.season.entries.filter(
+      (entry) => entry.teamId === start.season.entries[0]?.teamId,
+    );
+    if (!driver || !teammate) throw new RangeError('The fake world has no pair of teammates');
+    const pastSeason = {
+      ...start.season,
+      results: [{ retired: [driver] } as unknown as RaceResult],
+    };
+
+    runNextRace(world, start.season, start.rng, { pastSeasons: [pastSeason] });
+    const [input] = vi.mocked(simulateRace).mock.calls[0] ?? [];
+
+    expect(input?.failureLeads).toMatchObject({ [driver.driverId]: 1, [teammate.driverId]: -1 });
   });
 
   it('races the circuit after the last one raced', () => {

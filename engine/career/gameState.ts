@@ -155,6 +155,7 @@ export function advanceRace(
   const next = runNextRace(world, season, state.rng, {
     playerStrategy: playerStrategy && calls ? { ...playerStrategy, calls } : playerStrategy,
     crashesEnabled: career.crashesEnabled,
+    pastSeasons: career.history,
   });
   return { ...state, career: { ...career, season: next.season }, rng: next.rng };
 }
@@ -171,6 +172,7 @@ export function raceAtStart(state: GameState, strategy?: Strategy): RaceState {
   return startNextRace(world, season, state.rng, {
     playerStrategy: playerStrategyOf(career, strategy),
     crashesEnabled: career.crashesEnabled,
+    pastSeasons: career.history,
   }).race;
 }
 

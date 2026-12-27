@@ -56,6 +56,25 @@ interface Stretch<Run> extends TrafficRun {
 }
 
 /**
+ * The fight-back a car starts once it has been passed: one against the car that passed it, when it
+ * is the quicker of the two and is not pitting on the lap, in a race with fight-backs.
+ */
+export function fightBackStartedByPass({
+  attackerDriverId,
+  isDefenderQuicker,
+  isDefenderPitting,
+  battles,
+}: {
+  readonly attackerDriverId: string;
+  readonly isDefenderQuicker: boolean;
+  readonly isDefenderPitting: boolean;
+  readonly battles: Pick<BattleBalance, 'fightBack'>;
+}): FightBack | undefined {
+  if (!battles.fightBack || !isDefenderQuicker || isDefenderPitting) return undefined;
+  return { againstDriverId: attackerDriverId, lapsLeft: battles.fightBack.laps };
+}
+
+/**
  * Runs one lap's battles. `runs` are the cars still running, in running order, and `rollOf` gives
  * a car's roll at a spot, uniform in [0, 1). Sets each run's `finishInSeconds`.
  *
@@ -132,9 +151,14 @@ export function runBattleLap<Run extends BattleRun>({
   const recordPass = (attacker: Stretch<Run>, defender: Stretch<Run>) => {
     if (isFightingBack(attacker, defender)) attacker.fightBack = undefined;
     const isDefenderQuicker = defender.lapWithoutNoiseInSeconds < attacker.lapWithoutNoiseInSeconds;
-    if (battles.fightBack && isDefenderQuicker && !defender.run.pitting) {
-      const { laps } = battles.fightBack;
-      defender.fightBack = { againstDriverId: attacker.car.entry.driverId, lapsLeft: laps };
+    const started = fightBackStartedByPass({
+      attackerDriverId: attacker.car.entry.driverId,
+      isDefenderQuicker,
+      isDefenderPitting: defender.run.pitting,
+      battles,
+    });
+    if (started) {
+      defender.fightBack = started;
       defender.isFightBackNew = true;
     }
   };

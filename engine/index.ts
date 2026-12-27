@@ -54,6 +54,8 @@ export {
   strategyProblems,
   lapPassesOf,
   lapTimingPointsOf,
+  timeAtSpotInSeconds,
+  fightBackStartedByPass,
   timingPointShares,
   TIMING_POINTS_PER_SECTOR,
   type SectorEnds,

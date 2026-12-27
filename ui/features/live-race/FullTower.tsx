@@ -85,7 +85,7 @@ export function FullTower({ rows, inBoxDriverIds, overtakingDriverIds, debug }: 
                   <th
                     scope="col"
                     className={styles.passChance}
-                    title="Debug: the chance of passing the car ahead on the lap the car is on, if neither stops, and how its lap compares to that car's without lap noise: minus is quicker"
+                    title="Debug: the chance of passing the car ahead over a whole lap, if neither stops, updated after overtakes, and how its lap compares to that car's without lap noise: minus is quicker"
                   >
                     Pass chance
                   </th>

@@ -17,6 +17,7 @@ export {
   type PlayerRace,
   type RaceCall,
 } from './playerRace';
+export { fightBackStartedByPass } from './battles';
 export {
   breaksPitRules,
   compoundsUsed,
@@ -56,6 +57,7 @@ export {
 export {
   lapPassesOf,
   lapTimingPointsOf,
+  timeAtSpotInSeconds,
   timingPointShares,
   TIMING_POINTS_PER_SECTOR,
   type SectorEnds,

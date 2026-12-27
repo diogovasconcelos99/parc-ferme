@@ -56,13 +56,23 @@ describe('carPlacesAt', () => {
     expect(placeOf('bea', 192.626)?.inPitLane).toBe(true);
   });
 
-  it('spends the rest of an in-lap in the pit lane, up to its point beside the line', () => {
-    /* Halfway along the 310 to beside the line: 50 down the slip road, then 105 along from x = 240. */
-    const halfwayIn = 192.625 + (222 - 192.625) / 2;
-    expect(placeOf('bea', halfwayIn)?.inPitLane).toBe(true);
-    expect(placeOf('bea', halfwayIn)?.point[1]).toBe(130);
-    expect(placeOf('bea', halfwayIn)?.point[0]).toBeCloseTo(345);
-    expect(placeOf('bea', 221.999)?.point[0]).toBeCloseTo(500, 1);
+  it('drives down the pit lane at the pace of a lap without the stop', () => {
+    /* 155 of the 310 to beside the line: 50 down the slip road, then 105 along from x = 240. */
+    const halfwayDownInSeconds = 192.625 + 155 / 32;
+
+    expect(placeOf('bea', halfwayDownInSeconds)?.inPitLane).toBe(true);
+    expect(placeOf('bea', halfwayDownInSeconds)?.point[1]).toBe(130);
+    expect(placeOf('bea', halfwayDownInSeconds)?.point[0]).toBeCloseTo(345);
+  });
+
+  it('stands a stopping car beside the line until its in-lap ends', () => {
+    /* 310 of pit lane at 32 a second from the pit entry. */
+    const stopsAtInSeconds = 192.625 + 310 / 32;
+
+    expect(placeOf('bea', stopsAtInSeconds - 0.1)?.point[0]).toBeLessThan(499);
+    for (const seconds of [stopsAtInSeconds, 212, 221.999]) {
+      expect(placeOf('bea', seconds)).toMatchObject({ point: [500, 130], inPitLane: true });
+    }
   });
 
   it('starts an out-lap in the pit lane beside the line and rejoins the track at the pit exit', () => {

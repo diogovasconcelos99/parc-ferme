@@ -3,8 +3,8 @@
  * speed by distance between one timing point and the next, along its way round its lap:
  *
  * - a lap without a stop is the track, from the line back to it;
- * - an in-lap is the track up to the pit entry at the pace of a lap without the stop, then the pit
- *   lane up to its point beside the line, in all the time the stop adds;
+ * - an in-lap is the track up to the pit entry, then the pit lane up to its point beside the line,
+ *   both at the pace of a lap without the stop; the car stands there for the rest of the lap;
  * - an out-lap is the pit lane from beside the line to the pit exit, then the track to the line;
  * - lap 1 starts behind the line, where the car's grid offset puts it at the pace of its first lap.
  *
@@ -160,6 +160,9 @@ function lapRunOf(timeline: RaceTimeline, paths: CircuitPaths, car: CarTimeline,
     const last = knots.at(-1) as Knot;
     const reachesPit = last.seconds + (beforePit - last.distance) / distancePerSecond;
     knots.push({ seconds: Math.min(reachesPit, lapEndInSeconds), distance: beforePit });
+    /* Where it stops: it stands here until the lap ends. */
+    const reachesStop = reachesPit + pitLength / distancePerSecond;
+    knots.push({ seconds: Math.min(reachesStop, lapEndInSeconds), distance: total });
   }
   knots.push({ seconds: lapEndInSeconds, distance: total });
   return { stretches, knots, distanceAt };

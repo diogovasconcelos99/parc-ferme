@@ -14,6 +14,7 @@ export const fakeBalance: Balance = {
   raceNoise: 2,
   qualifyingNoise: 1.5,
   qualifyingFailureShare: 0.2,
+  failureBalancing: { chanceChangePerFailure: 0.15, seasons: 5 },
   start: { gapInSecondsPerGridSlot: 0.25 },
   overtaking: { gapThresholdInSeconds: 1, paceDeltaInSeconds: 0.8, followingGapInSeconds: 0.3 },
   crashes: {

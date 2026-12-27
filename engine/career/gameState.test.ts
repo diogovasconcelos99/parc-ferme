@@ -191,13 +191,15 @@ describe('setCrashesEnabled', () => {
 describe('advanceRace', () => {
   it('runs the next race of the current season and keeps its PRNG', () => {
     const season = seasonOf(2026, 1);
-    const state = stateWith(careerIn(season), rngAt(40));
+    const pastSeasons = [seasonOf(2025, 2)];
+    const state = stateWith(careerIn(season, pastSeasons), rngAt(40));
 
     const next = advanceRace(state);
 
     expect(runNextRace).toHaveBeenCalledExactlyOnceWith(world, season, rngAt(40), {
       playerStrategy: undefined,
       crashesEnabled: true,
+      pastSeasons,
     });
     expect(next.career?.season.results).toHaveLength(2);
     expect(next.rng).toEqual(rngAt(41));
@@ -217,6 +219,7 @@ describe('advanceRace', () => {
     expect(runNextRace).toHaveBeenCalledExactlyOnceWith(world, season, rngAt(40), {
       playerStrategy: { driverId: PLAYER, strategy: playerPlan },
       crashesEnabled: true,
+      pastSeasons: [],
     });
     expect(next.rng).toEqual(rngAt(41));
   });
@@ -231,6 +234,7 @@ describe('advanceRace', () => {
     expect(runNextRace).toHaveBeenCalledExactlyOnceWith(world, season, rngAt(40), {
       playerStrategy: { driverId: PLAYER, strategy: playerPlan, calls },
       crashesEnabled: true,
+      pastSeasons: [],
     });
   });
 
@@ -277,6 +281,7 @@ describe('raceAtStart', () => {
     expect(startNextRace).toHaveBeenCalledExactlyOnceWith(world, season, rngAt(40), {
       playerStrategy: undefined,
       crashesEnabled: true,
+      pastSeasons: [],
     });
     expect(state).toEqual(before);
   });
@@ -295,6 +300,7 @@ describe('raceAtStart', () => {
     expect(startNextRace).toHaveBeenCalledExactlyOnceWith(world, season, rngAt(40), {
       playerStrategy: { driverId: PLAYER, strategy: playerPlan },
       crashesEnabled: true,
+      pastSeasons: [],
     });
   });
 

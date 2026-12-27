@@ -7,7 +7,7 @@
 import type { Season } from '../season';
 import type { RaceBalance } from './balance';
 import { playerRaceOf, runRace, type RaceCall } from './playerRace';
-import { createRace, raceResultOf, runToFlag } from './raceState';
+import { createRace, raceResultOf, runToFlag, type RaceSetup } from './raceState';
 import type { Circuit, Entry, RaceResult, RaceState, Strategy } from './schema';
 import { aiStrategies } from './strategyOptions';
 
@@ -40,6 +40,8 @@ export interface RaceInput {
   readonly playerStrategy?: PlayerStrategy | undefined;
   /** Whether moves can end in contact. Without it they can. */
   readonly crashesEnabled?: boolean | undefined;
+  /** Each driver's lead over their teammate in mechanical failures (see `RaceSetup`). */
+  readonly failureLeads?: RaceSetup['failureLeads'];
 }
 
 /** What a race needs to start: the race input without the qualifying failures, which only its result records. */
@@ -66,8 +68,18 @@ export function raceOnGrid(input: RaceStartInput): RaceState {
   const strategies = playerStrategy
     ? { ...aiPicks, [playerStrategy.driverId]: playerStrategy.strategy }
     : aiPicks;
-  const { crashesEnabled } = input;
-  return createRace({ seed, circuit, grid, strategies, balance, form, ratings, crashesEnabled });
+  const { crashesEnabled, failureLeads } = input;
+  return createRace({
+    seed,
+    circuit,
+    grid,
+    strategies,
+    balance,
+    form,
+    ratings,
+    crashesEnabled,
+    failureLeads,
+  });
 }
 
 /**

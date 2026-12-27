@@ -158,6 +158,10 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
 - **Car rating**: how fast a team's car is, on the rating scale. `[team]`
 - **Reliability**: the chance that one of a team's cars finishes a race. Mechanical failures
   only. `[team]`
+- **Failure balancing**: how teammates' mechanical failures are evened out. A driver who has had
+  more of them than their teammate, over the last five seasons the two spent together at the team,
+  is less likely to have the next one, and the teammate more likely. The five is a balance value.
+  `[racing]`
 - **Development**: the change in car ratings each winter. Within a regulation set every car closes
   part of its gap to the top (**catch-up**), so the field tightens. `[team]`
 - **Regulation set**: the years between two regulation changes. **Regulation year**: the first

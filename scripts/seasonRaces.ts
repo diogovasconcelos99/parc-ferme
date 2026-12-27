@@ -5,7 +5,13 @@
 import { isDeepStrictEqual } from 'node:util';
 import { createRng, SEED_YEAR, type World } from '../engine';
 import { aiStrategies, simulateRace, type RaceInput, type RaceResult } from '../engine/racing';
-import { createSeason, prepareRaceWeekend, runNextRace, type Season } from '../engine/season';
+import {
+  createSeason,
+  failureLeadsOf,
+  prepareRaceWeekend,
+  runNextRace,
+  type Season,
+} from '../engine/season';
 
 export interface SeasonRace {
   /** Which of the simulated seasons the race is in, counted from 0. */
@@ -45,6 +51,7 @@ export function* seasonRaces(
         entries: season.entries,
         form: season.form,
         ratings: season.ratings,
+        failureLeads: failureLeadsOf([], season, world.balance.failureBalancing.seasons),
       };
       if (checkPlayerPlan) checkTeamPlanReplays(raceInput, result);
       yield { seasonIndex, season, raceInput, result };

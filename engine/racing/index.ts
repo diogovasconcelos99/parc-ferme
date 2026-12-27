@@ -21,6 +21,7 @@ export {
   breaksPitRules,
   compoundsUsed,
   createRace,
+  followingGapOf,
   isRaceFinished,
   lapsToFlag,
   passOddsOnNextLap,

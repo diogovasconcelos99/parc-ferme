@@ -6,7 +6,6 @@
   "raceNoise": 1,
   "qualifyingNoise": 2,
   "qualifyingFailureShare": 0.2,
-  "lapNoiseInSeconds": 0.15,
   "start": {
     "gapInSecondsPerGridSlot": 0.35
   },

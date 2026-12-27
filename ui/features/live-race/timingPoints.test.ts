@@ -3,8 +3,8 @@ import { fakeCircuitRaceLaps } from '../../testing/fakeCircuitRaceLaps';
 import { raceAt, raceTimelineOf } from './raceTimeline';
 import { TIMING_POINTS_PER_LAP, withTimingPoints } from './timingPoints';
 
-/* No noise and no out-lap loss, so the fake race's round times stay round. */
-const balance = { lapNoiseInSeconds: 0, tyres: {} } as Parameters<typeof withTimingPoints>[2];
+/* A reference lap of 0 for no noise, and no out-lap loss, so the fake race's round times stay round. */
+const balance = { tyres: { referenceLapInSeconds: 0 } } as Parameters<typeof withTimingPoints>[2];
 const timeline = raceTimelineOf(fakeCircuitRaceLaps);
 const timed = withTimingPoints(timeline, [0.3, 0.65], balance);
 const timesOf = (driverId: string) =>

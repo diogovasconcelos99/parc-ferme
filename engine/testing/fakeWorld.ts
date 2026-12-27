@@ -14,7 +14,6 @@ export const fakeBalance: Balance = {
   raceNoise: 2,
   qualifyingNoise: 1.5,
   qualifyingFailureShare: 0.2,
-  lapNoiseInSeconds: 0.15,
   start: { gapInSecondsPerGridSlot: 0.25 },
   overtaking: { gapThresholdInSeconds: 1, paceDeltaInSeconds: 0.8, followingGapInSeconds: 0.3 },
   tyres: {

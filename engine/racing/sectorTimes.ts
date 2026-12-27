@@ -6,8 +6,10 @@
 import { floatAtDraw } from '../shared';
 import type { RaceBalance } from './balance';
 import { overtakingSpotsOf } from './overtakingSpots';
+import { lapNoiseDeviationInSeconds } from './raceNoise';
 import { firstSectorDraw, SECTOR_DRAWS_PER_CAR_LAP } from './raceState';
 import type { CarState, RaceState } from './schema';
+import { circuitLapValues } from './tyres';
 
 /** The timing points in each of a lap's three sectors, its end included. */
 export const TIMING_POINTS_PER_SECTOR = 2;
@@ -69,13 +71,15 @@ export function lapTimingPointsOf(
   before: RaceState,
   after: RaceState,
   sectorEnds: SectorEnds,
-  { lapNoiseInSeconds, tyres }: Pick<RaceBalance, 'lapNoiseInSeconds' | 'tyres'>,
+  { tyres }: Pick<RaceBalance, 'tyres'>,
 ): Readonly<Record<string, readonly number[]>> {
   const lap = after.lapsCompleted;
   if (lap !== before.lapsCompleted + 1) {
     throw new RangeError(`Lap ${lap} does not follow lap ${before.lapsCompleted}`);
   }
   const shares = timingPointShares(sectorEnds);
+  const { referenceLapInSeconds } = circuitLapValues(after.circuit, tyres);
+  const lapNoiseInSeconds = lapNoiseDeviationInSeconds(referenceLapInSeconds);
   const startTimes = new Map(before.cars.map((car) => [car.entry.driverId, car.raceTimeInSeconds]));
 
   const hasSpotTimes = after.cars.some((car) => car.lastLapSpotTimesInSeconds);

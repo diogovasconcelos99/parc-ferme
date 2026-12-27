@@ -97,6 +97,7 @@ export function runBattleLap<Run extends BattleRun>({
     cleanAirFinishInSeconds: run.startInSeconds,
     finishInSeconds: run.startInSeconds,
     lapWithoutNoiseInSeconds: run.lapWithoutNoiseInSeconds,
+    followingGapInSeconds: run.followingGapInSeconds ?? followingGapInSeconds,
     spotTimesInSeconds: [],
     /* A stop ends the fight: the two are no longer racing from where the pass left them. */
     fightBack: run.pitting ? undefined : run.car.fightBack,
@@ -148,7 +149,8 @@ export function runBattleLap<Run extends BattleRun>({
     const advantageInSeconds =
       defender.lapWithoutNoiseInSeconds - attacker.lapWithoutNoiseInSeconds;
     const catches =
-      attacker.cleanAirFinishInSeconds < defender.finishInSeconds + followingGapInSeconds;
+      attacker.cleanAirFinishInSeconds <
+      defender.finishInSeconds + (attacker.run.followingGapInSeconds ?? followingGapInSeconds);
     if (advantageInSeconds < passAnywhereAdvantageInSeconds || !catches) return false;
     moves.push({
       at,

@@ -12,11 +12,12 @@ every car looks at the car directly ahead of it and gets one of three outcomes:
 3. **It does nothing**, and follows.
 
 The chance of passing depends on two things: how much quicker the chasing car is, and how close it
-is. A tow, a fight-back and dirty air bend those two.
+is. A tow, a fight-back and dirty air bend those two. A try between two cars of similar pace can
+also end in **contact**.
 
 ## A lap, step by step
 
-1. **Retirements.** Cars that break down on this lap drop out.
+1. **Breakdowns.** Cars that break down on this lap drop out.
 2. **Pace.** Each car's lap is worked out from its car, driver, form on the day, tyres and a little
    randomness.
 3. **Stretch by stretch.** The car drives to the next spot, losing time if it is in dirty air.
@@ -117,10 +118,36 @@ A **move** is an attempt, and it either passes or is **denied**.
 - A car that passes moves up to the time of the car it passed, which then drops at least the following gap
   behind it.
 
+### Contact
+
+A move can end in contact, which takes the place of the pass or the denial. The chance depends
+only on how far apart the two cars are on pace and tyres, whichever is the quicker. A tow and a
+fight-back do not change it.
+
+| Pace gap, per lap | Chance of contact per move |
+| ----------------- | -------------------------- |
+| none              | 4%                         |
+| 0.10 s            | 3.2%                       |
+| 0.25 s            | 2.1%                       |
+| 0.50 s            | 0.8%                       |
+| 0.70 s            | 0.2%                       |
+| 0.90 s or more    | none                       |
+
+A contact does one of three things:
+
+| Outcome                                       | Share |
+| --------------------------------------------- | ----- |
+| One of the two cars retires, either as likely | 60%   |
+| Both retire                                   | 10%   |
+| Both carry on, each losing 5 to 15 s          | 30%   |
+
+Neither car passes. A retired or delayed car holds nobody up, and it loses any fight-back it was
+on. The player can turn crashes off for a career, and change that between races.
+
 ### Passing anywhere
 
 A car at least **2.5 s a lap** quicker goes past as soon as it catches the car ahead, even between
-spots. It cannot be denied and loses no time. Today's cars are rarely, if ever, that far apart.
+spots. It cannot be denied, risks no contact and loses no time. Today's cars are rarely, if ever, that far apart.
 
 ## The pass chance column
 
@@ -143,7 +170,7 @@ spot, and dirty air, stops and retirements can change what happens.
 | Lap noise and following gap noise  | `engine/racing/raceNoise.ts`     | every career        |
 | Curve shapes, rules                | `engine/racing/`                 | every career        |
 
-The main files are `traffic.ts` (chances) and `battles.ts` (a lap of battles). After a change,
+The main files are `traffic.ts` (chances), `battles.ts` (a lap of battles) and `contact.ts`. After a change,
 check the results against the targets with `npm run simulate -- --race-outcomes` and
 `--strategy-metrics`.
 
@@ -151,3 +178,5 @@ The balance values are `evenPassChanceDeltaInSeconds` (0.61), `certainPassAdvant
 (1.5), `halfPassChanceGapInSeconds` (1), `followingGapInSeconds` (0.35), and under `battles`:
 `towInSeconds` (0.27), `dirtyAirInSecondsPerLap` (0.2), `fightLossInSeconds` (0.1),
 `deniedMovesPerPass` (1), `passAnywhereAdvantageInSeconds` (2.5) and `fightBack` (0.55 s, 3 laps).
+Contact has its own under `crashes`: `contactChanceAtEqualPace` (0.04), `noContactPaceGapInSeconds`
+(0.9), `oneRetiresShare` (0.6), `bothRetireShare` (0.1) and 5 to 15 s of lost time.

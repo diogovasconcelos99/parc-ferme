@@ -1,6 +1,8 @@
 /**
  * How passes go back and forth in races with battles: how often a quicker car passed by a slower
  * one takes the place back, and how often the same two cars swap places in a way nobody wants.
+ * A pass whose two cars had no fair chance to fight it out, because contact harmed one of them,
+ * is left out of the retakes.
  */
 import { passOddsOnNextLap, type RaceState } from '../engine/racing';
 
@@ -28,8 +30,18 @@ export interface RacePass {
   readonly defenderAdvantageInSeconds: number;
 }
 
+/** A contact of a race, as the retakes need it. */
+export interface RaceContact {
+  readonly lap: number;
+  /** The cars it retired or cost time: a car that came out of it unharmed is not one. */
+  readonly harmedDriverIds: readonly string[];
+}
+
 export interface Retakes {
-  /** Passes of a quicker car by a slower one, and how many of those places it took back in time. */
+  /**
+   * Passes of a quicker car by a slower one, and how many of those places it took back in time.
+   * One it did not take back is left out when contact harmed either car in that time.
+   */
   readonly chances: number;
   readonly retaken: number;
   readonly byPaceBand: readonly { readonly chances: number; readonly retaken: number }[];
@@ -66,8 +78,20 @@ export function passesOf(
   });
 }
 
-/** What became of the passes of one race, given in the order they happened. */
-export function retakesOf(passes: readonly RacePass[]): Retakes {
+/** Every contact of a race. `laps[i]` is the race after i laps. */
+export function contactsOf(laps: readonly RaceState[]): RaceContact[] {
+  return laps.flatMap(({ lapsCompleted, lastLapIncidents = [] }) =>
+    lastLapIncidents.map(({ cars }) => ({
+      lap: lapsCompleted,
+      harmedDriverIds: cars
+        .filter((car) => car.retired || car.lostTimeInSeconds > 0)
+        .map((car) => car.driverId),
+    })),
+  );
+}
+
+/** What became of the passes of one race, given in the order they happened, and its contacts. */
+export function retakesOf(passes: readonly RacePass[], contacts: readonly RaceContact[]): Retakes {
   const byPaceBand = RETAKE_PACE_BANDS.map(() => ({ chances: 0, retaken: 0 }));
   let unwantedSwaps = 0;
   passes.forEach((pass, index) => {
@@ -95,10 +119,20 @@ export function retakesOf(passes: readonly RacePass[]): Retakes {
         )
       ];
     if (!band) return;
-    band.chances += 1;
+    const lastRetakeLap = pass.lap + RETAKE_LAPS;
     const isRetaken = passes
       .slice(index + 1)
-      .some((other) => other.lap <= pass.lap + RETAKE_LAPS && reverses(other));
+      .some((other) => other.lap <= lastRetakeLap && reverses(other));
+    const isCutShort = contacts.some(
+      ({ lap, harmedDriverIds }) =>
+        lap >= pass.lap &&
+        lap <= lastRetakeLap &&
+        harmedDriverIds.some(
+          (driverId) => driverId === pass.attackerDriverId || driverId === pass.defenderDriverId,
+        ),
+    );
+    if (!isRetaken && isCutShort) return;
+    band.chances += 1;
     if (isRetaken) band.retaken += 1;
   });
   return {

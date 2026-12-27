@@ -102,6 +102,7 @@ describe('App', () => {
     click('Next race');
     click('Start race');
     click('Sim to flag');
+    click('Race result');
 
     await screen.findByRole('navigation', { name: 'Main' });
     expect(screen.getByRole('button', { name: 'Back to calendar' })).toBeDefined();

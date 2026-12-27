@@ -7,7 +7,6 @@ import {
   NO_VALUE,
   ordinal,
   percent,
-  placesChange,
   playerStatusLine,
   position,
   raceGap,
@@ -77,13 +76,6 @@ describe('format', () => {
   it('names champions by their number of titles', () => {
     expect(championTitle(1)).toBe('Champion');
     expect(championTitle(3)).toBe('3-time champion');
-  });
-
-  it('writes places gained and lost with their sign', () => {
-    expect(placesChange(3)).toBe('+3');
-    expect(placesChange(-2)).toBe('-2');
-    expect(placesChange(0)).toBe('0');
-    expect(placesChange(null)).toBe(NO_VALUE);
   });
 
   it('writes car ratings and driver paces with one decimal', () => {

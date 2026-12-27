@@ -60,8 +60,11 @@ export function latestMoment(
 export interface PreciseRaceTime {
   /** The clock now, in race seconds. */
   readonly raceTimeInSeconds: () => number;
-  /** Calls `onMove` each time the clock moves, until the function it returns is called. */
-  readonly subscribe: (onMove: () => void) => () => void;
+  /**
+   * Calls `onMove` each time the clock moves, until the function it returns is called. `skipped` is
+   * true when the clock jumped there without playing what was in between.
+   */
+  readonly subscribe: (onMove: (skipped?: boolean) => void) => () => void;
 }
 
 export interface RaceClock {
@@ -75,6 +78,8 @@ export interface RaceClock {
   readonly speed: PlaybackSpeed;
   readonly play: () => void;
   readonly pause: () => void;
+  /** Jumps to the finish and stops there. */
+  readonly skipToFinish: () => void;
   readonly chooseSpeed: (speed: PlaybackSpeed) => void;
 }
 
@@ -132,6 +137,12 @@ export function useRaceClock(
       setPlaying(true);
     },
     pause: () => setPlaying(false),
+    skipToFinish: () => {
+      setStarted(true);
+      setPlaying(false);
+      preciseClock.moveTo(finishInSeconds, true);
+      setShownTimeInSeconds(latestMoment(momentsInSeconds, finishInSeconds));
+    },
     chooseSpeed: setSpeed,
   };
 }
@@ -147,10 +158,10 @@ export function usePreciseRaceTime(time: PreciseRaceTime): number {
 /* The clock to the millisecond at the start, with what is told when it moves. */
 function preciseClockFromStart(): {
   readonly time: PreciseRaceTime;
-  readonly moveTo: (raceTimeInSeconds: number) => void;
+  readonly moveTo: (raceTimeInSeconds: number, skipped?: boolean) => void;
 } {
   let current = 0;
-  const listeners = new Set<() => void>();
+  const listeners = new Set<(skipped?: boolean) => void>();
   return {
     time: {
       raceTimeInSeconds: () => current,
@@ -159,10 +170,10 @@ function preciseClockFromStart(): {
         return () => listeners.delete(onMove);
       },
     },
-    moveTo: (raceTimeInSeconds) => {
+    moveTo: (raceTimeInSeconds, skipped = false) => {
       if (raceTimeInSeconds === current) return;
       current = raceTimeInSeconds;
-      listeners.forEach((onMove) => onMove());
+      listeners.forEach((onMove) => onMove(skipped));
     },
   };
 }

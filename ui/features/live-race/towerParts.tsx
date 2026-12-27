@@ -1,5 +1,5 @@
 import { TeamColourBar } from '../../shared/components/TeamColourBar';
-import { finishCell, NO_VALUE } from '../../shared/format';
+import { finishCell } from '../../shared/format';
 import { ChequeredFlagIcon } from './ChequeredFlagIcon';
 import type { LiveRaceRow } from './liveRaceView';
 import { StopwatchIcon } from './StopwatchIcon';
@@ -58,23 +58,6 @@ export function DriverCell({
       </abbr>
       {row.fastestLap && <StopwatchIcon />}
     </td>
-  );
-}
-
-/* The arrow says which way as well as the colour, and is read out as words. */
-export function Places({ placesGained }: { readonly placesGained: number | null }) {
-  if (placesGained === null) return NO_VALUE;
-  if (placesGained === 0) return '–';
-  const places = Math.abs(placesGained);
-  const gained = placesGained > 0;
-  return (
-    <span
-      className={gained ? styles.gained : styles.lost}
-      role="img"
-      aria-label={`${gained ? 'Up' : 'Down'} ${places}`}
-    >
-      {gained ? '▲' : '▼'} {places}
-    </span>
   );
 }
 

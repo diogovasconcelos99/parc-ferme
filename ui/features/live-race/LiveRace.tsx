@@ -33,7 +33,7 @@ interface LiveRaceProps {
   readonly onCall: (call: RaceCall) => void;
   /** Buttons that change the game are disabled while true. */
   readonly busy?: boolean;
-  /** Records the race and opens its result: the only way off this screen. */
+  /** Records the race and opens its result, from the flag: the only way off this screen. */
   readonly onFinish: () => void;
 }
 
@@ -44,8 +44,9 @@ interface LiveRaceProps {
  * asked for the full timing, where Debug adds the columns for balancing the game. It starts paused on the grid, at 1x; the player can play, pause and pick a speed.
  * A button for each compound boxes the player's car for it, on the lap it is on until it reaches
  * the pit entry and on the next lap after; on a lap the plan stops, the planned compound is already
- * selected, and Cancel stop stays out. The player leaves only through Sim to flag or, at the flag, Race result. Both record
- * the race with the calls made, so how it was watched never changes how it ends.
+ * selected, and Cancel stop stays out. Sim to flag jumps to the end of the race, still on this
+ * screen. The player leaves only through Race result, at the flag, which records the race with the
+ * calls made, so how it was watched never changes how it ends.
  */
 export function LiveRace({
   timeline,
@@ -130,7 +131,7 @@ export function LiveRace({
           )}
           <Button
             variant={view.finished ? 'primary' : 'secondary'}
-            onClick={onFinish}
+            onClick={view.finished ? onFinish : clock.skipToFinish}
             disabled={busy}
           >
             {view.finished ? 'Race result' : 'Sim to flag'}

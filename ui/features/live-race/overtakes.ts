@@ -11,7 +11,7 @@ export const OVERTAKE_HIGHLIGHT_IN_MILLISECONDS = 1500;
 
 /**
  * Calls `onOvertake` for each pass the clock moves over, until the function it returns is called.
- * Passes already behind the clock are not told.
+ * Passes already behind the clock, or skipped over, are not told.
  */
 export function subscribeToOvertakes(
   time: PreciseRaceTime,
@@ -19,11 +19,15 @@ export function subscribeToOvertakes(
   onOvertake: (pass: TimelinePass) => void,
 ): () => void {
   let previousInSeconds = time.raceTimeInSeconds();
-  return time.subscribe(() => {
+  return time.subscribe((skipped) => {
     const nowInSeconds = time.raceTimeInSeconds();
     for (const pass of passes) {
       const { attackerTimeInSeconds } = pass;
-      if (attackerTimeInSeconds > previousInSeconds && attackerTimeInSeconds <= nowInSeconds) {
+      if (
+        !skipped &&
+        attackerTimeInSeconds > previousInSeconds &&
+        attackerTimeInSeconds <= nowInSeconds
+      ) {
         onOvertake(pass);
       }
     }

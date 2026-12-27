@@ -106,4 +106,19 @@ describe('useRaceClock', () => {
 
     expect(reader.result.current).toBeCloseTo(3, 1);
   });
+
+  it('jumps to the finish and stops there, saying it skipped', () => {
+    const { result } = renderHook(() => useRaceClock(moments, 10));
+    const onMove = vi.fn();
+    result.current.preciseTime.subscribe(onMove);
+
+    act(() => result.current.play());
+    act(() => result.current.skipToFinish());
+
+    expect(result.current.shownTimeInSeconds).toBe(10);
+    expect(result.current.preciseTime.raceTimeInSeconds()).toBe(10);
+    expect(result.current.playing).toBe(false);
+    expect(result.current.started).toBe(true);
+    expect(onMove).toHaveBeenLastCalledWith(true);
+  });
 });

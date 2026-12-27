@@ -1,0 +1,7 @@
+.gained {
+  color: var(--color-positive);
+}
+
+.lost {
+  color: var(--color-negative);
+}

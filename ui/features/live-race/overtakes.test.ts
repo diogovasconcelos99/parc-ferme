@@ -82,4 +82,26 @@ describe('subscribeToOvertakes', () => {
     expect(onOvertake).toHaveBeenCalledExactlyOnceWith(pass);
     expect(unsubscribeClock).toHaveBeenCalled();
   });
+
+  it('does not tell the passes the clock skips over', () => {
+    let raceTimeInSeconds = 0;
+    let onMove: (skipped?: boolean) => void = () => {};
+    const onOvertake = vi.fn();
+    subscribeToOvertakes(
+      {
+        raceTimeInSeconds: () => raceTimeInSeconds,
+        subscribe: (listener) => {
+          onMove = listener;
+          return vi.fn();
+        },
+      },
+      [pass],
+      onOvertake,
+    );
+
+    raceTimeInSeconds = 100;
+    onMove(true);
+
+    expect(onOvertake).not.toHaveBeenCalled();
+  });
 });

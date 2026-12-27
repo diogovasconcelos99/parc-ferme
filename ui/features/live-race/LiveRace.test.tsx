@@ -74,7 +74,7 @@ afterEach(() => {
 });
 
 describe('LiveRace', () => {
-  it('opens paused on the grid at 1x, and only Sim to flag leaves it', () => {
+  it('opens paused on the grid at 1x, and Sim to flag jumps to the end on this screen', () => {
     const onFinish = vi.fn();
     render(
       <LiveRace
@@ -92,6 +92,10 @@ describe('LiveRace', () => {
     expect(screen.getByText('On the grid')).toBeTruthy();
     expect(button('1x').getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(button('Sim to flag'));
+    expect(screen.getByText('At 20 s')).toBeTruthy();
+    expect(screen.queryByRole('toolbar')).toBeNull();
+    expect(onFinish).not.toHaveBeenCalled();
+    fireEvent.click(button('Race result'));
     expect(onFinish).toHaveBeenCalledOnce();
   });
 

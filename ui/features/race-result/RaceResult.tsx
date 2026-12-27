@@ -1,14 +1,11 @@
 import { DriverLink } from '../../shared/components/DriverLink';
+import { Places } from '../../shared/components/Places';
 import { Screen } from '../../shared/components/Screen';
 import { StintList } from '../../shared/components/StintList';
 import { Table } from '../../shared/components/Table';
 import { TeamLink } from '../../shared/components/TeamLink';
-import {
-  finishCell,
-  NO_QUALIFYING_TIME_MARK,
-  NO_QUALIFYING_TIME_TITLE,
-  placesChange,
-} from '../../shared/format';
+import { finishCell, NO_QUALIFYING_TIME_MARK, NO_QUALIFYING_TIME_TITLE } from '../../shared/format';
+import styles from './RaceResult.module.css';
 import type { RaceResultView } from './raceResultView';
 import { RaceStorySummary } from './RaceStorySummary';
 import { Button } from '../../shared/components/Button';
@@ -45,8 +42,11 @@ export function RaceResult({ race, onCalendar, onStandings, onDriver, onTeam }: 
             <NumberHeader>Pos</NumberHeader>
             <th scope="col">Driver</th>
             <th scope="col">Team</th>
-            <NumberHeader>Grid</NumberHeader>
-            <NumberHeader title="Places gained from the grid">+/-</NumberHeader>
+            <NumberHeader title="Where the car started, then the places it gained or lost">
+              Grid
+              {/* Holds the header over the grid slot, not the change beside it. */}
+              <span className={styles.change} />
+            </NumberHeader>
             <th scope="col" title="Each set of tyres: its compound and the laps completed on it">
               Tyres
             </th>
@@ -69,8 +69,12 @@ export function RaceResult({ race, onCalendar, onStandings, onDriver, onTeam }: 
               <td>
                 <TeamLink teamId={row.teamId} name={row.teamName} onTeam={onTeam} />
               </td>
-              <NumberCell>{row.grid}</NumberCell>
-              <NumberCell>{placesChange(row.placesGained)}</NumberCell>
+              <NumberCell>
+                {row.grid}
+                <span className={styles.change}>
+                  {row.placesGained !== null && <Places placesGained={row.placesGained} />}
+                </span>
+              </NumberCell>
               <td>
                 <StintList stints={row.stints} />
               </td>

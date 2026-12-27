@@ -110,36 +110,26 @@ describe('RaceResult', () => {
     expect(screen.queryByText('2027 · Round 4 of 20 · Testland')).not.toBeNull();
   });
 
-  it('shows every row it is given, in order, with grid, places gained, tyres, gap and DNFs', () => {
+  it('shows every row it is given, in order, with grid, places changed, tyres, gap and DNFs', () => {
     setup();
 
-    expect(rowCells('Ana')).toEqual(['1', 'Ana', 'Alpha', '3', '+2', 'S20M38', '58 laps', '25']);
+    expect(rowCells('Ana')).toEqual(['1', 'Ana', 'Alpha', '3▲ 2', 'S20M38', '58 laps', '25']);
     expect(rowCells('Bruno')).toEqual([
       '2',
       'BrunoNo time',
       'Beta',
-      '2',
-      '0',
+      '2–',
       'M30H28',
       '+12.3 s',
       '18',
     ]);
-    expect(rowCells('Carla')).toEqual(['DNF', 'Carla', 'Alpha', '1', '-', 'H11', 'Lap 12', '0']);
+    expect(rowCells('Carla')).toEqual(['DNF', 'Carla', 'Alpha', '1', 'H11', 'Lap 12', '0']);
   });
 
   it('marks a disqualified car DSQ, its Gap cell saying why', () => {
     setup();
 
-    expect(rowCells('Dino')).toEqual([
-      'DSQ',
-      'Dino',
-      'Alpha',
-      '4',
-      '-',
-      'M30M28',
-      'Pit rules',
-      '0',
-    ]);
+    expect(rowCells('Dino')).toEqual(['DSQ', 'Dino', 'Alpha', '4', 'M30M28', 'Pit rules', '0']);
     expect(screen.getByText('Pit rules').title).toBe(
       'Disqualified: raced on 1 compound, fewer than the 2 the pit rules require.',
     );

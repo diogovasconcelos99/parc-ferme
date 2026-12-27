@@ -1,0 +1,7 @@
+/* One width, so that the grid slots line up whatever the change beside them. */
+.change {
+  display: inline-block;
+  width: 3rem;
+  padding-inline-start: var(--space-2);
+  text-align: start;
+}

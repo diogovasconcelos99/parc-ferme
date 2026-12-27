@@ -4,7 +4,11 @@
  * year after year, with a small seeded change on top. New regulations reset the field: the order
  * shuffles, the average goes back to its configured value and the field spreads out wide again,
  * below a lower cap than usual.
- * Reliability does not change yet.
+ *
+ * Reliability follows the same cycle with its own random rolls, so a fast car can be a fragile
+ * one. Under one set of regulations every team closes part of its gap to the top reliability.
+ * New regulations draw every team's failure rate afresh, whatever it was before: most teams land
+ * close together, with a long tail of fragile ones.
  */
 import {
   MAX_RATING,
@@ -12,6 +16,7 @@ import {
   clamp,
   closeGap,
   nextGaussian,
+  portableExp,
   standardDeviation,
   type Rng,
 } from '../shared';
@@ -32,6 +37,27 @@ function rescale(
   return ratings.map((rating) => targetAverage + (rating - currentAverage) * stretch);
 }
 
+/** A team's reliability for the new season, `randomChange` being a standard normal draw. */
+function developReliability(
+  lastYearReliability: number,
+  newRegulations: boolean,
+  randomChange: number,
+  balance: World['balance']['development']['reliability'],
+): number {
+  const {
+    maxReliability,
+    minReliability,
+    catchUpRate,
+    yearlySwing,
+    newRegulationsTypicalFailureRate,
+    newRegulationsFailureSpread,
+  } = balance;
+  const reliability = newRegulations
+    ? 1 - newRegulationsTypicalFailureRate * portableExp(newRegulationsFailureSpread * randomChange)
+    : closeGap(lastYearReliability, maxReliability, catchUpRate) + randomChange * yearlySwing;
+  return clamp(reliability, minReliability, maxReliability);
+}
+
 /** True when `year` is the first season raced under new regulations. */
 export function isRegulationYear(world: World, year: number): boolean {
   const { firstRegulationYear, regulationEvery } = world.balance.development;
@@ -48,6 +74,7 @@ export function developCars(world: World, year: number, rng: Rng): { world: Worl
     newRegulationsSpread,
     newRegulationsMaxRating,
     minCarRating,
+    reliability: reliabilityBalance,
   } = world.balance.development;
   const newRegulations = isRegulationYear(world, year);
   const lastYearRatings = world.teams.map((team) => team.carRating);
@@ -71,9 +98,22 @@ export function developCars(world: World, year: number, rng: Rng): { world: Worl
 
   /* New regulations start below their own, lower cap, so every car has room to develop. */
   const maxRating = newRegulations ? newRegulationsMaxRating : MAX_RATING;
-  const teams = world.teams.map((team, index) => ({
+  const developedCars = world.teams.map((team, index) => ({
     ...team,
     carRating: clamp(newRatings[index] ?? team.carRating, minCarRating, maxRating),
   }));
+
+  /* 4. Reliability develops last, on its own rolls. */
+  const teams = developedCars.map((team) => {
+    const randomChange = nextGaussian(rng);
+    rng = randomChange.rng;
+    const reliability = developReliability(
+      team.reliability,
+      newRegulations,
+      randomChange.value,
+      reliabilityBalance,
+    );
+    return { ...team, reliability };
+  });
   return { world: { ...world, teams }, rng };
 }

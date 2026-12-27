@@ -72,6 +72,7 @@ Each milestone ends with something playable or testable, and each one adds a lay
 - [x] Simple driver market (AI teams)
 - [x] Transfers screen: every driver who moved to a new team during the career
 - [x] Team strength changing year to year (development, regulation shake-ups every 5 years; budgets later)
+- [x] Reliability changing year to year, on the same cycle as team strength
 - [x] Player retirement: the player follows the same retirement rules as AI drivers (age, too many winters without a seat), and can also choose to retire at the end of a season
 - [x] After the player retires, the career keeps simulating season after season until the player starts a new career from the main menu
 

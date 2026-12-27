@@ -6,6 +6,7 @@ import { developCars, isRegulationYear } from './development';
 
 const world = fakeWorld;
 const ratings = (w: World) => w.teams.map((t) => t.carRating);
+const reliabilities = (w: World) => w.teams.map((t) => t.reliability);
 const mean = (values: readonly number[]) => values.reduce((a, b) => a + b, 0) / values.length;
 
 /** Develops the fake world year after year, from 2027. */
@@ -42,14 +43,14 @@ describe('developCars', () => {
   };
   const spread = (w: World) => standardDeviation(ratings(w));
 
-  it('is deterministic for a seed and changes only car ratings', () => {
+  it('is deterministic for a seed and changes only the cars', () => {
     const a = developCars(world, 2027, createRng(7));
     const b = developCars(world, 2027, createRng(7));
 
     expect(a).toEqual(b);
     expect(ratings(a.world)).not.toEqual(ratings(world));
-    const withoutRating = (w: World) => w.teams.map((t) => ({ ...t, carRating: 0 }));
-    expect(withoutRating(a.world)).toEqual(withoutRating(world));
+    const withoutCar = (w: World) => w.teams.map((t) => ({ ...t, carRating: 0, reliability: 0 }));
+    expect(withoutCar(a.world)).toEqual(withoutCar(world));
     expect(a.world.drivers).toBe(world.drivers);
   });
 
@@ -160,5 +161,83 @@ describe('developCars', () => {
     }
 
     expect(topFourKept / 400).toBeGreaterThan(0.8);
+  });
+});
+
+describe('developCars reliability', () => {
+  const { development } = world.balance;
+  const { reliability } = development;
+  /** The fake world with its reliability tuning changed. */
+  const withReliability = (changes: Partial<typeof reliability>): World => ({
+    ...world,
+    balance: {
+      ...world.balance,
+      development: { ...development, reliability: { ...reliability, ...changes } },
+    },
+  });
+
+  it('closes the same share of every gap to the top in an ordinary winter', () => {
+    const steadyWorld = withReliability({ yearlySwing: 0 });
+
+    const after = developCars(steadyWorld, 2027, createRng(1)).world;
+
+    expect(reliabilities(after)).toEqual(
+      reliabilities(world).map((before) =>
+        closeGap(before, reliability.maxReliability, reliability.catchUpRate),
+      ),
+    );
+  });
+
+  it('stays within its floor and ceiling', () => {
+    for (let seed = 0; seed < 20; seed++) {
+      for (const value of decades(seed, 30).flatMap(reliabilities)) {
+        expect(value).toBeGreaterThanOrEqual(reliability.minReliability);
+        expect(value).toBeLessThanOrEqual(reliability.maxReliability);
+      }
+    }
+  });
+
+  it('draws it afresh under new regulations, whatever it was before', () => {
+    const allFragile: World = {
+      ...world,
+      teams: world.teams.map((team) => ({ ...team, reliability: 0.5 })),
+    };
+
+    const fromFragile = developCars(allFragile, 2031, createRng(3)).world;
+    const fromSeed = developCars(world, 2031, createRng(3)).world;
+
+    expect(reliabilities(fromFragile)).toEqual(reliabilities(fromSeed));
+  });
+
+  it('centres new regulations on the typical failure rate', () => {
+    const noSpread = withReliability({ newRegulationsFailureSpread: 0 });
+
+    const after = developCars(noSpread, 2031, createRng(1)).world;
+
+    for (const value of reliabilities(after)) {
+      expect(value).toBeCloseTo(1 - reliability.newRegulationsTypicalFailureRate, 9);
+    }
+  });
+
+  it('makes very fragile cars rare under new regulations', () => {
+    const values = Array.from({ length: 2000 }, (_, seed) =>
+      reliabilities(developCars(world, 2031, createRng(seed)).world),
+    ).flat();
+    const shareAtOrBelow = (limit: number) =>
+      values.filter((value) => value <= limit).length / values.length;
+
+    expect(shareAtOrBelow(0.67)).toBeGreaterThan(0.005);
+    expect(shareAtOrBelow(0.67)).toBeLessThan(0.025);
+    expect(shareAtOrBelow(0.52)).toBeLessThan(0.005);
+  });
+
+  it('rolls separately from the car rating', () => {
+    const steadyWorld = withReliability({ yearlySwing: 0, newRegulationsFailureSpread: 0 });
+
+    const steady = developCars(steadyWorld, 2027, createRng(5));
+    const swinging = developCars(world, 2027, createRng(5));
+
+    expect(ratings(swinging.world)).toEqual(ratings(steady.world));
+    expect(swinging.rng).toEqual(steady.rng);
   });
 });

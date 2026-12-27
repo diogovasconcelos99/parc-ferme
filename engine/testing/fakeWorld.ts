@@ -63,6 +63,14 @@ export const fakeBalance: Balance = {
     newRegulationsSpread: 9,
     newRegulationsMaxRating: 95,
     minCarRating: 60,
+    reliability: {
+      maxReliability: 0.98,
+      minReliability: 0.5,
+      catchUpRate: 0.17,
+      yearlySwing: 0.015,
+      newRegulationsTypicalFailureRate: 0.11,
+      newRegulationsFailureSpread: 0.5,
+    },
   },
   ageing: {
     growthReferenceAge: 18,

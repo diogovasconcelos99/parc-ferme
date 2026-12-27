@@ -31,6 +31,9 @@ export interface BattleRun extends TrafficRun {
   readonly pitLossInSeconds: number;
 }
 
+/* A lap without contact costs no car any time. */
+const NO_LOST_TIMES: ReadonlyMap<number, number> = new Map();
+
 /** How moves can end in contact on a lap. */
 export interface BattleCrashes<Run> {
   readonly balance: CrashBalance;
@@ -367,7 +370,7 @@ export function runBattleLap<Run extends BattleRun>({
     fightBacks,
     finishers: [...onTrack, ...pitting].map(({ run }) => run),
     spotTimesInSeconds: new Map(
-      [...order, ...crashed].map(({ car, spotTimesInSeconds }) => [
+      (crashed.length > 0 ? [...order, ...crashed] : order).map(({ car, spotTimesInSeconds }) => [
         car.gridSlot,
         spotTimesInSeconds,
       ]),
@@ -375,8 +378,9 @@ export function runBattleLap<Run extends BattleRun>({
     moves,
     incidents,
     crashed: crashed.map(({ run }) => run),
-    lostTimesInSeconds: new Map(
-      order.map(({ car, lostTimeInSeconds }) => [car.gridSlot, lostTimeInSeconds]),
-    ),
+    lostTimesInSeconds:
+      incidents.length === 0
+        ? NO_LOST_TIMES
+        : new Map(order.map(({ car, lostTimeInSeconds }) => [car.gridSlot, lostTimeInSeconds])),
   };
 }

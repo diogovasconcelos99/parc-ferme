@@ -13,16 +13,15 @@ import {
   stintsOf,
   stopCostInSeconds,
   type Career,
-  type CarState,
   type TyreCompound,
 } from '../../../engine';
 import { liveRaceView, pitCallView } from './liveRaceView';
-import { passPairsOf } from './passPairs';
+import { fightBacksOf } from './fightBacks';
 import { raceTimelineOf } from './raceTimeline';
 
 vi.mock('../../../engine');
 vi.mock('../../shared/names');
-vi.mock('./passPairs');
+vi.mock('./fightBacks');
 /* These only read what they are given, so the real functions stand in for the mocks. */
 const engine = await vi.importActual<typeof import('../../../engine')>('../../../engine');
 
@@ -32,7 +31,7 @@ beforeEach(() => {
   vi.mocked(nextCircuitIdOf).mockImplementation(engine.nextCircuitIdOf);
   vi.mocked(passOddsOnNextLap).mockReturnValue({ advantageInSeconds: 0, passChance: null });
   vi.mocked(namesOf).mockReturnValue(fakeNames);
-  vi.mocked(passPairsOf).mockReturnValue(new Map());
+  vi.mocked(fightBacksOf).mockReturnValue(new Map());
   vi.mocked(stopCostInSeconds).mockReturnValue(21.25);
   /* A stand-in that says what it was given: the stops made and the laps completed. */
   vi.mocked(stintsOf).mockImplementation(({ startingCompound, stops }, lapsCompleted) => [
@@ -150,22 +149,48 @@ describe('liveRaceView', () => {
     const passChances = (raceTimeInSeconds: number) =>
       view(raceTimeInSeconds).rows.map(({ driverId, passChance }) => [driverId, passChance]);
 
-    it('is the chance on the lap a car is on, against the car ahead at the line it started from', () => {
-      vi.mocked(passOddsOnNextLap).mockReturnValue({ advantageInSeconds: 0.25, passChance: 0.125 });
-      const { circuits, balance } = career.world;
-      const lapOne = fakeRaceLaps[1]?.cars ?? [];
-      const circuit = circuits.find(({ id }) => id === 'east');
+    /* What the engine was asked about: who chases whom, and the gap between their race times. */
+    const askedAbout = () =>
+      vi
+        .mocked(passOddsOnNextLap)
+        .mock.calls.map(([chaser, ahead]) => [
+          chaser.entry.driverId,
+          ahead.entry.driverId,
+          chaser.raceTimeInSeconds - ahead.raceTimeInSeconds,
+        ]);
 
-      /* All on lap 2, which Bea leads from Ana and Carl. */
+    it('is against the car in the row above, from the gap the interval shows', () => {
+      vi.mocked(passOddsOnNextLap).mockReturnValue({ advantageInSeconds: 0.25, passChance: 0.125 });
+
+      /* All on lap 2, which Bea leads from Ana and Carl, a second apart at the line. */
       expect(passChances(150)).toEqual([
         ['bea', '-'],
         ['ana', '12.5% (-0.25 s)'],
         ['carl', '12.5% (-0.25 s)'],
       ]);
-      expect(vi.mocked(passOddsOnNextLap).mock.calls).toEqual([
-        [lapOne[1], lapOne[0], circuit, balance],
-        [lapOne[2], lapOne[1], circuit, balance],
+      expect(askedAbout()).toEqual([
+        ['ana', 'bea', 1],
+        ['carl', 'ana', 1],
       ]);
+    });
+
+    it('follows the row above as soon as a car moves ahead, one on another lap too', () => {
+      /* Bea has crossed the end of lap 1 and Ana has not, so Bea is now the row above her. */
+      passChances(99);
+
+      expect(askedAbout()).toEqual([
+        ['ana', 'bea', -0.5],
+        ['carl', 'ana', 1],
+      ]);
+    });
+
+    it('counts the fight-back a car has at that moment', () => {
+      const fightBack = { againstDriverId: 'bea', lapsLeft: 2 };
+      vi.mocked(fightBacksOf).mockReturnValue(new Map([['ana', fightBack]]));
+
+      passChances(150);
+
+      expect(vi.mocked(passOddsOnNextLap).mock.calls[0]?.[0].fightBack).toBe(fightBack);
     });
 
     it('is given from the grid on, with only the pace difference for a car too far behind to try', () => {
@@ -178,23 +203,6 @@ describe('liveRaceView', () => {
         ['bea', '100.0% (-1.50 s)'],
         ['carl', '- (+0.07 s)'],
       ]);
-    });
-
-    it('is against the car now ahead, once a pass has changed it', () => {
-      vi.mocked(passOddsOnNextLap).mockReturnValue({ advantageInSeconds: 0.25, passChance: 0.125 });
-      const lapOne = fakeRaceLaps[1]?.cars ?? [];
-      /* Carl has passed Ana on lap 2: she now chases him, and he chases Bea. */
-      vi.mocked(passPairsOf).mockReturnValue(
-        new Map([
-          ['carl', { car: lapOne[2] as CarState, ahead: lapOne[0] as CarState }],
-          ['ana', { car: lapOne[1] as CarState, ahead: null }],
-        ]),
-      );
-
-      expect(passChances(150)).toContainEqual(['ana', '-']);
-      expect(
-        vi.mocked(passOddsOnNextLap).mock.calls.map(([chaser, ahead]) => [chaser, ahead]),
-      ).toEqual([[lapOne[2], lapOne[0]]]);
     });
 
     it('is none once a car has run every lap or broken down', () => {

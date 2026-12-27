@@ -148,16 +148,12 @@ export function lapPassesOf({ circuit, cars, lastLapMoves = [] }: RaceState): re
     }));
 }
 
-/**
+/*
  * A car's race time where a move of its last lap was settled: at the overtaking spot `share` of the
  * way round, or at the line for 1. Undefined without a time there, as for a car that has broken
  * down.
  */
-export function timeAtSpotInSeconds(
-  car: CarState,
-  circuitId: string,
-  share: number,
-): number | undefined {
+function timeAtSpotInSeconds(car: CarState, circuitId: string, share: number): number | undefined {
   if (car.retiredOnLap !== null) return undefined;
   if (share === 1) return car.raceTimeInSeconds;
   const spotIndex = overtakingSpotsOf(circuitId).findIndex((spot) => spot.at === share);

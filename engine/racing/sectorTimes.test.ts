@@ -1,12 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { overtakingSpotsOf } from './overtakingSpots';
 import { lapNoiseDeviationInSeconds } from './raceNoise';
-import {
-  lapPassesOf,
-  lapTimingPointsOf,
-  timeAtSpotInSeconds,
-  type SectorEnds,
-} from './sectorTimes';
+import { lapPassesOf, lapTimingPointsOf, type SectorEnds } from './sectorTimes';
 import type { CarState, RaceState } from './schema';
 
 vi.mock('./overtakingSpots');
@@ -153,26 +148,18 @@ describe('a lap with battles', () => {
     ]);
     expect(lapPassesOf(before)).toEqual([]);
   });
-});
 
-describe('timeAtSpotInSeconds', () => {
-  const spots = [
-    { at: 0.25, strength: 3 },
-    { at: 0.75, strength: 1 },
-  ];
-  const ran = { ...car('ana', 0, 90), lastLapSpotTimesInSeconds: [22, 68] };
+  it('times a pass made at the line from the race times there', () => {
+    const atTheLine = { at: 1, attackerDriverId: 'bob', defenderDriverId: 'ann', passed: true };
 
-  beforeEach(() => {
-    vi.mocked(overtakingSpotsOf).mockReturnValue(spots);
-  });
-
-  it("gives the car's time at a spot, and at the line for the end of the lap", () => {
-    expect([0.25, 0.75, 1].map((share) => timeAtSpotInSeconds(ran, 'east', share))).toEqual([
-      22, 68, 90,
+    expect(lapPassesOf({ ...after, lastLapMoves: [atTheLine] })).toMatchObject([
+      { share: 1, attackerTimeInSeconds: 89, defenderTimeInSeconds: 90 },
     ]);
   });
 
-  it('has none for a car that has broken down', () => {
-    expect(timeAtSpotInSeconds({ ...ran, retiredOnLap: 1 }, 'east', 1)).toBeUndefined();
+  it('refuses a pass by a car with no time there, as one that has broken down', () => {
+    const cars = after.cars.map((ran) => ({ ...ran, retiredOnLap: 1 }));
+
+    expect(() => lapPassesOf({ ...after, cars })).toThrow(RangeError);
   });
 });

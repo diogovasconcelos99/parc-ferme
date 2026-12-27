@@ -35,6 +35,11 @@ export interface TrafficRun {
    * on the day and its tyres, cold ones included. Passing is judged on this.
    */
   readonly lapWithoutNoiseInSeconds: number;
+  /**
+   * How close behind the car ahead this car ends a stretch when it is held up on this lap, in
+   * seconds. Without it, the following gap.
+   */
+  readonly followingGapInSeconds?: number;
 }
 
 /**
@@ -50,6 +55,7 @@ export function settleTraffic<Run extends TrafficRun>(
 ): Run[] {
   /* Settled in one array: the battles do this at every spot of every lap. */
   const placed = runs.slice();
+  const gapOf = (follower: Run) => follower.followingGapInSeconds ?? followingGapInSeconds;
   for (let index = 1; index < placed.length; index++) {
     const run = placed[index] as Run;
     const ahead = placed[index - 1] as Run;
@@ -58,21 +64,15 @@ export function settleTraffic<Run extends TrafficRun>(
       /* It ends no later than the car it passed would have, and never past the next. */
       run.finishInSeconds = Math.min(run.cleanAirFinishInSeconds, ahead.finishInSeconds);
       if (front) {
-        run.finishInSeconds = Math.max(
-          run.finishInSeconds,
-          front.finishInSeconds + followingGapInSeconds,
-        );
+        run.finishInSeconds = Math.max(run.finishInSeconds, front.finishInSeconds + gapOf(run));
       }
-      ahead.finishInSeconds = Math.max(
-        ahead.finishInSeconds,
-        run.finishInSeconds + followingGapInSeconds,
-      );
+      ahead.finishInSeconds = Math.max(ahead.finishInSeconds, run.finishInSeconds + gapOf(ahead));
       placed[index - 1] = run;
       placed[index] = ahead;
     } else {
       run.finishInSeconds = Math.max(
         run.cleanAirFinishInSeconds,
-        ahead.finishInSeconds + followingGapInSeconds,
+        ahead.finishInSeconds + gapOf(run),
       );
     }
   }

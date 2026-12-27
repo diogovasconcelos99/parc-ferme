@@ -152,7 +152,8 @@ const overtakingBalanceSchema = z
     passChanceDeltaInSeconds: z.number().positive().optional(),
     /**
      * How far behind the car ahead a car ends a lap when it is held up, unable to pass, in
-     * seconds. It keeps the running order the order of race times.
+     * seconds, before each lap's noise (see raceNoise.ts). It keeps the running order the order of
+     * race times.
      */
     followingGapInSeconds: z.number().min(0),
     /**
@@ -210,10 +211,9 @@ export const raceBalanceSchema = z.strictObject({
    */
   qualifyingFailureShare: z.number().min(0).max(1),
   /**
-   * The randomness of each lap in the race state, in seconds: the standard deviation of a
-   * triangular spread, which never goes beyond about 2.45 times it either way.
+   * Older saves only: ignored. A lap's noise is a share of the circuit's lap (see raceNoise.ts).
    */
-  lapNoiseInSeconds: z.number().min(0),
+  lapNoiseInSeconds: z.number().min(0).optional(),
   start: startBalanceSchema,
   overtaking: overtakingBalanceSchema,
   tyres: tyreBalanceSchema,

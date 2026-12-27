@@ -25,8 +25,9 @@ is. A tow, a fight-back and dirty air bend those two.
 4. **The run to the line.** Nobody can pass here, except a car far quicker than the one ahead.
 5. **Pit stops.** A pitting car races normally up to the last spot, then leaves for the pits.
 
-A car that does not pass can end a stretch no closer than **0.35 s** behind the car ahead. This is
-the **following gap**: it is what "held up" means.
+A car that does not pass can end a stretch no closer than about **0.35 s** behind the car ahead.
+This is the **following gap**: it is what "held up" means. It varies by up to **0.1 s** either way,
+drawn for each car on each lap, so a held-up car crosses the line 0.25 to 0.45 s behind.
 
 ## The chance of passing
 
@@ -113,7 +114,7 @@ A **move** is an attempt, and it either passes or is **denied**.
 - Every move costs **both** cars 0.1 s, so a long fight lets other cars close in.
 - Cars close together are denied more often: right behind there is about one denied move for each
   pass, and fewer as the gap grows.
-- A car that passes moves up to the time of the car it passed, which then drops at least 0.35 s
+- A car that passes moves up to the time of the car it passed, which then drops at least the following gap
   behind it.
 
 ### Passing anywhere
@@ -133,6 +134,7 @@ retirements and other passes can change what happens.
 | ---------------------------------- | -------------------------------- | ------------------- |
 | Balance values (the figures above) | `engine/world/data/balance.json` | new careers only    |
 | Spots                              | `engine/racing/data/`            | every battle career |
+| Lap noise and following gap noise  | `engine/racing/raceNoise.ts`     | every career        |
 | Curve shapes, rules                | `engine/racing/`                 | every career        |
 
 The main files are `traffic.ts` (chances) and `battles.ts` (a lap of battles). After a change,

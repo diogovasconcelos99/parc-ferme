@@ -71,9 +71,9 @@ describe('undercutsOf', () => {
 });
 
 describe('heldUpCars', () => {
-  it('counts the cars exactly the following gap behind the car ahead', () => {
+  it('counts the cars exactly their following gap behind the car ahead', () => {
     const race = lap(car('a', 0, 100), car('b', 0, 100.3), car('c', 0, 101), car('d', 0, 101.3));
 
-    expect(heldUpCars(race, 0.3)).toBe(2);
+    expect(heldUpCars(race, () => 0.3)).toBe(2);
   });
 });

@@ -1,15 +1,17 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { overtakingSpotsOf } from './overtakingSpots';
+import { lapNoiseDeviationInSeconds } from './raceNoise';
 import { lapPassesOf, lapTimingPointsOf, type SectorEnds } from './sectorTimes';
 import type { CarState, RaceState } from './schema';
 
 vi.mock('./overtakingSpots');
+vi.mock('./raceNoise');
+beforeEach(() => void vi.mocked(lapNoiseDeviationInSeconds).mockReturnValue(0.15));
 vi.mocked(overtakingSpotsOf).mockReturnValue([{ at: 0.4, strength: 2 }]);
 
 const SECTOR_ENDS: SectorEnds = [0.3, 0.65];
 const PIT_LOSS = 20;
 const balance = {
-  lapNoiseInSeconds: 0.15,
   tyres: { outLapLossInSeconds: 0.7 },
 } as Parameters<typeof lapTimingPointsOf>[3];
 
@@ -28,7 +30,7 @@ function race(lapsCompleted: number, cars: CarState[], seed = 7): RaceState {
     seed,
     lapsCompleted,
     cars,
-    circuit: { laps: 50, pitLossInSeconds: PIT_LOSS },
+    circuit: { laps: 50, pitLossInSeconds: PIT_LOSS, tyreStress: 3 },
   } as unknown as RaceState;
 }
 
@@ -67,18 +69,18 @@ describe('lapTimingPointsOf', () => {
 
   it('puts the pit loss in the third sector and the out-lap loss in the first', () => {
     const stopped = { ...car('ann', 0, 110), stopsMade: [{ lap: 1, compound: 'hard' as const }] };
-    const quiet = { ...balance, lapNoiseInSeconds: 0 };
+    vi.mocked(lapNoiseDeviationInSeconds).mockReturnValue(0);
     const inLap = lapTimingPointsOf(
       race(0, [car('ann', 0, 0)]),
       race(1, [stopped]),
       SECTOR_ENDS,
-      quiet,
+      balance,
     )['ann'];
     const outLap = lapTimingPointsOf(
       race(1, [stopped]),
       race(2, [{ ...stopped, raceTimeInSeconds: 200.7 }]),
       SECTOR_ENDS,
-      quiet,
+      balance,
     )['ann'];
 
     expect(inLap?.[3]).toBeCloseTo(90 * 0.65);

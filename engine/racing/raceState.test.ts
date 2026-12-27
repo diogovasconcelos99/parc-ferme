@@ -5,6 +5,7 @@ import { fakeBalance } from '../testing/fakeWorld';
 import type { RaceBalance } from './balance';
 import { overtakingSpotsOf } from './overtakingSpots';
 import { carAndDriverPace } from './pace';
+import { lapNoiseDeviationInSeconds, noisyFollowingGapInSeconds } from './raceNoise';
 import {
   applyRaceAction,
   breaksPitRules,
@@ -31,6 +32,19 @@ import {
 import { currentCompound, lapTime } from './tyres';
 
 vi.mock('./overtakingSpots', { spy: true });
+vi.mock('./raceNoise');
+
+/* No noise, unless a test asks for it: every lap and every held-up gap is exactly its value. */
+beforeEach(() => {
+  setLapNoise(0);
+  vi.mocked(noisyFollowingGapInSeconds).mockImplementation(
+    (followingGapInSeconds) => followingGapInSeconds,
+  );
+});
+
+function setLapNoise(deviationInSeconds: number): void {
+  vi.mocked(lapNoiseDeviationInSeconds).mockReturnValue(deviationInSeconds);
+}
 
 /*
  * Round values set here, so retuning balance.json cannot break these tests: no randomness, no
@@ -40,7 +54,6 @@ const balance: RaceBalance = {
   ...fakeBalance,
   weights: { car: 0.5, driver: 0.5 },
   raceNoise: 0,
-  lapNoiseInSeconds: 0,
   start: { gapInSecondsPerGridSlot: 0.5 },
   overtaking: { gapThresholdInSeconds: 1, paceDeltaInSeconds: 0.5, followingGapInSeconds: 0.3 },
   pitRules: { minimumDryCompounds: 2 },
@@ -460,7 +473,8 @@ describe('stepLap', () => {
 
   it('never lets a car past on a lucky lap: passes are judged without the lap noise', () => {
     /* Equal pace and a lap noise of 1 s, far above the 0.5 s pace delta. */
-    const noisy = { ...oneCompound, lapNoiseInSeconds: 1 };
+    const noisy = oneCompound;
+    setLapNoise(1);
     for (const seed of [1, 2, 3, 4, 5]) {
       let race = createRace(setupOf({ paces: [80, 80, 80], balance: noisy, seed }));
       for (let lap = 0; lap < circuit.laps; lap++) {
@@ -472,7 +486,8 @@ describe('stepLap', () => {
 
   it('lets a car with the pace to pass get past even on an unlucky lap', () => {
     /* b is 1 s a lap quicker, past the 0.5 s it needs, whatever its lap noise. */
-    const noisy = { ...oneCompound, lapNoiseInSeconds: 1 };
+    const noisy = oneCompound;
+    setLapNoise(1);
     for (const seed of [1, 2, 3, 4, 5]) {
       const race = stepLap(createRace(setupOf({ paces: [80, 90], balance: noisy, seed })), noisy);
       expect(order(race)).toEqual(['b', 'a']);
@@ -525,10 +540,10 @@ describe('stepLap', () => {
 
     it("changes no car's own luck: its pass rolls are drawn after all its other draws", () => {
       /* Cars far apart, so none can pass: any difference would come from the draws. */
+      setLapNoise(0.3);
       const noisy = {
         ...oneCompound,
         raceNoise: 2,
-        lapNoiseInSeconds: 0.3,
         start: { gapInSecondsPerGridSlot: 500 },
       };
       const raced = (raceBalance: RaceBalance) =>
@@ -600,7 +615,8 @@ describe('stepLap', () => {
   });
 
   it('keeps race times in running order, every car on track at least a following gap apart', () => {
-    const noisy = { ...oneCompound, lapNoiseInSeconds: 0.4 };
+    const noisy = oneCompound;
+    setLapNoise(0.4);
     let race = createRace(setupOf({ paces: [80, 84, 82, 86, 81, 85], balance: noisy }));
     while (!isRaceFinished(race)) {
       race = stepLap(race, noisy);
@@ -651,7 +667,8 @@ describe('stepLap', () => {
   });
 
   it('spreads lap noise with the standard deviation asked for, never beyond its bounds', () => {
-    const noisy = { ...oneCompound, lapNoiseInSeconds: 0.2 };
+    const noisy = oneCompound;
+    setLapNoise(0.2);
     const deviations: number[] = [];
     for (let seed = 0; seed < 200; seed++) {
       let race = createRace(setupOf({ paces: [80], balance: noisy, seed }));
@@ -671,7 +688,8 @@ describe('stepLap', () => {
   });
 
   it('plays out the same for the same seed and actions', () => {
-    const noisy = { ...balance, raceNoise: 2, lapNoiseInSeconds: 0.3 };
+    const noisy = { ...balance, raceNoise: 2 };
+    setLapNoise(0.3);
     const setup = setupOf({
       paces: [84, 82, 86, 80],
       reliability: 0.8,
@@ -686,10 +704,10 @@ describe('stepLap', () => {
 
   it("never changes another car's luck when one car changes its strategy", () => {
     /* Cars far apart, so traffic cannot link them: only their draws could. */
+    setLapNoise(0.3);
     const noisy = {
       ...balance,
       raceNoise: 2,
-      lapNoiseInSeconds: 0.3,
       start: { gapInSecondsPerGridSlot: 500 },
     };
     const raced = (stopLap: number) =>
@@ -911,7 +929,8 @@ describe('passOddsOnNextLap with battles', () => {
 
 describe('runToFlag', () => {
   /* Noise, failures and stops, so the race has something of everything to agree on. */
-  const noisy = { ...balance, raceNoise: 2, lapNoiseInSeconds: 0.3 };
+  const noisy = { ...balance, raceNoise: 2 };
+  beforeEach(() => setLapNoise(0.3));
   const setup = setupOf({
     paces: [84, 82, 86, 80],
     reliability: 0.8,
@@ -945,7 +964,8 @@ describe('runToFlag', () => {
 });
 
 describe('lapsToFlag', () => {
-  const noisy = { ...balance, raceNoise: 2, lapNoiseInSeconds: 0.3 };
+  const noisy = { ...balance, raceNoise: 2 };
+  beforeEach(() => setLapNoise(0.3));
   const setup = setupOf({
     paces: [84, 82, 86, 80],
     reliability: 0.8,
@@ -1183,5 +1203,22 @@ describe('compoundsUsed', () => {
       }),
     ).toEqual(['soft', 'medium']);
     expect(compoundsUsed({ startingCompound: null, stopsMade: [] })).toEqual([]);
+  });
+});
+
+describe('held-up gaps', () => {
+  it('holds a car up by the noisy following gap of its own lap', () => {
+    vi.mocked(noisyFollowingGapInSeconds).mockReturnValue(0.42);
+
+    const race = stepLap(
+      createRace(setupOf({ paces: [80, 83], balance: oneCompound })),
+      oneCompound,
+    );
+
+    const [leader, follower] = race.cars;
+    expect((follower?.raceTimeInSeconds ?? NaN) - (leader?.raceTimeInSeconds ?? NaN)).toBeCloseTo(
+      0.42,
+      10,
+    );
   });
 });

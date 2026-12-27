@@ -10,6 +10,7 @@ import type { World } from '../engine';
 import {
   aiStrategies,
   createRace,
+  followingGapOf,
   isRaceFinished,
   raceResultOf,
   stepLap,
@@ -114,7 +115,9 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
       overtakes += passes;
       if (after.lapsCompleted === 1) overtakesOnLapOne += passes;
       else if (before.cars[0]?.entry.driverId !== after.cars[0]?.entry.driverId) leadChanges += 1;
-      heldUp += heldUpCars(after, world.balance.overtaking.followingGapInSeconds);
+      heldUp += heldUpCars(after, (car) =>
+        followingGapOf(after, after.lapsCompleted, car, raceInput.balance.overtaking),
+      );
       runningCarLaps += after.cars.filter((car) => car.retiredOnLap === null).length;
     });
     undercuts.push(...undercutsOf(laps));
@@ -209,15 +212,18 @@ function replayedLaps(raceInput: SeasonRace['raceInput'], result: RaceResult): R
   return laps;
 }
 
-/** The running cars that ended the lap held up: exactly the following gap behind the car ahead. */
-export function heldUpCars(race: RaceState, followingGapInSeconds: number): number {
+/** The running cars that ended the lap held up: exactly their following gap behind the car ahead. */
+export function heldUpCars(
+  race: RaceState,
+  followingGapInSecondsOf: (car: RaceState['cars'][number]) => number,
+): number {
   const running = race.cars.filter((car) => car.retiredOnLap === null);
   return running.filter((car, place) => {
     const ahead = running[place - 1];
     if (!ahead) return false;
     const gapInSeconds = car.raceTimeInSeconds - ahead.raceTimeInSeconds;
     /* Leeway for the rounding of adding the gap to a race time. */
-    return Math.abs(gapInSeconds - followingGapInSeconds) < 1e-6;
+    return Math.abs(gapInSeconds - followingGapInSecondsOf(car)) < 1e-6;
   }).length;
 }
 

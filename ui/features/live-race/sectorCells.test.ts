@@ -4,8 +4,8 @@ import { raceAt, raceTimelineOf } from './raceTimeline';
 import { sectorCellsOf } from './sectorCells';
 import { withTimingPoints } from './timingPoints';
 
-/* No noise, so Ana's and Bea's sectors are a round 30, 35 and 35 s. */
-const balance = { lapNoiseInSeconds: 0, tyres: {} } as Parameters<typeof withTimingPoints>[2];
+/* A reference lap of 0 for no noise, so Ana's and Bea's sectors are a round 30, 35 and 35 s. */
+const balance = { tyres: { referenceLapInSeconds: 0 } } as Parameters<typeof withTimingPoints>[2];
 const raw = raceTimelineOf(fakeCircuitRaceLaps);
 const timed = withTimingPoints(raw, [0.3, 0.65], balance);
 

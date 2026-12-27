@@ -16,6 +16,7 @@ import type { OvertakingBalance, RaceBalance, TyreBalance } from './balance';
 import { runBattleLap, type BattleRun } from './battles';
 import { MOST_SPOTS_PER_CIRCUIT, overtakingSpotsOf } from './overtakingSpots';
 import { carAndDriverPace, carRatingsOf } from './pace';
+import { lapNoiseDeviationInSeconds, noisyFollowingGapInSeconds } from './raceNoise';
 import {
   failuresAreBackOfGrid,
   type CarState,
@@ -69,7 +70,8 @@ interface LapRun extends BattleRun {
  * The draws a race takes from its seed, from `firstRaceDraw` on: first each car's pace noise for
  * the race, in grid order, then, lap by lap, each car's failure roll and lap noise. After those of
  * every lap come each car's pass rolls, one a lap, so races without a pass chance never use them.
- * The sector times' draws follow, and then each car's rolls at the overtaking spots.
+ * The sector times' draws follow, then each car's rolls at the overtaking spots, and then, one a
+ * lap, how close each car follows when it is held up.
  */
 const PACE_NOISE_DRAWS = 12;
 const DRAWS_PER_CAR_LAP = 3;
@@ -90,6 +92,23 @@ export function firstSectorDraw(carCount: number, laps: number): number {
 /* Where the rolls at overtaking spots start: after the sector times' draws. */
 function firstBattleDraw(carCount: number, laps: number): number {
   return firstSectorDraw(carCount, laps) + carCount * laps * SECTOR_DRAWS_PER_CAR_LAP;
+}
+
+/**
+ * How far behind the car ahead a car ends a lap of a race if it is held up on it, in seconds: the
+ * following gap with that car's noise for that lap.
+ */
+export function followingGapOf(
+  { seed, circuit, cars }: Pick<RaceState, 'seed' | 'circuit' | 'cars'>,
+  lap: number,
+  { gridSlot }: Pick<CarState, 'gridSlot'>,
+  { followingGapInSeconds }: Pick<OvertakingBalance, 'followingGapInSeconds'>,
+): number {
+  const carCount = cars.length;
+  const firstGapDraw =
+    firstBattleDraw(carCount, circuit.laps) + carCount * circuit.laps * MOST_SPOTS_PER_CIRCUIT;
+  const roll = floatAtDraw(seed, firstGapDraw + (lap - 1) * carCount + gridSlot);
+  return noisyFollowingGapInSeconds(followingGapInSeconds, roll);
 }
 
 /**
@@ -246,7 +265,7 @@ function applyRaceActionTo(
  * `outLapLossInSeconds` on the lap after a stop. Cars on track then settle their places from the
  * front: a car has a chance of passing the car ahead that grows with how much quicker it would lap in
  * clean air without the lap noise, and falls with the gap it starts the lap with (see
- * `passChanceOf`); a car that does not pass is held up `followingGapInSeconds` behind. Pitting cars
+ * `passChanceOf`); a car that does not pass is held up about `followingGapInSeconds` behind (see `followingGapOf`). Pitting cars
  * take no part in that and rejoin wherever their race time puts them, on their new compound from
  * the next lap. Throws once the race is over.
  *
@@ -401,7 +420,8 @@ function advanceLap(race: WorkingRace, balance: RaceBalance): void {
     }
     const lapWithoutNoiseInSeconds = nextLapWithoutNoiseInSeconds(car, lapValues, balance.tyres);
     const triangular = floatAtDraw(seed, draw + 1) + floatAtDraw(seed, draw + 2) - 1;
-    const noise = triangular * TRIANGULAR_SCALE * balance.lapNoiseInSeconds;
+    const noise =
+      triangular * TRIANGULAR_SCALE * lapNoiseDeviationInSeconds(lapValues.referenceLapInSeconds);
     const isPitting = car.plannedStops[0]?.lap === lap;
     const lapInSeconds =
       lapWithoutNoiseInSeconds + noise + (isPitting ? circuit.pitLossInSeconds : 0);
@@ -415,6 +435,7 @@ function advanceLap(race: WorkingRace, balance: RaceBalance): void {
       lapWithoutNoiseInSeconds,
       outLapLossInSeconds: isOutLap ? (balance.tyres.outLapLossInSeconds ?? 0) : 0,
       pitLossInSeconds: isPitting ? circuit.pitLossInSeconds : 0,
+      followingGapInSeconds: followingGapOf(race, lap, car, balance.overtaking),
     };
     runs.push(run);
   }

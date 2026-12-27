@@ -15,6 +15,7 @@ const result: RaceResult = {
 const details: RaceDetails = {
   strategyCodes: ['M30H', 'S20M', 'S'],
   retiredOnLaps: [12],
+  retirementCauses: ['crash'],
   gapsToLeaderInSeconds: [0, 4.5],
 };
 

@@ -1,9 +1,9 @@
 /**
  * The race state: a race run lap by lap, as `state + action -> new state`. A strategy is applied
  * as race actions before the start, and `stepLap` runs one lap for every car at a time: lap times
- * from the tyre model, overtaking, pit stops and mechanical failures. `runToFlag` runs every lap
- * still to come at once (the quick sim), and `raceResultOf` turns the finished race into a race
- * result: seasons race this way, through `simulateRace`.
+ * from the tyre model, overtaking, contact, pit stops and mechanical failures. `runToFlag` runs
+ * every lap still to come at once (the quick sim), and `raceResultOf` turns the finished race into a
+ * race result: seasons race this way, through `simulateRace`.
  *
  * All of a race's randomness comes from its seed, after the draws qualifying and the AI strategies
  * take from it (see weekendDraws.ts), and each car's draws on each lap are picked by its grid slot
@@ -13,7 +13,7 @@
 import type { Season } from '../season';
 import { floatAtDraw, integerPower, isUint32, wholeRoot } from '../shared';
 import type { OvertakingBalance, RaceBalance, TyreBalance } from './balance';
-import { runBattleLap, type BattleRun } from './battles';
+import { runBattleLap, type BattleCrashes, type BattleRun } from './battles';
 import { MOST_SPOTS_PER_CIRCUIT, overtakingSpotsOf } from './overtakingSpots';
 import { carAndDriverPace, carRatingsOf } from './pace';
 import { lapNoiseDeviationInSeconds, noisyFollowingGapInSeconds } from './raceNoise';
@@ -51,12 +51,18 @@ export interface RaceSetup {
   readonly form: Season['form'];
   /** The ratings the season is raced with. */
   readonly ratings: Season['ratings'];
+  /** Whether moves can end in contact. Without it they can. */
+  readonly crashesEnabled?: boolean | undefined;
 }
 
 /* A race state while a lap is being worked out: the same data, which `advanceLap` may change. */
 type WorkingCar = { -readonly [Key in keyof CarState]: CarState[Key] };
-interface WorkingRace extends Omit<RaceState, 'cars' | 'lapsCompleted' | 'lastLapMoves'> {
+interface WorkingRace extends Omit<
+  RaceState,
+  'cars' | 'lapsCompleted' | 'lastLapMoves' | 'lastLapIncidents'
+> {
   lastLapMoves?: RaceState['lastLapMoves'];
+  lastLapIncidents?: RaceState['lastLapIncidents'];
   lapsCompleted: number;
   cars: WorkingCar[];
 }
@@ -71,11 +77,13 @@ interface LapRun extends BattleRun {
  * the race, in grid order, then, lap by lap, each car's failure roll and lap noise. After those of
  * every lap come each car's pass rolls, one a lap, so races without a pass chance never use them.
  * The sector times' draws follow, then each car's rolls at the overtaking spots, and then, one a
- * lap, how close each car follows when it is held up.
+ * lap, how close each car follows when it is held up. Last come each car's rolls for contact at
+ * the overtaking spots, so a race without crashes draws everything else just the same.
  */
 const PACE_NOISE_DRAWS = 12;
 const DRAWS_PER_CAR_LAP = 3;
 const PASS_DRAWS_PER_CAR_LAP = 1;
+const CONTACT_DRAWS_PER_SPOT = 5;
 /** The draws each car's sector times take on each lap, after every other draw of the race. */
 export const SECTOR_DRAWS_PER_CAR_LAP = 3;
 /* Two uniform draws minus 1 spread with a standard deviation of 1 / sqrt(6): this makes it 1. */
@@ -94,6 +102,11 @@ function firstBattleDraw(carCount: number, laps: number): number {
   return firstSectorDraw(carCount, laps) + carCount * laps * SECTOR_DRAWS_PER_CAR_LAP;
 }
 
+/* Where the rolls for how close held-up cars follow start: after the rolls at spots. */
+function firstGapDraw(carCount: number, laps: number): number {
+  return firstBattleDraw(carCount, laps) + carCount * laps * MOST_SPOTS_PER_CIRCUIT;
+}
+
 /**
  * How far behind the car ahead a car ends a lap of a race if it is held up on it, in seconds: the
  * following gap with that car's noise for that lap.
@@ -105,9 +118,8 @@ export function followingGapOf(
   { followingGapInSeconds }: Pick<OvertakingBalance, 'followingGapInSeconds'>,
 ): number {
   const carCount = cars.length;
-  const firstGapDraw =
-    firstBattleDraw(carCount, circuit.laps) + carCount * circuit.laps * MOST_SPOTS_PER_CIRCUIT;
-  const roll = floatAtDraw(seed, firstGapDraw + (lap - 1) * carCount + gridSlot);
+  const draw = firstGapDraw(carCount, circuit.laps) + (lap - 1) * carCount + gridSlot;
+  const roll = floatAtDraw(seed, draw);
   return noisyFollowingGapInSeconds(followingGapInSeconds, roll);
 }
 
@@ -143,6 +155,7 @@ export function createRace(setup: RaceSetup): RaceState {
       stopsMade: [],
       plannedStops: [],
       retiredOnLap: null,
+      retirementCause: null,
     };
   });
 
@@ -157,7 +170,8 @@ export function createRace(setup: RaceSetup): RaceState {
       applyRaceActionTo(cars, beforeTheStart, action);
     }
   }
-  return { circuit, seed, lapsCompleted: 0, cars };
+  const { crashesEnabled = true } = setup;
+  return { circuit, seed, lapsCompleted: 0, cars, crashesEnabled };
 }
 
 /**
@@ -271,7 +285,8 @@ function applyRaceActionTo(
  *
  * With `overtaking.battles` in the balance, a circuit with overtaking spots settles traffic at each
  * of them instead (see `runBattleLap`), and the race records the lap's moves and each car's time at
- * each spot.
+ * each spot. There a move may end in contact instead (see contact.ts), which retires a car or costs
+ * it time, unless the race has crashes off.
  */
 export function stepLap(race: RaceState, balance: RaceBalance): RaceState {
   if (isRaceFinished(race)) throw new RangeError('The race is already over');
@@ -343,6 +358,7 @@ export function raceResultOf(
     details: {
       strategyCodes: [...classified, ...retired, ...disqualified].map(racedStrategyCode),
       retiredOnLaps: retired.map((car) => car.retiredOnLap ?? 0),
+      retirementCauses: retired.map((car) => car.retirementCause ?? 'mechanical'),
       gapsToLeaderInSeconds: classified.map(
         (car) => Math.round((car.raceTimeInSeconds - winnerTimeInSeconds) * 1000) / 1000,
       ),
@@ -406,12 +422,15 @@ function advanceLap(race: WorkingRace, balance: RaceBalance): void {
   const retiredBefore: WorkingCar[] = [];
   for (const car of race.cars) {
     if (car.retiredOnLap !== null) {
+      /* A car that crashed out keeps its spot times for the lap it crashed on only. */
+      if (car.lastLapSpotTimesInSeconds) car.lastLapSpotTimesInSeconds = undefined;
       retiredBefore.push(car);
       continue;
     }
     const draw = firstDrawOfLap + car.gridSlot * DRAWS_PER_CAR_LAP;
     if (floatAtDraw(seed, draw) < car.failureChancePerLap) {
       car.retiredOnLap = lap;
+      car.retirementCause = 'mechanical';
       /* Only when it has one: deleting a property slows the object down for good. */
       if (car.lastLapSpotTimesInSeconds) delete car.lastLapSpotTimesInSeconds;
       if (car.fightBack) car.fightBack = undefined;
@@ -454,6 +473,7 @@ function advanceLap(race: WorkingRace, balance: RaceBalance): void {
       battles,
       rollOf: ({ car }, spotIndex) =>
         floatAtDraw(seed, firstBattleDrawOfLap + car.gridSlot * MOST_SPOTS_PER_CIRCUIT + spotIndex),
+      crashes: race.crashesEnabled ? crashesOnLap(race, lap, balance) : undefined,
     });
     for (const { car } of runs) {
       const spotTimes = battleLap.spotTimesInSeconds.get(car.gridSlot);
@@ -464,6 +484,18 @@ function advanceLap(race: WorkingRace, balance: RaceBalance): void {
       else if (car.fightBack) car.fightBack = undefined;
     }
     race.lastLapMoves = battleLap.moves;
+    race.lastLapIncidents = battleLap.incidents;
+    for (const run of battleLap.crashed) {
+      run.car.retiredOnLap = lap;
+      run.car.retirementCause = 'crash';
+      run.car.fightBack = undefined;
+      newlyRetired.push(run.car);
+    }
+    /* Cars that retire on the same lap keep the order they started it in. */
+    newlyRetired.sort((a, b) => race.cars.indexOf(a) - race.cars.indexOf(b));
+    for (const run of battleLap.finishers) {
+      run.cleanAirFinishInSeconds += battleLap.lostTimesInSeconds.get(run.car.gridSlot) ?? 0;
+    }
     settled = [...battleLap.finishers];
   } else {
     settled = settleTraffic(
@@ -491,6 +523,34 @@ function advanceLap(race: WorkingRace, balance: RaceBalance): void {
   }
   race.cars = [...finishers.map((run) => run.car), ...newlyRetired, ...retiredBefore];
   race.lapsCompleted = lap;
+}
+
+/* The contact rolls of a lap's moves, picked by the attacking car's grid slot, lap and spot. */
+function crashesOnLap(
+  { seed, circuit, cars }: Pick<RaceState, 'seed' | 'circuit' | 'cars'>,
+  lap: number,
+  { crashes }: Pick<RaceBalance, 'crashes'>,
+): BattleCrashes<LapRun> {
+  const carCount = cars.length;
+  const drawsPerCar = MOST_SPOTS_PER_CIRCUIT * CONTACT_DRAWS_PER_SPOT;
+  const firstDrawOfLap =
+    firstGapDraw(carCount, circuit.laps) +
+    carCount * circuit.laps +
+    (lap - 1) * carCount * drawsPerCar;
+  return {
+    balance: crashes,
+    rollsOf: ({ car }, spotIndex) => {
+      const first =
+        firstDrawOfLap + car.gridSlot * drawsPerCar + spotIndex * CONTACT_DRAWS_PER_SPOT;
+      return {
+        contact: floatAtDraw(seed, first),
+        outcome: floatAtDraw(seed, first + 1),
+        retiringCar: floatAtDraw(seed, first + 2),
+        attackerLostTime: floatAtDraw(seed, first + 3),
+        defenderLostTime: floatAtDraw(seed, first + 4),
+      };
+    },
+  };
 }
 
 /*

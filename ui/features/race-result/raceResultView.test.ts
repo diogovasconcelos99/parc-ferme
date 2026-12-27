@@ -172,6 +172,7 @@ describe('raceResultView', () => {
       details: {
         strategyCodes: ['carl-code', 'ana-code', 'bea-code', 'dan-code'],
         retiredOnLaps: [30, 4],
+        retirementCauses: ['mechanical' as const, 'crash' as const],
         gapsToLeaderInSeconds: [0, 62.349],
       },
     };

@@ -46,6 +46,7 @@ const car = (driverId: string, raceTimeInSeconds: number, stops: PlannedStop[] =
   stopsMade: stops,
   plannedStops: [],
   retiredOnLap: null,
+  retirementCause: null,
 });
 
 /* The player, "me", in a 30-lap race of the reference tyre stress, its cars in running order. */
@@ -58,6 +59,7 @@ const raceAfter = (
     circuit: { ...circuit, laps: 30, tyreStress: 3 },
     seed: 1,
     lapsCompleted,
+    crashesEnabled: true,
     cars: cars.map((each) => ({ ...each, tyreAge: lapsCompleted })),
   };
   return { race, playerDriverId: 'me', playerStops };

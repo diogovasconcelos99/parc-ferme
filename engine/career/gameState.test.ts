@@ -35,6 +35,7 @@ import {
   SCHEMA_VERSION,
   serializeGameState,
   simulateSeasons,
+  setCrashesEnabled,
   startCareer,
   startNextSeason,
   upcomingPlayerMarket,
@@ -118,6 +119,7 @@ const careerIn = (
 ): Career => ({
   playerDriverId: PLAYER,
   world: careerWorld,
+  crashesEnabled: true,
   season,
   history,
 });
@@ -156,13 +158,33 @@ describe('startCareer', () => {
     expect(started).toEqual({
       ...state,
       rng: rngAt(1005),
-      career: { playerDriverId: PLAYER, world, season: seasonOf(2026), history: [] },
+      career: {
+        playerDriverId: PLAYER,
+        world,
+        crashesEnabled: true,
+        season: seasonOf(2026),
+        history: [],
+      },
     });
   });
 
   it('refuses a driver who is not on the grid', () => {
     expect(() => startCareer(world, stateWith(null), 'nobody', 2026)).toThrow(RangeError);
     expect(createSeason).not.toHaveBeenCalled();
+  });
+});
+
+describe('setCrashesEnabled', () => {
+  it('changes the choice and nothing else', () => {
+    const state = stateWith(careerIn(seasonOf(2026)));
+
+    const changed = setCrashesEnabled(state, false);
+
+    expect(changed).toEqual({ ...state, career: { ...state.career, crashesEnabled: false } });
+  });
+
+  it('refuses without a career', () => {
+    expect(() => setCrashesEnabled(createGameState(1), false)).toThrow(RangeError);
   });
 });
 
@@ -173,7 +195,10 @@ describe('advanceRace', () => {
 
     const next = advanceRace(state);
 
-    expect(runNextRace).toHaveBeenCalledExactlyOnceWith(world, season, rngAt(40), undefined);
+    expect(runNextRace).toHaveBeenCalledExactlyOnceWith(world, season, rngAt(40), {
+      playerStrategy: undefined,
+      crashesEnabled: true,
+    });
     expect(next.career?.season.results).toHaveLength(2);
     expect(next.rng).toEqual(rngAt(41));
   });
@@ -190,8 +215,8 @@ describe('advanceRace', () => {
       world.balance.pitRules,
     );
     expect(runNextRace).toHaveBeenCalledExactlyOnceWith(world, season, rngAt(40), {
-      driverId: PLAYER,
-      strategy: playerPlan,
+      playerStrategy: { driverId: PLAYER, strategy: playerPlan },
+      crashesEnabled: true,
     });
     expect(next.rng).toEqual(rngAt(41));
   });
@@ -204,9 +229,8 @@ describe('advanceRace', () => {
     advanceRace(stateWith(careerIn(season), rngAt(40)), playerPlan, calls);
 
     expect(runNextRace).toHaveBeenCalledExactlyOnceWith(world, season, rngAt(40), {
-      driverId: PLAYER,
-      strategy: playerPlan,
-      calls,
+      playerStrategy: { driverId: PLAYER, strategy: playerPlan, calls },
+      crashesEnabled: true,
     });
   });
 
@@ -250,7 +274,10 @@ describe('raceAtStart', () => {
     const before = structuredClone(state);
 
     expect(raceAtStart(state)).toBe(startingRace);
-    expect(startNextRace).toHaveBeenCalledExactlyOnceWith(world, season, rngAt(40), undefined);
+    expect(startNextRace).toHaveBeenCalledExactlyOnceWith(world, season, rngAt(40), {
+      playerStrategy: undefined,
+      crashesEnabled: true,
+    });
     expect(state).toEqual(before);
   });
 
@@ -266,8 +293,8 @@ describe('raceAtStart', () => {
       world.balance.pitRules,
     );
     expect(startNextRace).toHaveBeenCalledExactlyOnceWith(world, season, rngAt(40), {
-      driverId: PLAYER,
-      strategy: playerPlan,
+      playerStrategy: { driverId: PLAYER, strategy: playerPlan },
+      crashesEnabled: true,
     });
   });
 
@@ -432,6 +459,7 @@ describe('runOffSeason', () => {
       career: {
         playerDriverId: PLAYER,
         world: marketWorld,
+        crashesEnabled: true,
         season: seasonOf(2028),
         history: [pastSeason, finishedSeason],
       },

@@ -16,6 +16,14 @@ export const fakeBalance: Balance = {
   qualifyingFailureShare: 0.2,
   start: { gapInSecondsPerGridSlot: 0.25 },
   overtaking: { gapThresholdInSeconds: 1, paceDeltaInSeconds: 0.8, followingGapInSeconds: 0.3 },
+  crashes: {
+    contactChanceAtEqualPace: 0,
+    noContactPaceGapInSeconds: 0.9,
+    oneRetiresShare: 0.6,
+    bothRetireShare: 0.1,
+    minimumLostTimeInSeconds: 5,
+    maximumLostTimeInSeconds: 15,
+  },
   tyres: {
     referenceLapInSeconds: 90,
     pacePointInSeconds: 0.12,

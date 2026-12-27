@@ -18,6 +18,7 @@ export {
   runOffSeason,
   serializeGameState,
   simulateSeasons,
+  setCrashesEnabled,
   startCareer,
   startNextSeason,
   upcomingPlayerMarket,

@@ -131,6 +131,7 @@ export const currentSeason = fakeSeason(2027, [
 export const fakeCareer = (overrides: Partial<Career> = {}): Career => ({
   playerDriverId: 'bea',
   world: fakeWorld,
+  crashesEnabled: true,
   season: currentSeason,
   history: [pastSeason],
   ...overrides,

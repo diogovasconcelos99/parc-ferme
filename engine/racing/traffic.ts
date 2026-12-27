@@ -47,11 +47,16 @@ export interface TrafficRun {
  * finish times settled. Each car is weighed against the car now ahead of it only, so it passes at
  * most one car a stretch, though a slow car can be passed by several. `getsPast` says whether a car
  * passes the one ahead; it may delay either of them first.
+ *
+ * It answers `'contact'` when the two hit each other. Then neither passes, and `isOutOfQueue` says
+ * which of them leave the queue, retired or delayed, so that nobody is held up behind them: those
+ * are left out of the result. A car that stays in is held up only by the car now ahead of it.
  */
 export function settleTraffic<Run extends TrafficRun>(
   runs: readonly Run[],
   followingGapInSeconds: number,
-  getsPast: (run: Run, ahead: Run) => boolean,
+  getsPast: (run: Run, ahead: Run) => boolean | 'contact',
+  isOutOfQueue: (run: Run) => boolean = () => false,
 ): Run[] {
   /* Settled in one array: the battles do this at every spot of every lap. */
   const placed = runs.slice();
@@ -59,7 +64,26 @@ export function settleTraffic<Run extends TrafficRun>(
   for (let index = 1; index < placed.length; index++) {
     const run = placed[index] as Run;
     const ahead = placed[index - 1] as Run;
-    if (getsPast(run, ahead)) {
+    const outcome = getsPast(run, ahead);
+    if (outcome === 'contact') {
+      const staying = [ahead, run].filter((car) => !isOutOfQueue(car));
+      let front = placed[index - 2];
+      for (const car of [ahead, run]) {
+        /* The car ahead is already settled, unless the car it was behind has now changed. */
+        if (car === ahead && !isOutOfQueue(ahead)) {
+          front = ahead;
+          continue;
+        }
+        car.finishInSeconds = Math.max(
+          car.cleanAirFinishInSeconds,
+          front ? front.finishInSeconds + gapOf(car) : -Infinity,
+        );
+        if (!isOutOfQueue(car)) front = car;
+      }
+      placed.splice(index - 1, 2, ...staying);
+      /* With both gone from the very front, the loop carries on from the new leader. */
+      index = Math.max(index + staying.length - 2, 0);
+    } else if (outcome) {
       const front = placed[index - 2];
       /* It ends no later than the car it passed would have, and never past the next. */
       run.finishInSeconds = Math.min(run.cleanAirFinishInSeconds, ahead.finishInSeconds);

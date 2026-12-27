@@ -20,6 +20,8 @@ export const careerSchema = z
      * alter it. A breaking change to the world schema is therefore a breaking change to saves.
      */
     world: worldSchema,
+    /** Whether moves in races can end in contact. The player can change it between races. */
+    crashesEnabled: z.boolean(),
     /** The season being played. */
     season: seasonSchema,
     /** Completed seasons before the current one, oldest first. */

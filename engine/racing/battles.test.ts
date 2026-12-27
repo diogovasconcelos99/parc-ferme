@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { BattleBalance, OvertakingBalance } from './balance';
+import type { BattleBalance, CrashBalance, OvertakingBalance } from './balance';
 import { fightBackStartedByPass, runBattleLap, type BattleRun } from './battles';
 import type { CarState } from './schema';
 import type { OvertakingSpot } from './overtakingSpots';
@@ -265,5 +265,76 @@ describe('fightBackStartedByPass', () => {
       fightBackStartedByPass({ ...pass, isDefenderPitting: true }),
       fightBackStartedByPass({ ...pass, battles: {} }),
     ]).toEqual([undefined, undefined, undefined]);
+  });
+});
+
+describe('runBattleLap with crashes', () => {
+  const balance: CrashBalance = {
+    contactChanceAtEqualPace: 1,
+    noContactPaceGapInSeconds: 1,
+    oneRetiresShare: 0.6,
+    bothRetireShare: 0.1,
+    minimumLostTimeInSeconds: 5,
+    maximumLostTimeInSeconds: 15,
+  };
+  /* Ann, then bob 0.5 s quicker right behind, then cat: bob always tries a move. */
+  const crashLap = (outcome: number, contact = 0) =>
+    runBattleLap({
+      runs: [runOf('ann', 0, 0), runOf('bob', 1, 0.3, 0.5), runOf('cat', 2, 8)],
+      spots,
+      overtaking,
+      battles: { ...quiet, deniedMovesPerPass: 10 },
+      rollOf: () => 0.6,
+      crashes: {
+        balance,
+        rollsOf: () => ({
+          contact,
+          outcome,
+          retiringCar: 0,
+          attackerLostTime: 0,
+          defenderLostTime: 0.5,
+        }),
+      },
+    });
+
+  it('takes a retired car out of the lap, in place of the pass or denial', () => {
+    const lap = crashLap(0.3);
+
+    expect(orderOf(lap)).toEqual(['ann', 'cat']);
+    expect(lap.crashed.map((run) => run.car.entry.driverId)).toEqual(['bob']);
+    expect(lap.moves).toEqual([]);
+    expect(lap.incidents).toEqual([
+      {
+        at: 0.25,
+        cars: [
+          { driverId: 'bob', retired: true, lostTimeInSeconds: 0 },
+          { driverId: 'ann', retired: false, lostTimeInSeconds: 0 },
+        ],
+      },
+    ]);
+    /* Its spot times end where it retired. */
+    expect(lap.spotTimesInSeconds.get(1)).toHaveLength(1);
+    expect(lap.spotTimesInSeconds.get(0)).toHaveLength(2);
+  });
+
+  it('drops delayed cars back by their lost time, holding nobody up', () => {
+    const lap = crashLap(0.9);
+
+    /* bob loses 5 s and stays ahead of cat, 8 s back; ann loses 10 s and drops behind both. */
+    expect(orderOf(lap)).toEqual(['bob', 'cat', 'ann']);
+    expect(lap.finishers.map((run) => run.finishInSeconds)).toEqual([
+      expect.closeTo(94.8),
+      98,
+      expect.closeTo(100),
+    ]);
+    expect(lap.lostTimesInSeconds.get(1)).toBe(5);
+    expect(lap.lostTimesInSeconds.get(0)).toBe(10);
+  });
+
+  it('leaves a move alone when the contact roll misses', () => {
+    const lap = crashLap(0.3, 0.999);
+
+    expect(lap.incidents).toEqual([]);
+    expect(lap.moves[0]).toMatchObject({ attackerDriverId: 'bob', passed: false });
   });
 });

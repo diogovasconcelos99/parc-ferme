@@ -118,6 +118,32 @@ const battleBalanceSchema = z
   })
   .readonly();
 
+/** Contact between cars in a move, and what it does to them (see contact.ts). */
+const crashBalanceSchema = z
+  .strictObject({
+    /** The chance that a move between two cars of equal pace ends in contact. 0 means never. */
+    contactChanceAtEqualPace: z.number().min(0).max(1),
+    /** How much quicker a lap either car must be for a move to carry no risk, in seconds. */
+    noContactPaceGapInSeconds: z.number().positive(),
+    /** The share of contacts that retire one of the two cars. */
+    oneRetiresShare: z.number().min(0).max(1),
+    /** The share of contacts that retire both. In the rest, both cars lose time. */
+    bothRetireShare: z.number().min(0).max(1),
+    /** The least and the most time a car that carries on loses, in seconds. */
+    minimumLostTimeInSeconds: z.number().min(0),
+    maximumLostTimeInSeconds: z.number().min(0),
+  })
+  .refine(
+    ({ oneRetiresShare, bothRetireShare }) => oneRetiresShare + bothRetireShare <= 1,
+    'The shares of contacts that retire cars cannot add up to more than 1',
+  )
+  .refine(
+    ({ minimumLostTimeInSeconds, maximumLostTimeInSeconds }) =>
+      minimumLostTimeInSeconds <= maximumLostTimeInSeconds,
+    'The least time lost cannot be more than the most',
+  )
+  .readonly();
+
 /** When a car in the race state gets past the one ahead, and what happens when it cannot. */
 const overtakingBalanceSchema = z
   .strictObject({
@@ -216,6 +242,7 @@ export const raceBalanceSchema = z.strictObject({
   lapNoiseInSeconds: z.number().min(0).optional(),
   start: startBalanceSchema,
   overtaking: overtakingBalanceSchema,
+  crashes: crashBalanceSchema,
   tyres: tyreBalanceSchema,
   pitRules: pitRulesSchema,
   aiStrategy: aiStrategyBalanceSchema,
@@ -224,4 +251,5 @@ export const raceBalanceSchema = z.strictObject({
 export type RaceBalance = Readonly<z.infer<typeof raceBalanceSchema>>;
 export type TyreBalance = z.infer<typeof tyreBalanceSchema>;
 export type OvertakingBalance = z.infer<typeof overtakingBalanceSchema>;
+export type CrashBalance = z.infer<typeof crashBalanceSchema>;
 export type BattleBalance = z.infer<typeof battleBalanceSchema>;

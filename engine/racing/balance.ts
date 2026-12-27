@@ -144,6 +144,28 @@ const crashBalanceSchema = z
   )
   .readonly();
 
+/** A driver's own errors, and what they cost (see errors.ts). */
+const errorBalanceSchema = z
+  .strictObject({
+    /** The chance of an error that only costs time, over a race. 0 means never. */
+    timeLossChancePerRace: z.number().min(0).max(1),
+    /** The chance of an error that retires the car, over a race. 0 means never. */
+    retirementChancePerRace: z.number().min(0).max(1),
+    /** What tyres past their cliff multiply the chance of losing time by. */
+    pastCliffTimeLossMultiplier: z.number().min(1),
+    /** The same for the chance of retiring. */
+    pastCliffRetirementMultiplier: z.number().min(1),
+    /** The least and the most time an error that only costs time loses, in seconds. */
+    minimumLostTimeInSeconds: z.number().min(0),
+    maximumLostTimeInSeconds: z.number().min(0),
+  })
+  .refine(
+    ({ minimumLostTimeInSeconds, maximumLostTimeInSeconds }) =>
+      minimumLostTimeInSeconds <= maximumLostTimeInSeconds,
+    'The least time lost cannot be more than the most',
+  )
+  .readonly();
+
 /** When a car in the race state gets past the one ahead, and what happens when it cannot. */
 const overtakingBalanceSchema = z
   .strictObject({
@@ -257,6 +279,7 @@ export const raceBalanceSchema = z.strictObject({
   start: startBalanceSchema,
   overtaking: overtakingBalanceSchema,
   crashes: crashBalanceSchema,
+  errors: errorBalanceSchema,
   tyres: tyreBalanceSchema,
   pitRules: pitRulesSchema,
   aiStrategy: aiStrategyBalanceSchema,
@@ -266,4 +289,5 @@ export type RaceBalance = Readonly<z.infer<typeof raceBalanceSchema>>;
 export type TyreBalance = z.infer<typeof tyreBalanceSchema>;
 export type OvertakingBalance = z.infer<typeof overtakingBalanceSchema>;
 export type CrashBalance = z.infer<typeof crashBalanceSchema>;
+export type ErrorBalance = z.infer<typeof errorBalanceSchema>;
 export type BattleBalance = z.infer<typeof battleBalanceSchema>;

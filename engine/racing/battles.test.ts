@@ -268,6 +268,44 @@ describe('fightBackStartedByPass', () => {
   });
 });
 
+describe('runBattleLap with driver errors', () => {
+  const errorLap = (outcome: { retired: boolean; lostTimeInSeconds: number }, spotIndex = 0) =>
+    runBattleLap({
+      runs: [runOf('ann', 0, 0), runOf('bob', 1, 1), runOf('cat', 2, 2)],
+      spots,
+      overtaking,
+      battles: quiet,
+      rollOf: () => 0.999,
+      errors: {
+        errorOf: ({ car }) => (car.entry.driverId === 'ann' ? { spotIndex, outcome } : null),
+      },
+    });
+
+  it('drops a car that loses time behind the cars it now trails, holding nobody up', () => {
+    const lap = errorLap({ retired: false, lostTimeInSeconds: 10 });
+
+    expect(orderOf(lap)).toEqual(['bob', 'cat', 'ann']);
+    expect(lap.lostTimesInSeconds.get(0)).toBe(10);
+    expect(lap.incidents).toEqual([
+      {
+        kind: 'error',
+        at: 0.25,
+        cars: [{ driverId: 'ann', retired: false, lostTimeInSeconds: 10 }],
+      },
+    ]);
+  });
+
+  it('takes a retired car out at the spot where it erred', () => {
+    const lap = errorLap({ retired: true, lostTimeInSeconds: 0 }, 1);
+
+    expect(orderOf(lap)).toEqual(['bob', 'cat']);
+    expect(lap.crashed.map((run) => run.car.entry.driverId)).toEqual(['ann']);
+    expect(lap.incidents[0]?.at).toBe(0.75);
+    /* It got through the first spot, and its times end at the second. */
+    expect(lap.spotTimesInSeconds.get(0)).toHaveLength(2);
+  });
+});
+
 describe('runBattleLap with crashes', () => {
   const balance: CrashBalance = {
     contactChanceAtEqualPace: 1,
@@ -305,6 +343,7 @@ describe('runBattleLap with crashes', () => {
     expect(lap.moves).toEqual([]);
     expect(lap.incidents).toEqual([
       {
+        kind: 'contact',
         at: 0.25,
         cars: [
           { driverId: 'bob', retired: true, lostTimeInSeconds: 0 },

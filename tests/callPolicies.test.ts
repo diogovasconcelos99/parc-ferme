@@ -39,6 +39,8 @@ const car = (driverId: string, raceTimeInSeconds: number, stops: PlannedStop[] =
   gridSlot: 0,
   racePace: 80,
   failureChancePerLap: 0,
+  timeLossErrorChancePerLap: 0,
+  retiringErrorChancePerLap: 0,
   raceTimeInSeconds,
   cleanAirLastLapInSeconds: null,
   startingCompound: 'medium',

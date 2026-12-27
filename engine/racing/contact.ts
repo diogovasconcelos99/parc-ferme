@@ -17,8 +17,8 @@ export function contactChanceOf(paceAdvantageInSeconds: number, crashes: CrashBa
   return contactChanceAtEqualPace * square(1 - gapInSeconds / noContactPaceGapInSeconds);
 }
 
-/** What a contact does to one of its two cars: it retires, loses time, or carries on unharmed. */
-export interface ContactDamage {
+/** What contact or a driver error does to a car: it retires, loses time, or carries on unharmed. */
+export interface IncidentOutcome {
   readonly retired: boolean;
   readonly lostTimeInSeconds: number;
 }
@@ -35,21 +35,21 @@ export interface ContactRolls {
  * What a contact does: both cars retire, or one of them does, either as likely, and the other
  * carries on unharmed, or both lose time.
  */
-export function contactDamageOf(
+export function contactOutcomeOf(
   rolls: ContactRolls,
   crashes: CrashBalance,
-): { readonly attacker: ContactDamage; readonly defender: ContactDamage } {
+): { readonly attacker: IncidentOutcome; readonly defender: IncidentOutcome } {
   const { bothRetireShare, oneRetiresShare, minimumLostTimeInSeconds, maximumLostTimeInSeconds } =
     crashes;
-  const retired: ContactDamage = { retired: true, lostTimeInSeconds: 0 };
-  const unharmed: ContactDamage = { retired: false, lostTimeInSeconds: 0 };
+  const retired: IncidentOutcome = { retired: true, lostTimeInSeconds: 0 };
+  const unharmed: IncidentOutcome = { retired: false, lostTimeInSeconds: 0 };
   if (rolls.outcome < bothRetireShare) return { attacker: retired, defender: retired };
   if (rolls.outcome < bothRetireShare + oneRetiresShare) {
     return rolls.retiringCar < 0.5
       ? { attacker: retired, defender: unharmed }
       : { attacker: unharmed, defender: retired };
   }
-  const delayedBy = (roll: number): ContactDamage => ({
+  const delayedBy = (roll: number): IncidentOutcome => ({
     retired: false,
     lostTimeInSeconds:
       minimumLostTimeInSeconds + roll * (maximumLostTimeInSeconds - minimumLostTimeInSeconds),

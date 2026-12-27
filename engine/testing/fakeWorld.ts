@@ -25,6 +25,14 @@ export const fakeBalance: Balance = {
     minimumLostTimeInSeconds: 5,
     maximumLostTimeInSeconds: 15,
   },
+  errors: {
+    timeLossChancePerRace: 0,
+    retirementChancePerRace: 0,
+    pastCliffTimeLossMultiplier: 3,
+    pastCliffRetirementMultiplier: 1.2,
+    minimumLostTimeInSeconds: 3,
+    maximumLostTimeInSeconds: 20,
+  },
   tyres: {
     referenceLapInSeconds: 90,
     pacePointInSeconds: 0.12,

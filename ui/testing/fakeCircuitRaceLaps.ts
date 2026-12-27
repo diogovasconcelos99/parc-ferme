@@ -59,6 +59,7 @@ export const fakeCrashRaceLaps: RaceState[] = fakeCircuitRaceLaps.map((lapState)
   );
   if (lapState.lapsCompleted > 2) return { ...lapState, cars };
   const incident = {
+    kind: 'contact' as const,
     at: 0.5,
     cars: [
       { driverId: 'carl', retired: true, lostTimeInSeconds: 0 },

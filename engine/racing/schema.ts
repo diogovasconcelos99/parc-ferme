@@ -61,8 +61,8 @@ export const strategySchema = z
   })
   .readonly();
 
-/** Why a car did not finish: its own failure, or contact with another car. */
-export const retirementCauseSchema = z.enum(['mechanical', 'crash']);
+/** Why a car did not finish: its own failure, contact with another car, or its driver's error. */
+export const retirementCauseSchema = z.enum(['mechanical', 'crash', 'error']);
 
 /**
  * One car in a race state. Its randomness comes from the race seed and its grid slot alone, so no
@@ -103,6 +103,10 @@ const carStateSchema = z
     retiredOnLap: z.number().int().min(1).nullable(),
     /** Why it retired: null for a car that has not. */
     retirementCause: retirementCauseSchema.nullable(),
+    /** The driver's chance on each lap of an error that only costs time, on tyres short of the cliff. */
+    timeLossErrorChancePerLap: z.number().min(0).max(1),
+    /** The same for an error that retires the car. */
+    retiringErrorChancePerLap: z.number().min(0).max(1),
     /**
      * The car's race time at each overtaking spot on the last lap, in seconds. Only in a race
      * with battles. Kept for showing: the race never reads it.
@@ -136,12 +140,13 @@ const overtakingMoveSchema = z
   })
   .readonly();
 
-/** Contact between two cars at a spot, and what it did to each. */
+/** Contact between two cars at a spot, or one driver's own error there, and what it did. */
 const incidentSchema = z
   .strictObject({
+    kind: z.enum(['contact', 'error']),
     /** How far round the lap it happened, from 0 to 1: at a spot. */
     at: z.number().gt(0).max(1),
-    /** The attacking car, then the one it was trying to pass. */
+    /** In contact, the attacking car, then the one it was trying to pass; else the car that erred. */
     cars: z
       .array(
         z
@@ -153,7 +158,8 @@ const incidentSchema = z
           })
           .readonly(),
       )
-      .length(2)
+      .min(1)
+      .max(2)
       .readonly(),
   })
   .readonly();

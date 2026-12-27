@@ -3,8 +3,8 @@ import type { Season } from './schema';
 /**
  * By driver id, how many more mechanical failures each of the season's drivers has had than their
  * teammate, over the last `seasonCount` seasons, this one included. Only seasons the two spent
- * together at the team they are at now count, so a new pairing starts level. Crashes and failures
- * to set a qualifying time are not mechanical failures in a race.
+ * together at the team they are at now count, so a new pairing starts level. Crashes, driver errors
+ * and failures to set a qualifying time are not mechanical failures in a race.
  */
 export function failureLeadsOf(
   pastSeasons: readonly Season[],

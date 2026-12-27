@@ -54,6 +54,15 @@ export function circuitLapValues(
   };
 }
 
+/** Whether a set this old is past its cliff at a circuit that wears tyres this fast. */
+export function isPastCliff(
+  { compound, tyreAge }: Pick<LapInput, 'compound' | 'tyreAge'>,
+  circuitWearMultiplier: number,
+  tyres: Pick<TyreBalance, 'compounds'>,
+): boolean {
+  return tyreAge * circuitWearMultiplier > tyres.compounds[compound].cliffLap;
+}
+
 /**
  * One lap's time, in seconds. A car with the top pace on fresh softs and no noise laps in
  * `referenceLapInSeconds`, and everything else adds to it: the pace it lacks, its compound, and its

@@ -130,7 +130,10 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
     undercuts.push(...undercutsOf(laps));
     const passes = passesOf(laps, raceInput.balance);
     const raceContacts = contactsOf(laps);
-    contacts += raceContacts.length;
+    /* Retakes leave out what any incident cut short, but only contact counts as contact. */
+    contacts += laps
+      .flatMap(({ lastLapIncidents = [] }) => lastLapIncidents)
+      .filter(({ kind }) => kind === 'contact').length;
     crashRetirements +=
       result.details?.retirementCauses?.filter((cause) => cause === 'crash').length ?? 0;
     const retakes = retakesOf(passes, raceContacts);

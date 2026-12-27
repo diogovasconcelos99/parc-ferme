@@ -29,6 +29,12 @@ const seasonWith = (
 const anaBreaksDown = seasonWith([raceWith({ ana: 'mechanical' })]);
 
 describe('failureLeadsOf', () => {
+  it("leaves crashes and drivers' own errors out of the count", () => {
+    const season = seasonWith([raceWith({ ana: 'error', caio: 'crash' })]);
+
+    expect(failureLeadsOf([], season, 5)).toEqual({ ana: 0, bia: 0, caio: 0, duda: 0 });
+  });
+
   it("counts each driver's mechanical failures against their teammate's", () => {
     const season = seasonWith([
       raceWith({ ana: 'mechanical', caio: 'mechanical', duda: 'mechanical' }),

@@ -7,7 +7,12 @@
  */
 import { integerPower } from '../shared';
 import type { BattleBalance, CrashBalance, OvertakingBalance } from './balance';
-import { contactChanceOf, contactDamageOf, type ContactRolls } from './contact';
+import {
+  contactChanceOf,
+  contactOutcomeOf,
+  type IncidentOutcome,
+  type ContactRolls,
+} from './contact';
 import type { OvertakingSpot } from './overtakingSpots';
 import type { CarState, Incident, OvertakingMove } from './schema';
 import {
@@ -41,6 +46,14 @@ export interface BattleCrashes<Run> {
   readonly rollsOf: (run: Run, spotIndex: number) => ContactRolls & { readonly contact: number };
 }
 
+/** The errors drivers make on their own on a lap. */
+export interface BattleErrors<Run> {
+  /** The spot a car errs at on the lap and what it does to it, or null when it makes no error. */
+  readonly errorOf: (
+    run: Run,
+  ) => { readonly spotIndex: number; readonly outcome: IncidentOutcome } | null;
+}
+
 /** A lap once its battles are settled. */
 export interface BattleLap<Run extends BattleRun> {
   /** The cars still running: those not pitting, in their order at the line, then those pitting. */
@@ -49,11 +62,11 @@ export interface BattleLap<Run extends BattleRun> {
   readonly spotTimesInSeconds: ReadonlyMap<number, readonly number[]>;
   /** Every pass and denied pass of the lap, in the order they happened. */
   readonly moves: readonly OvertakingMove[];
-  /** The lap's contacts, in the order they happened. */
+  /** The lap's contacts and errors, in the order they happened. */
   readonly incidents: readonly Incident[];
-  /** The cars contact retired on the lap. Their spot times end where they retired. */
+  /** The cars contact or an error retired on the lap. Their spot times end where they retired. */
   readonly crashed: readonly Run[];
-  /** The time contact cost each car that carries on, by grid slot. */
+  /** The time contact and errors cost each car that carries on, by grid slot. */
   readonly lostTimesInSeconds: ReadonlyMap<number, number>;
   /** The fight-backs still on after the lap, by grid slot. */
   readonly fightBacks: ReadonlyMap<number, FightBack>;
@@ -114,6 +127,7 @@ export function runBattleLap<Run extends BattleRun>({
   battles,
   rollOf,
   crashes,
+  errors,
 }: {
   readonly runs: readonly Run[];
   readonly spots: readonly OvertakingSpot[];
@@ -122,6 +136,8 @@ export function runBattleLap<Run extends BattleRun>({
   readonly rollOf: (run: Run, spotIndex: number) => number;
   /** Without it, no move ends in contact. */
   readonly crashes?: BattleCrashes<Run> | undefined;
+  /** Without it, no driver errs. */
+  readonly errors?: BattleErrors<Run> | undefined;
 }): BattleLap<Run> {
   const { followingGapInSeconds, gapThresholdInSeconds, halfPassChanceGapInSeconds } = overtaking;
   const totalStrength = spots.reduce((sum, spot) => sum + spot.strength, 0);
@@ -154,6 +170,26 @@ export function runBattleLap<Run extends BattleRun>({
   const isOutOfQueue = (stretch: Stretch<Run>) =>
     stretch.isCrashedOut || stretch.delayInSeconds > 0;
 
+  /* What contact or an error does to a car: it takes its new place once traffic is settled. */
+  const harm = (stretch: Stretch<Run>, { retired, lostTimeInSeconds }: IncidentOutcome) => {
+    stretch.isCrashedOut = retired;
+    stretch.delayInSeconds = lostTimeInSeconds;
+    stretch.lostTimeInSeconds += lostTimeInSeconds;
+    if (retired || lostTimeInSeconds > 0) stretch.fightBack = undefined;
+    return { driverId: stretch.car.entry.driverId, retired, lostTimeInSeconds };
+  };
+
+  /* The errors of the lap, by the spot they happen at. Worked out only for a lap that has any. */
+  let errorsBySpot: { stretch: Stretch<Run>; outcome: IncidentOutcome }[][] | undefined;
+  if (errors) {
+    for (const stretch of order) {
+      const error = errors.errorOf(stretch.run);
+      if (!error) continue;
+      errorsBySpot ??= spots.map(() => []);
+      errorsBySpot[error.spotIndex]?.push({ stretch, outcome: error.outcome });
+    }
+  }
+
   /*
    * Whether a move ends in contact, and if so what it does to the two cars. It takes the place of
    * the pass or the denial.
@@ -172,24 +208,15 @@ export function runBattleLap<Run extends BattleRun>({
     if (chance <= 0) return false;
     const rolls = crashes.rollsOf(attacker.run, spotIndex);
     if (rolls.contact >= chance) return false;
-    const damage = contactDamageOf(rolls, crashes.balance);
+    const outcome = contactOutcomeOf(rolls, crashes.balance);
     const hit = [
-      [attacker, damage.attacker],
-      [defender, damage.defender],
+      [attacker, outcome.attacker],
+      [defender, outcome.defender],
     ] as const;
-    for (const [stretch, { retired, lostTimeInSeconds }] of hit) {
-      stretch.isCrashedOut = retired;
-      stretch.delayInSeconds = lostTimeInSeconds;
-      stretch.lostTimeInSeconds += lostTimeInSeconds;
-      if (retired || lostTimeInSeconds > 0) stretch.fightBack = undefined;
-    }
     incidents.push({
+      kind: 'contact',
       at,
-      cars: hit.map(([stretch, { retired, lostTimeInSeconds }]) => ({
-        driverId: stretch.car.entry.driverId,
-        retired,
-        lostTimeInSeconds,
-      })),
+      cars: hit.map(([stretch, hurt]) => harm(stretch, hurt)),
     });
     return true;
   };
@@ -278,6 +305,14 @@ export function runBattleLap<Run extends BattleRun>({
   for (const [spotIndex, spot] of spots.entries()) {
     startStretch(from, spot.at);
     const hitOnThisStretch: Stretch<Run>[] = [];
+    /* A car that errs is out of the queue before traffic is settled, so it holds nobody up. */
+    for (const { stretch, outcome } of errorsBySpot?.[spotIndex] ?? []) {
+      /* Contact at an earlier spot may have retired it already. */
+      if (!order.includes(stretch)) continue;
+      incidents.push({ kind: 'error', at: spot.at, cars: [harm(stretch, outcome)] });
+      order.splice(order.indexOf(stretch), 1);
+      hitOnThisStretch.push(stretch);
+    }
     const getsPast = (attacker: Stretch<Run>, defender: Stretch<Run>) => {
       if (breezesPast(attacker, defender, spot.at)) return true;
       const gapInSeconds = attacker.startInSeconds - defender.startInSeconds;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CrashBalance } from './balance';
-import { contactChanceOf, contactDamageOf, type ContactRolls } from './contact';
+import { contactChanceOf, contactOutcomeOf, type ContactRolls } from './contact';
 
 const crashes: CrashBalance = {
   contactChanceAtEqualPace: 0.02,
@@ -34,23 +34,23 @@ describe('contactChanceOf', () => {
   });
 });
 
-describe('contactDamageOf', () => {
+describe('contactOutcomeOf', () => {
   const retired = { retired: true, lostTimeInSeconds: 0 };
   const unharmed = { retired: false, lostTimeInSeconds: 0 };
 
   it('retires both cars in their share of contacts', () => {
-    expect(contactDamageOf(rollsOf({ outcome: 0.05 }), crashes)).toEqual({
+    expect(contactOutcomeOf(rollsOf({ outcome: 0.05 }), crashes)).toEqual({
       attacker: retired,
       defender: retired,
     });
   });
 
   it('retires either car, leaving the other unharmed', () => {
-    expect(contactDamageOf(rollsOf({ outcome: 0.3, retiringCar: 0.2 }), crashes)).toEqual({
+    expect(contactOutcomeOf(rollsOf({ outcome: 0.3, retiringCar: 0.2 }), crashes)).toEqual({
       attacker: retired,
       defender: unharmed,
     });
-    expect(contactDamageOf(rollsOf({ outcome: 0.3, retiringCar: 0.7 }), crashes)).toEqual({
+    expect(contactOutcomeOf(rollsOf({ outcome: 0.3, retiringCar: 0.7 }), crashes)).toEqual({
       attacker: unharmed,
       defender: retired,
     });
@@ -59,7 +59,7 @@ describe('contactDamageOf', () => {
   it('otherwise costs each car its own time', () => {
     const rolls = rollsOf({ outcome: 0.9, attackerLostTime: 0, defenderLostTime: 0.5 });
 
-    expect(contactDamageOf(rolls, crashes)).toEqual({
+    expect(contactOutcomeOf(rolls, crashes)).toEqual({
       attacker: { retired: false, lostTimeInSeconds: 5 },
       defender: { retired: false, lostTimeInSeconds: 10 },
     });

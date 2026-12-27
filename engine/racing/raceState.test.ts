@@ -1279,6 +1279,43 @@ describe('crashes', () => {
     return stepLapsToFlag(createRace({ ...setup, crashesEnabled }), raceBalance);
   };
 
+  const erring = (errors: Partial<RaceBalance['errors']>): RaceBalance => ({
+    ...crashing(0),
+    errors: { ...oneCompound.errors, ...errors },
+  });
+
+  it('retires a car on its own error, with the cause', () => {
+    const race = raced(erring({ retirementChancePerRace: 1 }));
+
+    expect(race.cars.map((car) => car.retirementCause)).toEqual([
+      'error',
+      'error',
+      'error',
+      'error',
+    ]);
+    expect(race.cars.every((car) => car.retiredOnLap === 1)).toBe(true);
+  });
+
+  it('costs a car time on its own error, and it carries on', () => {
+    const race = raced(erring({ timeLossChancePerRace: 1 }));
+    const clean = raced(erring({}));
+
+    expect(race.cars.every((car) => car.retiredOnLap === null)).toBe(true);
+    expect(race.cars[0]?.raceTimeInSeconds).toBeGreaterThan(clean.cars[0]?.raceTimeInSeconds ?? 0);
+  });
+
+  it('runs a race with crashes off without any driver errors', () => {
+    const off = raced(erring({ retirementChancePerRace: 1 }), false);
+
+    const clean = raced(erring({}));
+
+    expect(off.lapsCompleted).toBe(clean.lapsCompleted);
+    expect(off.cars.map((car) => car.raceTimeInSeconds)).toEqual(
+      clean.cars.map((car) => car.raceTimeInSeconds),
+    );
+    expect(off.cars.every((car) => car.retiredOnLap === null)).toBe(true);
+  });
+
   it('retires cars that hit each other, with the cause, on the lap it happened', () => {
     const race = raced(crashing(1));
     const retired = race.cars.filter((car) => car.retiredOnLap !== null);

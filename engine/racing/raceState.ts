@@ -13,7 +13,8 @@
 import type { Season } from '../season';
 import { floatAtDraw, integerPower, isUint32, wholeRoot } from '../shared';
 import type { OvertakingBalance, RaceBalance, TyreBalance } from './balance';
-import { runBattleLap, type BattleCrashes, type BattleRun } from './battles';
+import { runBattleLap, type BattleCrashes, type BattleErrors, type BattleRun } from './battles';
+import { errorChancesPerLapOf, errorOutcomeOf } from './errors';
 import { MOST_SPOTS_PER_CIRCUIT, overtakingSpotsOf } from './overtakingSpots';
 import { carAndDriverPace, carRatingsOf } from './pace';
 import { lapNoiseDeviationInSeconds, noisyFollowingGapInSeconds } from './raceNoise';
@@ -36,7 +37,13 @@ import {
   spotAdvantageInSeconds,
   type TrafficRun,
 } from './traffic';
-import { circuitLapValues, currentCompound, lapTime, type CircuitLapValues } from './tyres';
+import {
+  circuitLapValues,
+  currentCompound,
+  isPastCliff,
+  lapTime,
+  type CircuitLapValues,
+} from './tyres';
 import { firstRaceDraw } from './weekendDraws';
 
 export interface RaceSetup {
@@ -51,7 +58,7 @@ export interface RaceSetup {
   readonly form: Season['form'];
   /** The ratings the season is raced with. */
   readonly ratings: Season['ratings'];
-  /** Whether moves can end in contact. Without it they can. */
+  /** Whether moves can end in contact and drivers can err. Without it they can. */
   readonly crashesEnabled?: boolean | undefined;
   /**
    * By driver id, how many more mechanical failures a driver has had than their teammate. A driver
@@ -83,12 +90,14 @@ interface LapRun extends BattleRun {
  * every lap come each car's pass rolls, one a lap, so races without a pass chance never use them.
  * The sector times' draws follow, then each car's rolls at the overtaking spots, and then, one a
  * lap, how close each car follows when it is held up. Last come each car's rolls for contact at
- * the overtaking spots, so a race without crashes draws everything else just the same.
+ * the overtaking spots, and after them each car's rolls for its own errors, lap by lap, so a race
+ * without crashes or errors draws everything else just the same.
  */
 const PACE_NOISE_DRAWS = 12;
 const DRAWS_PER_CAR_LAP = 3;
 const PASS_DRAWS_PER_CAR_LAP = 1;
 const CONTACT_DRAWS_PER_SPOT = 5;
+const ERROR_DRAWS_PER_CAR_LAP = 3;
 /** The draws each car's sector times take on each lap, after every other draw of the race. */
 export const SECTOR_DRAWS_PER_CAR_LAP = 3;
 /* Two uniform draws minus 1 spread with a standard deviation of 1 / sqrt(6): this makes it 1. */
@@ -110,6 +119,14 @@ function firstBattleDraw(carCount: number, laps: number): number {
 /* Where the rolls for how close held-up cars follow start: after the rolls at spots. */
 function firstGapDraw(carCount: number, laps: number): number {
   return firstBattleDraw(carCount, laps) + carCount * laps * MOST_SPOTS_PER_CIRCUIT;
+}
+
+/* Where the rolls for drivers' errors start: after the rolls for contact. */
+function firstErrorDraw(carCount: number, laps: number): number {
+  return (
+    firstGapDraw(carCount, laps) +
+    carCount * laps * (1 + MOST_SPOTS_PER_CIRCUIT * CONTACT_DRAWS_PER_SPOT)
+  );
 }
 
 /**
@@ -161,6 +178,7 @@ export function createRace(setup: RaceSetup): RaceState {
       throw new RangeError(`${driverId} has a strategy but is not on the grid`);
   }
 
+  const errorChances = errorChancesPerLapOf(circuit.laps, balance.errors);
   const cars = grid.map((entry, gridSlot): CarState => {
     const { reliability } = carRatingsOf(ratings, entry.teamId);
     return {
@@ -183,6 +201,8 @@ export function createRace(setup: RaceSetup): RaceState {
       plannedStops: [],
       retiredOnLap: null,
       retirementCause: null,
+      timeLossErrorChancePerLap: errorChances.timeLoss,
+      retiringErrorChancePerLap: errorChances.retirement,
     };
   });
 
@@ -501,6 +521,7 @@ function advanceLap(race: WorkingRace, balance: RaceBalance): void {
       rollOf: ({ car }, spotIndex) =>
         floatAtDraw(seed, firstBattleDrawOfLap + car.gridSlot * MOST_SPOTS_PER_CIRCUIT + spotIndex),
       crashes: race.crashesEnabled ? crashesOnLap(race, lap, balance) : undefined,
+      errors: race.crashesEnabled ? errorsOnLap(race, lap, spots.length, balance) : undefined,
     });
     for (const { car } of runs) {
       const spotTimes = battleLap.spotTimesInSeconds.get(car.gridSlot);
@@ -515,7 +536,10 @@ function advanceLap(race: WorkingRace, balance: RaceBalance): void {
     if (battleLap.incidents.length > 0) {
       for (const run of battleLap.crashed) {
         run.car.retiredOnLap = lap;
-        run.car.retirementCause = 'crash';
+        const retiring = battleLap.incidents.find(({ cars }) =>
+          cars.some((car) => car.retired && car.driverId === run.car.entry.driverId),
+        );
+        run.car.retirementCause = retiring?.kind === 'error' ? 'error' : 'crash';
         run.car.fightBack = undefined;
         newlyRetired.push(run.car);
       }
@@ -578,6 +602,41 @@ function crashesOnLap(
         attackerLostTime: floatAtDraw(seed, first + 3),
         defenderLostTime: floatAtDraw(seed, first + 4),
       };
+    },
+  };
+}
+
+/*
+ * The errors of a lap, rolled by the erring car's grid slot and the lap. Undefined when the balance
+ * has none, so such a race draws nothing for them.
+ */
+function errorsOnLap(
+  { seed, circuit, cars }: Pick<RaceState, 'seed' | 'circuit' | 'cars'>,
+  lap: number,
+  spotCount: number,
+  { errors, tyres }: Pick<RaceBalance, 'errors' | 'tyres'>,
+): BattleErrors<LapRun> | undefined {
+  if (errors.timeLossChancePerRace === 0 && errors.retirementChancePerRace === 0) return undefined;
+  const carCount = cars.length;
+  const firstDrawOfLap =
+    firstErrorDraw(carCount, circuit.laps) + (lap - 1) * carCount * ERROR_DRAWS_PER_CAR_LAP;
+  const { circuitWearMultiplier } = circuitLapValues(circuit, tyres);
+  return {
+    errorOf: ({ car }) => {
+      const first = firstDrawOfLap + car.gridSlot * ERROR_DRAWS_PER_CAR_LAP;
+      const compound = currentCompound(car);
+      const outcome = errorOutcomeOf(
+        { outcome: floatAtDraw(seed, first), lostTime: floatAtDraw(seed, first + 2) },
+        {
+          timeLoss: car.timeLossErrorChancePerLap,
+          retirement: car.retiringErrorChancePerLap,
+        },
+        compound !== null &&
+          isPastCliff({ compound, tyreAge: car.tyreAge }, circuitWearMultiplier, tyres),
+        errors,
+      );
+      if (!outcome) return null;
+      return { spotIndex: Math.floor(floatAtDraw(seed, first + 1) * spotCount), outcome };
     },
   };
 }

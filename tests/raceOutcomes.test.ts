@@ -9,6 +9,8 @@ const car = (id: string, stops = 0, retiredOnLap: number | null = null): CarStat
   gridSlot: 0,
   racePace: 80,
   failureChancePerLap: 0,
+  timeLossErrorChancePerLap: 0,
+  retiringErrorChancePerLap: 0,
   raceTimeInSeconds: 0,
   cleanAirLastLapInSeconds: null,
   startingCompound: 'medium',

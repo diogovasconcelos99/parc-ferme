@@ -103,6 +103,7 @@ export function finishCell({
 /** Why a car retired from a race, in a word for a table cell. */
 export const RETIREMENT_CAUSE_LABELS: Readonly<Record<RetirementCause, string>> = {
   crash: 'Crash',
+  error: 'Driver error',
   mechanical: 'Mechanical',
 };
 

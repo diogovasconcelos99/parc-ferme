@@ -178,7 +178,7 @@ function retirementOf(
     return { retiresAtInSeconds: null, lastLapEndsAtInSeconds: null, crash: null };
   }
   const lapInSeconds = leaderLapInSeconds(laps, retiredOnLap);
-  if (retirementCause !== 'crash') {
+  if (retirementCause !== 'crash' && retirementCause !== 'error') {
     const endsAtInSeconds = lapStartInSeconds + lapInSeconds;
     return {
       retiresAtInSeconds: endsAtInSeconds,

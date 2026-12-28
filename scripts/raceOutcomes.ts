@@ -1,8 +1,8 @@
 /**
  * How the races of simulated seasons play out: wins from pole and from the front row, places moved
- * from the grid, cars not classified, contact, overtakes, traffic, gaps and the AI's undercuts.
+ * from the grid, cars not classified, contact, driver errors, overtakes, traffic, gaps and the AI's undercuts.
  *
- * What a result does not keep (contacts, overtakes, cars held up, lead changes and undercuts) needs the laps,
+ * What a result does not keep (contacts, driver errors, overtakes, cars held up, lead changes and undercuts) needs the laps,
  * so each race is run again, lap by lap, and must end in the very result the season recorded.
  */
 import { isDeepStrictEqual } from 'node:util';
@@ -38,6 +38,10 @@ export interface RaceOutcomes {
   readonly contactsPerRace: number;
   /** Cars contact retired, a race. */
   readonly crashRetirementsPerRace: number;
+  /** Drivers' own errors, a race: those that only cost time and those that retired the car. */
+  readonly driverErrorsPerRace: number;
+  /** Cars their driver's own error retired, a race. */
+  readonly errorRetirementsPerRace: number;
   /**
    * Passes a race from lap 2 on. With battles it counts every pass where it happens, so a place
    * taken and taken back counts twice; without them it is the net figure below.
@@ -96,6 +100,8 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
   let notClassified = 0;
   let contacts = 0;
   let crashRetirements = 0;
+  let driverErrors = 0;
+  let errorRetirements = 0;
   let overtakes = 0;
   let overtakesOnLapOne = 0;
   let heldUp = 0;
@@ -131,11 +137,12 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
     const passes = passesOf(laps, raceInput.balance);
     const raceContacts = contactsOf(laps);
     /* Retakes leave out what any incident cut short, but only contact counts as contact. */
-    contacts += laps
-      .flatMap(({ lastLapIncidents = [] }) => lastLapIncidents)
-      .filter(({ kind }) => kind === 'contact').length;
-    crashRetirements +=
-      result.details?.retirementCauses?.filter((cause) => cause === 'crash').length ?? 0;
+    const incidents = laps.flatMap(({ lastLapIncidents = [] }) => lastLapIncidents);
+    contacts += incidents.filter(({ kind }) => kind === 'contact').length;
+    driverErrors += incidents.filter(({ kind }) => kind === 'error').length;
+    const retirementCauses = result.details?.retirementCauses ?? [];
+    crashRetirements += retirementCauses.filter((cause) => cause === 'crash').length;
+    errorRetirements += retirementCauses.filter((cause) => cause === 'error').length;
     const retakes = retakesOf(passes, raceContacts);
     moves += passes.length;
     retakeChances += retakes.chances;
@@ -182,6 +189,8 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
     notClassifiedShare: notClassified / starters,
     contactsPerRace: contacts / races,
     crashRetirementsPerRace: crashRetirements / races,
+    driverErrorsPerRace: driverErrors / races,
+    errorRetirementsPerRace: errorRetirements / races,
     overtakesPerRace:
       (world.balance.overtaking.battles ? moves : overtakes - overtakesOnLapOne) / races,
     netOvertakesPerRace: (overtakes - overtakesOnLapOne) / races,
@@ -283,14 +292,22 @@ export function undercutsOf(laps: readonly RaceState[]): Undercut[] {
 /**
  * The passes made on track during the lap from `before` to `after`: pairs of cars that both ran the
  * whole lap without pitting on it and swapped places. A car that moves up because a car ahead
- * pitted or broke down has passed no one.
+ * pitted, broke down or lost time to contact or an error has passed no one.
  */
 export function onTrackPasses(before: RaceState, after: RaceState): number {
   const placeBefore = new Map(before.cars.map((car, place) => [car.entry.driverId, place]));
   const stopsBefore = new Map(before.cars.map((car) => [car.entry.driverId, car.stopsMade.length]));
+  const delayedDriverIds = new Set(
+    (after.lastLapIncidents ?? [])
+      .flatMap((incident) => incident.cars)
+      .filter((car) => car.lostTimeInSeconds > 0)
+      .map((car) => car.driverId),
+  );
   const raced = after.cars.filter(
     (car) =>
-      car.retiredOnLap === null && car.stopsMade.length === stopsBefore.get(car.entry.driverId),
+      car.retiredOnLap === null &&
+      car.stopsMade.length === stopsBefore.get(car.entry.driverId) &&
+      !delayedDriverIds.has(car.entry.driverId),
   );
   /* `after.cars` is in running order, so the cars listed after a car are behind it. */
   let passes = 0;

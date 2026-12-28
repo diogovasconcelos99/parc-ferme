@@ -596,6 +596,8 @@ function printRaceOutcomes(world: World) {
       ['Starters not classified', percent(outcomes.notClassifiedShare, 1)],
       ['Contacts a race', outcomes.contactsPerRace.toFixed(2)],
       ['Cars retired by contact a race', outcomes.crashRetirementsPerRace.toFixed(2)],
+      ['Driver errors a race', outcomes.driverErrorsPerRace.toFixed(2)],
+      ['Cars retired by driver errors a race', outcomes.errorRetirementsPerRace.toFixed(2)],
       ['Overtakes a race, from lap 2', decimal(outcomes.overtakesPerRace)],
       ['Net swaps a race, from lap 2', decimal(outcomes.netOvertakesPerRace)],
       ['Net swaps a race, lap 1 included', decimal(outcomes.netOvertakesPerRaceWithLapOne)],

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ErrorBalance } from './balance';
-import { errorChancesPerLapOf, errorOutcomeOf } from './errors';
+import { errorChancesPerLapOf, errorOutcomeOf, highestErrorChanceOf } from './errors';
 
 const errors: ErrorBalance = {
   timeLossChancePerRace: 0.2,
@@ -17,6 +17,25 @@ describe('errorChancesPerLapOf', () => {
 
     expect(1 - (1 - perLap.timeLoss) ** 10).toBeCloseTo(0.2);
     expect(1 - (1 - perLap.retirement) ** 10).toBeCloseTo(0.1);
+  });
+});
+
+describe('highestErrorChanceOf', () => {
+  it('is never under a chance that ends in an error, on fresh tyres or past the cliff', () => {
+    const chances = { timeLoss: 0.02, retirement: 0.01 };
+    const multipliers = [
+      { pastCliffTimeLossMultiplier: 3, pastCliffRetirementMultiplier: 1.2 },
+      { pastCliffTimeLossMultiplier: 1.2, pastCliffRetirementMultiplier: 3 },
+      { pastCliffTimeLossMultiplier: 0.5, pastCliffRetirementMultiplier: 0.5 },
+    ];
+
+    for (const multiplier of multipliers) {
+      const balance = { ...errors, ...multiplier };
+      const roll = { outcome: highestErrorChanceOf(chances, balance), lostTime: 0.5 };
+
+      expect(errorOutcomeOf(roll, chances, false, balance)).toBeNull();
+      expect(errorOutcomeOf(roll, chances, true, balance)).toBeNull();
+    }
   });
 });
 

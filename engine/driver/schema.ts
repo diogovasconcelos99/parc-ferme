@@ -82,7 +82,7 @@ export const nationalitySchema = z
   .strictObject({
     /** A country by its English name, as in a driver's `nationality`. */
     nationality: nameSchema,
-    /** Relative to the other nationalities, such as how many drivers each has had. */
+    /** Relative to the other nationalities: twice the weight, twice the rookies. */
     weight: z.number().positive(),
     firstNames: z.array(nameSchema).min(1).readonly(),
     surnames: z.array(nameSchema).min(1).readonly(),

@@ -219,8 +219,8 @@ Each winter the driver market (`engine/market/market.ts`) fills the grid:
 1. Seats of retired drivers and of contracts that ended open up, and their drivers join the
    free-agent pool, along with drivers who sat the last season out.
 2. Four new prospects join the pool (`engine/driver/rookie.ts`): aged 18 to 21, more often older, with a
-   fictional name from one of ten nationalities weighted by how many Formula 1 drivers each has
-   had (`engine/world/data/names.json`), and a race pace drawn on arrival.
+   fictional name from one of 30 nationalities, some rarer than others
+   (`engine/world/data/names.json`), and a race pace drawn on arrival.
 3. Teams pick in order of car rating, best first. Each takes the candidate with the best overall
    pace projected three seasons ahead along the ageing curve while they are still improving (their
    pace now once they are not, so veterans are not marked down for the decline ahead), plus a

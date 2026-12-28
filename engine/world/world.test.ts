@@ -49,9 +49,9 @@ describe('seed contracts', () => {
 });
 
 describe('seed names', () => {
-  it('has 30 nationalities with 30 first names and 30 surnames each, none repeated', () => {
-    expect(new Set(world.nationalities.map(({ nationality }) => nationality)).size).toBe(30);
-    expect(world.nationalities).toHaveLength(30);
+  it('has 35 nationalities with 30 first names and 30 surnames each, none repeated', () => {
+    expect(new Set(world.nationalities.map(({ nationality }) => nationality)).size).toBe(35);
+    expect(world.nationalities).toHaveLength(35);
     for (const { firstNames, surnames } of world.nationalities) {
       expect(new Set(firstNames).size).toBe(30);
       expect(new Set(surnames).size).toBe(30);

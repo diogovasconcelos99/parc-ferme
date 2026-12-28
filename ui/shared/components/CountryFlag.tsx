@@ -7,8 +7,10 @@ import beFlag from 'flag-icons/flags/4x3/be.svg';
 import brFlag from 'flag-icons/flags/4x3/br.svg';
 import caFlag from 'flag-icons/flags/4x3/ca.svg';
 import chFlag from 'flag-icons/flags/4x3/ch.svg';
+import clFlag from 'flag-icons/flags/4x3/cl.svg';
 import cnFlag from 'flag-icons/flags/4x3/cn.svg';
 import coFlag from 'flag-icons/flags/4x3/co.svg';
+import czFlag from 'flag-icons/flags/4x3/cz.svg';
 import deFlag from 'flag-icons/flags/4x3/de.svg';
 import dkFlag from 'flag-icons/flags/4x3/dk.svg';
 import esFlag from 'flag-icons/flags/4x3/es.svg';
@@ -25,6 +27,7 @@ import mxFlag from 'flag-icons/flags/4x3/mx.svg';
 import myFlag from 'flag-icons/flags/4x3/my.svg';
 import nlFlag from 'flag-icons/flags/4x3/nl.svg';
 import nzFlag from 'flag-icons/flags/4x3/nz.svg';
+import plFlag from 'flag-icons/flags/4x3/pl.svg';
 import ptFlag from 'flag-icons/flags/4x3/pt.svg';
 import qaFlag from 'flag-icons/flags/4x3/qa.svg';
 import ruFlag from 'flag-icons/flags/4x3/ru.svg';
@@ -46,8 +49,10 @@ const FLAGS: Readonly<Record<string, string>> = {
   Belgium: beFlag,
   Brazil: brFlag,
   Canada: caFlag,
+  Chile: clFlag,
   China: cnFlag,
   Colombia: coFlag,
+  Czechia: czFlag,
   Denmark: dkFlag,
   Finland: fiFlag,
   France: frFlag,
@@ -62,6 +67,7 @@ const FLAGS: Readonly<Record<string, string>> = {
   Monaco: mcFlag,
   Netherlands: nlFlag,
   'New Zealand': nzFlag,
+  Poland: plFlag,
   Portugal: ptFlag,
   Qatar: qaFlag,
   Russia: ruFlag,

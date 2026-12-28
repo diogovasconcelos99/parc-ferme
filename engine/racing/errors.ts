@@ -26,6 +26,17 @@ export function errorChancesPerLapOf(laps: number, errors: ErrorBalance): ErrorC
   };
 }
 
+/**
+ * The most a car's chance of erring on a lap can be, whatever its tyres. A roll at or above it is no
+ * error, which settles nearly every lap without a look at the tyres.
+ */
+export function highestErrorChanceOf(chances: ErrorChances, errors: ErrorBalance): number {
+  return (
+    (chances.timeLoss + chances.retirement) *
+    Math.max(1, errors.pastCliffTimeLossMultiplier, errors.pastCliffRetirementMultiplier)
+  );
+}
+
 /** The rolls a car takes for its errors on a lap, each uniform in [0, 1). */
 export interface ErrorRolls {
   /** Whether it errs, and how badly. */

@@ -14,7 +14,7 @@ import type { Season } from '../season';
 import { floatAtDraw, integerPower, isUint32, wholeRoot } from '../shared';
 import type { OvertakingBalance, RaceBalance, TyreBalance } from './balance';
 import { runBattleLap, type BattleCrashes, type BattleErrors, type BattleRun } from './battles';
-import { errorChancesPerLapOf, errorOutcomeOf } from './errors';
+import { errorChancesPerLapOf, errorOutcomeOf, highestErrorChanceOf } from './errors';
 import { MOST_SPOTS_PER_CIRCUIT, overtakingSpotsOf } from './overtakingSpots';
 import { carAndDriverPace, carRatingsOf } from './pace';
 import { lapNoiseDeviationInSeconds, noisyFollowingGapInSeconds } from './raceNoise';
@@ -624,13 +624,17 @@ function errorsOnLap(
   return {
     errorOf: ({ car }) => {
       const first = firstDrawOfLap + car.gridSlot * ERROR_DRAWS_PER_CAR_LAP;
+      const outcomeRoll = floatAtDraw(seed, first);
+      const chances = {
+        timeLoss: car.timeLossErrorChancePerLap,
+        retirement: car.retiringErrorChancePerLap,
+      };
+      /* Nearly every lap ends here, which keeps races fast. */
+      if (outcomeRoll >= highestErrorChanceOf(chances, errors)) return null;
       const compound = currentCompound(car);
       const outcome = errorOutcomeOf(
-        { outcome: floatAtDraw(seed, first), lostTime: floatAtDraw(seed, first + 2) },
-        {
-          timeLoss: car.timeLossErrorChancePerLap,
-          retirement: car.retiringErrorChancePerLap,
-        },
+        { outcome: outcomeRoll, lostTime: floatAtDraw(seed, first + 2) },
+        chances,
         compound !== null &&
           isPastCliff({ compound, tyreAge: car.tyreAge }, circuitWearMultiplier, tyres),
         errors,

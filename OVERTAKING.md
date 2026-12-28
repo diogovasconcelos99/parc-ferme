@@ -144,6 +144,20 @@ A contact does one of three things:
 Neither car passes. A retired or delayed car holds nobody up, and it loses any fight-back it was
 on. The player can turn crashes off for a career, and change that between races.
 
+### Driver errors
+
+A driver can also make a mistake alone, at a spot, with no other car involved. It has nothing to do
+with a move: every driver has the same chance, in traffic or in clean air.
+
+| Error                             | Chance per driver, per race | On tyres past their cliff |
+| --------------------------------- | --------------------------- | ------------------------- |
+| Spins and carries on, losing time | 7%                          | 3 times as likely         |
+| Retires                           | 1.4%                        | 1.2 times as likely       |
+
+A spin costs 3 to 20 s. As after contact, the car holds nobody up and loses any fight-back it was
+on. A race has about 1.4 spins, and one retirement from an error every three or four races.
+Turning crashes off for a career turns these off too.
+
 ### Passing anywhere
 
 A car at least **2.5 s a lap** quicker goes past as soon as it catches the car ahead, even between
@@ -170,7 +184,8 @@ spot, and dirty air, stops and retirements can change what happens.
 | Lap noise and following gap noise  | `engine/racing/raceNoise.ts`     | every career        |
 | Curve shapes, rules                | `engine/racing/`                 | every career        |
 
-The main files are `traffic.ts` (chances), `battles.ts` (a lap of battles) and `contact.ts`. After a change,
+The main files are `traffic.ts` (chances), `battles.ts` (a lap of battles),
+`contact.ts` and `errors.ts`. After a change,
 check the results against the targets with `npm run simulate -- --race-outcomes` and
 `--strategy-metrics`.
 
@@ -179,4 +194,6 @@ The balance values are `evenPassChanceDeltaInSeconds` (0.61), `certainPassAdvant
 `towInSeconds` (0.27), `dirtyAirInSecondsPerLap` (0.2), `fightLossInSeconds` (0.1),
 `deniedMovesPerPass` (1), `passAnywhereAdvantageInSeconds` (2.5) and `fightBack` (0.55 s, 3 laps).
 Contact has its own under `crashes`: `contactChanceAtEqualPace` (0.04), `noContactPaceGapInSeconds`
-(0.9), `oneRetiresShare` (0.6), `bothRetireShare` (0.1) and 5 to 15 s of lost time.
+(0.9), `oneRetiresShare` (0.6), `bothRetireShare` (0.1) and 5 to 15 s of lost time. Driver errors
+have theirs under `errors`: `timeLossChancePerRace` (0.07), `retirementChancePerRace` (0.014),
+`pastCliffTimeLossMultiplier` (3), `pastCliffRetirementMultiplier` (1.2) and 3 to 20 s of lost time.

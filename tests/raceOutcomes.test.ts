@@ -58,6 +58,23 @@ describe('onTrackPasses', () => {
     expect(onTrackPasses(before, raceOf(car('b'), car('c'), car('a', 0, 1)))).toBe(0);
   });
 
+  it('counts no pass on a car that lost time to contact or an error', () => {
+    const before = raceOf(car('a'), car('b'), car('c'));
+    const aSpun: RaceState = {
+      ...raceOf(car('c'), car('b'), car('a')),
+      lastLapIncidents: [
+        {
+          kind: 'error',
+          at: 0.5,
+          cars: [{ driverId: 'a', retired: false, lostTimeInSeconds: 10 }],
+        },
+      ],
+    };
+
+    /* Only c passed b: both of them went by a while it stood still. */
+    expect(onTrackPasses(before, aSpun)).toBe(1);
+  });
+
   it('counts passes between the other cars on a lap when one car pits', () => {
     expect(
       onTrackPasses(raceOf(car('a'), car('b'), car('c')), raceOf(car('c'), car('b'), car('a', 1))),
@@ -78,6 +95,8 @@ describe('raceOutcomes', () => {
     expect(outcomes.notClassifiedShare).toBeLessThan(1);
     expect(outcomes.contactsPerRace).toBeGreaterThan(0);
     expect(outcomes.crashRetirementsPerRace).toBeGreaterThan(0);
+    expect(outcomes.errorRetirementsPerRace).toBeGreaterThan(0);
+    expect(outcomes.driverErrorsPerRace).toBeGreaterThan(outcomes.errorRetirementsPerRace);
     expect(outcomes.averagePlacesMoved).toBeGreaterThan(0);
     expect(outcomes.overtakesPerRace).toBeGreaterThan(0);
     expect(outcomes.netOvertakesPerRaceWithLapOne).toBeGreaterThanOrEqual(

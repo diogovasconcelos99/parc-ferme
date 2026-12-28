@@ -107,6 +107,12 @@ export const RETIREMENT_CAUSE_LABELS: Readonly<Record<RetirementCause, string>> 
   mechanical: 'Mechanical',
 };
 
+/** Why a car retired from a race, in full, where there is more room than in a table cell. */
+export const RETIREMENT_CAUSE_TITLES: Readonly<Record<RetirementCause, string>> = {
+  ...RETIREMENT_CAUSE_LABELS,
+  mechanical: 'Mechanical failure',
+};
+
 /** Why a driver retired, in a word or two for a table cell. */
 export const RETIREMENT_REASON_LABELS: Readonly<Record<RetirementReason, string>> = {
   age: 'Age',

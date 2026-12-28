@@ -1,0 +1,62 @@
+/**
+ * What goes wrong in a race, for the live race to tell the player as it happens: contacts, driver
+ * errors and mechanical failures, each at its time on the race clock.
+ */
+import { lapIncidentsOf, type RetirementCause } from '../../../engine';
+import { RETIREMENT_CAUSE_TITLES } from '../../shared/format';
+import type { RaceTimeline } from './raceTimeline';
+
+export interface RaceIncident {
+  readonly id: string;
+  /** What happened, such as "Spin" or "Crash". */
+  readonly title: string;
+  readonly lap: number;
+  readonly timeInSeconds: number;
+  /** The cars that retired or lost time. A car a contact left unharmed is not one of them. */
+  readonly cars: readonly { readonly driverId: string; readonly retired: boolean }[];
+}
+
+/* An incident that only costs time has no retirement cause to be named after. */
+const TIME_LOSS_TITLES = { contact: 'Contact', error: 'Spin' } as const;
+const RETIREMENT_CAUSES: Readonly<Record<keyof typeof TIME_LOSS_TITLES, RetirementCause>> = {
+  contact: 'crash',
+  error: 'error',
+};
+
+/** Every incident of a race that cost a car time or its race, in the order they happen on screen. */
+export function raceIncidentsOf(timeline: RaceTimeline): readonly RaceIncident[] {
+  const contactsAndErrors = timeline.raceStates.flatMap((state) =>
+    lapIncidentsOf(state)
+      .filter(({ harmedCars }) => harmedCars.length > 0)
+      .map(({ kind, timeInSeconds, harmedCars }) =>
+        incidentOf({
+          title: harmedCars.some((car) => car.retired)
+            ? RETIREMENT_CAUSE_TITLES[RETIREMENT_CAUSES[kind]]
+            : TIME_LOSS_TITLES[kind],
+          lap: state.lapsCompleted,
+          timeInSeconds,
+          cars: harmedCars,
+        }),
+      ),
+  );
+  const mechanicalFailures = timeline.cars.flatMap((car) =>
+    car.retirementCause === 'mechanical' &&
+    car.retiredOnLap !== null &&
+    car.retiresAtInSeconds !== null
+      ? incidentOf({
+          title: RETIREMENT_CAUSE_TITLES.mechanical,
+          lap: car.retiredOnLap,
+          timeInSeconds: car.retiresAtInSeconds,
+          cars: [{ driverId: car.entry.driverId, retired: true }],
+        })
+      : [],
+  );
+  return [...contactsAndErrors, ...mechanicalFailures].sort(
+    (a, b) => a.timeInSeconds - b.timeInSeconds,
+  );
+}
+
+function incidentOf(incident: Omit<RaceIncident, 'id'>): RaceIncident {
+  const driverIds = incident.cars.map((car) => car.driverId);
+  return { ...incident, id: [incident.timeInSeconds, ...driverIds].join(' ') };
+}

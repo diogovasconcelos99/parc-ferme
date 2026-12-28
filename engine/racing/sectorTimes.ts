@@ -8,7 +8,7 @@ import type { RaceBalance } from './balance';
 import { overtakingSpotsOf } from './overtakingSpots';
 import { lapNoiseDeviationInSeconds } from './raceNoise';
 import { firstSectorDraw, SECTOR_DRAWS_PER_CAR_LAP } from './raceState';
-import type { CarState, RaceState } from './schema';
+import type { CarState, Incident, RaceState } from './schema';
 import { circuitLapValues } from './tyres';
 
 /** The timing points in each of a lap's three sectors, its end included. */
@@ -30,11 +30,12 @@ export interface TimedPass {
   readonly defenderTimeInSeconds: number;
 }
 
-/** A contact of a lap already run, with when it happened. */
-export interface TimedContact {
+/** A contact or driver error of a lap already run, with when it happened. */
+export interface TimedIncident {
+  readonly kind: Incident['kind'];
   readonly timeInSeconds: number;
   /** The cars in it that retired or lost time: an unharmed car carries on as it was. */
-  readonly harmedDriverIds: readonly string[];
+  readonly harmedCars: readonly { readonly driverId: string; readonly retired: boolean }[];
 }
 
 /* A time the race itself has for a car, part way round a lap: the start, a spot or the line. */
@@ -155,26 +156,27 @@ export function lapPassesOf({ circuit, cars, lastLapMoves = [] }: RaceState): re
     }));
 }
 
-/** Every contact of the last lap run, in the order they happened. */
-export function lapContactsOf({
+/** Every contact and driver error of the last lap run, in the order the race settled them. */
+export function lapIncidentsOf({
   circuit,
   cars,
   lastLapIncidents = [],
-}: RaceState): readonly TimedContact[] {
+}: RaceState): readonly TimedIncident[] {
   const carsById = new Map(cars.map((car) => [car.entry.driverId, car]));
-  return lastLapIncidents.map(({ at, cars: hit }) => {
-    const [attacker] = hit;
-    const car = attacker && carsById.get(attacker.driverId);
+  return lastLapIncidents.map(({ kind, at, cars: involved }) => {
+    const [firstCar] = involved;
+    const car = firstCar && carsById.get(firstCar.driverId);
     const spotTime = car && timeAtSpotInSeconds(car, circuit.id, at);
-    if (!attacker || spotTime === undefined) {
-      throw new RangeError('A contact has no time where it happened');
+    if (!firstCar || spotTime === undefined) {
+      throw new RangeError('An incident has no time where it happened');
     }
     return {
-      /* A delayed car's time there already holds what the contact cost it. */
-      timeInSeconds: spotTime - attacker.lostTimeInSeconds,
-      harmedDriverIds: hit
+      kind,
+      /* A delayed car's time there already holds what the incident cost it. */
+      timeInSeconds: spotTime - firstCar.lostTimeInSeconds,
+      harmedCars: involved
         .filter(({ retired, lostTimeInSeconds }) => retired || lostTimeInSeconds > 0)
-        .map(({ driverId }) => driverId),
+        .map(({ driverId, retired }) => ({ driverId, retired })),
     };
   });
 }

@@ -57,13 +57,13 @@ export {
   type StrategyOption,
 } from './strategyOptions';
 export {
-  lapContactsOf,
+  lapIncidentsOf,
   lapPassesOf,
   lapTimingPointsOf,
   timingPointShares,
   TIMING_POINTS_PER_SECTOR,
   type SectorEnds,
-  type TimedContact,
+  type TimedIncident,
   type TimedPass,
 } from './sectorTimes';
 export { stintsOf, type Stint } from './stints';

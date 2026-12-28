@@ -67,6 +67,29 @@ export interface PreciseRaceTime {
   readonly subscribe: (onMove: (skipped?: boolean) => void) => () => void;
 }
 
+/**
+ * Calls `onPassed` for each event the clock moves over, in their order, until the function it
+ * returns is called. Events already behind the clock, or skipped over, are not told.
+ */
+export function subscribeToEvents<RaceEvent>(
+  time: PreciseRaceTime,
+  events: readonly RaceEvent[],
+  timeInSecondsOf: (event: RaceEvent) => number,
+  onPassed: (event: RaceEvent) => void,
+): () => void {
+  let previousInSeconds = time.raceTimeInSeconds();
+  return time.subscribe((skipped) => {
+    const nowInSeconds = time.raceTimeInSeconds();
+    for (const event of events) {
+      const eventInSeconds = timeInSecondsOf(event);
+      if (!skipped && eventInSeconds > previousInSeconds && eventInSeconds <= nowInSeconds) {
+        onPassed(event);
+      }
+    }
+    previousInSeconds = nowInSeconds;
+  });
+}
+
 export interface RaceClock {
   /** The time the screen shows, in race seconds: the latest moment the clock has passed. */
   readonly shownTimeInSeconds: number;

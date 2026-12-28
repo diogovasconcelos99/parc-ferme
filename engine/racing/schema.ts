@@ -183,7 +183,7 @@ export const raceStateSchema = z
      * battles. Kept for showing: the race never reads it.
      */
     lastLapMoves: z.array(overtakingMoveSchema).readonly().optional(),
-    /** The last lap's contacts, in the order they happened. Only in a race with battles. */
+    /** The last lap's contacts and driver errors, in order. Only in a race with battles. */
     lastLapIncidents: z.array(incidentSchema).readonly().optional(),
     /** Whether moves can end in contact: the career's choice when the race starts. */
     crashesEnabled: z.boolean(),

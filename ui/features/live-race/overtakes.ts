@@ -3,7 +3,7 @@
  * shows of the race comes from the clock's time alone, so missing one changes no order.
  */
 import { useEffect, useState } from 'react';
-import type { PreciseRaceTime } from './raceClock';
+import { subscribeToEvents, type PreciseRaceTime } from './raceClock';
 import type { TimelinePass } from './raceTimeline';
 
 /** How long a car that has overtaken stays highlighted, in milliseconds of screen time. */
@@ -18,21 +18,7 @@ export function subscribeToOvertakes(
   passes: readonly TimelinePass[],
   onOvertake: (pass: TimelinePass) => void,
 ): () => void {
-  let previousInSeconds = time.raceTimeInSeconds();
-  return time.subscribe((skipped) => {
-    const nowInSeconds = time.raceTimeInSeconds();
-    for (const pass of passes) {
-      const { attackerTimeInSeconds } = pass;
-      if (
-        !skipped &&
-        attackerTimeInSeconds > previousInSeconds &&
-        attackerTimeInSeconds <= nowInSeconds
-      ) {
-        onOvertake(pass);
-      }
-    }
-    previousInSeconds = nowInSeconds;
-  });
+  return subscribeToEvents(time, passes, (pass) => pass.attackerTimeInSeconds, onOvertake);
 }
 
 /** The drivers who have just overtaken, to highlight them for a moment. */

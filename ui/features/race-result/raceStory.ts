@@ -1,5 +1,5 @@
 import type { RetirementCause, Stint } from '../../../engine';
-import { NO_VALUE, ordinal } from '../../shared/format';
+import { NO_VALUE, ordinal, RETIREMENT_CAUSE_TITLES } from '../../shared/format';
 
 /** A figure about the player's race, with the line under it. */
 interface StoryFact {
@@ -59,8 +59,8 @@ function headlineOf(car: StoryCar, retiredOnLap: number | undefined): string {
   if (car.disqualified) return 'You were disqualified';
   if (car.position === null) {
     if (retiredOnLap === undefined) return 'You did not finish';
-    const retired = car.retirementCause === 'crash' ? 'crashed out' : 'retired';
-    return `You ${retired} on lap ${retiredOnLap}`;
+    const crashedOut = car.retirementCause === 'crash' || car.retirementCause === 'error';
+    return `You ${crashedOut ? 'crashed out' : 'retired'} on lap ${retiredOnLap}`;
   }
   const finished = `You finished ${ordinal(car.position)}`;
   const gained = car.grid - car.position;
@@ -73,8 +73,7 @@ function headlineOf(car: StoryCar, retiredOnLap: number | undefined): string {
 function resultOf(car: StoryCar): StoryFact {
   if (car.disqualified) return { value: 'DSQ', detail: car.gapTitle ?? 'Against the pit rules' };
   if (car.position === null) {
-    const detail = car.retirementCause === 'crash' ? 'Crash' : 'Mechanical failure';
-    return { value: 'DNF', detail };
+    return { value: 'DNF', detail: RETIREMENT_CAUSE_TITLES[car.retirementCause ?? 'mechanical'] };
   }
   const value = `P${car.position}`;
   if (car.position === 1) return { value, detail: 'Won the race' };

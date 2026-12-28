@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { overtakingSpotsOf } from './overtakingSpots';
 import { lapNoiseDeviationInSeconds } from './raceNoise';
-import { lapContactsOf, lapPassesOf, lapTimingPointsOf, type SectorEnds } from './sectorTimes';
+import { lapIncidentsOf, lapPassesOf, lapTimingPointsOf, type SectorEnds } from './sectorTimes';
 import type { CarState, RaceState } from './schema';
 
 vi.mock('./overtakingSpots');
@@ -197,12 +197,13 @@ describe('a lap with contact', () => {
     ]);
   });
 
-  it('times each contact, without the time it cost, and names the cars it harmed', () => {
+  it('times each incident, without the time it cost, and names the cars it harmed', () => {
     const after = {
       ...race(1, [runningCar('ann', 46), crashedCar('bob')]),
       circuit: { id: 'ring' },
       lastLapIncidents: [
         {
+          kind: 'contact',
           at: 0.4,
           cars: [
             { driverId: 'ann', retired: false, lostTimeInSeconds: 8 },
@@ -210,18 +211,32 @@ describe('a lap with contact', () => {
           ],
         },
         {
+          kind: 'contact',
           at: 0.4,
           cars: [
             { driverId: 'bob', retired: true, lostTimeInSeconds: 0 },
             { driverId: 'ann', retired: false, lostTimeInSeconds: 0 },
           ],
         },
+        {
+          kind: 'error',
+          at: 0.4,
+          cars: [{ driverId: 'ann', retired: false, lostTimeInSeconds: 3 }],
+        },
       ],
     } as unknown as RaceState;
 
-    expect(lapContactsOf(after)).toEqual([
-      { timeInSeconds: 38, harmedDriverIds: ['ann', 'bob'] },
-      { timeInSeconds: 37, harmedDriverIds: ['bob'] },
+    expect(lapIncidentsOf(after)).toEqual([
+      {
+        kind: 'contact',
+        timeInSeconds: 38,
+        harmedCars: [
+          { driverId: 'ann', retired: false },
+          { driverId: 'bob', retired: true },
+        ],
+      },
+      { kind: 'contact', timeInSeconds: 37, harmedCars: [{ driverId: 'bob', retired: true }] },
+      { kind: 'error', timeInSeconds: 43, harmedCars: [{ driverId: 'ann', retired: false }] },
     ]);
   });
 });

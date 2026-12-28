@@ -1,0 +1,127 @@
+// @vitest-environment jsdom
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { IncidentToasts, MOST_TOASTS, TOAST_DURATION_IN_MILLISECONDS } from './IncidentToasts';
+import type { RaceIncident } from './incidents';
+import type { PreciseRaceTime } from './raceClock';
+
+/* A clock moved by hand. */
+function fakeClock() {
+  let raceTimeInSeconds = 0;
+  const listeners = new Set<(skipped?: boolean) => void>();
+  const preciseTime: PreciseRaceTime = {
+    raceTimeInSeconds: () => raceTimeInSeconds,
+    subscribe: (onMove) => {
+      listeners.add(onMove);
+      return () => listeners.delete(onMove);
+    },
+  };
+  const moveTo = (nextInSeconds: number, skipped = false) =>
+    act(() => {
+      raceTimeInSeconds = nextInSeconds;
+      listeners.forEach((onMove) => onMove(skipped));
+    });
+  return { preciseTime, moveTo };
+}
+
+const incidentAt = (timeInSeconds: number, overrides: Partial<RaceIncident> = {}) => ({
+  id: String(timeInSeconds),
+  title: `At ${timeInSeconds} s`,
+  lap: 7,
+  timeInSeconds,
+  cars: [{ driverId: 'ana', retired: false }],
+  ...overrides,
+});
+const rows = ['ana', 'bea'].map((driverId) => ({
+  driverId,
+  driverName: driverId,
+  driverCode: driverId.toUpperCase(),
+  teamId: 'alpha',
+  isPlayer: false,
+}));
+
+const shownTexts = () =>
+  [...screen.getByRole('log', { name: 'Race incidents' }).children].map(
+    (toast) => toast.textContent,
+  );
+const waitOnScreen = (milliseconds: number) =>
+  act(() => {
+    vi.advanceTimersByTime(milliseconds);
+  });
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe('IncidentToasts', () => {
+  it('says what happened, on which lap, to whom and who is out, once the clock is there', () => {
+    const { preciseTime, moveTo } = fakeClock();
+    const crash = incidentAt(10, {
+      title: 'Crash',
+      cars: [
+        { driverId: 'ana', retired: true },
+        { driverId: 'bea', retired: false },
+      ],
+    });
+    render(
+      <IncidentToasts incidents={[crash]} preciseTime={preciseTime} paused={false} rows={rows} />,
+    );
+
+    moveTo(9);
+    expect(shownTexts()).toEqual([]);
+    moveTo(10);
+    expect(shownTexts()).toEqual(['Crash Lap 7ANA outBEA']);
+  });
+
+  it('takes a toast down after its time on screen, which stands still while paused', () => {
+    const { preciseTime, moveTo } = fakeClock();
+    const incidents = [incidentAt(10)];
+    const toasts = (paused: boolean) => (
+      <IncidentToasts incidents={incidents} preciseTime={preciseTime} paused={paused} rows={rows} />
+    );
+    const { rerender } = render(toasts(false));
+    moveTo(10);
+
+    waitOnScreen(TOAST_DURATION_IN_MILLISECONDS - 1000);
+    rerender(toasts(true));
+    waitOnScreen(60_000);
+    expect(shownTexts()).toHaveLength(1);
+
+    rerender(toasts(false));
+    waitOnScreen(999);
+    expect(shownTexts()).toHaveLength(1);
+    waitOnScreen(1);
+    expect(shownTexts()).toEqual([]);
+  });
+
+  it('puts the newest on top and drops the oldest past the most it shows', () => {
+    const { preciseTime, moveTo } = fakeClock();
+    const incidents = [10, 11, 12, 13].map((time) => incidentAt(time));
+    render(
+      <IncidentToasts incidents={incidents} preciseTime={preciseTime} paused={false} rows={rows} />,
+    );
+
+    moveTo(13);
+
+    expect(shownTexts()).toHaveLength(MOST_TOASTS);
+    expect(shownTexts().map((text) => text.slice(0, 7))).toEqual(['At 13 s', 'At 12 s', 'At 11 s']);
+  });
+
+  it('clears the toasts when the clock skips ahead, without showing what it skipped', () => {
+    const { preciseTime, moveTo } = fakeClock();
+    const incidents = [incidentAt(10), incidentAt(20)];
+    render(
+      <IncidentToasts incidents={incidents} preciseTime={preciseTime} paused={false} rows={rows} />,
+    );
+    moveTo(10);
+    expect(shownTexts()).toHaveLength(1);
+
+    moveTo(100, true);
+
+    expect(shownTexts()).toEqual([]);
+  });
+});

@@ -40,6 +40,13 @@ describe('raceStory', () => {
     expect(crashed.result).toEqual({ value: 'DNF', detail: 'Crash' });
   });
 
+  it("says a driver error was a crash of the player's own, not a failure of the car", () => {
+    const erred = story(car({ position: null, retirementCause: 'error' }), undefined, 40);
+
+    expect(erred.headline).toBe('You crashed out on lap 40');
+    expect(erred.result).toEqual({ value: 'DNF', detail: 'Driver error' });
+  });
+
   it('says a winner won', () => {
     expect(story(car({ position: 1 })).result).toEqual({ value: 'P1', detail: 'Won the race' });
   });

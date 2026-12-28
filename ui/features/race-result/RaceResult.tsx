@@ -50,7 +50,7 @@ export function RaceResult({ race, onCalendar, onStandings, onDriver, onTeam }: 
             <th scope="col" title="Each set of tyres: its compound and the laps completed on it">
               Tyres
             </th>
-            <NumberHeader title="Behind the winner; for a car that did not finish, the lap it broke down on; for a disqualified car, the rule it broke">
+            <NumberHeader title="Behind the winner; for a car that did not finish, why it retired and on which lap; for a disqualified car, the rule it broke">
               Gap
             </NumberHeader>
             <NumberHeader>Pts</NumberHeader>

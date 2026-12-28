@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   fightBackStartedByPass,
-  lapContactsOf,
+  lapIncidentsOf,
   passOddsOnNextLap,
   type Career,
   type CarState,
@@ -72,10 +72,16 @@ const withB = (afterTwo: Partial<CarState> = {}) => [
   state(2, field(2, { b: afterTwo })),
 ];
 
+const contactHarmingB = {
+  kind: 'contact',
+  timeInSeconds: 155,
+  harmedCars: [{ driverId: 'b', retired: false }],
+} as const;
+
 beforeEach(() => {
   vi.mocked(passOddsOnNextLap).mockReturnValue({ advantageInSeconds: 0.2, passChance: 0.1 });
   vi.mocked(fightBackStartedByPass).mockReturnValue(undefined);
-  vi.mocked(lapContactsOf).mockReturnValue([]);
+  vi.mocked(lapIncidentsOf).mockReturnValue([]);
 });
 
 describe('fightBacksOf', () => {
@@ -112,14 +118,14 @@ describe('fightBacksOf', () => {
   });
 
   it('drops the fight-back of a car a contact harms, once the clock reaches it', () => {
-    vi.mocked(lapContactsOf).mockReturnValue([{ timeInSeconds: 155, harmedDriverIds: ['b'] }]);
+    vi.mocked(lapIncidentsOf).mockReturnValue([contactHarmingB]);
 
     expect(fightBacksAt(154, [], withB())).toMatchObject({ b: 'a' });
     expect(fightBacksAt(155, [], withB())).toMatchObject({ b: null });
   });
 
-  it('replays contacts and passes in the order they came', () => {
-    vi.mocked(lapContactsOf).mockReturnValue([{ timeInSeconds: 155, harmedDriverIds: ['b'] }]);
+  it('replays incidents and passes in the order they came', () => {
+    vi.mocked(lapIncidentsOf).mockReturnValue([contactHarmingB]);
     vi.mocked(fightBackStartedByPass).mockReturnValue({ againstDriverId: 'c', lapsLeft: 3 });
 
     expect(fightBacksAt(160, [pass('c', 'b', 160)], withB())).toMatchObject({ b: 'c' });

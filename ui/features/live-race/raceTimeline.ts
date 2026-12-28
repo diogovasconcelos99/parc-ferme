@@ -5,7 +5,14 @@
  * and when a car breaks down, and which cars are where at any time on the clock. The line is the
  * only timing point until `withTimingPoints` adds more round the lap.
  */
-import type { CarState, Entry, RaceState, RetirementCause, TimedPass } from '../../../engine';
+import type {
+  CarState,
+  Entry,
+  RaceState,
+  RetirementCause,
+  TimedPass,
+  TimeLoss,
+} from '../../../engine';
 
 /** One car through the race. */
 export interface CarTimeline {
@@ -63,6 +70,12 @@ export interface TimelinePass extends TimedPass {
   readonly defenderApproachInSeconds: number;
 }
 
+/** Time a car lost where it had contact or erred, on the race clock. */
+export interface TimelineTimeLoss extends TimeLoss {
+  /** The lap it happened on. */
+  readonly lap: number;
+}
+
 export interface RaceTimeline {
   /** The race's laps. */
   readonly laps: number;
@@ -79,6 +92,8 @@ export interface RaceTimeline {
    * `withTimingPoints`, or in a race without battles.
    */
   readonly passes: readonly TimelinePass[];
+  /** Every time loss of the race, lap by lap. None until `withTimingPoints`. */
+  readonly timeLosses: readonly TimelineTimeLoss[];
   /** Every car, in the order the finished race keeps them: the finishers, then the retirements. */
   readonly cars: readonly CarTimeline[];
   /**
@@ -159,6 +174,7 @@ export function raceTimelineOf(laps: readonly RaceState[]): RaceTimeline {
     raceStates: laps,
     cars,
     passes: [],
+    timeLosses: [],
     momentsInSeconds,
     finishInSeconds: momentsInSeconds.at(-1) ?? 0,
   };

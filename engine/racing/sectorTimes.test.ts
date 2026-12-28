@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { overtakingSpotsOf } from './overtakingSpots';
 import { lapNoiseDeviationInSeconds } from './raceNoise';
-import { lapIncidentsOf, lapPassesOf, lapTimingPointsOf, type SectorEnds } from './sectorTimes';
+import {
+  lapIncidentsOf,
+  lapPassesOf,
+  lapTimeLossesOf,
+  lapTimingPointsOf,
+  type SectorEnds,
+} from './sectorTimes';
 import type { CarState, RaceState } from './schema';
 
 vi.mock('./overtakingSpots');
@@ -195,6 +201,71 @@ describe('a lap with contact', () => {
         defenderTimeInSeconds: 36,
       },
     ]);
+  });
+
+  describe('that costs a car time', () => {
+    /* Ann gets to the spot in 36 s, loses 10 there and takes 54 more to the line. */
+    const incident = {
+      kind: 'error',
+      at: 0.4,
+      cars: [{ driverId: 'ann', retired: false, lostTimeInSeconds: 10 }],
+    };
+    const annDelayed = {
+      ...race(1, [{ ...runningCar('ann', 46), raceTimeInSeconds: 100 }]),
+      lastLapIncidents: [incident],
+    } as RaceState;
+
+    it('says where and when the car lost it', () => {
+      expect(lapTimeLossesOf(annDelayed)).toEqual([
+        { driverId: 'ann', share: 0.4, fromInSeconds: 36, toInSeconds: 46 },
+      ]);
+    });
+
+    it('has the car at its own pace up to the spot, and the time lost only from there', () => {
+      vi.mocked(lapNoiseDeviationInSeconds).mockReturnValue(0);
+
+      const times = lapTimingPointsOf(
+        race(0, [car('ann', 0, 0)]),
+        annDelayed,
+        SECTOR_ENDS,
+        balance,
+      )['ann'];
+
+      /* The points at 0.15 and 0.3 are before the spot, the one at 0.475 after it. */
+      expect(times?.[0]).toBeCloseTo(13.5);
+      expect(times?.[1]).toBeCloseTo(27);
+      expect(times?.[2]).toBeCloseTo(52.75);
+      expect(times?.at(-1)).toBe(100);
+    });
+
+    it('does not hold up a car behind it before the spot', () => {
+      vi.mocked(lapNoiseDeviationInSeconds).mockReturnValue(0);
+      const bob = { ...car('bob', 1, 92), lastLapSpotTimesInSeconds: [38] };
+
+      const times = lapTimingPointsOf(
+        race(0, [car('ann', 0, 0), car('bob', 1, 2)]),
+        { ...annDelayed, cars: [bob, ...annDelayed.cars] },
+        SECTOR_ENDS,
+        balance,
+      );
+
+      /* Bob is 2 s behind Ann all the way there, and ahead of her after it. */
+      expect((times['bob']?.[1] ?? 0) - (times['ann']?.[1] ?? 0)).toBeCloseTo(2);
+      expect(times['bob']?.[2]).toBeLessThan(times['ann']?.[2] ?? 0);
+    });
+
+    it('times a pass the car made there as it gets there, before it loses the time', () => {
+      const passedBob = { at: 0.4, attackerDriverId: 'ann', defenderDriverId: 'bob', passed: true };
+      const bob = { ...car('bob', 1, 92), lastLapSpotTimesInSeconds: [37] };
+
+      expect(
+        lapPassesOf({
+          ...annDelayed,
+          cars: [bob, ...annDelayed.cars],
+          lastLapMoves: [passedBob],
+        }),
+      ).toMatchObject([{ attackerTimeInSeconds: 36, defenderTimeInSeconds: 37 }]);
+    });
   });
 
   it('times each incident, without the time it cost, and names the cars it harmed', () => {

@@ -5,12 +5,19 @@
  */
 import {
   lapPassesOf,
+  lapTimeLossesOf,
   lapTimingPointsOf,
   TIMING_POINTS_PER_SECTOR,
   timingPointShares,
   type SectorEnds,
 } from '../../../engine';
-import { momentsOf, type CarTimeline, type RaceTimeline, type TimelinePass } from './raceTimeline';
+import {
+  momentsOf,
+  type CarTimeline,
+  type RaceTimeline,
+  type TimelinePass,
+  type TimelineTimeLoss,
+} from './raceTimeline';
 
 /** The timing points round a lap, the line included. */
 export const TIMING_POINTS_PER_LAP = TIMING_POINTS_PER_SECTOR * 3;
@@ -46,13 +53,17 @@ export function withTimingPoints(
     ...car,
     timingTimesInSeconds: timingTimesOf(car, lapTimes, shares),
   }));
-  const passes = passesOf(timeline, cars, shares);
+  const timeLosses = timeline.raceStates.flatMap((state) =>
+    lapTimeLossesOf(state).map((loss) => ({ ...loss, lap: state.lapsCompleted })),
+  );
+  const passes = passesOf(timeline, cars, shares, timeLosses);
   const timed = {
     ...timeline,
     timingPointsPerLap: TIMING_POINTS_PER_LAP,
     timingPointShares: shares,
     cars,
     passes,
+    timeLosses,
     momentsInSeconds: momentsOf(cars, passes),
   };
   cache.set(timeline, timed);
@@ -87,6 +98,7 @@ function passesOf(
   { raceStates }: RaceTimeline,
   cars: readonly CarTimeline[],
   shares: readonly number[],
+  timeLosses: readonly TimelineTimeLoss[],
 ): TimelinePass[] {
   const carsById = new Map(cars.map((car) => [car.entry.driverId, car]));
   return raceStates.slice(1).flatMap((after, index) => {
@@ -94,7 +106,7 @@ function passesOf(
     return lapPassesOf(after).map((pass): TimelinePass => {
       const approachShare = Math.max(pass.share - APPROACH_SHARE, 0);
       const approachOf = (driverId: string) =>
-        timeAtShare(carsById.get(driverId), lap, approachShare, shares);
+        timeAtShare(carsById.get(driverId), lap, approachShare, shares, timeLosses);
       const defenderApproachInSeconds = approachOf(pass.defenderDriverId);
       return {
         ...pass,
@@ -114,18 +126,33 @@ function passesOf(
   });
 }
 
-/* When a car is a share of the way round a lap, at an even speed between its timing points. */
+/*
+ * When a car is a share of the way round a lap, at an even speed between its timing points and the
+ * places it loses time on the lap, where it stands still.
+ */
 function timeAtShare(
   car: CarTimeline | undefined,
   lap: number,
   share: number,
   shares: readonly number[],
+  timeLosses: readonly TimelineTimeLoss[],
 ): number {
   const first = (lap - 1) * shares.length;
   const next = shares.findIndex((point) => point >= share);
-  const fromShare = shares[next - 1] ?? 0;
-  const fromTime = car?.timingTimesInSeconds[first + next] ?? 0;
-  const toTime = car?.timingTimesInSeconds[first + next + 1] ?? fromTime;
-  const along = (share - fromShare) / ((shares[next] ?? 1) - fromShare);
+  let fromShare = shares[next - 1] ?? 0;
+  let toShare = shares[next] ?? 1;
+  let fromTime = car?.timingTimesInSeconds[first + next] ?? 0;
+  let toTime = car?.timingTimesInSeconds[first + next + 1] ?? fromTime;
+  for (const loss of timeLosses) {
+    if (loss.lap !== lap || loss.driverId !== car?.entry.driverId) continue;
+    if (loss.share >= share && loss.share < toShare) {
+      toShare = loss.share;
+      toTime = loss.fromInSeconds;
+    } else if (loss.share < share && loss.share >= fromShare) {
+      fromShare = loss.share;
+      fromTime = loss.toInSeconds;
+    }
+  }
+  const along = toShare > fromShare ? (share - fromShare) / (toShare - fromShare) : 0;
   return fromTime + (toTime - fromTime) * along;
 }

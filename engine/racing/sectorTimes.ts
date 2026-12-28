@@ -38,10 +38,22 @@ export interface TimedIncident {
   readonly harmedCars: readonly { readonly driverId: string; readonly retired: boolean }[];
 }
 
+/** Time a car lost at one place on a lap already run, and carried on: it stands there meanwhile. */
+export interface TimeLoss {
+  readonly driverId: string;
+  /** How far into the lap it happened, from 0 to 1. */
+  readonly share: number;
+  readonly fromInSeconds: number;
+  readonly toInSeconds: number;
+}
+
 /* A time the race itself has for a car, part way round a lap: the start, a spot or the line. */
 interface Knot {
   readonly share: number;
+  /** When the car moves on from there. */
   readonly seconds: number;
+  /** When the car gets there: earlier than it moves on where it loses time. */
+  readonly reachedInSeconds: number;
 }
 
 /** One car's lap while its timing points are worked out. */
@@ -72,8 +84,8 @@ interface SpotSplit extends LapSplit {
  *
  * A lap raced as battles has a time for each car at every overtaking spot, and cars are at an even
  * speed between those instead. Each timing point then has the order of the last spot before it, so
- * cars swap only where the race says they passed. Throws when `after` is not one lap on from
- * `before`.
+ * cars swap only where the race says they passed. Time lost to contact or an error is lost at its
+ * spot, so it shows only from there. Throws when `after` is not one lap on from `before`.
  */
 export function lapTimingPointsOf(
   before: RaceState,
@@ -93,6 +105,8 @@ export function lapTimingPointsOf(
   const hasSpotTimes = after.cars.some((car) => car.lastLapSpotTimesInSeconds);
   const spots = hasSpotTimes ? overtakingSpotsOf(after.circuit.id) : [];
 
+  const timeLosses = lapTimeLossesOf(after);
+
   const splits = after.cars
     .filter((car) => car.retiredOnLap === null)
     .map((car): SpotSplit => {
@@ -110,12 +124,19 @@ export function lapTimingPointsOf(
         pitLossInSeconds: isInLap ? after.circuit.pitLossInSeconds : 0,
       };
       const raceKnots = [
-        { share: 0, seconds: start },
-        ...spots.map((spot, index) => ({
-          share: spot.at,
-          seconds: car.lastLapSpotTimesInSeconds?.[index] ?? start + lapInSeconds * spot.at,
-        })),
-        { share: 1, seconds: car.raceTimeInSeconds },
+        { share: 0, seconds: start, reachedInSeconds: start },
+        ...spots.map((spot, index): Knot => {
+          const seconds = car.lastLapSpotTimesInSeconds?.[index] ?? start + lapInSeconds * spot.at;
+          const timeLoss = timeLosses.find(
+            (loss) => loss.driverId === driverId && loss.share === spot.at,
+          );
+          return {
+            share: spot.at,
+            seconds,
+            reachedInSeconds: timeLoss?.fromInSeconds ?? seconds,
+          };
+        }),
+        { share: 1, seconds: car.raceTimeInSeconds, reachedInSeconds: car.raceTimeInSeconds },
       ];
       return {
         driverId,
@@ -135,11 +156,15 @@ export function lapTimingPointsOf(
 
 /**
  * Every pass of the last lap run, in the order the race settled them: none for a lap without
- * battles.
+ * battles. A car that also loses time there is timed as it gets there, before it does.
  */
-export function lapPassesOf({ circuit, cars, lastLapMoves = [] }: RaceState): readonly TimedPass[] {
+export function lapPassesOf(state: RaceState): readonly TimedPass[] {
+  const { circuit, cars, lastLapMoves = [] } = state;
   const carsById = new Map(cars.map((car) => [car.entry.driverId, car]));
+  const timeLosses = lapTimeLossesOf(state);
   const timeAt = (driverId: string, share: number): number => {
+    const timeLoss = timeLosses.find((loss) => loss.driverId === driverId && loss.share === share);
+    if (timeLoss) return timeLoss.fromInSeconds;
     const car = carsById.get(driverId);
     const time = car && timeAtSpotInSeconds(car, circuit.id, share);
     if (time === undefined) throw new RangeError(`${driverId} has no time where it passed`);
@@ -179,6 +204,26 @@ export function lapIncidentsOf({
         .map(({ driverId, retired }) => ({ driverId, retired })),
     };
   });
+}
+
+/** Everywhere a car lost time on the last lap run, to contact or an error, and carried on. */
+export function lapTimeLossesOf({
+  circuit,
+  cars,
+  lastLapIncidents = [],
+}: RaceState): readonly TimeLoss[] {
+  return lastLapIncidents.flatMap(({ at, cars: involved }) =>
+    involved
+      .filter(({ lostTimeInSeconds }) => lostTimeInSeconds > 0)
+      .map(({ driverId, lostTimeInSeconds }) => {
+        const car = cars.find(({ entry }) => entry.driverId === driverId);
+        const toInSeconds = car && timeAtSpotInSeconds(car, circuit.id, at);
+        if (toInSeconds === undefined) {
+          throw new RangeError(`${driverId} has no time where it lost time`);
+        }
+        return { driverId, share: at, fromInSeconds: toInSeconds - lostTimeInSeconds, toInSeconds };
+      }),
+  );
 }
 
 /*
@@ -257,8 +302,9 @@ function splitTimes({
 }
 
 /*
- * A lap's timing points between the race's own times: an even speed from one to the next, with the
- * sector variation on top, which is nothing at each of those times. The line is the race's own.
+ * A lap's timing points between the race's own times: an even speed from moving on from one to
+ * getting to the next, with the sector variation on top, which is nothing at each of those times.
+ * The line is the race's own.
  */
 function splitBetweenSpots(
   shares: readonly number[],
@@ -272,14 +318,10 @@ function splitBetweenSpots(
   }: Parameters<typeof splitTimes>[0],
 ): number[] {
   /* The cold tyres cost their time before the first point, and the pit loss comes at the end. */
-  const knots = raceKnots.map(({ share, seconds }) => ({
+  const knots = raceKnots.map(({ share, seconds, reachedInSeconds }) => ({
     share,
-    seconds:
-      share === 0
-        ? start + outLapLossInSeconds
-        : share === 1
-          ? seconds - pitLossInSeconds
-          : seconds,
+    seconds: share === 0 ? start + outLapLossInSeconds : seconds,
+    reachedInSeconds: share === 1 ? reachedInSeconds - pitLossInSeconds : reachedInSeconds,
   }));
   const variationAt = variationThrough(sectorEnds, variationInSeconds);
   const line = raceKnots.at(-1)?.seconds ?? start;
@@ -293,7 +335,10 @@ function splitBetweenSpots(
     const variationBetween =
       variationAt(from.share) + (variationAt(to.share) - variationAt(from.share)) * along;
     return (
-      from.seconds + (to.seconds - from.seconds) * along + variationAt(share) - variationBetween
+      from.seconds +
+      (to.reachedInSeconds - from.seconds) * along +
+      variationAt(share) -
+      variationBetween
     );
   });
 }
@@ -331,10 +376,10 @@ function keepSpotOrder(splits: readonly SpotSplit[], shares: readonly number[]):
       return Math.min(orderTime(split) - orderTime(ahead), CLOSEST_GAP_IN_SECONDS);
     });
     /*
-     * The latest each car can be here: before the race has it further on, and ahead of every car
+     * The latest each car can be here: before the race has it get further on, and ahead of every car
      * behind it, such as one about to pass a car ahead of it.
      */
-    const latest = inOrder.map((split) => split.raceKnots[nextIndex]?.seconds ?? Infinity);
+    const latest = inOrder.map((split) => split.raceKnots[nextIndex]?.reachedInSeconds ?? Infinity);
     for (let index = latest.length - 2; index >= 0; index--) {
       latest[index] = Math.min(
         latest[index] ?? 0,

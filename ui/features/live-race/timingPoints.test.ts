@@ -1,7 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { lapPassesOf, lapTimeLossesOf } from '../../../engine';
 import { fakeCircuitRaceLaps } from '../../testing/fakeCircuitRaceLaps';
 import { raceAt, raceTimelineOf } from './raceTimeline';
 import { TIMING_POINTS_PER_LAP, withTimingPoints } from './timingPoints';
+
+vi.mock('../../../engine', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../engine')>()),
+  lapPassesOf: vi.fn(() => []),
+  lapTimeLossesOf: vi.fn(() => []),
+}));
 
 /* A reference lap of 0 for no noise, and no out-lap loss, so the fake race's round times stay round. */
 const balance = { tyres: { referenceLapInSeconds: 0 } } as Parameters<typeof withTimingPoints>[2];
@@ -44,5 +51,48 @@ describe('withTimingPoints', () => {
 
   it('gives the same timeline back for the same race', () => {
     expect(withTimingPoints(timeline, [0.3, 0.65], balance)).toBe(timed);
+  });
+
+  describe('on a lap where a car passes another and loses time', () => {
+    afterEach(() => {
+      vi.mocked(lapPassesOf).mockReturnValue([]);
+      vi.mocked(lapTimeLossesOf).mockReturnValue([]);
+    });
+
+    /* Ana's lap 2, from 100 s: past Carl at `passShare`, and losing time at 0.4 of the lap. */
+    const anaOnLapTwo = (passShare: number, fromInSeconds: number, toInSeconds: number) => {
+      vi.mocked(lapTimeLossesOf).mockImplementation(({ lapsCompleted }) =>
+        lapsCompleted === 2 ? [{ driverId: 'ana', share: 0.4, fromInSeconds, toInSeconds }] : [],
+      );
+      vi.mocked(lapPassesOf).mockImplementation(({ lapsCompleted }) =>
+        lapsCompleted === 2
+          ? [
+              {
+                share: passShare,
+                attackerDriverId: 'carl',
+                defenderDriverId: 'ana',
+                attackerTimeInSeconds: 160,
+                defenderTimeInSeconds: 160,
+              },
+            ]
+          : [],
+      );
+      return withTimingPoints(raceTimelineOf(fakeCircuitRaceLaps), [0.3, 0.65], balance);
+    };
+
+    it('keeps the time lost, with its lap', () => {
+      expect(anaOnLapTwo(0.4, 139, 146).timeLosses).toEqual([
+        { driverId: 'ana', lap: 2, share: 0.4, fromInSeconds: 139, toInSeconds: 146 },
+      ]);
+    });
+
+    it('has the car short of the pass at its pace on that side of where it stood still', () => {
+      /* 0.37, between the point at 0.3 (130 s) and getting to 0.4 at 139 s. */
+      expect(anaOnLapTwo(0.4, 139, 146).passes[0]?.defenderApproachInSeconds).toBeCloseTo(136.3);
+      /* 0.44, between moving on from 0.4 at 144 s and the point at 0.475 (147.5 s). */
+      expect(anaOnLapTwo(0.47, 139, 144).passes[0]?.defenderApproachInSeconds).toBeCloseTo(
+        144 + 3.5 * (0.04 / 0.075),
+      );
+    });
   });
 });

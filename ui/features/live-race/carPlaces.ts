@@ -9,7 +9,8 @@
  * - lap 1 starts behind the line, where the car's grid offset puts it at the pace of its first lap.
  *
  * A car that passes another, or is passed, is also held to where the two are just short of the pass
- * and at it, so their dots cross there.
+ * and at it, so their dots cross there. A car that loses time to contact or an error of its own
+ * stands where it happened for as long as it lost.
  *
  * A car that breaks down leaves the map when it does, and a car that takes the flag leaves it then.
  * A car that crashes out stays beside the track where it did, until it is cleared away.
@@ -179,14 +180,19 @@ function lapRunOf(timeline: RaceTimeline, paths: CircuitPaths, car: CarTimeline,
     return pitLaneOut + alongTrack - trackFrom;
   };
 
-  const shares = withPassPoints(timingPointsOfLap(timeline, car, lap), timeline, car, lap);
+  const shares = withRacePoints(timingPointsOfLap(timeline, car, lap), timeline, car, lap);
   let knots: Knot[] = shares.map(({ seconds, share }) => ({
     seconds,
     distance: distanceAt(share * paths.track.length),
   }));
   knots.unshift({ seconds: lapStartInSeconds, distance: 0 });
 
-  const lapWithoutStopInSeconds = lapEndInSeconds - lapStartInSeconds - timeline.pitLossInSeconds;
+  const lostTimeInSeconds = timeLossesOn(timeline, car, lap).reduce(
+    (total, loss) => total + loss.toInSeconds - loss.fromInSeconds,
+    0,
+  );
+  const lapWithoutStopInSeconds =
+    lapEndInSeconds - lapStartInSeconds - timeline.pitLossInSeconds - lostTimeInSeconds;
   /* When the stop takes up the whole lap, which only made-up data can do, there is no pace. */
   if (isInLap && lapWithoutStopInSeconds > 0) {
     /* The track the pit lane cuts out, from the pit entry to the line. */
@@ -214,45 +220,57 @@ function timingPointsOfLap(timeline: RaceTimeline, car: CarTimeline, lap: number
   }));
 }
 
+function timeLossesOn({ timeLosses }: RaceTimeline, { entry }: CarTimeline, lap: number) {
+  return timeLosses.filter((loss) => loss.lap === lap && loss.driverId === entry.driverId);
+}
+
 /*
- * A car's timing points on a lap with those of its passes added. A timing point between the
- * approach to a pass and the pass, or out of step with either, makes way for them.
+ * A car's timing points on a lap with those of its passes and of the time it lost added. A timing
+ * point between the approach to a pass and the pass, or out of step with any of them, makes way.
  */
-function withPassPoints(
+function withRacePoints(
   timingPoints: readonly { readonly seconds: number; readonly share: number }[],
-  { passes }: RaceTimeline,
-  { entry }: CarTimeline,
+  timeline: RaceTimeline,
+  car: CarTimeline,
   lap: number,
 ) {
-  const passPoints: { seconds: number; share: number }[] = [];
+  const { passes } = timeline;
+  const { entry } = car;
+  /* Two points at the same place, so the car stands there from one to the other. */
+  const racePoints = timeLossesOn(timeline, car, lap).flatMap(
+    ({ share, fromInSeconds, toInSeconds }) => [
+      { share, seconds: fromInSeconds },
+      { share, seconds: toInSeconds },
+    ],
+  );
   const windows: { from: number; to: number }[] = [];
   for (const pass of passes) {
     const isAttacker = pass.attackerDriverId === entry.driverId;
     if (pass.lap !== lap || (!isAttacker && pass.defenderDriverId !== entry.driverId)) continue;
     windows.push({ from: pass.approachShare, to: pass.share });
-    passPoints.push({
+    racePoints.push({
       share: pass.approachShare,
       seconds: isAttacker ? pass.attackerApproachInSeconds : pass.defenderApproachInSeconds,
     });
     /* A pass at the line needs no point there: the lap already ends on it. */
     if (pass.share < 1) {
-      passPoints.push({
+      racePoints.push({
         share: pass.share,
         seconds: isAttacker ? pass.attackerTimeInSeconds : pass.defenderTimeInSeconds,
       });
     }
   }
-  if (passPoints.length === 0) return timingPoints;
+  if (racePoints.length === 0) return timingPoints;
 
   const kept = timingPoints.filter(
     (point) =>
       !windows.some(({ from, to }) => point.share >= from && point.share <= to) &&
-      passPoints.every(
-        (pass) => Math.sign(point.share - pass.share) === Math.sign(point.seconds - pass.seconds),
+      racePoints.every(
+        (race) => Math.sign(point.share - race.share) === Math.sign(point.seconds - race.seconds),
       ),
   );
   let latestSeconds = -Infinity;
-  return [...kept, ...passPoints]
+  return [...kept, ...racePoints]
     .sort((a, b) => a.share - b.share || a.seconds - b.seconds)
     .filter(({ seconds }) => {
       if (seconds <= latestSeconds) return false;

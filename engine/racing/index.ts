@@ -59,11 +59,13 @@ export {
 export {
   lapIncidentsOf,
   lapPassesOf,
+  lapTimeLossesOf,
   lapTimingPointsOf,
   timingPointShares,
   TIMING_POINTS_PER_SECTOR,
   type SectorEnds,
   type TimedIncident,
+  type TimeLoss,
   type TimedPass,
 } from './sectorTimes';
 export { stintsOf, type Stint } from './stints';

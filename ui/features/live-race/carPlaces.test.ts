@@ -95,6 +95,36 @@ describe('carPlacesAt', () => {
     expect(halfway?.point[1]).toBeCloseTo(900);
   });
 
+  it('stands a car where it loses time for as long as it does', () => {
+    /* Ana errs half way round lap 2, 40 s in, and carries on 20 s later. */
+    const anaErrs: RaceTimeline = {
+      ...fakeRaceTimeline,
+      timeLosses: [{ driverId: 'ana', lap: 2, share: 0.5, fromInSeconds: 140, toInSeconds: 160 }],
+    };
+
+    expect(placeOf('ana', 120, anaErrs)?.point).toEqual([900, 500]);
+    for (const seconds of [140, 150, 160]) {
+      expect(placeOf('ana', seconds, anaErrs)?.point).toEqual([500, 900]);
+    }
+    expect(placeOf('ana', 180, anaErrs)?.point).toEqual([100, 500]);
+    /* No other car stops, nor does she on another lap. */
+    expect(placeOf('bea', 150, anaErrs)).toEqual(placeOf('bea', 150));
+    expect(placeOf('ana', 250, anaErrs)).toEqual(placeOf('ana', 250));
+  });
+
+  it('runs an in-lap at the pace of the lap without the time lost on it', () => {
+    /* Bea loses 10 s half way round her in-lap: 3200 in the 90 s left of it without the stop. */
+    const beaErrs: RaceTimeline = {
+      ...fakeRaceTimeline,
+      timeLosses: [{ driverId: 'bea', lap: 2, share: 0.5, fromInSeconds: 147, toInSeconds: 157 }],
+    };
+    const atPitEntry = 157 + (2900 - 1600) / (3200 / 90);
+
+    expect(placeOf('bea', 152, beaErrs)?.point).toEqual([500, 900]);
+    expect(placeOf('bea', atPitEntry - 0.001, beaErrs)?.inPitLane).toBe(false);
+    expect(placeOf('bea', atPitEntry + 0.001, beaErrs)?.inPitLane).toBe(true);
+  });
+
   it('takes a car that breaks down off the map when it does', () => {
     expect(placeOf('carl', 203.999)).toBeDefined();
     expect(placeOf('carl', 204)).toBeUndefined();

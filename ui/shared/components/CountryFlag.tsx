@@ -6,13 +6,18 @@ import azFlag from 'flag-icons/flags/4x3/az.svg';
 import beFlag from 'flag-icons/flags/4x3/be.svg';
 import brFlag from 'flag-icons/flags/4x3/br.svg';
 import caFlag from 'flag-icons/flags/4x3/ca.svg';
+import chFlag from 'flag-icons/flags/4x3/ch.svg';
 import cnFlag from 'flag-icons/flags/4x3/cn.svg';
+import coFlag from 'flag-icons/flags/4x3/co.svg';
 import deFlag from 'flag-icons/flags/4x3/de.svg';
+import dkFlag from 'flag-icons/flags/4x3/dk.svg';
 import esFlag from 'flag-icons/flags/4x3/es.svg';
 import fiFlag from 'flag-icons/flags/4x3/fi.svg';
 import frFlag from 'flag-icons/flags/4x3/fr.svg';
 import gbFlag from 'flag-icons/flags/4x3/gb.svg';
 import huFlag from 'flag-icons/flags/4x3/hu.svg';
+import ieFlag from 'flag-icons/flags/4x3/ie.svg';
+import inFlag from 'flag-icons/flags/4x3/in.svg';
 import itFlag from 'flag-icons/flags/4x3/it.svg';
 import jpFlag from 'flag-icons/flags/4x3/jp.svg';
 import mcFlag from 'flag-icons/flags/4x3/mc.svg';
@@ -20,10 +25,16 @@ import mxFlag from 'flag-icons/flags/4x3/mx.svg';
 import myFlag from 'flag-icons/flags/4x3/my.svg';
 import nlFlag from 'flag-icons/flags/4x3/nl.svg';
 import nzFlag from 'flag-icons/flags/4x3/nz.svg';
+import ptFlag from 'flag-icons/flags/4x3/pt.svg';
 import qaFlag from 'flag-icons/flags/4x3/qa.svg';
+import ruFlag from 'flag-icons/flags/4x3/ru.svg';
+import seFlag from 'flag-icons/flags/4x3/se.svg';
 import sgFlag from 'flag-icons/flags/4x3/sg.svg';
 import thFlag from 'flag-icons/flags/4x3/th.svg';
 import usFlag from 'flag-icons/flags/4x3/us.svg';
+import uyFlag from 'flag-icons/flags/4x3/uy.svg';
+import veFlag from 'flag-icons/flags/4x3/ve.svg';
+import zaFlag from 'flag-icons/flags/4x3/za.svg';
 import styles from './CountryFlag.module.css';
 
 /* Flag images rather than flag emoji, which Windows shows as two letters. */
@@ -36,10 +47,14 @@ const FLAGS: Readonly<Record<string, string>> = {
   Brazil: brFlag,
   Canada: caFlag,
   China: cnFlag,
+  Colombia: coFlag,
+  Denmark: dkFlag,
   Finland: fiFlag,
   France: frFlag,
   Germany: deFlag,
   Hungary: huFlag,
+  India: inFlag,
+  Ireland: ieFlag,
   Italy: itFlag,
   Japan: jpFlag,
   Malaysia: myFlag,
@@ -47,13 +62,20 @@ const FLAGS: Readonly<Record<string, string>> = {
   Monaco: mcFlag,
   Netherlands: nlFlag,
   'New Zealand': nzFlag,
+  Portugal: ptFlag,
   Qatar: qaFlag,
+  Russia: ruFlag,
   Singapore: sgFlag,
+  'South Africa': zaFlag,
   Spain: esFlag,
+  Sweden: seFlag,
+  Switzerland: chFlag,
   Thailand: thFlag,
   'United Arab Emirates': aeFlag,
   'United Kingdom': gbFlag,
   'United States': usFlag,
+  Uruguay: uyFlag,
+  Venezuela: veFlag,
 };
 
 interface CountryFlagProps {

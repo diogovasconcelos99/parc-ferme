@@ -49,11 +49,19 @@ describe('seed contracts', () => {
 });
 
 describe('seed names', () => {
-  it('has 10 nationalities with 30 first names and 30 surnames each, none repeated', () => {
-    expect(world.nationalities).toHaveLength(10);
+  it('has 30 nationalities with 30 first names and 30 surnames each, none repeated', () => {
+    expect(new Set(world.nationalities.map(({ nationality }) => nationality)).size).toBe(30);
+    expect(world.nationalities).toHaveLength(30);
     for (const { firstNames, surnames } of world.nationalities) {
       expect(new Set(firstNames).size).toBe(30);
       expect(new Set(surnames).size).toBe(30);
+    }
+  });
+
+  it('lets rookies come from every nationality on the first grid', () => {
+    const rookieNationalities = world.nationalities.map(({ nationality }) => nationality);
+    for (const driver of world.drivers) {
+      expect(rookieNationalities, driver.id).toContain(driver.nationality);
     }
   });
 

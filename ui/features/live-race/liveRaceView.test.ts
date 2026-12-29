@@ -299,6 +299,40 @@ describe('liveRaceView', () => {
     expect(holders(99)).toEqual(['bea']);
   });
 
+  it('gives who set the fastest lap, its time and its lap, none before a lap is complete', () => {
+    expect(view(98).fastestLap).toBeNull();
+    expect(view(99).fastestLap).toEqual({
+      driverName: 'Driver bea',
+      driverCode: 'BEA',
+      teamId: 'team-bea',
+      isPlayer: true,
+      lapTime: '1:38.500',
+      lap: 1,
+    });
+  });
+
+  it("marks a last lap that is the race's fastest or the driver's own best", () => {
+    const lastLapBests = (raceTimeInSeconds: number) =>
+      view(raceTimeInSeconds).rows.map(({ driverId, lastLap, lastLapBest }) => [
+        driverId,
+        lastLap,
+        lastLapBest,
+      ]);
+
+    expect(lastLapBests(0).map(([, , best]) => best)).toEqual([null, null, null]);
+    /* Bea, from 0.5 s on the grid to 99 s, beats Ana and Carl, whose first laps are their best yet. */
+    expect(lastLapBests(150)).toEqual([
+      ['bea', '1:38.500', 'race-best'],
+      ['ana', '1:40.000', 'personal-best'],
+      ['carl', '1:40.000', 'personal-best'],
+    ]);
+    expect(lastLapBests(200)).toEqual([
+      ['bea', '1:39.000', null],
+      ['ana', '1:40.000', 'personal-best'],
+      ['carl', '-', null],
+    ]);
+  });
+
   it("gives the winner's race time once they take the flag, and marks who has taken it", () => {
     const flag = (raceTimeInSeconds: number) =>
       view(raceTimeInSeconds).rows.map(({ tookFlag, raceTime }) => [tookFlag, raceTime]);

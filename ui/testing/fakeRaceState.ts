@@ -38,5 +38,6 @@ export const raceRoundEast =
     seed: 1,
     lapsCompleted,
     cars,
+    fastestLap: null,
     crashesEnabled: true,
   });

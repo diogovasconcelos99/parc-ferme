@@ -8,12 +8,13 @@ import { finishCell } from '../../shared/format';
 import { CircuitMap } from './CircuitMap';
 import { pitStaysOf } from './carPlaces';
 import { CompactTower, type TowerMode } from './CompactTower';
+import { FastestLapLine } from './FastestLapLine';
 import { FullTower } from './FullTower';
-import { IncidentToasts } from './IncidentToasts';
-import { raceIncidentsOf } from './incidents';
 import { useOvertakingDriverIds } from './overtakes';
 import { PauseIcon, PlayIcon } from './PlaybackIcons';
 import { circuitPathsOf } from './circuitPaths';
+import { raceEventsOf } from './raceEvents';
+import { RaceToasts } from './RaceToasts';
 import { PitCallButtons } from './PitCallButtons';
 import styles from './LiveRace.module.css';
 import type { LiveRaceRow, LiveRaceView, PitCallView } from './liveRaceView';
@@ -47,9 +48,10 @@ interface LiveRaceProps {
  * A button for each compound boxes the player's car for it, on the lap it is on until it reaches
  * the pit entry and on the next lap after; on a lap the plan stops, the planned compound is already
  * selected, and Cancel stop stays out. Sim to flag jumps to the end of the race, still on this
- * screen. Crashes, driver errors and breakdowns pop up as toasts over the map as they happen. The
- * player leaves only through Race result, at the flag, which records the race with the
- * calls made, so how it was watched never changes how it ends.
+ * screen. The race's fastest lap stays over the tower. Crashes, driver errors, breakdowns and new
+ * fastest laps pop up as toasts over the map as they happen. The player leaves only through Race
+ * result, at the flag, which records the race with the calls made, so how it was watched never
+ * changes how it ends.
  */
 export function LiveRace({
   timeline,
@@ -81,7 +83,7 @@ export function LiveRace({
   const clock = useRaceClock(momentsInSeconds, timeline.finishInSeconds);
   const view = viewAt(clock.shownTimeInSeconds, clock.started);
   const overtakingDriverIds = useOvertakingDriverIds(clock.preciseTime, timeline.passes);
-  const incidents = useMemo(() => raceIncidentsOf(timeline), [timeline]);
+  const raceEvents = useMemo(() => raceEventsOf(timeline), [timeline]);
   const inBoxDriverIds = new Set(
     pitStays
       .filter(
@@ -162,6 +164,7 @@ export function LiveRace({
               </Button>
             )}
           </div>
+          <FastestLapLine fastestLap={view.fastestLap} />
           {fullTiming ? (
             <FullTower
               rows={view.rows}
@@ -189,8 +192,8 @@ export function LiveRace({
             preciseTime={clock.preciseTime}
             playerDriverId={playerDriverId}
           />
-          <IncidentToasts
-            incidents={incidents}
+          <RaceToasts
+            events={raceEvents}
             preciseTime={clock.preciseTime}
             paused={!clock.playing && !view.finished}
             rows={view.rows}

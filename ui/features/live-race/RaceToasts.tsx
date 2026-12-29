@@ -1,0 +1,185 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { TeamColourBar } from '../../shared/components/TeamColourBar';
+import { lapTime } from '../../shared/format';
+import type { FastestLap } from './fastestLaps';
+import type { RaceIncident } from './incidents';
+import type { LiveRaceRow } from './liveRaceView';
+import { subscribeToEvents, type PreciseRaceTime } from './raceClock';
+import type { RaceEvent } from './raceEvents';
+import styles from './RaceToasts.module.css';
+
+/** How long a toast stays up, in milliseconds of screen time, whatever the race's speed. */
+export const TOAST_DURATION_IN_MILLISECONDS = 5000;
+/** The most toasts up at once: a new one takes the place of the oldest. */
+export const MOST_TOASTS = 3;
+
+type ToastRow = Pick<LiveRaceRow, 'driverId' | 'driverName' | 'driverCode' | 'teamId' | 'isPlayer'>;
+
+/**
+ * A toast for each event as the clock reaches it, the newest on top, in the map's top right corner,
+ * where a single toast is clear of the track on every circuit. Toasts stay up while the race is
+ * paused, and skipping ahead takes them all down without showing what it skipped.
+ */
+export function RaceToasts({
+  events,
+  preciseTime,
+  paused,
+  rows,
+}: {
+  readonly events: readonly RaceEvent[];
+  readonly preciseTime: PreciseRaceTime;
+  readonly paused: boolean;
+  /** Every car in the race, for its driver's code and team. */
+  readonly rows: readonly ToastRow[];
+}) {
+  const [shownEvents, setShownEvents] = useState<readonly RaceEvent[]>([]);
+
+  useEffect(
+    () =>
+      subscribeToEvents(
+        preciseTime,
+        events,
+        (event) => event.timeInSeconds,
+        (event) => setShownEvents((shown) => [event, ...shown].slice(0, MOST_TOASTS)),
+      ),
+    [preciseTime, events],
+  );
+  useEffect(
+    () =>
+      preciseTime.subscribe((skipped) => {
+        if (skipped) setShownEvents([]);
+      }),
+    [preciseTime],
+  );
+  const takeDown = useCallback(
+    (id: string) => setShownEvents((shown) => shown.filter((event) => event.id !== id)),
+    [],
+  );
+
+  return (
+    <div className={styles.toasts} role="log" aria-label="Race events">
+      {shownEvents.map((event) => (
+        <RaceToast key={event.id} event={event} paused={paused} rows={rows} onExpire={takeDown} />
+      ))}
+    </div>
+  );
+}
+
+function RaceToast({
+  event,
+  paused,
+  rows,
+  onExpire,
+}: {
+  readonly event: RaceEvent;
+  readonly paused: boolean;
+  readonly rows: readonly ToastRow[];
+  readonly onExpire: (id: string) => void;
+}) {
+  const { id } = event;
+  const remainingInMilliseconds = useRef(TOAST_DURATION_IN_MILLISECONDS);
+  useEffect(() => {
+    if (paused) return;
+    const resumedAt = performance.now();
+    const timer = setTimeout(() => onExpire(id), remainingInMilliseconds.current);
+    return () => {
+      clearTimeout(timer);
+      remainingInMilliseconds.current -= performance.now() - resumedAt;
+    };
+  }, [id, paused, onExpire]);
+
+  return 'lapTimeInMilliseconds' in event ? (
+    <FastestLapToast fastestLap={event} rows={rows} />
+  ) : (
+    <IncidentToast incident={event} rows={rows} />
+  );
+}
+
+function FastestLapToast({
+  fastestLap: { driverId, lap, lapTimeInMilliseconds },
+  rows,
+}: {
+  readonly fastestLap: FastestLap;
+  readonly rows: readonly ToastRow[];
+}) {
+  const row = rows.find((candidate) => candidate.driverId === driverId);
+  return (
+    <Toast
+      title="Fastest lap"
+      titleClassName={styles.fastestLap}
+      lap={lap}
+      hasPlayer={row?.isPlayer ?? false}
+    >
+      {row && <ToastCar row={row} />}
+      <span className={styles.lapTime}>{lapTime(lapTimeInMilliseconds / 1000)}</span>
+    </Toast>
+  );
+}
+
+function IncidentToast({
+  incident: { title, lap, cars },
+  rows,
+}: {
+  readonly incident: RaceIncident;
+  readonly rows: readonly ToastRow[];
+}) {
+  const toastCars = cars.flatMap(({ driverId, retired }) => {
+    const row = rows.find((candidate) => candidate.driverId === driverId);
+    return row ? { row, retired } : [];
+  });
+  return (
+    <Toast
+      title={title}
+      titleClassName={cars.some((car) => car.retired) ? styles.retirement : styles.timeLoss}
+      lap={lap}
+      hasPlayer={toastCars.some(({ row }) => row.isPlayer)}
+    >
+      {toastCars.map(({ row, retired }) => (
+        <ToastCar key={row.driverId} row={row} retired={retired} />
+      ))}
+    </Toast>
+  );
+}
+
+function Toast({
+  title,
+  titleClassName,
+  lap,
+  hasPlayer,
+  children,
+}: {
+  readonly title: string;
+  readonly titleClassName: string | undefined;
+  readonly lap: number;
+  /** The player's own car is in it, which outlines it. */
+  readonly hasPlayer: boolean;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div className={`${styles.toast} ${hasPlayer ? styles.player : ''}`}>
+      <div className={styles.heading}>
+        <strong className={titleClassName}>{title}</strong>{' '}
+        <span className={styles.lap}>Lap {lap}</span>
+      </div>
+      <div className={styles.cars}>{children}</div>
+    </div>
+  );
+}
+
+function ToastCar({
+  row: { driverName, driverCode, teamId },
+  retired = false,
+}: {
+  readonly row: ToastRow;
+  readonly retired?: boolean;
+}) {
+  return (
+    <span>
+      <TeamColourBar teamId={teamId} />
+      <abbr className={styles.code} title={driverName}>
+        {driverCode}
+      </abbr>
+      {retired && <span className={styles.out}> out</span>}
+    </span>
+  );
+}

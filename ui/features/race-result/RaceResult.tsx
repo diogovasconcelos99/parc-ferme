@@ -1,10 +1,12 @@
 import { DriverLink } from '../../shared/components/DriverLink';
 import { Places } from '../../shared/components/Places';
 import { Screen } from '../../shared/components/Screen';
+import { StopwatchIcon } from '../../shared/components/StopwatchIcon';
 import { StintList } from '../../shared/components/StintList';
 import { Table } from '../../shared/components/Table';
 import { TeamLink } from '../../shared/components/TeamLink';
 import { finishCell, NO_QUALIFYING_TIME_MARK, NO_QUALIFYING_TIME_TITLE } from '../../shared/format';
+import { FastestLapLine } from './FastestLapLine';
 import styles from './RaceResult.module.css';
 import type { RaceResultView } from './raceResultView';
 import { RaceStorySummary } from './RaceStorySummary';
@@ -36,6 +38,7 @@ export function RaceResult({ race, onCalendar, onStandings, onDriver, onTeam }: 
       }
     >
       {race.story && <RaceStorySummary story={race.story} />}
+      {race.fastestLap && <FastestLapLine fastestLap={race.fastestLap} onDriver={onDriver} />}
       <Table>
         <thead>
           <tr>
@@ -62,6 +65,11 @@ export function RaceResult({ race, onCalendar, onStandings, onDriver, onTeam }: 
               <NumberCell>{finishCell(row)}</NumberCell>
               <td>
                 <DriverLink driverId={row.driverId} name={row.driverName} onDriver={onDriver} />
+                {row.driverId === race.fastestLap?.driverId && (
+                  <span className={styles.stopwatch}>
+                    <StopwatchIcon />
+                  </span>
+                )}
                 {row.noQualifyingTime && (
                   <Marker title={NO_QUALIFYING_TIME_TITLE}>{NO_QUALIFYING_TIME_MARK}</Marker>
                 )}

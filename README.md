@@ -173,8 +173,9 @@ no position or points, so the cars behind move up; its Gap reads "Pit rules", wi
 its title, and it counts as a start but not a DNF. Results keep the stints and gaps in
 their `details`, written short to keep saves small: each car's strategy as raced as a strategy
 code (`engine/racing/strategyCode.ts`, "M27H" for medium, then hard from lap 28), each retired
-car's lap of retirement and each finisher's gap, to the thousandth. Laps are never stored, and
-results saved before the details were kept show "-" in their place.
+car's lap of retirement, each finisher's gap, to the thousandth, and the race's fastest lap, which
+the screen shows above the result. Other laps are never stored, and results saved before the details
+were kept show "-" in their place.
 
 Between seasons every car develops (`engine/team/development.ts`). Under one set of regulations, every
 car closes part of its gap to the top rating (99) each winter, plus a small seeded change: worse

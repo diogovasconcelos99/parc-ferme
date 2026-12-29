@@ -117,6 +117,29 @@ describe('raceResultView', () => {
         teammate: { value: 'Behind', detail: 'Driver ana finished P2' },
         stints: [],
       },
+      fastestLap: null,
+    });
+  });
+
+  it("gives the race's fastest lap, with who set it", () => {
+    const race = {
+      ...fakeRace('north', [carl, bea], [carl, bea]),
+      details: {
+        strategyCodes: ['S', 'S'],
+        retiredOnLaps: [],
+        retirementCauses: [],
+        gapsToLeaderInSeconds: [0, 1],
+        fastestLap: { driverId: 'bea', lap: 33, lapTimeInSeconds: 82.096 },
+      },
+    };
+    const withFastestLap = { ...career, season: fakeSeason(2027, [race]) };
+
+    expect(raceResultView(withFastestLap, 1)?.fastestLap).toEqual({
+      driverId: 'bea',
+      driverName: 'Driver bea',
+      isPlayer: true,
+      lapTime: '1:22.096',
+      lap: 33,
     });
   });
 
@@ -178,6 +201,7 @@ describe('raceResultView', () => {
         retiredOnLaps: [30, 4],
         retirementCauses: ['mechanical' as const, 'crash' as const],
         gapsToLeaderInSeconds: [0, 62.349],
+        fastestLap: null,
       },
     };
     const rowsOf = () =>
@@ -225,6 +249,7 @@ describe('raceResultView', () => {
           ...race.details,
           strategyCodes: ['carl-code', 'bea-code', 'dan-code', 'ana-code'],
           gapsToLeaderInSeconds: [0],
+          fastestLap: null,
         },
       };
       const world = {

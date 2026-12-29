@@ -10,7 +10,7 @@ import {
   type Strategy,
 } from '../../../engine';
 import { disqualifiedLine, PIT_RULES_GAP } from '../../shared/compounds';
-import { NO_VALUE, raceGap, RETIREMENT_CAUSE_LABELS } from '../../shared/format';
+import { lapTime, NO_VALUE, raceGap, RETIREMENT_CAUSE_LABELS } from '../../shared/format';
 import { namesOf } from '../../shared/names';
 import { raceStory, type RaceStory } from './raceStory';
 
@@ -52,6 +52,17 @@ interface ResultRow {
   readonly retirementCause: RetirementCause | null;
 }
 
+/** The race's fastest lap. */
+export interface FastestLapView {
+  readonly driverId: string;
+  readonly driverName: string;
+  readonly isPlayer: boolean;
+  /** "1:22.096". */
+  readonly lapTime: string;
+  /** The lap it was set on. */
+  readonly lap: number;
+}
+
 export interface RaceResultView {
   readonly year: number;
   readonly circuitName: string;
@@ -63,6 +74,8 @@ export interface RaceResultView {
   readonly rows: readonly ResultRow[];
   /** Null when the player did not race. */
   readonly story: RaceStory | null;
+  /** Null when no car completed a lap, and for a result without details. */
+  readonly fastestLap: FastestLapView | null;
 }
 
 /**
@@ -169,6 +182,15 @@ export function raceResultView(
     rounds: season.calendar.length,
     rows,
     story: storyOf(),
+    fastestLap: details?.fastestLap
+      ? {
+          driverId: details.fastestLap.driverId,
+          driverName: names.driver(details.fastestLap.driverId),
+          isPlayer: details.fastestLap.driverId === playerDriverId,
+          lapTime: lapTime(details.fastestLap.lapTimeInSeconds),
+          lap: details.fastestLap.lap,
+        }
+      : null,
   };
 }
 

@@ -30,8 +30,9 @@ import {
 } from '../../shared/format';
 import { namesOf } from '../../shared/names';
 import { driverCodesOf } from './driverCodes';
+import { fastestLapsOf, lapTimesInMilliseconds, type FastestLap } from './fastestLaps';
 import { fightBacksOf, type FightBack } from './fightBacks';
-import { sectorCellsOf, type SectorCell } from './sectorCells';
+import { sectorCellsOf, type SectorCell, type SectorMark } from './sectorCells';
 import { raceAt, type CarTimeline, type RaceTimeline } from './raceTimeline';
 
 export interface LiveRaceRow {
@@ -71,6 +72,8 @@ export interface LiveRaceRow {
    * NO_VALUE on the grid and for a car that has broken down.
    */
   readonly lastLap: string;
+  /** Set when that lap is the fastest of the race so far, or else the driver's own best. */
+  readonly lastLapBest: Exclude<SectorMark, 'neutral'> | null;
   /**
    * Debug: what that lap would have been with nobody ahead, so what traffic cost is the difference.
    * NO_VALUE where `lastLap` is.
@@ -95,6 +98,19 @@ export interface LiveRaceRow {
    * lap it broke down on for a car that has ("Lap 34"), and PIT_RULES_GAP for a disqualified car.
    */
   readonly gap: string;
+}
+
+/** The race's fastest lap so far. */
+export interface FastestLapView {
+  readonly driverName: string;
+  readonly driverCode: string;
+  /** For the team's colours. */
+  readonly teamId: string;
+  readonly isPlayer: boolean;
+  /** "1:22.096". */
+  readonly lapTime: string;
+  /** The lap it was set on. */
+  readonly lap: number;
 }
 
 export interface LiveRaceView {
@@ -130,6 +146,8 @@ export interface LiveRaceView {
    * move up.
    */
   readonly rows: readonly LiveRaceRow[];
+  /** Null before a lap is complete. The laps of cars that have since retired count. */
+  readonly fastestLap: FastestLapView | null;
   /**
    * Why the player's car was disqualified, once it has taken the flag against the pit rules:
    * "Disqualified: raced on 1 compound, fewer than the 2 the pit rules require." Null otherwise.
@@ -172,7 +190,9 @@ export function liveRaceView(
       name: names.driver(entry.driverId),
     })),
   );
-  const fastestDriverId = fastestLapDriverId(running, retired);
+  const fastestLap = fastestLapsOf(timeline)
+    .filter(({ timeInSeconds }) => timeInSeconds <= raceTimeInSeconds)
+    .at(-1);
 
   /* The fight-backs as the passes leave them, worked out once for each lap the cars are on. */
   const fightBacksByLap = new Map<number, ReadonlyMap<string, FightBack>>();
@@ -195,6 +215,7 @@ export function liveRaceView(
       ...tyreSetOf(car.lapStates[lapsCompleted]),
       sectors: sectorsOf(car.entry.driverId),
       lastLap: lastLapOf(car, lapsCompleted),
+      lastLapBest: lastLapBestOf(car, lapsCompleted, fastestLap),
       cleanAirLap: cleanAirLapOf(car.lapStates[lapsCompleted]),
       passChance:
         ahead && intervalInSeconds !== null
@@ -220,6 +241,7 @@ export function liveRaceView(
     ...tyreSetOf(car.lapStates.at(-1)),
     sectors: sectorsOf(car.entry.driverId),
     lastLap: NO_VALUE,
+    lastLapBest: null,
     cleanAirLap: NO_VALUE,
     passChance: NO_VALUE,
     interval: NO_VALUE,
@@ -236,6 +258,7 @@ export function liveRaceView(
     ...tyreSetOf(car.lapStates[lapsCompleted]),
     sectors: sectorsOf(car.entry.driverId),
     lastLap: lastLapOf(car, lapsCompleted),
+    lastLapBest: lastLapBestOf(car, lapsCompleted, fastestLap),
     cleanAirLap: cleanAirLapOf(car.lapStates[lapsCompleted]),
     passChance: NO_VALUE,
     interval: NO_VALUE,
@@ -268,6 +291,7 @@ export function liveRaceView(
     laps: timeline.laps,
     playerStints: playerStintsOf(player?.car.lapStates[player.lapsCompleted], timeline.laps),
     rows: [...runningRows, ...retiredRows, ...disqualifiedRows],
+    fastestLap: fastestLap ? fastestLapViewOf(fastestLap) : null,
     disqualifiedLine: disqualifiedLineOf(
       disqualified.find(({ car }) => car.entry.driverId === playerDriverId),
     ),
@@ -317,48 +341,28 @@ export function liveRaceView(
     return fightBacks.get(driverId);
   }
 
+  function fastestLapViewOf({ driverId, lap, lapTimeInMilliseconds }: FastestLap): FastestLapView {
+    return {
+      driverName: names.driver(driverId),
+      driverCode: codes.get(driverId) ?? '',
+      teamId: timeline.cars.find(({ entry }) => entry.driverId === driverId)?.entry.teamId ?? '',
+      isPlayer: driverId === playerDriverId,
+      lapTime: lapTime(lapTimeInMilliseconds / 1000),
+      lap,
+    };
+  }
+
   function namesOfCar({ entry }: CarTimeline) {
     return {
       driverId: entry.driverId,
       driverName: names.driver(entry.driverId),
       driverCode: codes.get(entry.driverId) ?? '',
-      fastestLap: entry.driverId === fastestDriverId,
+      fastestLap: entry.driverId === fastestLap?.driverId,
       teamId: entry.teamId,
       teamName: names.team(entry.teamId),
       isPlayer: entry.driverId === playerDriverId,
     };
   }
-}
-
-/*
- * Who has set the quickest lap so far, cars since broken down included, to the thousandth. A time
- * only equalled stays with whoever set it first. Null before a lap is complete.
- */
-function fastestLapDriverId(
-  running: readonly { readonly car: CarTimeline; readonly lapsCompleted: number }[],
-  retired: readonly CarTimeline[],
-): string | null {
-  const runners = [
-    ...running,
-    ...retired.map((car) => ({ car, lapsCompleted: car.lapStates.length - 1 })),
-  ];
-  let fastest: { driverId: string; milliseconds: number; setAtInSeconds: number } | null = null;
-  for (const { car, lapsCompleted } of runners) {
-    for (let lap = 1; lap <= lapsCompleted; lap++) {
-      const start = car.lineTimesInSeconds[lap - 1];
-      const end = car.lineTimesInSeconds[lap];
-      if (start === undefined || end === undefined) continue;
-      const milliseconds = Math.round((end - start) * 1000);
-      if (
-        !fastest ||
-        milliseconds < fastest.milliseconds ||
-        (milliseconds === fastest.milliseconds && end < fastest.setAtInSeconds)
-      ) {
-        fastest = { driverId: car.entry.driverId, milliseconds, setAtInSeconds: end };
-      }
-    }
-  }
-  return fastest?.driverId ?? null;
 }
 
 /* A whole race's time, "1:31:04.2", or "58:12.7" under the hour. */
@@ -375,6 +379,20 @@ function lastLapOf({ lineTimesInSeconds }: CarTimeline, lapsCompleted: number): 
   const start = lineTimesInSeconds[lapsCompleted - 1];
   const end = lineTimesInSeconds[lapsCompleted];
   return start === undefined || end === undefined ? NO_VALUE : lapTime(end - start);
+}
+
+/* Whether a car's last completed lap is the race's fastest so far, or else its own best. */
+function lastLapBestOf(
+  car: CarTimeline,
+  lapsCompleted: number,
+  fastestLap: FastestLap | undefined,
+): LiveRaceRow['lastLapBest'] {
+  if (lapsCompleted === 0) return null;
+  if (fastestLap?.driverId === car.entry.driverId && fastestLap.lap === lapsCompleted) {
+    return 'race-best';
+  }
+  const lapTimes = lapTimesInMilliseconds(car, lapsCompleted);
+  return lapTimes.at(-1) === Math.min(...lapTimes) ? 'personal-best' : null;
 }
 
 /* The lap a car would have run in clean air last time round: none on the grid. */

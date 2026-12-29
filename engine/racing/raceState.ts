@@ -86,11 +86,12 @@ export interface RaceSetup {
 type WorkingCar = { -readonly [Key in keyof CarState]: CarState[Key] };
 interface WorkingRace extends Omit<
   RaceState,
-  'cars' | 'lapsCompleted' | 'lastLapMoves' | 'lastLapIncidents' | 'safetyCar'
+  'cars' | 'lapsCompleted' | 'lastLapMoves' | 'lastLapIncidents' | 'safetyCar' | 'fastestLap'
 > {
   lastLapMoves?: RaceState['lastLapMoves'];
   lastLapIncidents?: RaceState['lastLapIncidents'];
   safetyCar?: RaceState['safetyCar'];
+  fastestLap: RaceState['fastestLap'];
   lapsCompleted: number;
   cars: WorkingCar[];
 }
@@ -267,7 +268,7 @@ export function createRace(setup: RaceSetup): RaceState {
     }
   }
   const { crashesEnabled = true } = setup;
-  return { circuit, seed, lapsCompleted: 0, cars, crashesEnabled };
+  return { circuit, seed, lapsCompleted: 0, cars, fastestLap: null, crashesEnabled };
 }
 
 /**
@@ -437,9 +438,10 @@ export function lapsToFlag(race: RaceState, balance: RaceBalance): RaceState[] {
  * cars that retired on the same lap in their running order at the start of that lap. A car that
  * broke down is retired whatever compounds it used. `disqualified` is left out when no car is.
  * `qualifyingFailures` is recorded as given. The details hold each car's starting compound and
- * the stops it made, as a strategy code, each retired car's lap of retirement, and each classified
- * car's gap to the winner: the difference of their race times, rounded to the thousandth. Throws
- * before the flag, or when the qualifying failures are not the back of the grid, in its order.
+ * the stops it made, as a strategy code, each retired car's lap of retirement, each classified car's
+ * gap to the winner (the difference of their race times, rounded to the thousandth) and the race's
+ * fastest lap. Throws before the flag, or when the qualifying failures are not the back of the grid,
+ * in its order.
  */
 export function raceResultOf(
   race: RaceState,
@@ -455,6 +457,7 @@ export function raceResultOf(
   const classified = running.filter((car) => !breaksPitRules(car, pitRules));
   const disqualified = running.filter((car) => breaksPitRules(car, pitRules));
   const retired = race.cars.filter((car) => car.retiredOnLap !== null);
+  const { fastestLap } = race;
   const winnerTimeInSeconds = classified[0]?.raceTimeInSeconds ?? 0;
   return {
     circuitId: race.circuit.id,
@@ -470,6 +473,11 @@ export function raceResultOf(
       gapsToLeaderInSeconds: classified.map(
         (car) => Math.round((car.raceTimeInSeconds - winnerTimeInSeconds) * 1000) / 1000,
       ),
+      fastestLap: fastestLap && {
+        driverId: fastestLap.driverId,
+        lap: fastestLap.lap,
+        lapTimeInSeconds: fastestLap.lapTimeInSeconds,
+      },
     },
   };
 }
@@ -678,8 +686,10 @@ function completeLap(
     readonly retiredBefore: readonly WorkingCar[];
   },
 ): void {
+  const lap = race.lapsCompleted + 1;
   for (const run of finishers) {
     const { car, finishInSeconds, pitting: isPitting } = run;
+    recordIfFastest(race, run, lap);
     car.cleanAirLastLapInSeconds = run.cleanAirFinishInSeconds - run.startInSeconds;
     car.raceTimeInSeconds = finishInSeconds;
     const [stop, ...laterStops] = car.plannedStops;
@@ -692,7 +702,34 @@ function completeLap(
     }
   }
   race.cars = [...finishers.map((run) => run.car), ...newlyRetired, ...retiredBefore];
-  race.lapsCompleted += 1;
+  race.lapsCompleted = lap;
+}
+
+/*
+ * Keeps a completed lap that is the race's fastest so far. Times are compared to the thousandth, and
+ * one only equalled stays with whoever completed it first.
+ */
+function recordIfFastest(
+  race: WorkingRace,
+  { car, startInSeconds, finishInSeconds }: LapRun,
+  lap: number,
+): void {
+  const lapTimeInSeconds = Math.round((finishInSeconds - startInSeconds) * 1000) / 1000;
+  const { fastestLap } = race;
+  if (
+    fastestLap &&
+    (lapTimeInSeconds > fastestLap.lapTimeInSeconds ||
+      (lapTimeInSeconds === fastestLap.lapTimeInSeconds &&
+        finishInSeconds >= fastestLap.completedAtInSeconds))
+  ) {
+    return;
+  }
+  race.fastestLap = {
+    driverId: car.entry.driverId,
+    lap,
+    lapTimeInSeconds,
+    completedAtInSeconds: finishInSeconds,
+  };
 }
 
 /* The safety car the incidents of a lap bring out, if any. */

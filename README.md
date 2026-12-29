@@ -259,8 +259,10 @@ only run CI.
 
 The workflow needs a repository secret, `CLOUDFLARE_API_TOKEN` (a Cloudflare API token with the
 **Account › Cloudflare Pages › Edit** permission), and a repository variable,
-`CLOUDFLARE_ACCOUNT_ID`. The first release creates the Pages project. `public/_headers` sets the site's security headers, including its
-Content-Security-Policy.
+`CLOUDFLARE_ACCOUNT_ID`. The first release creates the Pages project. `public/_headers` sets the
+site's security headers, including its Content-Security-Policy. `public/404.html` makes a missing
+file return a 404 instead of `index.html`, so a browser never keeps the wrong content for a file
+that is still being deployed.
 
 ## Roadmap
 

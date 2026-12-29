@@ -15,13 +15,13 @@ const NO_SECTORS = Array.from({ length: 3 }, () => ({ time: '-', mark: null }));
 /* A race whose screen changes at 5 s, 10 s and 20 s on its clock, and ends at 20 s. */
 const timeline: RaceTimeline = {
   laps: 2,
-  pitLossInSeconds: 20,
   timingPointsPerLap: 1,
   timingPointShares: [1],
   raceStates: [],
   cars: [],
   passes: [],
   timeLosses: [],
+  safetyCarPeriods: [],
   momentsInSeconds: [5, 10, 20],
   finishInSeconds: 20,
 };
@@ -37,7 +37,8 @@ const viewAt = (raceTimeInSeconds: number, started: boolean): LiveRaceView => ({
   lap: started ? 1 : 0,
   laps: 2,
   planLine: null,
-  stopCost: null,
+  safetyCarLine: null,
+  stopCosts: { racing: '20.8 s', behindSafetyCar: '13.0 s' },
   playerStints: null,
   disqualifiedLine: null,
   rows: [],
@@ -57,6 +58,8 @@ const pitCallAt = (_raceTimeInSeconds: number, callLap: number | null): PitCallV
   callLine: 'Boxing this lap for Hard.',
   tyresLine: 'On Soft, 6 laps old.',
   warningLine: 'The plan races on fewer than 2 compounds.',
+  stopCost: '19.3 s',
+  isStopCheaper: false,
 });
 
 const button = (name: string) => screen.getByRole('button', { name });
@@ -152,10 +155,33 @@ describe('LiveRace', () => {
     expect(onFinish).toHaveBeenCalledOnce();
   });
 
+  it("says the safety car is out in the tower's header, in place of the game's name", () => {
+    const withSafetyCar = (raceTimeInSeconds: number, started: boolean): LiveRaceView => ({
+      ...viewAt(raceTimeInSeconds, started),
+      safetyCarLine: started ? 'Safety car in this lap' : null,
+    });
+    render(
+      <LiveRace
+        timeline={timeline}
+        outline={fakeCircuitOutline}
+        playerDriverId="ana"
+        viewAt={withSafetyCar}
+        pitCallAt={pitCallAt}
+        onCall={vi.fn()}
+        onFinish={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText('Parc Fermé')).not.toBeNull();
+
+    fireEvent.click(button('Play'));
+
+    expect(screen.queryByText('Safety car in this lap')).not.toBeNull();
+    expect(screen.queryByText('Parc Fermé')).toBeNull();
+  });
+
   it("shows what a stop costs in the pit wall, beside the player's position", () => {
     const running = (raceTimeInSeconds: number, started: boolean): LiveRaceView => ({
       ...viewAt(raceTimeInSeconds, started),
-      stopCost: '19.3 s',
       rows: [
         {
           position: 4,
@@ -241,7 +267,7 @@ describe('LiveRace', () => {
         outline={fakeCircuitOutline}
         playerDriverId="ana"
         viewAt={disqualifiedAt}
-        pitCallAt={pitCallAt}
+        pitCallAt={(...at) => ({ ...pitCallAt(...at), stopCost: null })}
         onCall={vi.fn()}
         onFinish={vi.fn()}
       />,

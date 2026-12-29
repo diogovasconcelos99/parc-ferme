@@ -61,7 +61,7 @@ export function FullTower({ rows, inBoxDriverIds, overtakingDriverIds, debug }: 
                   key={label}
                   scope="col"
                   className={styles.sector}
-                  title="Purple: best of the race. Green: the driver's best. Yellow: neither."
+                  title="Purple: best of the race. Green: the driver's best. Yellow: neither. Grey: slowed by the safety car."
                 >
                   {label}
                 </th>
@@ -199,5 +199,6 @@ function MarkedTime({
 const MARKS = {
   'race-best': { className: styles.raceBest, meaning: 'Best of the race' },
   'personal-best': { className: styles.personalBest, meaning: "Driver's best" },
+  slowed: { className: styles.slowedSector, meaning: 'Slowed by the safety car' },
   neutral: { className: styles.neutralSector, meaning: 'No best' },
 };

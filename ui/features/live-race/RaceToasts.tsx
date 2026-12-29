@@ -3,9 +3,9 @@ import { TeamColourBar } from '../../shared/components/TeamColourBar';
 import { lapTime } from '../../shared/format';
 import type { FastestLap } from './fastestLaps';
 import type { RaceIncident } from './incidents';
-import type { LiveRaceRow } from './liveRaceView';
+import type { LiveRaceRow, StopCosts } from './liveRaceView';
 import { subscribeToEvents, type PreciseRaceTime } from './raceClock';
-import type { RaceEvent } from './raceEvents';
+import type { RaceEvent, SafetyCarEvent } from './raceEvents';
 import styles from './RaceToasts.module.css';
 
 /** How long a toast stays up, in milliseconds of screen time, whatever the race's speed. */
@@ -25,12 +25,14 @@ export function RaceToasts({
   preciseTime,
   paused,
   rows,
+  stopCosts,
 }: {
   readonly events: readonly RaceEvent[];
   readonly preciseTime: PreciseRaceTime;
   readonly paused: boolean;
   /** Every car in the race, for its driver's code and team. */
   readonly rows: readonly ToastRow[];
+  readonly stopCosts: StopCosts;
 }) {
   const [shownEvents, setShownEvents] = useState<readonly RaceEvent[]>([]);
 
@@ -59,7 +61,14 @@ export function RaceToasts({
   return (
     <div className={styles.toasts} role="log" aria-label="Race events">
       {shownEvents.map((event) => (
-        <RaceToast key={event.id} event={event} paused={paused} rows={rows} onExpire={takeDown} />
+        <RaceToast
+          key={event.id}
+          event={event}
+          paused={paused}
+          rows={rows}
+          stopCosts={stopCosts}
+          onExpire={takeDown}
+        />
       ))}
     </div>
   );
@@ -69,11 +78,13 @@ function RaceToast({
   event,
   paused,
   rows,
+  stopCosts,
   onExpire,
 }: {
   readonly event: RaceEvent;
   readonly paused: boolean;
   readonly rows: readonly ToastRow[];
+  readonly stopCosts: StopCosts;
   readonly onExpire: (id: string) => void;
 }) {
   const { id } = event;
@@ -88,10 +99,30 @@ function RaceToast({
     };
   }, [id, paused, onExpire]);
 
+  if ('safetyCar' in event) return <SafetyCarToast event={event} stopCosts={stopCosts} />;
   return 'lapTimeInMilliseconds' in event ? (
     <FastestLapToast fastestLap={event} rows={rows} />
   ) : (
     <IncidentToast incident={event} rows={rows} />
+  );
+}
+
+/* It does not say what brought it out: that has a toast of its own, right under this one. */
+function SafetyCarToast({
+  event: { safetyCar, lap },
+  stopCosts,
+}: {
+  readonly event: SafetyCarEvent;
+  readonly stopCosts: StopCosts;
+}) {
+  return safetyCar === 'called' ? (
+    <Toast title="Safety car" titleClassName={styles.safetyCar} lap={lap}>
+      Boxing now costs {stopCosts.behindSafetyCar}
+    </Toast>
+  ) : (
+    <Toast title="Green flag" titleClassName={styles.greenFlag} lap={lap}>
+      Boxing costs {stopCosts.racing} again
+    </Toast>
   );
 }
 
@@ -145,14 +176,14 @@ function Toast({
   title,
   titleClassName,
   lap,
-  hasPlayer,
+  hasPlayer = false,
   children,
 }: {
   readonly title: string;
   readonly titleClassName: string | undefined;
   readonly lap: number;
   /** The player's own car is in it, which outlines it. */
-  readonly hasPlayer: boolean;
+  readonly hasPlayer?: boolean;
   readonly children: ReactNode;
 }) {
   return (

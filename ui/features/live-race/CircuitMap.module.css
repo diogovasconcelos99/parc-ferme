@@ -21,6 +21,14 @@
   stroke-width: 16;
 }
 
+/* Under the track and wider than it, so only its edges show. */
+.yellowEdges {
+  fill: none;
+  stroke: var(--color-warning);
+  stroke-width: 24;
+  stroke-linejoin: round;
+}
+
 .pitLane {
   stroke-width: 7;
 }
@@ -48,7 +56,7 @@
   paint-order: stroke;
 }
 
-.crashedDot {
+.stoppedDot {
   opacity: 0.55;
 }
 
@@ -68,6 +76,21 @@
 .warningText {
   fill: var(--color-background);
   font-size: 15px;
+  font-weight: var(--font-weight-bold);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+/* A box rather than a dot, so it does not pass for a car in the race. */
+.safetyCar rect {
+  fill: var(--color-warning);
+  stroke: var(--color-background);
+  stroke-width: 4;
+}
+
+.safetyCar text {
+  fill: var(--color-background);
+  font-size: 22px;
   font-weight: var(--font-weight-bold);
   text-anchor: middle;
   dominant-baseline: central;

@@ -118,10 +118,15 @@ is measured there against the cars ahead's times at the same line. Beside the ta
 circuit (its outline from `circuitOutlines.json`) shows a dot for each running car, labelled with
 its position, the player's filled. A dot runs its lap at an even speed by distance, from line to
 line; on an in-lap it keeps the pace of a lap without the stop into the pit lane, stands beside
-the line for the rest of the lap, and an out-lap starts there. A car leaves the map when it breaks down
-or takes the flag. The screen fills the window: the table scrolls in its own column and the map is
+the line for the rest of the lap, and an out-lap starts there. A car leaves the map when it takes the
+flag, and one that retires stays beside the track, where it stopped, for about a lap. The screen fills the window: the table scrolls in its own column and the map is
 drawn whole beside it. The table changes only as cars cross the line or break down, while the dots
 move on every frame.
+
+With the safety car out, the header over the table says so, and when it goes in at the end of the lap.
+The track has yellow edges, and an SC marker waits at the end of the pit lane, leads the queue and goes
+back in. The pit wall shows what a stop costs meanwhile and the stop the player's team is making, which
+the player can still cancel. Laps and sectors it slowed count towards no best.
 
 Above the table, a tyre circle for each compound (S, M, H) makes a **pit call** for the player's
 car: selecting one boxes for that compound, on the lap the car is on until it reaches the pit entry
@@ -166,15 +171,16 @@ The default `npm run simulate` report ends with how the seasons play out
 round that decides the drivers' title.
 
 The race result shows each car's stints (compound and laps completed, such as "S 26 · M 32") and
-each finisher's gap to the winner, or the lap a retired car broke down on. A car that took the
+each finisher's gap to the winner, or the lap a retired car broke down on. The laps the safety car was
+out go under the title. A car that took the
 flag against the pit rules is disqualified (DSQ): `raceResultOf` lists it in the result's
 `disqualified` (missing when no car is, and in results saved before), after the retired cars, with
 no position or points, so the cars behind move up; its Gap reads "Pit rules", with the reason in
 its title, and it counts as a start but not a DNF. Results keep the stints and gaps in
 their `details`, written short to keep saves small: each car's strategy as raced as a strategy
 code (`engine/racing/strategyCode.ts`, "M27H" for medium, then hard from lap 28), each retired
-car's lap of retirement, each finisher's gap, to the thousandth, and the race's fastest lap, which
-the screen shows above the result. Other laps are never stored, and results saved before the details
+car's lap of retirement, each finisher's gap, to the thousandth, the race's fastest lap, which
+the screen shows above the result, and the laps each safety car was out. Other laps are never stored, and results saved before the details
 were kept show "-" in their place.
 
 Between seasons every car develops (`engine/team/development.ts`). Under one set of regulations, every

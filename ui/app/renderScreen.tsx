@@ -160,7 +160,7 @@ export function renderScreen({
             liveRaceView(career, timeline, raceTimeInSeconds, started)
           }
           pitCallAt={(raceTimeInSeconds, callLap) =>
-            pitCallView(career, timeline, raceTimeInSeconds, callLap)
+            pitCallView(career, timeline, raceTimeInSeconds, callLap, liveCalls)
           }
           onCall={onPitCall}
           busy={saving}

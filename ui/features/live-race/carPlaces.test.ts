@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fakeCircuitOutline } from '../../testing/fakeCircuitOutline';
 import { fakeCircuitRaceLaps, fakeCrashRaceLaps } from '../../testing/fakeCircuitRaceLaps';
-import { carPlacesAt, crashedCarPlacesAt, pitStaysOf } from './carPlaces';
+import { carPlacesAt, pitStaysOf, stoppedCarPlacesAt } from './carPlaces';
 import { circuitPathsOf } from './circuitPaths';
 import { raceTimelineOf, type RaceTimeline } from './raceTimeline';
 
@@ -87,7 +87,13 @@ describe('carPlacesAt', () => {
   });
 
   it('runs an in-lap evenly when its stop would take up the whole lap', () => {
-    const slowStop = { ...fakeRaceTimeline, pitLossInSeconds: 500 };
+    const slowStop = {
+      ...fakeRaceTimeline,
+      cars: fakeRaceTimeline.cars.map((car) => ({
+        ...car,
+        pitLossesInSeconds: car.inLaps.map(() => 500),
+      })),
+    };
     /* 2900 of track and 310 of pit lane over 120 s: 1605 round, 60 s in. */
     const halfway = placeOf('bea', 162, slowStop);
     expect(halfway?.inPitLane).toBe(false);
@@ -166,10 +172,10 @@ describe('pitStaysOf', () => {
   });
 });
 
-describe('crashedCarPlacesAt', () => {
+describe('stoppedCarPlacesAt', () => {
   const crashed = raceTimelineOf(fakeCrashRaceLaps);
   const crashedAt = (raceTimeInSeconds: number) =>
-    crashedCarPlacesAt(crashed, paths, raceTimeInSeconds, 'bea');
+    stoppedCarPlacesAt(crashed, paths, raceTimeInSeconds, 'bea');
 
   it('runs a car at its pace up to where it crashes, and takes it off the track there', () => {
     /* 40 s into the lap, at 32 a second: 1280 round, 80 down the bottom straight. */
@@ -184,7 +190,10 @@ describe('crashedCarPlacesAt', () => {
     expect(crashedAt(254)).toEqual([]);
   });
 
-  it('has none for a car that breaks down', () => {
-    expect(crashedCarPlacesAt(fakeRaceTimeline, paths, 210, 'bea')).toEqual([]);
+  it('has a car that breaks down too', () => {
+    /* Carl, at the end of lap 2, by the line at the top. */
+    expect(stoppedCarPlacesAt(fakeRaceTimeline, paths, 210, 'bea')).toEqual([
+      { driverId: 'carl', point: [500, 58], isPlayer: false },
+    ]);
   });
 });

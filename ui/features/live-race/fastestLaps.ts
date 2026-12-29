@@ -1,5 +1,6 @@
 /** The race's fastest lap as it is beaten through the race, on the race clock. */
 import type { CarTimeline, RaceTimeline } from './raceTimeline';
+import { isSlowedLap } from './safetyCarPeriods';
 
 export interface FastestLap {
   readonly id: string;
@@ -14,8 +15,8 @@ export interface FastestLap {
 
 /**
  * Every lap that was the race's fastest when it was set, in the order they were set: the last one
- * is the fastest of the race. The laps of cars that retired later count. A time only equalled stays
- * with whoever set it first.
+ * is the fastest of the race. The laps of cars that retired later count, and those the safety car
+ * slowed do not. A time only equalled stays with whoever set it first.
  */
 export function fastestLapsOf(timeline: RaceTimeline): readonly FastestLap[] {
   const lapsInOrder = timeline.cars
@@ -28,6 +29,7 @@ export function fastestLapsOf(timeline: RaceTimeline): readonly FastestLap[] {
         timeInSeconds: car.lineTimesInSeconds[index + 1] ?? 0,
       })),
     )
+    .filter(({ lap, timeInSeconds }) => !isSlowedLap(timeline.safetyCarPeriods, lap, timeInSeconds))
     .sort((a, b) => a.timeInSeconds - b.timeInSeconds);
 
   let fastestInMilliseconds = Infinity;

@@ -46,8 +46,13 @@
   justify-content: space-between;
 }
 
-.timeLoss {
+.timeLoss,
+.safetyCar {
   color: var(--color-warning);
+}
+
+.greenFlag {
+  color: var(--color-positive);
 }
 
 .retirement {

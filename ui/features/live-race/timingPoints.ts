@@ -4,6 +4,7 @@
  * map and the tower both read them from the timeline, so they agree.
  */
 import {
+  lastLapPitLossInSeconds,
   lapPassesOf,
   lapTimeLossesOf,
   lapTimingPointsOf,
@@ -36,7 +37,9 @@ type LapTimes = ReturnType<typeof lapTimingPointsOf>;
  */
 const cache = new WeakMap<RaceTimeline, RaceTimeline>();
 
-/** A race timeline with `TIMING_POINTS_PER_LAP` points round each lap. */
+/**
+ * A race timeline with `TIMING_POINTS_PER_LAP` points round each lap, and what each stop really cost.
+ */
 export function withTimingPoints(
   timeline: RaceTimeline,
   sectorEnds: SectorEnds,
@@ -52,6 +55,7 @@ export function withTimingPoints(
   const cars = timeline.cars.map((car) => ({
     ...car,
     timingTimesInSeconds: timingTimesOf(car, lapTimes, shares),
+    pitLossesInSeconds: pitLossesOf(timeline, car, balance),
   }));
   const timeLosses = timeline.raceStates.flatMap((state) =>
     lapTimeLossesOf(state).map((loss) => ({ ...loss, lap: state.lapsCompleted })),
@@ -64,10 +68,23 @@ export function withTimingPoints(
     cars,
     passes,
     timeLosses,
-    momentsInSeconds: momentsOf(cars, passes),
+    momentsInSeconds: momentsOf(cars, passes, timeline.safetyCarPeriods),
   };
   cache.set(timeline, timed);
   return timed;
+}
+
+/* What each of a car's stops cost it in the pit lane, as the race charged it. */
+function pitLossesOf(
+  { raceStates }: RaceTimeline,
+  { inLaps, lapStates }: CarTimeline,
+  { safetyCar }: TimingBalance,
+): number[] {
+  return inLaps.flatMap((lap) => {
+    const state = raceStates[lap];
+    const car = lapStates[lap];
+    return state && car ? [lastLapPitLossInSeconds(state, car, safetyCar)] : [];
+  });
 }
 
 /* A car's time at every timing point it passes, from the grid. */

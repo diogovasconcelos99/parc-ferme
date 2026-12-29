@@ -15,6 +15,7 @@ const race: RaceResultView = {
   rounds: 20,
   story: null,
   fastestLap: null,
+  safetyCarLaps: null,
   rows: [
     {
       position: 1,
@@ -113,6 +114,22 @@ describe('RaceResult', () => {
 
     expect(screen.queryByRole('heading', { name: 'Test Ring' })).not.toBeNull();
     expect(screen.queryByText('2027 · Round 4 of 20 · Testland')).not.toBeNull();
+  });
+
+  it('says which laps the safety car was out on, beside the round', () => {
+    render(
+      <RaceResult
+        race={{ ...race, safetyCarLaps: '8–11 and 25–28' }}
+        onCalendar={vi.fn()}
+        onStandings={vi.fn()}
+        onDriver={vi.fn()}
+        onTeam={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.queryByText('2027 · Round 4 of 20 · Testland · Safety car: laps 8–11 and 25–28'),
+    ).not.toBeNull();
   });
 
   it('shows every row it is given, in order, with grid, places changed, tyres, gap and DNFs', () => {

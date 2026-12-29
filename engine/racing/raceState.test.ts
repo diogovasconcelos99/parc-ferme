@@ -1080,6 +1080,7 @@ describe('raceResultOf', () => {
    */
   const atTheFlag: RaceState = {
     ...finished,
+    safetyCars: [{ calledOnLap: 1, calledAtInSeconds: 60, lastLap: 3 }],
     fastestLap: { driverId: 'a', lap: 2, lapTimeInSeconds: 88.123, completedAtInSeconds: 180 },
     cars: [
       carAt(c, 2, {
@@ -1123,6 +1124,7 @@ describe('raceResultOf', () => {
       retirementCauses: ['mechanical', 'mechanical'],
       gapsToLeaderInSeconds: [0, 12.346],
       fastestLap: { driverId: 'a', lap: 2, lapTimeInSeconds: 88.123 },
+      safetyCars: [{ calledOnLap: 1, lastLap: 3 }],
     });
   });
 
@@ -1185,6 +1187,7 @@ describe('raceResultOf', () => {
         retirementCauses: ['mechanical'],
         gapsToLeaderInSeconds: [0, 10.5],
         fastestLap: { driverId: 'a', lap: 2, lapTimeInSeconds: 88.123 },
+        safetyCars: [{ calledOnLap: 1, lastLap: 3 }],
       });
       expect(raceResultSchema.parse(result)).toEqual(result);
     });
@@ -1468,6 +1471,33 @@ describe('the safety car', () => {
       expect(last?.safetyCar).toEqual(safetyCar);
       expect(last?.lastLapMoves).toEqual([]);
       expect(laps[safetyCar.lastLap + 1]?.safetyCar).not.toEqual(safetyCar);
+    }
+  });
+
+  it('keeps every safety car of the race, in order, and records their laps in the result', () => {
+    const eager = withSafetyCar({ shortestStayInLaps: 1, longestStayInLaps: 1 });
+    const races = Array.from({ length: 30 }, (_, seed) => lapsOf(eager, seed));
+
+    for (const laps of races) {
+      const called = laps.flatMap(({ safetyCar, lapsCompleted }) =>
+        safetyCar?.calledOnLap === lapsCompleted ? [safetyCar] : [],
+      );
+      const atFlag = laps.at(-1) as RaceState;
+      expect(atFlag.safetyCars).toEqual(called);
+      expect(raceResultOf(atFlag, [], eager.pitRules).details?.safetyCars).toEqual(
+        called.map(({ calledOnLap, lastLap }) => ({ calledOnLap, lastLap })),
+      );
+    }
+    expect(races.some((laps) => (laps.at(-1)?.safetyCars.length ?? 0) > 1)).toBe(true);
+  });
+
+  it('leaves the fastest lap as it was on the laps it slows', () => {
+    for (const { laps, called, safetyCar } of racesWithOne(withSafetyCar())) {
+      const { calledOnLap, calledAtInSeconds, lastLap } = safetyCar;
+      for (const race of laps.slice(called.lapsCompleted, lastLap + 1)) {
+        const { lap = 0, completedAtInSeconds = 0 } = race.fastestLap ?? {};
+        expect(lap < calledOnLap || completedAtInSeconds <= calledAtInSeconds).toBe(true);
+      }
     }
   });
 

@@ -42,6 +42,7 @@ const resultAt = (circuitId: string, codes: string[]): RaceResult => {
       retirementCauses: ['mechanical'],
       gapsToLeaderInSeconds: codes.map((_, index) => index),
       fastestLap: null,
+      safetyCars: [],
     },
   };
 };

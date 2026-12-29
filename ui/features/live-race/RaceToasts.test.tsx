@@ -40,6 +40,8 @@ const rows = ['ana', 'bea'].map((driverId) => ({
   isPlayer: false,
 }));
 
+const stopCosts = { racing: '20.8 s', behindSafetyCar: '13.0 s' };
+
 const shownTexts = () =>
   [...screen.getByRole('log', { name: 'Race events' }).children].map((toast) => toast.textContent);
 const waitOnScreen = (milliseconds: number) =>
@@ -65,7 +67,15 @@ describe('RaceToasts', () => {
         { driverId: 'bea', retired: false },
       ],
     });
-    render(<RaceToasts events={[crash]} preciseTime={preciseTime} paused={false} rows={rows} />);
+    render(
+      <RaceToasts
+        events={[crash]}
+        preciseTime={preciseTime}
+        paused={false}
+        rows={rows}
+        stopCosts={stopCosts}
+      />,
+    );
 
     moveTo(9);
     expect(shownTexts()).toEqual([]);
@@ -77,7 +87,13 @@ describe('RaceToasts', () => {
     const { preciseTime, moveTo } = fakeClock();
     const incidents = [incidentAt(10)];
     const toasts = (paused: boolean) => (
-      <RaceToasts events={incidents} preciseTime={preciseTime} paused={paused} rows={rows} />
+      <RaceToasts
+        events={incidents}
+        preciseTime={preciseTime}
+        paused={paused}
+        rows={rows}
+        stopCosts={stopCosts}
+      />
     );
     const { rerender } = render(toasts(false));
     moveTo(10);
@@ -97,7 +113,15 @@ describe('RaceToasts', () => {
   it('puts the newest on top and drops the oldest past the most it shows', () => {
     const { preciseTime, moveTo } = fakeClock();
     const incidents = [10, 11, 12, 13].map((time) => incidentAt(time));
-    render(<RaceToasts events={incidents} preciseTime={preciseTime} paused={false} rows={rows} />);
+    render(
+      <RaceToasts
+        events={incidents}
+        preciseTime={preciseTime}
+        paused={false}
+        rows={rows}
+        stopCosts={stopCosts}
+      />,
+    );
 
     moveTo(13);
 
@@ -108,7 +132,15 @@ describe('RaceToasts', () => {
   it('clears the toasts when the clock skips ahead, without showing what it skipped', () => {
     const { preciseTime, moveTo } = fakeClock();
     const incidents = [incidentAt(10), incidentAt(20)];
-    render(<RaceToasts events={incidents} preciseTime={preciseTime} paused={false} rows={rows} />);
+    render(
+      <RaceToasts
+        events={incidents}
+        preciseTime={preciseTime}
+        paused={false}
+        rows={rows}
+        stopCosts={stopCosts}
+      />,
+    );
     moveTo(10);
     expect(shownTexts()).toHaveLength(1);
 
@@ -127,11 +159,41 @@ describe('RaceToasts', () => {
       timeInSeconds: 10,
     };
     render(
-      <RaceToasts events={[fastestLap]} preciseTime={preciseTime} paused={false} rows={rows} />,
+      <RaceToasts
+        events={[fastestLap]}
+        preciseTime={preciseTime}
+        paused={false}
+        rows={rows}
+        stopCosts={stopCosts}
+      />,
     );
 
     moveTo(10);
 
     expect(shownTexts()).toEqual(['Fastest lap Lap 7BEA1:22.096']);
+  });
+
+  it('says what boxing costs as the safety car comes out, and again at the green flag', () => {
+    const { preciseTime, moveTo } = fakeClock();
+    const events = [
+      { id: 'called', safetyCar: 'called' as const, lap: 7, timeInSeconds: 10 },
+      { id: 'green', safetyCar: 'green-flag' as const, lap: 11, timeInSeconds: 20 },
+    ];
+    render(
+      <RaceToasts
+        events={events}
+        preciseTime={preciseTime}
+        paused={false}
+        rows={rows}
+        stopCosts={stopCosts}
+      />,
+    );
+
+    moveTo(20);
+
+    expect(shownTexts()).toEqual([
+      'Green flag Lap 11Boxing costs 20.8 s again',
+      'Safety car Lap 7Boxing now costs 13.0 s',
+    ]);
   });
 });

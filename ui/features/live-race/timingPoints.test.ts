@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { lapPassesOf, lapTimeLossesOf } from '../../../engine';
 import { fakeCircuitRaceLaps } from '../../testing/fakeCircuitRaceLaps';
+import { fakeSafetyCarRaceLaps } from '../../testing/fakeSafetyCarRaceLaps';
 import { raceAt, raceTimelineOf } from './raceTimeline';
 import { TIMING_POINTS_PER_LAP, withTimingPoints } from './timingPoints';
 
@@ -11,7 +12,10 @@ vi.mock('../../../engine', async (importOriginal) => ({
 }));
 
 /* A reference lap of 0 for no noise, and no out-lap loss, so the fake race's round times stay round. */
-const balance = { tyres: { referenceLapInSeconds: 0 } } as Parameters<typeof withTimingPoints>[2];
+const balance = {
+  tyres: { referenceLapInSeconds: 0 },
+  safetyCar: { pitLossShare: 0.65 },
+} as Parameters<typeof withTimingPoints>[2];
 const timeline = raceTimelineOf(fakeCircuitRaceLaps);
 const timed = withTimingPoints(timeline, [0.3, 0.65], balance);
 const timesOf = (driverId: string) =>
@@ -30,6 +34,19 @@ describe('withTimingPoints', () => {
   it('keeps the pace up to the last point on an in-lap, so the stop shows only from there', () => {
     expect(timesOf('bea')[2 * TIMING_POINTS_PER_LAP - 1]).toBe(184.5);
     expect(timesOf('bea')[2 * TIMING_POINTS_PER_LAP]).toBe(222);
+  });
+
+  it('has what the race charged for each stop, less with the safety car out', () => {
+    const pitLossesOf = (timeline: ReturnType<typeof raceTimelineOf>) =>
+      withTimingPoints(timeline, [0.3, 0.65], balance).cars.map((car) => car.pitLossesInSeconds);
+
+    expect(pitLossesOf(timeline)).toEqual([[], [20], []]);
+    /* Bea reaches the pit entry of lap 2 after the call. */
+    const called = fakeSafetyCarRaceLaps.map((state) => ({
+      ...state,
+      cars: state.cars.map((car) => ({ ...car, lastLapSpotTimesInSeconds: [200] })),
+    }));
+    expect(pitLossesOf(raceTimelineOf(called))).toEqual([[], [13]]);
   });
 
   it('has the points a car passes on the lap it breaks down, but not the line', () => {

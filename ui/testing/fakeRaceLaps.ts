@@ -1,6 +1,6 @@
 /**
  * A short race built by hand for the live race tests: three cars, two laps, round times. Bea
- * passes Ana on lap 1 and stops for hards at its end; Carl breaks down on lap 2.
+ * passes Ana on lap 1 and stops for hards at its end; Carl breaks down on lap 2, at 200 s.
  *
  * | after lap | Bea          | Ana   | Carl           |
  * | --------- | ------------ | ----- | -------------- |
@@ -29,6 +29,12 @@ export const fakeRaceLaps: RaceState[] = [
   state(2, [
     car('bea', 1, { raceTimeInSeconds: 198, tyreAge: 1, stopsMade: [stop] }),
     car('ana', 0, { raceTimeInSeconds: 200, tyreAge: 2 }),
-    car('carl', 2, { raceTimeInSeconds: 101, tyreAge: 1, retiredOnLap: 2 }),
+    car('carl', 2, {
+      raceTimeInSeconds: 101,
+      tyreAge: 1,
+      retiredOnLap: 2,
+      retirementCause: 'mechanical',
+      failedAtInSeconds: 200,
+    }),
   ]),
 ];

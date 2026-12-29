@@ -1,12 +1,14 @@
 import { memo, useMemo } from 'react';
 import { teamColoursOf } from '../../shared/teamColours';
 import { viewBoxAround } from '../../shared/viewBox';
-import { carPlacesAt, crashedCarPlacesAt } from './carPlaces';
+import { carPlacesAt, stoppedCarPlacesAt } from './carPlaces';
 import styles from './CircuitMap.module.css';
 import type { CircuitPaths, MapPath } from './circuitPaths';
 import type { MapPoint } from './geometry';
 import { usePreciseRaceTime, type PreciseRaceTime } from './raceClock';
 import type { RaceTimeline } from './raceTimeline';
+import { safetyCarAt } from './safetyCarPeriods';
+import { safetyCarPlaceAt } from './safetyCarPlace';
 
 interface CircuitMapProps {
   readonly paths: CircuitPaths;
@@ -16,7 +18,7 @@ interface CircuitMapProps {
   readonly playerDriverId: string;
 }
 
-/* Room around the outline, in grid units, so a crashed car beside its edge is drawn whole. */
+/* Room around the outline, in grid units, so a stopped car beside its edge is drawn whole. */
 const MARGIN = 78;
 /* Half the length of the start/finish mark across the track, in grid units. */
 const START_FINISH_HALF_LENGTH = 30;
@@ -26,8 +28,9 @@ const DOT_RADIUS = 18;
 /**
  * The circuit from above, with a dot for each running car where the race clock has it, in its
  * team's colours and labelled with its position. The player's is on top, with a pulse under every
- * dot to find it by. A crashed car is dimmed beside the track with a warning mark until it is
- * cleared away. The outline is drawn once; only the dots move. Each dot names its position on
+ * dot to find it by. A car that retires is dimmed beside the track with a warning mark until it is
+ * cleared away. While the safety car is out the track has yellow edges, and its marker leads the
+ * queue. The outline is drawn once; only the dots move. Each dot names its position on
  * hover; the table beside it says the same for screen readers.
  */
 export function CircuitMap({ paths, timeline, preciseTime, playerDriverId }: CircuitMapProps) {
@@ -42,7 +45,9 @@ export function CircuitMap({ paths, timeline, preciseTime, playerDriverId }: Cir
     [timeline],
   );
   const playerPlace = places.find(({ isPlayer }) => isPlayer);
-  const crashedCars = crashedCarPlacesAt(timeline, paths, raceTimeInSeconds, playerDriverId);
+  const stoppedCars = stoppedCarPlacesAt(timeline, paths, raceTimeInSeconds, playerDriverId);
+  const isSafetyCarOut = safetyCarAt(timeline.safetyCarPeriods, raceTimeInSeconds) !== undefined;
+  const safetyCarPoint = safetyCarPlaceAt(timeline, paths, raceTimeInSeconds);
 
   return (
     <svg
@@ -51,16 +56,23 @@ export function CircuitMap({ paths, timeline, preciseTime, playerDriverId }: Cir
       role="img"
       aria-label="Circuit map: where each car is on its lap"
     >
-      <Outline paths={paths} />
-      {crashedCars.map(({ driverId, point, isPlayer }) => (
+      <Outline paths={paths} isSafetyCarOut={isSafetyCarOut} />
+      {stoppedCars.map(({ driverId, point, isPlayer }) => (
         <g key={driverId} transform={translateTo(point)}>
-          <title>{isPlayer ? 'Crashed: your car' : 'Crashed car'}</title>
-          <CrashedDot teamId={teamIds.get(driverId) ?? ''} />
+          <title>{isPlayer ? 'Stopped: your car' : 'Stopped car'}</title>
+          <StoppedDot teamId={teamIds.get(driverId) ?? ''} />
         </g>
       ))}
       {playerPlace && (
         <g transform={translateTo(playerPlace.point)} aria-hidden="true">
           <circle className={styles.pulse} r={DOT_RADIUS} />
+        </g>
+      )}
+      {safetyCarPoint && (
+        <g className={styles.safetyCar} transform={translateTo(safetyCarPoint)}>
+          <title>Safety car</title>
+          <rect x="-23" y="-17" width="46" height="34" rx="8" />
+          <text>SC</text>
         </g>
       )}
       {drawingOrder.map(({ driverId, position, point, isPlayer }) => (
@@ -98,12 +110,12 @@ function Dot({ teamId, position }: { readonly teamId: string; readonly position:
   );
 }
 
-/* A crashed car's dot, with no position left to show, dimmed under a warning mark. */
-function CrashedDot({ teamId }: { readonly teamId: string }) {
+/* The dot of a car that has retired, with no position left to show, dimmed under a warning mark. */
+function StoppedDot({ teamId }: { readonly teamId: string }) {
   const { fill, edge, leftHalf } = teamColoursOf(teamId);
   return (
     <>
-      <g className={styles.crashedDot}>
+      <g className={styles.stoppedDot}>
         <circle r={DOT_RADIUS} style={{ fill }} />
         {leftHalf && (
           <path
@@ -128,12 +140,22 @@ function translateTo([x, y]: MapPoint): string {
   return `translate(${x} ${y})`;
 }
 
-/* The track, the pit lane and the start/finish mark: drawn again only for another circuit. */
-const Outline = memo(function Outline({ paths }: { readonly paths: CircuitPaths }) {
+/*
+ * The track, the pit lane and the start/finish mark: drawn again only for another circuit, or as the
+ * safety car comes and goes.
+ */
+const Outline = memo(function Outline({
+  paths,
+  isSafetyCarOut,
+}: {
+  readonly paths: CircuitPaths;
+  readonly isSafetyCarOut: boolean;
+}) {
   const [markStart, markEnd] = startFinishMarkOf(paths.track);
   return (
     <g>
       <polyline className={styles.pitLane} points={pointsOf(paths.pitLane)} />
+      {isSafetyCarOut && <polygon className={styles.yellowEdges} points={pointsOf(paths.track)} />}
       <polygon className={styles.track} points={pointsOf(paths.track)} />
       <line
         className={styles.startFinish}

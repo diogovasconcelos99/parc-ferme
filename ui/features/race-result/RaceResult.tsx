@@ -27,7 +27,12 @@ export function RaceResult({ race, onCalendar, onStandings, onDriver, onTeam }: 
   return (
     <Screen
       title={race.circuitName}
-      subtitle={`${race.year} · Round ${race.round} of ${race.rounds} · ${race.country}`}
+      subtitle={[
+        race.year,
+        `Round ${race.round} of ${race.rounds}`,
+        race.country,
+        ...(race.safetyCarLaps === null ? [] : [`Safety car: laps ${race.safetyCarLaps}`]),
+      ].join(' · ')}
       headerActions={
         <>
           <Button onClick={onStandings}>Standings</Button>

@@ -19,6 +19,11 @@ export {
 } from './playerRace';
 export { fightBackStartedByPass } from './battles';
 export {
+  isSlowedBySafetyCar,
+  lastLapPitLossInSeconds,
+  safetyCarStopCostInSeconds,
+} from './safetyCar';
+export {
   breaksPitRules,
   compoundsUsed,
   createRace,
@@ -46,6 +51,7 @@ export {
   type PointsSystem,
   type RaceResult,
   type RaceState,
+  type SafetyCar,
   type RetirementCause,
   type Strategy,
   type TyreCompound,

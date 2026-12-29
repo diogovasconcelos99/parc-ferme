@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { overtakingSpotsOf } from '../../../engine';
 import { fakeCircuitRaceLaps, fakeCrashRaceLaps } from '../../testing/fakeCircuitRaceLaps';
 import { fakeRaceLaps } from '../../testing/fakeRaceLaps';
+import { fakeSafetyCarRaceLaps } from '../../testing/fakeSafetyCarRaceLaps';
 import { raceAt, raceTimelineOf } from './raceTimeline';
+
+vi.mock('../../../engine');
 
 const timeline = raceTimelineOf(fakeRaceLaps);
 const order = (raceTimeInSeconds: number) => {
@@ -28,8 +32,7 @@ describe('raceTimelineOf', () => {
     expect(timeline.laps).toBe(2);
   });
 
-  it("breaks a car down a leader's lap after it last crossed the line", () => {
-    /* Bea, leading, took 198 - 99 = 99 s over lap 2; Carl last crossed the line at 101 s. */
+  it('breaks a car down when it failed', () => {
     expect(timeline.cars[2]?.retiresAtInSeconds).toBe(200);
     expect(timeline.cars[0]?.retiresAtInSeconds).toBeNull();
   });
@@ -39,13 +42,25 @@ describe('raceTimelineOf', () => {
     expect(timeline.finishInSeconds).toBe(200);
   });
 
-  it("keeps each car's in-laps, the laps it stopped at the end of, and the circuit's pit loss", () => {
-    expect(timeline.cars.map(({ entry, inLaps }) => [entry.driverId, inLaps])).toEqual([
-      ['bea', [1]],
-      ['ana', []],
-      ['carl', []],
+  it("keeps each car's in-laps, the laps it stopped at the end of, at the circuit's pit loss", () => {
+    expect(
+      timeline.cars.map(({ entry, inLaps, pitLossesInSeconds }) => [
+        entry.driverId,
+        inLaps,
+        pitLossesInSeconds,
+      ]),
+    ).toEqual([
+      ['bea', [1], [20]],
+      ['ana', [], []],
+      ['carl', [], []],
     ]);
-    expect(timeline.pitLossInSeconds).toBe(20);
+  });
+
+  it('has the safety car coming out among its moments', () => {
+    const { safetyCarPeriods, momentsInSeconds } = raceTimelineOf(fakeSafetyCarRaceLaps);
+
+    expect(safetyCarPeriods).toHaveLength(1);
+    expect(momentsInSeconds.slice(0, 5)).toEqual([100, 102, 150, 215, 230]);
   });
 
   it('refuses a race with no states', () => {
@@ -81,12 +96,38 @@ describe('a car that retires', () => {
   const carlIn = (laps: typeof fakeCircuitRaceLaps) =>
     raceTimelineOf(laps).cars.find(({ entry }) => entry.driverId === 'carl');
 
-  it("breaks down a leader's lap after it last crossed the line", () => {
-    expect(carlIn(fakeCircuitRaceLaps)).toMatchObject({
+  /* Carl failing `seconds` after he starts lap 2, at 104 s. */
+  const failingAfter = (seconds: number, laps = fakeCircuitRaceLaps) =>
+    laps.map((state) => ({
+      ...state,
+      cars: state.cars.map((car) =>
+        car.failedAtInSeconds === undefined ? car : { ...car, failedAtInSeconds: 104 + seconds },
+      ),
+    }));
+
+  it('breaks down as far round as the nearest car that ran the lap was after as long', () => {
+    /* Ana ran it in 100 s; Bea, next to him, stopped on it. */
+    expect(carlIn(failingAfter(25))).toMatchObject({
       retirementCause: 'mechanical',
-      retiresAtInSeconds: 204,
+      retiresAtInSeconds: 129,
       lastLapEndsAtInSeconds: 204,
-      crash: null,
+      stopped: { share: 0.25, clearedAtInSeconds: 229 },
+    });
+  });
+
+  it('breaks down at the pace cars had up to there, on a lap that slowed further round', () => {
+    vi.mocked(overtakingSpotsOf).mockReturnValue([{ at: 0.4, strength: 1 }]);
+    /* Ana reached the spot 0.4 round lap 2 in 20 s, and took 80 s over the rest. */
+    const slowed = failingAfter(10).map((state) => ({
+      ...state,
+      cars: state.cars.map((car) =>
+        car.entry.driverId === 'ana' ? { ...car, lastLapSpotTimesInSeconds: [120] } : car,
+      ),
+    }));
+
+    expect(carlIn(slowed)).toMatchObject({
+      lastLapEndsAtInSeconds: 154,
+      stopped: { share: 0.2 },
     });
   });
 
@@ -95,7 +136,7 @@ describe('a car that retires', () => {
       retirementCause: 'crash',
       retiresAtInSeconds: 154,
       lastLapEndsAtInSeconds: 204,
-      crash: { share: 0.5, clearedAtInSeconds: 254 },
+      stopped: { share: 0.5, clearedAtInSeconds: 254 },
     });
   });
 });

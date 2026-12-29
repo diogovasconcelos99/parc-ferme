@@ -118,7 +118,37 @@ describe('raceResultView', () => {
         stints: [],
       },
       fastestLap: null,
+      safetyCarLaps: null,
     });
+  });
+
+  it.each([
+    { stays: [], shown: null },
+    { stays: [[8, 11]], shown: '8–11' },
+    {
+      stays: [
+        [1, 3],
+        [8, 11],
+        [40, 44],
+      ],
+      shown: '1–3, 8–11 and 40–44',
+    },
+  ])('lists the laps the safety car was out: $shown', ({ stays, shown }) => {
+    const race = {
+      ...fakeRace('north', [bea], [bea]),
+      details: {
+        strategyCodes: ['S'],
+        retiredOnLaps: [],
+        retirementCauses: [],
+        gapsToLeaderInSeconds: [0],
+        fastestLap: null,
+        safetyCars: stays.map(([calledOnLap = 0, lastLap = 0]) => ({ calledOnLap, lastLap })),
+      },
+    };
+
+    expect(raceResultView({ ...career, season: fakeSeason(2027, [race]) }, 1)?.safetyCarLaps).toBe(
+      shown,
+    );
   });
 
   it("gives the race's fastest lap, with who set it", () => {
@@ -130,6 +160,7 @@ describe('raceResultView', () => {
         retirementCauses: [],
         gapsToLeaderInSeconds: [0, 1],
         fastestLap: { driverId: 'bea', lap: 33, lapTimeInSeconds: 82.096 },
+        safetyCars: [],
       },
     };
     const withFastestLap = { ...career, season: fakeSeason(2027, [race]) };
@@ -202,6 +233,7 @@ describe('raceResultView', () => {
         retirementCauses: ['mechanical' as const, 'crash' as const],
         gapsToLeaderInSeconds: [0, 62.349],
         fastestLap: null,
+        safetyCars: [],
       },
     };
     const rowsOf = () =>
@@ -250,6 +282,7 @@ describe('raceResultView', () => {
           strategyCodes: ['carl-code', 'bea-code', 'dan-code', 'ana-code'],
           gapsToLeaderInSeconds: [0],
           fastestLap: null,
+          safetyCars: [],
         },
       };
       const world = {

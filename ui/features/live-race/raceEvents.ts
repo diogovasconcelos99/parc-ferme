@@ -3,7 +3,16 @@ import { fastestLapsOf, type FastestLap } from './fastestLaps';
 import { raceIncidentsOf, type RaceIncident } from './incidents';
 import type { RaceTimeline } from './raceTimeline';
 
-export type RaceEvent = RaceIncident | FastestLap;
+/** The safety car coming out, or racing starting again after it. */
+export interface SafetyCarEvent {
+  readonly id: string;
+  readonly safetyCar: 'called' | 'green-flag';
+  /** The lap it is called on, or the first one raced after it. */
+  readonly lap: number;
+  readonly timeInSeconds: number;
+}
+
+export type RaceEvent = RaceIncident | FastestLap | SafetyCarEvent;
 
 /**
  * Someone always sets the fastest lap on lap 1, and it can change hands car by car as the field
@@ -11,10 +20,36 @@ export type RaceEvent = RaceIncident | FastestLap;
  */
 const FIRST_LAP_TOLD = 2;
 
-/** The race's incidents and its new fastest laps, in the order they happen on screen. */
+/**
+ * The race's incidents, its new fastest laps and its safety cars, in the order they happen on
+ * screen: the safety car just after the incident that brings it out.
+ */
 export function raceEventsOf(timeline: RaceTimeline): readonly RaceEvent[] {
   const fastestLaps = fastestLapsOf(timeline).filter(({ lap }) => lap >= FIRST_LAP_TOLD);
-  return [...raceIncidentsOf(timeline), ...fastestLaps].sort(
+  /* The sort is stable, so what comes last here is on top of what happens at the same time. */
+  return [...raceIncidentsOf(timeline), ...fastestLaps, ...safetyCarEventsOf(timeline)].sort(
     (a, b) => a.timeInSeconds - b.timeInSeconds,
+  );
+}
+
+/* A safety car that stays out to the flag has no green flag after it. */
+function safetyCarEventsOf({ safetyCarPeriods }: RaceTimeline): readonly SafetyCarEvent[] {
+  return safetyCarPeriods.flatMap(
+    ({ calledOnLap, calledAtInSeconds, lastLap, endsAtInSeconds, staysToFlag }) => {
+      const called: SafetyCarEvent = {
+        id: `safety-car-${calledOnLap}`,
+        safetyCar: 'called',
+        lap: calledOnLap,
+        timeInSeconds: calledAtInSeconds,
+      };
+      if (staysToFlag) return [called];
+      const greenFlag: SafetyCarEvent = {
+        id: `green-flag-${lastLap + 1}`,
+        safetyCar: 'green-flag',
+        lap: lastLap + 1,
+        timeInSeconds: endsAtInSeconds,
+      };
+      return [called, greenFlag];
+    },
   );
 }

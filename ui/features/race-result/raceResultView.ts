@@ -76,6 +76,8 @@ export interface RaceResultView {
   readonly story: RaceStory | null;
   /** Null when no car completed a lap, and for a result without details. */
   readonly fastestLap: FastestLapView | null;
+  /** The laps the safety car was out, "8–11 and 25–28". Null for a race without one. */
+  readonly safetyCarLaps: string | null;
 }
 
 /**
@@ -181,6 +183,7 @@ export function raceResultView(
     round,
     rounds: season.calendar.length,
     rows,
+    safetyCarLaps: safetyCarLapsOf(details?.safetyCars ?? []),
     story: storyOf(),
     fastestLap: details?.fastestLap
       ? {
@@ -192,6 +195,18 @@ export function raceResultView(
         }
       : null,
   };
+}
+
+/* When the safety car was out, "8–11, 20–22 and 40–44". */
+function safetyCarLapsOf(
+  safetyCars: readonly { readonly calledOnLap: number; readonly lastLap: number }[],
+): string | null {
+  const stays = safetyCars.map(({ calledOnLap, lastLap }) =>
+    calledOnLap === lastLap ? `${lastLap}` : `${calledOnLap}–${lastLap}`,
+  );
+  const last = stays.pop();
+  if (last === undefined) return null;
+  return stays.length === 0 ? last : `${stays.join(', ')} and ${last}`;
 }
 
 /*

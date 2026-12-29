@@ -79,9 +79,9 @@ interface SpotSplit extends LapSplit {
  * line. Cars that broke down on the lap, or before it, have none.
  *
  * A stop's pit loss goes in the last stretch before the line on the in-lap, and the out-lap loss
- * in the first stretch of the out-lap. Off the pit lane, cars are in the same order at every timing
- * point as if they ran the lap at an even speed: two cars swap once if they swap at the line, and
- * never otherwise.
+ * in the first stretch of the out-lap, unless the whole out-lap is behind the safety car. Off the pit
+ * lane, cars are in the same order at every timing point as if they ran the lap at an even speed: two
+ * cars swap once if they swap at the line, and never otherwise.
  *
  * A lap raced as battles has a time for each car at every overtaking spot, and cars are at an even
  * speed between those instead. Each timing point then has the order of the last spot before it, so
@@ -107,6 +107,8 @@ export function lapTimingPointsOf(
   const spots = hasSpotTimes ? overtakingSpotsOf(after.circuit.id) : [];
 
   const timeLosses = lapTimeLossesOf(after);
+  /* A whole lap at the safety car's pace: new tyres lose nothing on it. */
+  const isBehindSafetyCar = after.safetyCar !== undefined && lap > after.safetyCar.calledOnLap;
 
   const splits = after.cars
     .filter((car) => car.retiredOnLap === null)
@@ -121,7 +123,8 @@ export function lapTimingPointsOf(
         lapInSeconds,
         sectorEnds,
         variationInSeconds: sectorVariation(after, car, lapNoiseInSeconds),
-        outLapLossInSeconds: stoppedOn(car, lap - 1) ? (tyres.outLapLossInSeconds ?? 0) : 0,
+        outLapLossInSeconds:
+          stoppedOn(car, lap - 1) && !isBehindSafetyCar ? (tyres.outLapLossInSeconds ?? 0) : 0,
         pitLossInSeconds: isInLap ? lastLapPitLossInSeconds(after, car, safetyCar) : 0,
       };
       const raceKnots = [

@@ -166,6 +166,20 @@ const incidentSchema = z
   })
   .readonly();
 
+/** The laps a safety car is out: the one it is called on, and the last one before racing again. */
+const safetyCarLapsShape = {
+  calledOnLap: z.number().int().min(1),
+  lastLap: z.number().int().min(1),
+};
+
+const safetyCarSchema = z
+  .strictObject({
+    ...safetyCarLapsShape,
+    /** The race time from which every car slows, in seconds. */
+    calledAtInSeconds: z.number().min(0),
+  })
+  .readonly();
+
 /** The fastest lap of a race: who set it, on which lap, and its time to the thousandth. */
 const fastestLapShape = {
   driverId: id,
@@ -198,18 +212,16 @@ export const raceStateSchema = z
      * The safety car, from the lap it is called on to the last lap it is out: racing starts again on
      * the lap after. Only in a race with battles.
      */
-    safetyCar: z
-      .strictObject({
-        calledOnLap: z.number().int().min(1),
-        /** The race time from which every car slows, in seconds. */
-        calledAtInSeconds: z.number().min(0),
-        lastLap: z.number().int().min(1),
-      })
-      .readonly()
-      .optional(),
+    safetyCar: safetyCarSchema.optional(),
     /**
-     * The fastest lap so far, with the race time it was completed at, in seconds. Null before a car
-     * completes a lap. Kept for the result: the race never reads it.
+     * Every safety car of the race so far, in order, the one out now included. Kept for showing and
+     * for the result: the race never reads it.
+     */
+    safetyCars: z.array(safetyCarSchema).readonly(),
+    /**
+     * The fastest lap so far, with the race time it was completed at, in seconds. Laps the safety
+     * car slowed do not count. Null before a car completes one that does. Kept for the result: the
+     * race never reads it.
      */
     fastestLap: z
       .strictObject({ ...fastestLapShape, completedAtInSeconds: z.number().min(0) })
@@ -269,8 +281,13 @@ const raceDetailsSchema = z
      * the thousandth: 0 for the winner.
      */
     gapsToLeaderInSeconds: z.array(z.number().min(0)).readonly(),
-    /** By any car, one that later retired or was disqualified included. Null if none completed a lap. */
+    /**
+     * By any car, one that later retired or was disqualified included. Null if none completed a lap
+     * the safety car did not slow.
+     */
     fastestLap: z.strictObject(fastestLapShape).readonly().nullable(),
+    /** The laps each safety car was out, in order: empty for a race without one. */
+    safetyCars: z.array(z.strictObject(safetyCarLapsShape).readonly()).readonly(),
   })
   .readonly();
 
@@ -335,6 +352,7 @@ export type RetirementCause = z.infer<typeof retirementCauseSchema>;
 export type Incident = z.infer<typeof incidentSchema>;
 export type OvertakingMove = z.infer<typeof overtakingMoveSchema>;
 export type RaceState = z.infer<typeof raceStateSchema>;
+export type SafetyCar = z.infer<typeof safetyCarSchema>;
 export type RaceAction = z.infer<typeof raceActionSchema>;
 export type RaceDetails = z.infer<typeof raceDetailsSchema>;
 export type RaceResult = z.infer<typeof raceResultSchema>;

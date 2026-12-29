@@ -6,10 +6,8 @@
  * safety car, which is slower still, until racing starts again on the lap after its last. Nobody
  * passes, errs or has contact meanwhile, though cars still break down, and stops cost less.
  */
-import type { SafetyCarBalance } from './balance';
-import type { CarState, RaceState } from './schema';
-
-type SafetyCar = NonNullable<RaceState['safetyCar']>;
+import type { SafetyCarBalance, TyreBalance } from './balance';
+import type { CarState, RaceState, SafetyCar } from './schema';
 
 /** Something on a lap that may bring out the safety car. */
 export interface SafetyCarCause {
@@ -67,6 +65,14 @@ export function slowedFinishInSeconds(
   if (finishInSeconds <= slowFromInSeconds) return finishInSeconds;
   const slowStartInSeconds = Math.max(startInSeconds, slowFromInSeconds);
   return slowStartInSeconds + (finishInSeconds - slowStartInSeconds) * lapMultiplier;
+}
+
+/** Whether the safety car slowed a car on any part of the lap it ended at `endedAtInSeconds`. */
+export function isSlowedBySafetyCar(
+  { calledOnLap, calledAtInSeconds, lastLap }: SafetyCar,
+  { lap, endedAtInSeconds }: { readonly lap: number; readonly endedAtInSeconds: number },
+): boolean {
+  return lap >= calledOnLap && lap <= lastLap && endedAtInSeconds > calledAtInSeconds;
 }
 
 /** A running car on a whole lap with the safety car out. */
@@ -127,6 +133,25 @@ export function safetyCarPitLossInSeconds(
   { pitLossShare }: SafetyCarBalance,
 ): number {
   return pitLossInSeconds * pitLossShare;
+}
+
+/**
+ * What a stop with the safety car out costs a car over the race, in seconds, where one in racing
+ * costs `stopCostInSeconds`: the cheaper pit lane, and what the new set loses on its out-lap, which
+ * is nothing unless racing starts again on it.
+ */
+export function safetyCarStopCostInSeconds(
+  circuit: RaceState['circuit'],
+  {
+    safetyCar,
+    tyres: { outLapLossInSeconds = 0 },
+  }: {
+    readonly safetyCar: SafetyCarBalance;
+    readonly tyres: Pick<TyreBalance, 'outLapLossInSeconds'>;
+  },
+  { isOutLapRaced }: { readonly isOutLapRaced: boolean },
+): number {
+  return safetyCarPitLossInSeconds(circuit, safetyCar) + (isOutLapRaced ? outLapLossInSeconds : 0);
 }
 
 /**

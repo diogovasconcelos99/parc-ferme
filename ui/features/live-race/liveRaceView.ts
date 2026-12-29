@@ -6,10 +6,12 @@ import {
   lastLapBeforeCliff,
   nextCircuitIdOf,
   passOddsOnNextLap,
+  safetyCarStopCostInSeconds,
   stintsOf,
   stopCostInSeconds,
   type Career,
   type CarState,
+  type RaceCall,
   type Stint,
   type Strategy,
   type TyreCompound,
@@ -34,6 +36,8 @@ import { fastestLapsOf, lapTimesInMilliseconds, type FastestLap } from './fastes
 import { fightBacksOf, type FightBack } from './fightBacks';
 import { sectorCellsOf, type SectorCell, type SectorMark } from './sectorCells';
 import { raceAt, type CarTimeline, type RaceTimeline } from './raceTimeline';
+import { isSlowedLap, safetyCarAt, type SafetyCarPeriod } from './safetyCarPeriods';
+import { isTeamStop, withTeamStop } from './teamStops';
 
 export interface LiveRaceRow {
   /** Null for a car that has broken down, or that took the flag against the pit rules. */
@@ -73,7 +77,7 @@ export interface LiveRaceRow {
    */
   readonly lastLap: string;
   /** Set when that lap is the fastest of the race so far, or else the driver's own best. */
-  readonly lastLapBest: Exclude<SectorMark, 'neutral'> | null;
+  readonly lastLapBest: Extract<SectorMark, 'race-best' | 'personal-best'> | null;
   /**
    * Debug: what that lap would have been with nobody ahead, so what traffic cost is the difference.
    * NO_VALUE where `lastLap` is.
@@ -84,8 +88,8 @@ export interface LiveRaceRow {
    * it, and how its lap compares to that car's without lap noise, with a minus when it is quicker
    * ("2.6% (-0.20 s)"). The gap it is worked out from is the one `interval` shows, so it changes
    * with it through the lap. A car too far behind to try has no chance, only the difference
-   * ("- (-0.20 s)"). NO_VALUE for the leader, a car that has broken down and a car that has run
-   * every lap.
+   * ("- (-0.20 s)"). NO_VALUE for the leader, a car that has broken down, a car that has run every
+   * lap, and every car while the safety car is out, when nobody may pass.
    */
   readonly passChance: string;
   /**
@@ -98,6 +102,12 @@ export interface LiveRaceRow {
    * lap it broke down on for a car that has ("Lap 34"), and PIT_RULES_GAP for a disqualified car.
    */
   readonly gap: string;
+}
+
+export interface StopCosts {
+  /** The same figure the strategy screen gives. */
+  readonly racing: string;
+  readonly behindSafetyCar: string;
 }
 
 /** The race's fastest lap so far. */
@@ -122,6 +132,11 @@ export interface LiveRaceView {
   readonly rounds: number;
   /** Where the race is: "On the grid", "Lap 12 of 57", or "Finished" once every car is home. */
   readonly lapLine: string;
+  /**
+   * "Safety car" while it is out, and "Safety car in this lap" on the last lap before racing starts
+   * again. Null otherwise, and at the flag.
+   */
+  readonly safetyCarLine: string | null;
   /** The lap the leader is on, for the progress bar: 0 on the grid, never past `laps`. */
   readonly lap: number;
   readonly laps: number;
@@ -135,11 +150,8 @@ export interface LiveRaceView {
    * left. Null once their car has broken down.
    */
   readonly planLine: string | null;
-  /**
-   * The time a stop is expected to cost over the race, "19.3 s": the same figure the strategy
-   * screen gives. Null with no stop left to make: at the flag, or once their car has broken down.
-   */
-  readonly stopCost: string | null;
+  /** What a stop is expected to cost over the race, "19.3 s", when raced and with the safety car out. */
+  readonly stopCosts: StopCosts;
   /**
    * Running cars in race order, then the cars that broke down, the latest first. At the flag, the
    * cars that took it against the pit rules come last, disqualified, and the cars behind them
@@ -183,7 +195,8 @@ export function liveRaceView(
   const classified = running.filter((runner) => !isDisqualified(runner));
   const disqualified = running.filter(isDisqualified);
   const leader = classified[0];
-  const sectorsOf = sectorCellsOf(running, retired, timeline.timingPointsPerLap);
+  const safetyCar = safetyCarAt(timeline.safetyCarPeriods, raceTimeInSeconds);
+  const sectorsOf = sectorCellsOf(running, retired, timeline);
   const codes = driverCodesOf(
     timeline.cars.map(({ entry }) => ({
       driverId: entry.driverId,
@@ -215,10 +228,10 @@ export function liveRaceView(
       ...tyreSetOf(car.lapStates[lapsCompleted]),
       sectors: sectorsOf(car.entry.driverId),
       lastLap: lastLapOf(car, lapsCompleted),
-      lastLapBest: lastLapBestOf(car, lapsCompleted, fastestLap),
+      lastLapBest: lastLapBestOf(timeline, car, lapsCompleted, fastestLap),
       cleanAirLap: cleanAirLapOf(car.lapStates[lapsCompleted]),
       passChance:
-        ahead && intervalInSeconds !== null
+        ahead && intervalInSeconds !== null && !safetyCar
           ? passChanceOf(
               car,
               lapsCompleted,
@@ -258,7 +271,7 @@ export function liveRaceView(
     ...tyreSetOf(car.lapStates[lapsCompleted]),
     sectors: sectorsOf(car.entry.driverId),
     lastLap: lastLapOf(car, lapsCompleted),
-    lastLapBest: lastLapBestOf(car, lapsCompleted, fastestLap),
+    lastLapBest: lastLapBestOf(timeline, car, lapsCompleted, fastestLap),
     cleanAirLap: cleanAirLapOf(car.lapStates[lapsCompleted]),
     passChance: NO_VALUE,
     interval: NO_VALUE,
@@ -266,6 +279,7 @@ export function liveRaceView(
   }));
 
   const player = running.find(({ car }) => car.entry.driverId === playerDriverId);
+  const playerCar = player && withTeamStop(timeline, player, raceTimeInSeconds);
   return {
     year: season.year,
     circuitName: names.circuit(circuitId),
@@ -278,18 +292,21 @@ export function liveRaceView(
       leaderLapsCompleted: leader?.lapsCompleted ?? 0,
       laps: timeline.laps,
     }),
-    planLine: player ? planLineOf(player.car.lapStates[player.lapsCompleted]) : null,
-    stopCost:
-      player && circuit && !finished
-        ? `${stopCostInSeconds(circuit, world.balance.tyres).toFixed(1)} s`
-        : null,
+    safetyCarLine: safetyCar && !finished ? safetyCarLineOf(safetyCar, raceTimeInSeconds) : null,
+    planLine: player ? planLineOf(playerCar) : null,
+    stopCosts: {
+      racing: circuit ? stopCost(stopCostInSeconds(circuit, world.balance.tyres)) : NO_VALUE,
+      behindSafetyCar: circuit
+        ? stopCost(safetyCarStopCostInSeconds(circuit, world.balance, { isOutLapRaced: false }))
+        : NO_VALUE,
+    },
     lap: finished
       ? timeline.laps
       : started
         ? Math.min((leader?.lapsCompleted ?? 0) + 1, timeline.laps)
         : 0,
     laps: timeline.laps,
-    playerStints: playerStintsOf(player?.car.lapStates[player.lapsCompleted], timeline.laps),
+    playerStints: playerStintsOf(playerCar, timeline.laps),
     rows: [...runningRows, ...retiredRows, ...disqualifiedRows],
     fastestLap: fastestLap ? fastestLapViewOf(fastestLap) : null,
     disqualifiedLine: disqualifiedLineOf(
@@ -381,8 +398,12 @@ function lastLapOf({ lineTimesInSeconds }: CarTimeline, lapsCompleted: number): 
   return start === undefined || end === undefined ? NO_VALUE : lapTime(end - start);
 }
 
-/* Whether a car's last completed lap is the race's fastest so far, or else its own best. */
+/*
+ * Whether a car's last completed lap is the race's fastest so far, or else its own best, of the laps
+ * the safety car did not slow.
+ */
 function lastLapBestOf(
+  { safetyCarPeriods }: RaceTimeline,
   car: CarTimeline,
   lapsCompleted: number,
   fastestLap: FastestLap | undefined,
@@ -391,8 +412,12 @@ function lastLapBestOf(
   if (fastestLap?.driverId === car.entry.driverId && fastestLap.lap === lapsCompleted) {
     return 'race-best';
   }
+  const isSlowed = (lap: number) =>
+    isSlowedLap(safetyCarPeriods, lap, car.lineTimesInSeconds[lap] ?? 0);
+  if (isSlowed(lapsCompleted)) return null;
   const lapTimes = lapTimesInMilliseconds(car, lapsCompleted);
-  return lapTimes.at(-1) === Math.min(...lapTimes) ? 'personal-best' : null;
+  const racedLapTimes = lapTimes.filter((_, index) => !isSlowed(index + 1));
+  return lapTimes.at(-1) === Math.min(...racedLapTimes) ? 'personal-best' : null;
 }
 
 /* The lap a car would have run in clean air last time round: none on the grid. */
@@ -440,6 +465,20 @@ function lapLineOf({
   return `Lap ${Math.min(leaderLapsCompleted + 1, laps)} of ${laps}`;
 }
 
+/* What the tower says while the safety car is out: racing is announced a lap ahead, as it goes in. */
+function safetyCarLineOf(
+  { lastLapStartsAtInSeconds, staysToFlag }: SafetyCarPeriod,
+  raceTimeInSeconds: number,
+): string {
+  const isInThisLap = !staysToFlag && raceTimeInSeconds >= lastLapStartsAtInSeconds;
+  return isInThisLap ? 'Safety car in this lap' : 'Safety car';
+}
+
+/* A stop's cost, "19.3 s". */
+function stopCost(seconds: number): string {
+  return `${seconds.toFixed(1)} s`;
+}
+
 /* The player's next planned stop, from their car as it is now. */
 function planLineOf(car: CarState | undefined): string {
   const next = car?.plannedStops[0];
@@ -465,12 +504,22 @@ export interface PitCallView {
   /** "Box this lap for" or "Box next lap for", over the tyres; null when no call can be made. */
   readonly heading: string | null;
   readonly tyres: readonly PitTyreView[];
-  /** "Boxing this lap for Hard." or "Staying out next lap."; null when no call can be made. */
+  /**
+   * "Boxing this lap for Hard.", "Your team is boxing this lap for Hard." for a stop of the team's
+   * own with the safety car out, or "Staying out next lap."; null when no call can be made.
+   */
   readonly callLine: string | null;
   /** "On Soft, 14 laps old, before its cliff until lap 22." or that it is past its cliff. */
   readonly tyresLine: string | null;
   /** A warning when the plan no longer meets the pit rules' compounds; null when it does. */
   readonly warningLine: string | null;
+  /**
+   * What a stop called for now is expected to cost over the race, "19.3 s". Null with none left to
+   * make: at the flag, or once the car has retired.
+   */
+  readonly stopCost: string | null;
+  /** True when the safety car makes that less than usual. */
+  readonly isStopCheaper: boolean;
 }
 
 const PIT_COMPOUNDS: readonly TyreCompound[] = ['soft', 'medium', 'hard'];
@@ -486,6 +535,7 @@ export function pitCallView(
   timeline: RaceTimeline,
   raceTimeInSeconds: number,
   callLap: number | null,
+  calls: readonly RaceCall[],
 ): PitCallView {
   const { world, season, playerDriverId } = career;
   const circuitId = nextCircuitIdOf(season) ?? '';
@@ -493,7 +543,8 @@ export function pitCallView(
   const player = raceAt(timeline, raceTimeInSeconds).running.find(
     ({ car }) => car.entry.driverId === playerDriverId,
   );
-  const car = player?.car.lapStates[player.lapsCompleted];
+  const car = player && withTeamStop(timeline, player, raceTimeInSeconds);
+  const cost = stopCostOf();
   const boxFor =
     callLap === null
       ? null
@@ -512,10 +563,15 @@ export function pitCallView(
       callLine: null,
       tyresLine: null,
       warningLine: null,
+      ...cost,
     };
   }
 
   const when = callLap === player.lapsCompleted + 1 ? 'this lap' : 'next lap';
+  const isTeamsIdea = isTeamStop(timeline, player.car, calls, {
+    lap: callLap,
+    raceTimeInSeconds,
+  });
   const compound = currentCompound(car);
   const cliffLap = lastLapBeforeCliff(car, player.lapsCompleted, circuit, world.balance.tyres);
   const age = `${car.tyreAge} ${car.tyreAge === 1 ? 'lap' : 'laps'} old`;
@@ -542,8 +598,27 @@ export function pitCallView(
     heading: `Box ${when} for`,
     tyres,
     callLine:
-      boxFor === null ? `Staying out ${when}.` : `Boxing ${when} for ${COMPOUND_NAMES[boxFor]}.`,
+      boxFor === null
+        ? `Staying out ${when}.`
+        : `${isTeamsIdea ? 'Your team is boxing' : 'Boxing'} ${when} for ${COMPOUND_NAMES[boxFor]}.`,
     tyresLine,
     warningLine,
+    ...cost,
   };
+
+  function stopCostOf(): Pick<PitCallView, 'stopCost' | 'isStopCheaper'> {
+    if (!player || !circuit || raceTimeInSeconds >= timeline.finishInSeconds) {
+      return { stopCost: null, isStopCheaper: false };
+    }
+    const safetyCar = safetyCarAt(timeline.safetyCarPeriods, raceTimeInSeconds);
+    /* A car past the pit entry on the safety car's last lap can only stop once racing is back on. */
+    const isStopCheaper =
+      safetyCar !== undefined && callLap !== null && callLap <= safetyCar.lastLap;
+    const seconds = isStopCheaper
+      ? safetyCarStopCostInSeconds(circuit, world.balance, {
+          isOutLapRaced: callLap === safetyCar.lastLap,
+        })
+      : stopCostInSeconds(circuit, world.balance.tyres);
+    return { stopCost: stopCost(seconds), isStopCheaper };
+  }
 }

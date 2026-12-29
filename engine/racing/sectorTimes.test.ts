@@ -93,6 +93,19 @@ describe('lapTimingPointsOf', () => {
     expect(outLap?.[1]).toBeCloseTo(110 + 90 * 0.3 + 0.7);
   });
 
+  it('has no out-lap loss on a whole lap behind the safety car', () => {
+    vi.mocked(lapNoiseDeviationInSeconds).mockReturnValue(0);
+    const stopped = { ...car('ann', 0, 110), stopsMade: [{ lap: 1, compound: 'hard' as const }] };
+    const outLap = {
+      ...race(2, [{ ...stopped, raceTimeInSeconds: 230 }]),
+      safetyCar: { calledOnLap: 1, calledAtInSeconds: 60, lastLap: 3 },
+    };
+
+    const times = lapTimingPointsOf(race(1, [stopped]), outLap, SECTOR_ENDS, balance)['ann'];
+
+    expect(times?.[1]).toBeCloseTo(110 + 120 * 0.3);
+  });
+
   it('gives no times to a car that has broken down', () => {
     const broken = { ...car('bob', 1, 0.35), retiredOnLap: 1 };
 

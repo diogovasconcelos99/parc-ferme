@@ -4,10 +4,11 @@
  */
 import { TIMING_POINTS_PER_SECTOR } from '../../../engine';
 import { NO_VALUE } from '../../shared/format';
-import type { CarTimeline } from './raceTimeline';
+import type { CarTimeline, RaceTimeline } from './raceTimeline';
+import { isSlowedLap } from './safetyCarPeriods';
 
-/** How a sector time compares with those set so far. */
-export type SectorMark = 'race-best' | 'personal-best' | 'neutral';
+/** How a sector time compares with those set so far, unless the safety car slowed it. */
+export type SectorMark = 'race-best' | 'personal-best' | 'neutral' | 'slowed';
 
 export interface SectorCell {
   /** In seconds, "28.114", or NO_VALUE for a sector not set. */
@@ -28,20 +29,31 @@ interface Runner {
 /**
  * Each running car's three sector cells, by driver id. Empty cells for a timeline without sector
  * timing points. The cars that broke down keep the bests they set, but the sectors of the lap a
- * car broke down on count towards none: its times are estimates.
+ * car broke down on count towards none: its times are estimates. Neither does a sector the safety
+ * car slowed any part of.
  */
 export function sectorCellsOf(
   running: readonly Runner[],
   retired: readonly CarTimeline[],
-  timingPointsPerLap: number,
+  {
+    timingPointsPerLap,
+    safetyCarPeriods,
+  }: Pick<RaceTimeline, 'timingPointsPerLap' | 'safetyCarPeriods'>,
 ): (driverId: string) => readonly SectorCell[] {
   const cells = new Map<string, readonly SectorCell[]>();
   if (timingPointsPerLap === TIMING_POINTS_PER_SECTOR * SECTORS) {
+    const isSlowed = (car: CarTimeline, index: number) =>
+      isSlowedLap(
+        safetyCarPeriods,
+        Math.floor(index / SECTORS) + 1,
+        sectorEndInSeconds(car, index),
+      );
     const raceBests = new Array<number>(SECTORS).fill(Infinity);
     /* A car's best of each sector it has set, which also counts towards the race's. */
     const bestsOf = (car: CarTimeline, passed: number): number[] => {
       const bests = new Array<number>(SECTORS).fill(Infinity);
       for (let index = 0; index < Math.min(passed, timedSectorsOf(car)); index++) {
+        if (isSlowed(car, index)) continue;
         const sector = index % SECTORS;
         const milliseconds = sectorMilliseconds(car, index);
         bests[sector] = Math.min(bests[sector] ?? Infinity, milliseconds);
@@ -64,13 +76,15 @@ export function sectorCellsOf(
           const isEstimate = index >= timedSectorsOf(runner.car);
           return {
             time: (milliseconds / 1000).toFixed(3),
-            mark: isEstimate
-              ? 'neutral'
-              : milliseconds <= (raceBests[sector] ?? 0)
-                ? 'race-best'
-                : milliseconds <= (personalBests[runnerIndex]?.[sector] ?? 0)
-                  ? 'personal-best'
-                  : 'neutral',
+            mark: isSlowed(runner.car, index)
+              ? 'slowed'
+              : isEstimate
+                ? 'neutral'
+                : milliseconds <= (raceBests[sector] ?? 0)
+                  ? 'race-best'
+                  : milliseconds <= (personalBests[runnerIndex]?.[sector] ?? 0)
+                    ? 'personal-best'
+                    : 'neutral',
           };
         }),
       );
@@ -84,13 +98,18 @@ function timedSectorsOf({ lapStates }: CarTimeline): number {
   return (lapStates.length - 1) * SECTORS;
 }
 
+/* When a car ended a sector, counted from the start of the race. */
+function sectorEndInSeconds({ timingTimesInSeconds }: CarTimeline, index: number): number {
+  return timingTimesInSeconds[(index + 1) * TIMING_POINTS_PER_SECTOR] ?? 0;
+}
+
 function sectorsPassed({ pointsPassed }: Runner): number {
   return Math.floor(pointsPassed / TIMING_POINTS_PER_SECTOR);
 }
 
 /* The time of a car's sector, counted from the start of the race, to the thousandth. */
-function sectorMilliseconds({ timingTimesInSeconds }: CarTimeline, index: number): number {
-  const start = timingTimesInSeconds[index * TIMING_POINTS_PER_SECTOR] ?? 0;
-  const end = timingTimesInSeconds[(index + 1) * TIMING_POINTS_PER_SECTOR] ?? 0;
+function sectorMilliseconds(car: CarTimeline, index: number): number {
+  const start = car.timingTimesInSeconds[index * TIMING_POINTS_PER_SECTOR] ?? 0;
+  const end = sectorEndInSeconds(car, index);
   return Math.round((end - start) * 1000);
 }

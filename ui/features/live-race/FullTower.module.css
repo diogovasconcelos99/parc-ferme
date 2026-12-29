@@ -103,3 +103,8 @@
 .neutralSector {
   color: var(--color-warning);
 }
+
+/* Neither good nor bad, so no colour of its own. */
+.slowedSector {
+  color: var(--color-text-debug);
+}

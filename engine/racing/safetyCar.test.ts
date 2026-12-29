@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { SafetyCarBalance } from './balance';
 import {
   gainToBoxInSeconds,
+  isSlowedBySafetyCar,
   lastLapPitLossInSeconds,
   safetyCarBroughtOut,
+  safetyCarStopCostInSeconds,
   settleSafetyCarLap,
   slowedFinishInSeconds,
   type SafetyCarRun,
@@ -156,6 +158,35 @@ describe('lastLapPitLossInSeconds', () => {
 
   it('is cheaper on every later lap it is out', () => {
     expect(lossOn(11)).toBe(12);
+  });
+});
+
+describe('isSlowedBySafetyCar', () => {
+  it('has a lap slowed from the call to the last lap it is out, one only partly slowed included', () => {
+    const safetyCar = { calledOnLap: 10, calledAtInSeconds: 950, lastLap: 12 };
+    const isSlowed = (lap: number, endedAtInSeconds: number) =>
+      isSlowedBySafetyCar(safetyCar, { lap, endedAtInSeconds });
+
+    /* A car already home when it is called ran its whole lap at racing pace. */
+    expect(isSlowed(10, 949)).toBe(false);
+    expect(isSlowed(10, 951)).toBe(true);
+    expect(isSlowed(12, 1400)).toBe(true);
+    expect(isSlowed(13, 1500)).toBe(false);
+  });
+});
+
+describe('safetyCarStopCostInSeconds', () => {
+  it('is the cheaper pit loss, with the out-lap loss only when the next lap is raced', () => {
+    const circuit = { pitLossInSeconds: 20 } as RaceState['circuit'];
+    const cost = (isOutLapRaced: boolean) =>
+      safetyCarStopCostInSeconds(
+        circuit,
+        { safetyCar: balance, tyres: { outLapLossInSeconds: 0.7 } },
+        { isOutLapRaced },
+      );
+
+    expect(cost(false)).toBe(12);
+    expect(cost(true)).toBeCloseTo(12.7);
   });
 });
 

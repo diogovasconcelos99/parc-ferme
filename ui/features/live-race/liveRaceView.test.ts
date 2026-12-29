@@ -3,16 +3,20 @@ import { namesOf } from '../../shared/names';
 import { stubById } from '../../testing/engineStubs';
 import { fakeCareer, fakeNames } from '../../testing/fakeCareer';
 import { fakeRaceLaps } from '../../testing/fakeRaceLaps';
+import { fakeSafetyCarRaceLaps } from '../../testing/fakeSafetyCarRaceLaps';
 import {
   breaksPitRules,
   compoundsUsed,
   currentCompound,
+  isSlowedBySafetyCar,
   lastLapBeforeCliff,
   nextCircuitIdOf,
   passOddsOnNextLap,
+  safetyCarStopCostInSeconds,
   stintsOf,
   stopCostInSeconds,
   type Career,
+  type RaceCall,
   type TyreCompound,
 } from '../../../engine';
 import { liveRaceView, pitCallView } from './liveRaceView';
@@ -33,6 +37,8 @@ beforeEach(() => {
   vi.mocked(namesOf).mockReturnValue(fakeNames);
   vi.mocked(fightBacksOf).mockReturnValue(new Map());
   vi.mocked(stopCostInSeconds).mockReturnValue(21.25);
+  vi.mocked(safetyCarStopCostInSeconds).mockReturnValue(13);
+  vi.mocked(isSlowedBySafetyCar).mockImplementation(engine.isSlowedBySafetyCar);
   /* A stand-in that says what it was given: the stops made and the laps completed. */
   vi.mocked(stintsOf).mockImplementation(({ startingCompound, stops }, lapsCompleted) => [
     {
@@ -271,22 +277,15 @@ describe('liveRaceView', () => {
     expect(view(99).planLine).toBe('No more stops planned.');
   });
 
-  it('gives what a stop costs while the player has one to make', () => {
+  it('gives what a stop costs when raced and with the safety car out', () => {
     const { circuits, balance } = career.world;
+    const east = circuits.find(({ id }) => id === 'east');
 
-    expect([view(0, false).stopCost, view(150).stopCost]).toEqual(['21.3 s', '21.3 s']);
-    expect(stopCostInSeconds).toHaveBeenCalledWith(
-      circuits.find(({ id }) => id === 'east'),
-      balance.tyres,
-    );
-    /* At the flag there is none left to make. */
-    expect(view(10_000).stopCost).toBeNull();
-  });
-
-  it("has no stop cost once the player's car has broken down", () => {
-    expect(
-      liveRaceView(fakeCareer({ playerDriverId: 'carl' }), timeline, 200, true).stopCost,
-    ).toBeNull();
+    expect(view(150).stopCosts).toEqual({ racing: '21.3 s', behindSafetyCar: '13.0 s' });
+    expect(stopCostInSeconds).toHaveBeenCalledWith(east, balance.tyres);
+    expect(safetyCarStopCostInSeconds).toHaveBeenCalledWith(east, balance, {
+      isOutLapRaced: false,
+    });
   });
 
   it('gives the fastest lap to whoever has set it, none on the grid', () => {
@@ -429,7 +428,7 @@ describe('pitCallView', () => {
   });
 
   it("selects the compound the plan boxes for on the call's lap, as on Bea's planned lap 1", () => {
-    const panel = pitCallView(withRules(2), timeline, 50, 1);
+    const panel = pitCallView(withRules(2), timeline, 50, 1, []);
 
     expect(panel.tyres.map(({ letter, selected }) => [letter, selected])).toEqual([
       ['S', false],
@@ -447,7 +446,7 @@ describe('pitCallView', () => {
   });
 
   it('selects nothing on a lap the plan does not stop, saying when the call is for', () => {
-    const panel = pitCallView(withRules(2), timeline, 50, 2);
+    const panel = pitCallView(withRules(2), timeline, 50, 2, []);
 
     expect(panel.tyres.every(({ selected }) => !selected)).toBe(true);
     expect(panel.callLine).toBe('Staying out next lap.');
@@ -456,31 +455,118 @@ describe('pitCallView', () => {
 
   it('says when the tyres are past their cliff', () => {
     vi.mocked(lastLapBeforeCliff).mockReturnValue(0);
-    expect(pitCallView(withRules(2), timeline, 50, 1).tyresLine).toBe(
+    expect(pitCallView(withRules(2), timeline, 50, 1, []).tyresLine).toBe(
       'On Soft, 0 laps old, past its cliff: every lap now costs more.',
     );
   });
 
   it('warns when the plan races on fewer compounds than the pit rules ask for', () => {
-    expect(pitCallView(withRules(3), timeline, 50, 2).warningLine).toBe(
+    expect(pitCallView(withRules(3), timeline, 50, 2, []).warningLine).toBe(
       'The plan races on fewer than 3 compounds: the car will be disqualified at the flag.',
     );
   });
 
   it('warns more strongly on the last lap a stop can be made, with no stop called on it', () => {
     /* Ana plans no stop, and lap 1 is the last lap of two a stop can be made on. */
-    expect(pitCallView(withRules(2, 'ana'), timeline, 50, 1).warningLine).toBe(
+    expect(pitCallView(withRules(2, 'ana'), timeline, 50, 1, []).warningLine).toBe(
       'Last lap to stop: box now, or the car is disqualified at the flag.',
     );
   });
 
   it('leaves every circle off when no call can be made', () => {
-    expect(pitCallView(withRules(2), timeline, 50, null)).toMatchObject({
+    expect(pitCallView(withRules(2), timeline, 50, null, [])).toMatchObject({
       callLap: null,
       heading: null,
       callLine: null,
       tyresLine: null,
       warningLine: null,
     });
+  });
+
+  it('gives what a stop costs while the player has one to make', () => {
+    const costAt = (raceTimeInSeconds: number, playerDriverId = 'bea') =>
+      pitCallView(withRules(2, playerDriverId), timeline, raceTimeInSeconds, null, []).stopCost;
+
+    expect([costAt(0), costAt(150)]).toEqual(['21.3 s', '21.3 s']);
+    /* At the flag there is none left to make, nor once Carl has broken down. */
+    expect(costAt(10_000)).toBeNull();
+    expect(costAt(200, 'carl')).toBeNull();
+  });
+});
+
+/* Called at 150 s, on lap 2; its last lap, 4, starts at 345 s and racing is back at 525 s. */
+describe('with the safety car out', () => {
+  const raced = raceTimelineOf(fakeSafetyCarRaceLaps);
+  const viewDuring = (raceTimeInSeconds: number) =>
+    liveRaceView(career, raced, raceTimeInSeconds, true);
+  const withPitRules: Career = {
+    ...career,
+    world: {
+      ...career.world,
+      balance: { ...career.world.balance, pitRules: { minimumDryCompounds: 2 } },
+    },
+  };
+  const pitCallDuring = (raceTimeInSeconds: number, callLap: number, calls: RaceCall[] = []) =>
+    pitCallView(withPitRules, raced, raceTimeInSeconds, callLap, calls);
+
+  beforeEach(() => {
+    vi.mocked(compoundsUsed).mockReturnValue(['soft']);
+    vi.mocked(lastLapBeforeCliff).mockReturnValue(12);
+  });
+
+  it('says so, and that it goes in, a lap before racing starts again', () => {
+    expect(
+      [149, 150, 344, 345, 524, 525].map((seconds) => viewDuring(seconds).safetyCarLine),
+    ).toEqual([
+      null,
+      'Safety car',
+      'Safety car',
+      'Safety car in this lap',
+      'Safety car in this lap',
+      null,
+    ]);
+  });
+
+  it('gives no chance of a pass, and no best for the laps it slowed', () => {
+    vi.mocked(passOddsOnNextLap).mockReturnValue({ advantageInSeconds: 0, passChance: 0.5 });
+
+    expect(viewDuring(120).rows[1]?.passChance).toBe('50.0% (+0.00 s)');
+    expect(viewDuring(160).rows[1]?.passChance).toBe('-');
+    expect(viewDuring(120).rows[0]?.lastLapBest).toBe('race-best');
+    expect(viewDuring(400).rows.map((row) => row.lastLapBest)).toEqual([null, null]);
+    expect(viewDuring(400).fastestLap?.lap).toBe(1);
+  });
+
+  it("shows the team's stop as soon as it is out, in the plan and on the pit panel", () => {
+    expect(viewDuring(149).planLine).toBe('Next stop: box on lap 5 for Hard.');
+    expect(pitCallDuring(149, 2).callLine).toBe('Staying out this lap.');
+
+    expect(viewDuring(150).planLine).toBe('Next stop: box on lap 2 for Hard.');
+    expect(pitCallDuring(150, 2)).toMatchObject({
+      callLine: 'Your team is boxing this lap for Hard.',
+      warningLine: null,
+    });
+    expect(pitCallDuring(150, 2, [{ lap: 2, boxFor: 'hard' }]).callLine).toBe(
+      'Boxing this lap for Hard.',
+    );
+  });
+
+  it('makes a stop cheaper up to its last lap, on which racing starts with the out-lap', () => {
+    const costOn = (raceTimeInSeconds: number, callLap: number) => {
+      const { stopCost, isStopCheaper } = pitCallDuring(raceTimeInSeconds, callLap);
+      return [stopCost, isStopCheaper];
+    };
+
+    expect(costOn(149, 2)).toEqual(['21.3 s', false]);
+    expect(costOn(150, 2)).toEqual(['13.0 s', true]);
+    expect(vi.mocked(safetyCarStopCostInSeconds).mock.lastCall?.[2]).toEqual({
+      isOutLapRaced: false,
+    });
+    expect(costOn(400, 4)).toEqual(['13.0 s', true]);
+    expect(vi.mocked(safetyCarStopCostInSeconds).mock.lastCall?.[2]).toEqual({
+      isOutLapRaced: true,
+    });
+    /* Past the pit entry on lap 4, the next chance to stop is back in racing. */
+    expect(costOn(520, 5)).toEqual(['21.3 s', false]);
   });
 });

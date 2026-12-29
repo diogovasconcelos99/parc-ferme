@@ -3,6 +3,7 @@ import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { fakeCircuitOutline } from '../../testing/fakeCircuitOutline';
 import { fakeCircuitRaceLaps, fakeCrashRaceLaps } from '../../testing/fakeCircuitRaceLaps';
+import { fakeSafetyCarRaceLaps } from '../../testing/fakeSafetyCarRaceLaps';
 import { CircuitMap } from './CircuitMap';
 import { circuitPathsOf } from './circuitPaths';
 import type { PreciseRaceTime } from './raceClock';
@@ -69,12 +70,12 @@ describe('CircuitMap', () => {
     expect(container.querySelectorAll('svg > g[aria-hidden="true"]')).toHaveLength(1);
   });
 
-  it('removes a car that has broken down, as the clock moves', () => {
+  it('marks a car that has broken down, as the clock moves', () => {
     const { container, moveTo } = renderMap(150);
 
     moveTo(210);
 
-    expect(dotsShown(container)).toEqual(['Position 1', 'Position 2, your car']);
+    expect(dotsShown(container)).toEqual(['Position 1', 'Position 2, your car', 'Stopped car']);
   });
 
   it('marks a crashed car, without a position, until it is cleared away', () => {
@@ -82,11 +83,22 @@ describe('CircuitMap', () => {
 
     moveTo(160);
 
-    expect(dotsShown(container)).toEqual(['Crashed car', 'Position 1', 'Position 2, your car']);
+    expect(dotsShown(container)).toEqual(['Position 1', 'Position 2, your car', 'Stopped car']);
 
     moveTo(260);
 
     expect(dotsShown(container)).toEqual(['Position 1', 'Position 2, your car']);
+  });
+
+  it('shows the safety car only while it is out', () => {
+    const { container, moveTo } = renderMap(140, raceTimelineOf(fakeSafetyCarRaceLaps));
+    expect(dotsShown(container)).not.toContain('Safety car');
+
+    moveTo(400);
+    expect(dotsShown(container)).toContain('Safety car');
+
+    moveTo(530);
+    expect(dotsShown(container)).not.toContain('Safety car');
   });
 
   it('shows no dots once every car is home', () => {

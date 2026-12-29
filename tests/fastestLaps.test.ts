@@ -1,5 +1,6 @@
 /*
- * The live race against the engine: the last fastest lap it shows is the one the race result keeps.
+ * The live race against the engine: the last fastest lap it shows is the one the race result keeps,
+ * with a safety car slowing laps too.
  */
 import { describe, expect, it } from 'vitest';
 import { createRng, loadSeedWorld, SEED_YEAR } from '../engine';
@@ -10,10 +11,22 @@ import { raceTimelineOf } from '../ui/features/live-race/raceTimeline';
 
 const world = loadSeedWorld();
 const { entries, form, ratings } = createSeason(world, SEED_YEAR, createRng(1)).season;
-const { balance } = world;
+const safetyCarAtEveryIncident = {
+  ...world.balance.safetyCar,
+  chanceAfterCrash: 1,
+  chanceAfterMechanicalFailure: 1,
+};
+const races = world.circuits.flatMap((circuit) => [
+  { circuit, balance: world.balance, name: circuit.id },
+  {
+    circuit,
+    balance: { ...world.balance, safetyCar: safetyCarAtEveryIncident },
+    name: `${circuit.id}, with safety cars`,
+  },
+]);
 
 describe("the live race's fastest lap", () => {
-  it.each(world.circuits)("is the race result's at $id", (circuit) => {
+  it.each(races)("is the race result's at $name", ({ circuit, balance }) => {
     const strategies = aiStrategies({ seed: 5, circuit, grid: entries, balance });
     const setup = { seed: 5, circuit, grid: entries, strategies, balance, form, ratings };
     const laps = lapsToFlag(createRace(setup), balance);

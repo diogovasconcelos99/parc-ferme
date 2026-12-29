@@ -1,21 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { fakeCircuitRaceLaps } from '../../testing/fakeCircuitRaceLaps';
+import { fakeSafetyCarRaceLaps } from '../../testing/fakeSafetyCarRaceLaps';
 import { raceAt, raceTimelineOf } from './raceTimeline';
 import { sectorCellsOf } from './sectorCells';
 import { withTimingPoints } from './timingPoints';
 
 /* A reference lap of 0 for no noise, so Ana's and Bea's sectors are a round 30, 35 and 35 s. */
-const balance = { tyres: { referenceLapInSeconds: 0 } } as Parameters<typeof withTimingPoints>[2];
+const balance = {
+  tyres: { referenceLapInSeconds: 0 },
+  safetyCar: { pitLossShare: 0.65 },
+} as Parameters<typeof withTimingPoints>[2];
 const raw = raceTimelineOf(fakeCircuitRaceLaps);
 const timed = withTimingPoints(raw, [0.3, 0.65], balance);
 
-const cellsAt = (raceTimeInSeconds: number, driverId: string) => {
-  const { running, retired } = raceAt(timed, raceTimeInSeconds);
-  return sectorCellsOf(
-    running,
-    retired,
-    timed.timingPointsPerLap,
-  )(driverId).map(({ time, mark }) => [time, mark]);
+const cellsAt = (raceTimeInSeconds: number, driverId: string, timeline = timed) => {
+  const { running, retired } = raceAt(timeline, raceTimeInSeconds);
+  return sectorCellsOf(running, retired, timeline)(driverId).map(({ time, mark }) => [time, mark]);
 };
 
 describe('sectorCellsOf', () => {
@@ -45,9 +45,25 @@ describe('sectorCellsOf', () => {
     expect(cellsAt(223, 'bea')[2]).toEqual(['55.000', 'neutral']);
   });
 
+  it('marks the sectors the safety car slowed as such, and counts them towards no best', () => {
+    const withSafetyCar = withTimingPoints(
+      raceTimelineOf(fakeSafetyCarRaceLaps),
+      [0.3, 0.65],
+      balance,
+    );
+    const marksAt = (seconds: number) =>
+      cellsAt(seconds, 'ana', withSafetyCar).map(([, mark]) => mark);
+
+    /* It comes out in Ana's second sector of lap 2. */
+    expect(marksAt(210)).toEqual(['neutral', 'slowed', null]);
+    expect(marksAt(344)).toEqual(['slowed', 'slowed', null]);
+    /* On lap 5, raced again: level with the 30 s of lap 1, the best that counts. */
+    expect(marksAt(560)[0]).toBe('race-best');
+  });
+
   it('has no sectors for a timeline with only the line as a timing point', () => {
     const { running, retired } = raceAt(raw, 150);
-    expect(sectorCellsOf(running, retired, 1)('ana').map(({ mark }) => mark)).toEqual([
+    expect(sectorCellsOf(running, retired, raw)('ana').map(({ mark }) => mark)).toEqual([
       null,
       null,
       null,

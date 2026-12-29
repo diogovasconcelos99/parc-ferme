@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fastestLapsOf, lapTimesInMilliseconds } from './fastestLaps';
 import type { CarTimeline, RaceTimeline } from './raceTimeline';
+import { isSlowedLap } from './safetyCarPeriods';
+
+vi.mock('./safetyCarPeriods');
+beforeEach(() => void vi.mocked(isSlowedLap).mockReturnValue(false));
 
 /* A car that crossed the line at these times, the first on the grid. */
 const car = (driverId: string, lineTimesInSeconds: readonly number[]) =>
@@ -9,8 +13,9 @@ const car = (driverId: string, lineTimesInSeconds: readonly number[]) =>
     lineTimesInSeconds,
     lapStates: lineTimesInSeconds.map(() => ({})),
   }) as unknown as CarTimeline;
-const fastestLapsAmong = (...cars: readonly CarTimeline[]) =>
-  fastestLapsOf({ cars } as unknown as RaceTimeline).map(
+const fastestLapsAmong = (...cars: readonly CarTimeline[]) => fastestLapsIn({ cars });
+const fastestLapsIn = (timeline: Partial<RaceTimeline>) =>
+  fastestLapsOf({ safetyCarPeriods: [], ...timeline } as unknown as RaceTimeline).map(
     ({ driverId, lap, lapTimeInMilliseconds, timeInSeconds }) => [
       driverId,
       lap,
@@ -35,6 +40,12 @@ describe('fastestLapsOf', () => {
     expect(fastestLapsAmong(car('bea', [1, 91.0001]), car('ana', [0, 90.0003]))).toEqual([
       ['ana', 1, 90_000, 90.0003],
     ]);
+  });
+
+  it('leaves out the laps the safety car slowed', () => {
+    vi.mocked(isSlowedLap).mockImplementation((_, lap) => lap === 1);
+
+    expect(fastestLapsAmong(car('ana', [0, 90, 181])).map(([, lap]) => lap)).toEqual([2]);
   });
 
   it('is empty when no car completes a lap', () => {

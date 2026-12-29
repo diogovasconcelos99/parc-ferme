@@ -10,7 +10,7 @@
  * | 2         | 200 | 222 (in-lap, 100 + 20 s) | broke down |
  * | 3         | 300 | 322 (out-lap)            |            |
  *
- * Carl breaks down on lap 2, at 204 s: a leader's lap (Ana's 100 s) after he crossed the line.
+ * Carl breaks down at the very end of lap 2, at 204 s.
  */
 import type { RaceState } from '../../engine';
 import { car, raceRoundEast } from './fakeRaceState';
@@ -18,6 +18,11 @@ import { car, raceRoundEast } from './fakeRaceState';
 const state = raceRoundEast(3);
 
 const stop = { lap: 2, compound: 'hard' } as const;
+const breakdown = {
+  retiredOnLap: 2,
+  retirementCause: 'mechanical',
+  failedAtInSeconds: 204,
+} as const;
 
 export const fakeCircuitRaceLaps: RaceState[] = [
   state(0, [
@@ -33,12 +38,12 @@ export const fakeCircuitRaceLaps: RaceState[] = [
   state(2, [
     car('ana', 0, { raceTimeInSeconds: 200, tyreAge: 2 }),
     car('bea', 1, { raceTimeInSeconds: 222, stopsMade: [stop] }),
-    car('carl', 2, { raceTimeInSeconds: 104, tyreAge: 1, retiredOnLap: 2 }),
+    car('carl', 2, { raceTimeInSeconds: 104, tyreAge: 1, ...breakdown }),
   ]),
   state(3, [
     car('ana', 0, { raceTimeInSeconds: 300, tyreAge: 3 }),
     car('bea', 1, { raceTimeInSeconds: 322, tyreAge: 1, stopsMade: [stop] }),
-    car('carl', 2, { raceTimeInSeconds: 104, tyreAge: 1, retiredOnLap: 2 }),
+    car('carl', 2, { raceTimeInSeconds: 104, tyreAge: 1, ...breakdown }),
   ]),
 ];
 
@@ -50,11 +55,13 @@ export const fakeCrashRaceLaps: RaceState[] = fakeCircuitRaceLaps.map((lapState)
   if (lapState.lapsCompleted < 2) return lapState;
   const cars = lapState.cars.map((raceCar) =>
     raceCar.entry.driverId === 'carl'
-      ? {
-          ...raceCar,
-          retirementCause: 'crash' as const,
+      ? car('carl', 2, {
+          raceTimeInSeconds: 104,
+          tyreAge: 1,
+          retiredOnLap: 2,
+          retirementCause: 'crash',
           ...(lapState.lapsCompleted === 2 && { lastLapSpotTimesInSeconds: [154] }),
-        }
+        })
       : raceCar,
   );
   if (lapState.lapsCompleted > 2) return { ...lapState, cars };

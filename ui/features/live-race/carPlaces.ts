@@ -12,8 +12,8 @@
  * and at it, so their dots cross there. A car that loses time to contact or an error of its own
  * stands where it happened for as long as it lost.
  *
- * A car that breaks down leaves the map when it does, and a car that takes the flag leaves it then.
- * A car that crashes out stays beside the track where it did, until it is cleared away.
+ * A car that takes the flag leaves the map then. A car that retires stays beside the track where it
+ * stopped, until it is cleared away.
  */
 import type { CircuitPaths, MapPath } from './circuitPaths';
 import { pointAtDistance, pointBesidePath } from './circuitPaths';
@@ -30,34 +30,34 @@ export interface CarPlace {
   readonly isPlayer: boolean;
 }
 
-/** A crashed car on the map, beside the track. */
-export interface CrashedCarPlace {
+/** A car that retired on the map, beside the track. */
+export interface StoppedCarPlace {
   readonly driverId: string;
   readonly point: MapPoint;
   readonly isPlayer: boolean;
 }
 
-/* How far a crashed car is from the middle of the track, in grid units: clear of it. */
-const CRASHED_OFF_TRACK_DISTANCE = 42;
+/* How far a stopped car is from the middle of the track, in grid units: clear of it. */
+const STOPPED_OFF_TRACK_DISTANCE = 42;
 
-/** The crashed cars still beside the track at `raceTimeInSeconds`. */
-export function crashedCarPlacesAt(
+/** The cars that retired and are still beside the track at `raceTimeInSeconds`. */
+export function stoppedCarPlacesAt(
   timeline: RaceTimeline,
   paths: CircuitPaths,
   raceTimeInSeconds: number,
   playerDriverId: string,
-): readonly CrashedCarPlace[] {
-  return timeline.cars.flatMap(({ entry, crash, retiresAtInSeconds }) => {
-    if (!crash || retiresAtInSeconds === null) return [];
+): readonly StoppedCarPlace[] {
+  return timeline.cars.flatMap(({ entry, stopped, retiresAtInSeconds }) => {
+    if (!stopped || retiresAtInSeconds === null) return [];
     if (raceTimeInSeconds < retiresAtInSeconds) return [];
-    if (raceTimeInSeconds >= crash.clearedAtInSeconds) return [];
+    if (raceTimeInSeconds >= stopped.clearedAtInSeconds) return [];
     return [
       {
         driverId: entry.driverId,
         point: pointBesidePath(
           paths.track,
-          crash.share * paths.track.length,
-          CRASHED_OFF_TRACK_DISTANCE,
+          stopped.share * paths.track.length,
+          STOPPED_OFF_TRACK_DISTANCE,
         ),
         isPlayer: entry.driverId === playerDriverId,
       },
@@ -165,6 +165,7 @@ function lapRunOf(timeline: RaceTimeline, paths: CircuitPaths, car: CarTimeline,
   const stretches = stretchesOf(paths, car, lap);
   const total = stretches.reduce((sum, stretch) => sum + lengthOf(stretch), 0);
   const isInLap = car.inLaps.includes(lap);
+  const pitLossInSeconds = car.pitLossesInSeconds[car.inLaps.indexOf(lap)] ?? 0;
   const pitLength = isInLap ? lengthOf(stretches.at(-1) as Stretch) : 0;
   const beforePit = total - pitLength;
   /* An out-lap starts in the pit lane, which covers the track up to the pit exit. */
@@ -192,7 +193,7 @@ function lapRunOf(timeline: RaceTimeline, paths: CircuitPaths, car: CarTimeline,
     0,
   );
   const lapWithoutStopInSeconds =
-    lapEndInSeconds - lapStartInSeconds - timeline.pitLossInSeconds - lostTimeInSeconds;
+    lapEndInSeconds - lapStartInSeconds - pitLossInSeconds - lostTimeInSeconds;
   /* When the stop takes up the whole lap, which only made-up data can do, there is no pace. */
   if (isInLap && lapWithoutStopInSeconds > 0) {
     /* The track the pit lane cuts out, from the pit entry to the line. */

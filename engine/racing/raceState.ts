@@ -27,6 +27,7 @@ import { carAndDriverPace, carRatingsOf } from './pace';
 import { lapNoiseDeviationInSeconds, noisyFollowingGapInSeconds } from './raceNoise';
 import {
   gainToBoxInSeconds,
+  isSlowedBySafetyCar,
   safetyCarBroughtOut,
   safetyCarPitLossInSeconds,
   settleSafetyCarLap,
@@ -40,6 +41,7 @@ import {
   type RaceAction,
   type RaceResult,
   type RaceState,
+  type SafetyCar,
   type Strategy,
   type TyreCompound,
 } from './schema';
@@ -86,11 +88,18 @@ export interface RaceSetup {
 type WorkingCar = { -readonly [Key in keyof CarState]: CarState[Key] };
 interface WorkingRace extends Omit<
   RaceState,
-  'cars' | 'lapsCompleted' | 'lastLapMoves' | 'lastLapIncidents' | 'safetyCar' | 'fastestLap'
+  | 'cars'
+  | 'lapsCompleted'
+  | 'lastLapMoves'
+  | 'lastLapIncidents'
+  | 'safetyCar'
+  | 'safetyCars'
+  | 'fastestLap'
 > {
   lastLapMoves?: RaceState['lastLapMoves'];
   lastLapIncidents?: RaceState['lastLapIncidents'];
   safetyCar?: RaceState['safetyCar'];
+  safetyCars: RaceState['safetyCars'];
   fastestLap: RaceState['fastestLap'];
   lapsCompleted: number;
   cars: WorkingCar[];
@@ -268,7 +277,15 @@ export function createRace(setup: RaceSetup): RaceState {
     }
   }
   const { crashesEnabled = true } = setup;
-  return { circuit, seed, lapsCompleted: 0, cars, fastestLap: null, crashesEnabled };
+  return {
+    circuit,
+    seed,
+    lapsCompleted: 0,
+    cars,
+    safetyCars: [],
+    fastestLap: null,
+    crashesEnabled,
+  };
 }
 
 /**
@@ -478,6 +495,7 @@ export function raceResultOf(
         lap: fastestLap.lap,
         lapTimeInSeconds: fastestLap.lapTimeInSeconds,
       },
+      safetyCars: race.safetyCars.map(({ calledOnLap, lastLap }) => ({ calledOnLap, lastLap })),
     },
   };
 }
@@ -602,6 +620,7 @@ function advanceLap(race: WorkingRace, balance: RaceBalance, calledDriverId?: st
     let battleLap = raceLap();
     race.safetyCar = safetyCarCalledOn(race, lap, { battleLap, newlyRetired, spots }, balance);
     if (race.safetyCar) {
+      race.safetyCars = [...race.safetyCars, race.safetyCar];
       /* The lap again, with everything before the call just as it was. */
       battleLap = raceLap(safetyCarCallOf(race, race.safetyCar, balance, calledDriverId));
     }
@@ -686,10 +705,13 @@ function completeLap(
     readonly retiredBefore: readonly WorkingCar[];
   },
 ): void {
+  const { safetyCar } = race;
   const lap = race.lapsCompleted + 1;
   for (const run of finishers) {
     const { car, finishInSeconds, pitting: isPitting } = run;
-    recordIfFastest(race, run, lap);
+    if (!safetyCar || !isSlowedBySafetyCar(safetyCar, { lap, endedAtInSeconds: finishInSeconds })) {
+      recordIfFastest(race, run, lap);
+    }
     car.cleanAirLastLapInSeconds = run.cleanAirFinishInSeconds - run.startInSeconds;
     car.raceTimeInSeconds = finishInSeconds;
     const [stop, ...laterStops] = car.plannedStops;
@@ -791,7 +813,7 @@ function safetyCarCalledOn(
 /* The safety car as the lap it is called on needs it: a car yet to reach the pit entry may box. */
 function safetyCarCallOf(
   race: WorkingRace,
-  { calledOnLap, calledAtInSeconds }: NonNullable<RaceState['safetyCar']>,
+  { calledOnLap, calledAtInSeconds }: SafetyCar,
   balance: RaceBalance,
   calledDriverId: string | undefined,
 ): SafetyCarCall<LapRun> {
@@ -812,7 +834,7 @@ function safetyCarCallOf(
 /* The cars that had passed the pit entry when the safety car came out may box on the next lap. */
 function planStopsOnNextLap(
   race: WorkingRace,
-  { calledAtInSeconds }: NonNullable<RaceState['safetyCar']>,
+  { calledAtInSeconds }: SafetyCar,
   finishers: readonly LapRun[],
   balance: RaceBalance,
 ): void {
@@ -854,11 +876,7 @@ function isStoppingOn({ plannedStops }: Pick<CarState, 'plannedStops'>, lap: num
 }
 
 /* Runs a whole lap with the safety car out, on a working copy. */
-function advanceSafetyCarLap(
-  race: WorkingRace,
-  safetyCar: NonNullable<RaceState['safetyCar']>,
-  balance: RaceBalance,
-): void {
+function advanceSafetyCarLap(race: WorkingRace, safetyCar: SafetyCar, balance: RaceBalance): void {
   const { circuit } = race;
   const lap = race.lapsCompleted + 1;
   const { referenceLapInSeconds } = circuitLapValues(circuit, balance.tyres);

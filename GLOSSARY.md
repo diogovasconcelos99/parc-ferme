@@ -113,7 +113,8 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
 - **Safety car**: comes out after some crashes and mechanical failures, the moment they happen.
   Every car keeps to the **yellow flag pace** for the rest of that lap and the next, so the gaps
   hold, then joins the **queue** behind the safety car, which is slower still. Nobody passes, and
-  a stop costs less. Every team weighs one, the player's included, whose calls come first.
+  a stop costs less. Every team weighs one, the player's included, whose calls come first. The
+  **green flag** is racing starting again, as the leader crosses the line after its last lap.
   `[racing]`
 - **Race state**: a race in progress: lap, gaps, each car's tyres and its strategy. It moves on
   only through race actions, so the same seed and actions always give the same race. `[racing]`

@@ -44,12 +44,14 @@ interface LiveRaceProps {
  * The player's race, played on its race clock: a map of the circuit with a dot for each car, beside
  * a timing tower of every car in race order, with the player's pit wall across the screen under
  * both. The tower shows position, driver code, tyre and one value of the player's choosing until
- * asked for the full timing, where Debug adds the columns for balancing the game. It starts paused on the grid, at 1x; the player can play, pause and pick a speed.
+ * asked for the full timing, where Debug adds the columns for balancing the game. It starts paused
+ * on the grid, at 1x; the player can play, pause and pick a speed.
  * A button for each compound boxes the player's car for it, on the lap it is on until it reaches
  * the pit entry and on the next lap after; on a lap the plan stops, the planned compound is already
  * selected, and Cancel stop stays out. Sim to flag jumps to the end of the race, still on this
- * screen. The race's fastest lap stays over the tower. Crashes, driver errors, breakdowns and new
- * fastest laps pop up as toasts over the map as they happen. The player leaves only through Race
+ * screen. The race's fastest lap stays over the tower. Crashes, driver errors, breakdowns, new
+ * fastest laps and the safety car pop up as toasts over the map as they happen, and the tower's
+ * header says when the safety car is out and when it goes in. The player leaves only through Race
  * result, at the flag, which records the race with the calls made, so how it was watched never
  * changes how it ends.
  */
@@ -148,8 +150,10 @@ export function LiveRace({
       <div className={`${styles.race} ${screen.fill}`}>
         <div className={styles.tower}>
           <div className={styles.header}>
-            <label className={styles.progress}>
-              <span className={styles.brand}>Parc Fermé</span>
+            <label
+              className={`${styles.progress} ${view.safetyCarLine === null ? '' : styles.safetyCarOut}`}
+            >
+              <span className={styles.brand}>{view.safetyCarLine ?? 'Parc Fermé'}</span>
               <strong>{view.lapLine}</strong>
               <progress value={view.lap} max={view.laps} />
             </label>
@@ -197,6 +201,7 @@ export function LiveRace({
             preciseTime={clock.preciseTime}
             paused={!clock.playing && !view.finished}
             rows={view.rows}
+            stopCosts={view.stopCosts}
           />
         </div>
         <section className={styles.pitWall} aria-label="Pit wall">
@@ -213,7 +218,12 @@ export function LiveRace({
                   <Tyre row={player} />
                 </Figure>
                 {/* Kept at the flag, with no stop left, so the stints beside it do not move. */}
-                <Figure label="Est. time lost per stop">{view.stopCost ?? '-'}</Figure>
+                <Figure
+                  label="Est. time lost per stop"
+                  valueClassName={pitCall.isStopCheaper ? styles.cheaperStop : undefined}
+                >
+                  {pitCall.stopCost ?? '-'}
+                </Figure>
               </dl>
             )}
             {view.playerStints && (

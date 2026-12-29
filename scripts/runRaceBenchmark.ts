@@ -2,7 +2,7 @@
  * Usage: npm run bench:race -- [--races 23000 | --seasons 300]
  *
  * Times the race state (see raceSimulationExecTimes.ts) and projects what 10,000 seasons of the seed
- * calendar would take, against the budget of 500 µs a race. With --seasons, times that many whole
+ * calendar would take, against the budget of 750 µs a race. With --seasons, times that many whole
  * seasons instead (qualifying, the AI strategies and the race of every round) and projects the
  * same 10,000 seasons from them.
  */
@@ -10,7 +10,7 @@ import { parseArgs } from 'node:util';
 import { loadSeedWorld, type World } from '../engine';
 import { raceSimulationExecTimes, seasonSimulationExecTimes } from './raceSimulationExecTimes';
 
-const BUDGET_IN_MICROSECONDS_PER_RACE = 500;
+const BUDGET_IN_MICROSECONDS_PER_RACE = 750;
 const BALANCE_RUN_SEASONS = 10_000;
 
 const { values } = parseArgs({

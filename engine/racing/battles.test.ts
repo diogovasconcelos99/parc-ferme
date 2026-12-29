@@ -377,3 +377,72 @@ describe('runBattleLap with crashes', () => {
     expect(lap.moves[0]).toMatchObject({ attackerDriverId: 'bob', passed: false });
   });
 });
+
+describe('runBattleLap with the safety car called', () => {
+  const called = (
+    runs: readonly BattleRun[],
+    calledAtInSeconds: number,
+    onPitEntry: (run: BattleRun, timeInSeconds: number) => void = () => undefined,
+  ) =>
+    runBattleLap({
+      runs,
+      spots,
+      overtaking,
+      battles: quiet,
+      rollOf: () => 0.999,
+      safetyCar: { calledAtInSeconds, yellowLapMultiplier: 2, onPitEntry },
+    });
+  const muchQuicker = () => [runOf('a', 0, 0), runOf('b', 1, 0.5, 2)];
+
+  it('slows every car from the call on, and leaves what came before as it was', () => {
+    const lap = called([runOf('a', 0, 0), runOf('b', 1, 10)], 45);
+
+    expect(lap.spotTimesInSeconds.get(0)?.[0]).toBe(22.5);
+    /* Half its lap raced, then half slowed. */
+    expect(lap.finishers.map((run) => run.finishInSeconds)).toEqual([135, 155]);
+  });
+
+  it('lets nobody past after the call, however quick', () => {
+    expect(orderOf(battle(muchQuicker()))).toEqual(['b', 'a']);
+    expect(orderOf(called(muchQuicker(), 10))).toEqual(['a', 'b']);
+  });
+
+  it('keeps a pass made before the call', () => {
+    const lap = called(muchQuicker(), 30);
+
+    expect(orderOf(lap)).toEqual(['b', 'a']);
+    expect(lap.moves).toHaveLength(1);
+  });
+
+  it('lets no driver err after the call', () => {
+    const lap = runBattleLap({
+      runs: [runOf('a', 0, 0)],
+      spots,
+      overtaking,
+      battles: quiet,
+      rollOf: () => 0.999,
+      errors: {
+        errorOf: () => ({ spotIndex: 1, outcome: { retired: true, lostTimeInSeconds: 0 } }),
+      },
+      safetyCar: { calledAtInSeconds: 30, yellowLapMultiplier: 2, onPitEntry: () => undefined },
+    });
+
+    expect(lap.incidents).toEqual([]);
+    expect(orderOf(lap)).toEqual(['a']);
+  });
+
+  it('asks only the cars that reach the pit entry after the call, and pits those it sends in', () => {
+    const asked: string[] = [];
+    const lap = called([runOf('a', 0, 0), runOf('b', 1, 10)], 70, (run) => {
+      asked.push(run.car.entry.driverId);
+      Object.assign(run, { pitting: true, pitLossInSeconds: 12 });
+    });
+    const withoutStop = called([runOf('a', 0, 0), runOf('b', 1, 10)], 70);
+
+    /* The last spot is 67.5 s into the lap, so only b gets there after 70 s. */
+    expect(asked).toEqual(['b']);
+    expect(lap.finishers[1]?.finishInSeconds).toBe(
+      (withoutStop.finishers[1]?.finishInSeconds ?? 0) + 12,
+    );
+  });
+});

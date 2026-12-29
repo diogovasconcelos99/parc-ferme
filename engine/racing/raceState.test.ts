@@ -1334,3 +1334,182 @@ describe('crashes', () => {
     expect(off.cars.every((car) => car.retiredOnLap === null)).toBe(true);
   });
 });
+
+describe('the safety car', () => {
+  const albertPark: Circuit = { ...circuit, laps: 30, id: 'albert-park' };
+  const lastSpot = overtakingSpotsOf(albertPark.id).length - 1;
+  /* Drivers crash out often enough to see one, and every crash brings the safety car out. */
+  const withSafetyCar = (safetyCar: Partial<RaceBalance['safetyCar']> = {}): RaceBalance => ({
+    ...oneCompound,
+    overtaking: {
+      ...oneCompound.overtaking,
+      battles: {
+        towInSeconds: 0,
+        dirtyAirInSecondsPerLap: 0,
+        fightLossInSeconds: 0,
+        deniedMovesPerPass: 0,
+      },
+    },
+    errors: { ...balance.errors, retirementChancePerRace: 0.15 },
+    safetyCar: {
+      ...balance.safetyCar,
+      chanceAfterCrash: 1,
+      leastGainToBoxInSeconds: 1000,
+      mostGainToBoxInSeconds: 1000,
+      ...safetyCar,
+    },
+  });
+  const paces = Array.from({ length: 10 }, (_, slot) => 85 - slot);
+  const lapsOf = (raceBalance: RaceBalance, seed: number, options: Partial<SetupOptions> = {}) => {
+    const strategies = Object.fromEntries(
+      gridOf(paces.length).map(({ driverId }) => [driverId, oneStop(15)]),
+    );
+    const setup = setupOf({
+      paces,
+      balance: raceBalance,
+      circuit: albertPark,
+      strategies,
+      seed,
+      ...options,
+    });
+    return lapsToFlag(createRace(setup), raceBalance);
+  };
+  const callOf = (laps: readonly RaceState[]) =>
+    laps.find((race) => race.safetyCar?.calledOnLap === race.lapsCompleted);
+  /* The races of a few seeds with a safety car called in time to run its whole stay. */
+  const racesWithOne = (raceBalance: RaceBalance, options?: Partial<SetupOptions>) => {
+    const races = Array.from({ length: 30 }, (_, seed) =>
+      lapsOf(raceBalance, seed, options),
+    ).flatMap((laps) => {
+      const called = callOf(laps);
+      return called?.safetyCar && called.safetyCar.lastLap < albertPark.laps
+        ? [{ laps, called, safetyCar: called.safetyCar }]
+        : [];
+    });
+    expect(races.length).toBeGreaterThan(5);
+    return races;
+  };
+  const running = (race: RaceState | undefined) =>
+    race?.cars.filter((car) => car.retiredOnLap === null) ?? [];
+
+  it('comes out as the crash happens, and leaves the lap before it as it was', () => {
+    const on = withSafetyCar();
+    const off = withSafetyCar({ chanceAfterCrash: 0 });
+
+    for (const { laps, called, safetyCar } of racesWithOne(on)) {
+      const before = laps[called.lapsCompleted - 1] as RaceState;
+      const raced = stepLap(before, off);
+      const crashed = called.cars.find((car) => car.retiredOnLap === called.lapsCompleted);
+      expect(crashed?.lastLapSpotTimesInSeconds?.at(-1)).toBe(safetyCar.calledAtInSeconds);
+
+      for (const car of raced.cars) {
+        const same = called.cars.find(({ entry }) => entry.driverId === car.entry.driverId);
+        car.lastLapSpotTimesInSeconds?.forEach((time, spot) => {
+          if (time <= safetyCar.calledAtInSeconds) {
+            expect(same?.lastLapSpotTimesInSeconds?.[spot]).toBe(time);
+          }
+        });
+      }
+    }
+  });
+
+  it('keeps the order with no stops, closes the field up, and goes in after its last lap', () => {
+    for (const { laps, called, safetyCar } of racesWithOne(withSafetyCar(), { strategies: {} })) {
+      const last = laps[safetyCar.lastLap];
+      const orderAtCall = running(called).map((car) => car.entry.driverId);
+      const cars = running(last);
+      const spreadOf = (race: RaceState | undefined) =>
+        (running(race).at(-1)?.raceTimeInSeconds ?? 0) - (running(race)[0]?.raceTimeInSeconds ?? 0);
+
+      expect(cars.map((car) => car.entry.driverId)).toEqual(
+        orderAtCall.filter((driverId) => cars.some((car) => car.entry.driverId === driverId)),
+      );
+      expect(spreadOf(last)).toBeLessThanOrEqual(spreadOf(called));
+      expect(last?.safetyCar).toEqual(safetyCar);
+      expect(last?.lastLapMoves).toEqual([]);
+      expect(laps[safetyCar.lastLap + 1]?.safetyCar).not.toEqual(safetyCar);
+    }
+  });
+
+  it('makes a planned stop cheaper once it is out', () => {
+    const cheap = withSafetyCar({ pitLossShare: 0 });
+    const full = withSafetyCar({ pitLossShare: 1 });
+    /* Every car stops on the lap after the call. */
+    const [race] = racesWithOne(cheap, { strategies: {} });
+    if (!race) throw new Error('No race with a safety car');
+    const { laps, called } = race;
+    const before = {
+      ...called,
+      cars: called.cars.map((car) => ({
+        ...car,
+        plannedStops:
+          car.retiredOnLap === null
+            ? [{ lap: called.lapsCompleted + 1, compound: 'hard' as const }]
+            : [],
+      })),
+    };
+
+    expect(laps.length).toBe(albertPark.laps + 1);
+    const winnerTime = (raceBalance: RaceBalance) =>
+      running(stepLap(before, raceBalance))[0]?.raceTimeInSeconds ?? 0;
+    expect(winnerTime(full) - winnerTime(cheap)).toBeCloseTo(albertPark.pitLossInSeconds);
+  });
+
+  it('has teams box on the lap of the call, or on the next once past the pit entry', () => {
+    const eager = withSafetyCar({ leastGainToBoxInSeconds: -1000, mostGainToBoxInSeconds: -1000 });
+    let boxedAtOnce = 0;
+    let boxedNextLap = 0;
+
+    for (const { laps, called, safetyCar } of racesWithOne(eager)) {
+      const next = running(laps[called.lapsCompleted + 1]);
+      for (const car of running(called)) {
+        const after = next.find(({ entry }) => entry.driverId === car.entry.driverId);
+        if (!after) continue;
+        const atPitEntry = car.lastLapSpotTimesInSeconds?.[lastSpot] ?? 0;
+        const wasPastPitEntry = atPitEntry <= safetyCar.calledAtInSeconds;
+        const stopLap = called.lapsCompleted + (wasPastPitEntry ? 1 : 0);
+        expect(after.stopsMade.some((stop) => stop.lap === stopLap)).toBe(true);
+        if (wasPastPitEntry) boxedNextLap += 1;
+        else boxedAtOnce += 1;
+      }
+    }
+
+    expect(boxedAtOnce).toBeGreaterThan(0);
+    expect(boxedNextLap).toBeGreaterThan(0);
+  });
+
+  it('leaves the stops alone when no team gains enough', () => {
+    for (const { laps } of racesWithOne(withSafetyCar())) {
+      const finished = running(laps.at(-1));
+      expect(finished.every((car) => car.stopsMade.every((stop) => stop.lap === 15))).toBe(true);
+    }
+  });
+
+  it('comes out for a mechanical failure when the car stops, with crashes off too', () => {
+    const failing = withSafetyCar({ chanceAfterCrash: 0, chanceAfterMechanicalFailure: 1 });
+    const strategies = Object.fromEntries(
+      gridOf(paces.length).map(({ driverId }) => [driverId, oneStop(15)]),
+    );
+    const setup = setupOf({
+      paces,
+      balance: failing,
+      circuit: albertPark,
+      strategies,
+      reliability: 0.7,
+    });
+    const called = callOf(lapsToFlag(createRace({ ...setup, crashesEnabled: false }), failing));
+
+    const failedAt = called?.cars
+      .filter((car) => car.retiredOnLap === called.lapsCompleted)
+      .map((car) => car.failedAtInSeconds);
+    expect(called?.safetyCar).toBeDefined();
+    expect(failedAt).toContain(called?.safetyCar?.calledAtInSeconds);
+  });
+
+  it('plays out the same for the same seed, lap by lap or straight to the flag', () => {
+    const raceBalance = withSafetyCar({ leastGainToBoxInSeconds: 0, mostGainToBoxInSeconds: 20 });
+    for (const { laps } of racesWithOne(raceBalance)) {
+      expect(runToFlag(laps[0] as RaceState, raceBalance)).toEqual(laps.at(-1));
+    }
+  });
+});

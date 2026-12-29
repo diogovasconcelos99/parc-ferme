@@ -8,10 +8,13 @@
  *
  * The live race view and the recording of a race both run it through `playRace`, so the race
  * recorded is always the race watched. Only the player's car takes calls; AI cars keep the plans
- * they started with.
+ * they started with, unless a safety car changes them.
+ *
+ * With the safety car out, the player's team weighs a stop as every AI team does, and changes the
+ * player's stops to match. A call for a lap always comes before the team's choice for it.
  */
 import type { RaceBalance } from './balance';
-import { applyRaceAction, compoundsUsed, isRaceFinished, stepLap } from './raceState';
+import { compoundsUsed, isRaceFinished, stepLap } from './raceState';
 import type { PlannedStop, RaceState, TyreCompound } from './schema';
 import { replanStops } from './strategyOptions';
 import { currentCompound, lastLapBeforeCliff } from './tyres';
@@ -131,11 +134,12 @@ export function playRace(
   if (nextCall < 0) nextCall = calls.length;
   while (!isRaceFinished(current.race)) {
     const call = calls[nextCall];
-    if (call?.lap === current.race.lapsCompleted + 1) {
+    const isCalled = call?.lap === current.race.lapsCompleted + 1;
+    if (isCalled) {
       current = { ...current, playerStops: stopsAfterCall(current, call, balance) };
       nextCall += 1;
     }
-    current = runLap(current, balance);
+    current = runLap(current, balance, isCalled);
     laps.push(current);
   }
   return laps;
@@ -154,24 +158,14 @@ export function runRace(
 }
 
 /*
- * The race after its next lap, with the player's stop for that lap, if any, put into the race
- * just before it. A car that has broken down makes no more stops.
+ * The race after its next lap. The player's stops go into the race for the lap, as a safety car may
+ * change them on it, and come back off their car after it. `isCalled` says whether the player has
+ * made a call for the lap, which their team then leaves alone.
  */
-function runLap(playerRace: PlayerRace, balance: RaceBalance): PlayerRace {
-  const { race, playerDriverId } = playerRace;
-  const [stop, ...laterStops] = playerRace.playerStops;
-  const lap = race.lapsCompleted + 1;
-  const player = race.cars.find((car) => car.entry.driverId === playerDriverId);
-  let ready = race;
-  let playerStops = playerRace.playerStops;
-  if (stop?.lap === lap && player?.retiredOnLap === null) {
-    ready = applyRaceAction(race, {
-      type: 'pit',
-      driverId: playerDriverId,
-      lap,
-      compound: stop.compound,
-    });
-    playerStops = laterStops;
-  }
-  return { ...playerRace, race: stepLap(ready, balance), playerStops };
+function runLap(playerRace: PlayerRace, balance: RaceBalance, isCalled: boolean): PlayerRace {
+  const { playerDriverId } = playerRace;
+  const race = stepLap(raceWithPlayerStops(playerRace), balance, {
+    calledDriverId: isCalled ? playerDriverId : undefined,
+  });
+  return playerRaceOf(race, playerDriverId);
 }

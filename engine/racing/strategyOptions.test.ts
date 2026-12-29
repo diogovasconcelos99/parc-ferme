@@ -6,6 +6,7 @@ import type { Circuit, Entry, Strategy } from './schema';
 import {
   aiStrategies,
   replanStops,
+  safetyCarStopPlanner,
   strategyOptions,
   strategyTimeBehindFastestInSeconds,
 } from './strategyOptions';
@@ -405,5 +406,72 @@ describe('replanStops', () => {
     expect(() => replanStops({ compound: 'soft', tyreAge: 0 }, 11, [], circuit, balance)).toThrow(
       RangeError,
     );
+  });
+});
+
+describe('safetyCarStopPlanner', () => {
+  const stopFor = (
+    compound: 'soft' | 'medium' | 'hard',
+    tyreAge: number,
+    lap: number,
+    raceBalance = balance,
+  ) =>
+    safetyCarStopPlanner(
+      circuit,
+      raceBalance,
+    )({ tyresOn: { compound, tyreAge }, lap, usedCompounds: [compound] });
+
+  it('gains the stop still to come, and what fresher tyres are worth, less the laps they cost', () => {
+    const stop = stopFor('soft', 3, 4);
+
+    /*
+     * Six laps to go after lap 4. Boxing: 6 medium laps, 6 x 0.55 + 0.1 x 15 = 4.8 s. Staying out,
+     * the best is one more soft lap at age 4, then a full 20 s stop for 5 mediums, 3.75 s.
+     */
+    expect(stop?.stops).toEqual([{ lap: 4, compound: 'medium' }]);
+    expect(stop?.gainInSeconds).toBeCloseTo(0.8 + 20 + 3.75 - 4.8);
+  });
+
+  it('gains little for a car that has stopped already', () => {
+    const usedBoth = safetyCarStopPlanner(
+      circuit,
+      balance,
+    )({
+      tyresOn: { compound: 'medium', tyreAge: 1 },
+      lap: 7,
+      usedCompounds: ['soft', 'medium'],
+    });
+
+    /* 3 soft laps, 0.6 s, against 3 medium laps at ages 2 to 4, 2.55 s. */
+    expect(usedBoth?.stops).toEqual([{ lap: 7, compound: 'soft' }]);
+    expect(usedBoth?.gainInSeconds).toBeCloseTo(2.55 - 0.6);
+  });
+
+  it('is the only way to meet the rules once no later stop can be made', () => {
+    /* Lap 9 of 10 is the last a stop can be made on. */
+    expect(stopFor('soft', 8, 9)?.gainInSeconds).toBe(Infinity);
+  });
+
+  it('has no stop to give on the last lap, or when no plan meets the pit rules', () => {
+    const threeCompounds = { ...balance, pitRules: { minimumDryCompounds: 3 } };
+
+    expect(stopFor('soft', 9, 10)).toBeNull();
+    expect(stopFor('soft', 8, 9, threeCompounds)).toBeNull();
+  });
+
+  it('changes compound at the stop when the plan has another after it', () => {
+    const freeStops = { ...circuit, pitLossInSeconds: 0.01 };
+    const stop = safetyCarStopPlanner(
+      freeStops,
+      balance,
+    )({
+      tyresOn: { compound: 'soft', tyreAge: 0 },
+      lap: 1,
+      usedCompounds: ['soft'],
+    });
+
+    expect(stop?.stops).toHaveLength(2);
+    expect(stop?.stops[0]).toMatchObject({ lap: 1 });
+    expect(stop?.stops[0]?.compound).not.toBe('soft');
   });
 });

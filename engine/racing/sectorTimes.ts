@@ -8,6 +8,7 @@ import type { RaceBalance } from './balance';
 import { overtakingSpotsOf } from './overtakingSpots';
 import { lapNoiseDeviationInSeconds } from './raceNoise';
 import { firstSectorDraw, SECTOR_DRAWS_PER_CAR_LAP } from './raceState';
+import { lastLapPitLossInSeconds } from './safetyCar';
 import type { CarState, Incident, RaceState } from './schema';
 import { circuitLapValues } from './tyres';
 
@@ -91,7 +92,7 @@ export function lapTimingPointsOf(
   before: RaceState,
   after: RaceState,
   sectorEnds: SectorEnds,
-  { tyres }: Pick<RaceBalance, 'tyres'>,
+  { tyres, safetyCar }: Pick<RaceBalance, 'tyres' | 'safetyCar'>,
 ): Readonly<Record<string, readonly number[]>> {
   const lap = after.lapsCompleted;
   if (lap !== before.lapsCompleted + 1) {
@@ -121,7 +122,7 @@ export function lapTimingPointsOf(
         sectorEnds,
         variationInSeconds: sectorVariation(after, car, lapNoiseInSeconds),
         outLapLossInSeconds: stoppedOn(car, lap - 1) ? (tyres.outLapLossInSeconds ?? 0) : 0,
-        pitLossInSeconds: isInLap ? after.circuit.pitLossInSeconds : 0,
+        pitLossInSeconds: isInLap ? lastLapPitLossInSeconds(after, car, safetyCar) : 0,
       };
       const raceKnots = [
         { share: 0, seconds: start, reachedInSeconds: start },

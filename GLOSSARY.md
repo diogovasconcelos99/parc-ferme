@@ -110,6 +110,11 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
 - **Driver error**: a driver's own mistake at an overtaking spot, with no other car involved: it
   loses time or retires the car. Likelier on tyres past their cliff, mostly the kind that only
   loses time. The crashes switch turns it off too. `[racing]`
+- **Safety car**: comes out after some crashes and mechanical failures, the moment they happen.
+  Every car keeps to the **yellow flag pace** for the rest of that lap and the next, so the gaps
+  hold, then joins the **queue** behind the safety car, which is slower still. Nobody passes, and
+  a stop costs less. Every team weighs one, the player's included, whose calls come first.
+  `[racing]`
 - **Race state**: a race in progress: lap, gaps, each car's tyres and its strategy. It moves on
   only through race actions, so the same seed and actions always give the same race. `[racing]`
 - **Race action**: a choice that changes a race state, such as choosing the starting compound or

@@ -598,6 +598,12 @@ function printRaceOutcomes(world: World) {
       ['Cars retired by contact a race', outcomes.crashRetirementsPerRace.toFixed(2)],
       ['Driver errors a race', outcomes.driverErrorsPerRace.toFixed(2)],
       ['Cars retired by driver errors a race', outcomes.errorRetirementsPerRace.toFixed(2)],
+      ['Safety cars a race', outcomes.safetyCarsPerRace.toFixed(2)],
+      ['Races with a safety car', percent(outcomes.safetyCarRaceShare, 1)],
+      [
+        'Cars that stop under a safety car',
+        outcomes.safetyCarStopShare === null ? NO_VALUE : percent(outcomes.safetyCarStopShare, 1),
+      ],
       ['Overtakes a race, from lap 2', decimal(outcomes.overtakesPerRace)],
       ['Net swaps a race, from lap 2', decimal(outcomes.netOvertakesPerRace)],
       ['Net swaps a race, lap 1 included', decimal(outcomes.netOvertakesPerRaceWithLapOne)],

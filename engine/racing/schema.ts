@@ -103,6 +103,8 @@ const carStateSchema = z
     retiredOnLap: z.number().int().min(1).nullable(),
     /** Why it retired: null for a car that has not. */
     retirementCause: retirementCauseSchema.nullable(),
+    /** The race time a mechanical failure stopped it at, in seconds. Only for a car that had one. */
+    failedAtInSeconds: z.number().min(0).optional(),
     /** The driver's chance on each lap of an error that only costs time, on tyres short of the cliff. */
     timeLossErrorChancePerLap: z.number().min(0).max(1),
     /** The same for an error that retires the car. */
@@ -185,6 +187,19 @@ export const raceStateSchema = z
     lastLapMoves: z.array(overtakingMoveSchema).readonly().optional(),
     /** The last lap's contacts and driver errors, in order. Only in a race with battles. */
     lastLapIncidents: z.array(incidentSchema).readonly().optional(),
+    /**
+     * The safety car, from the lap it is called on to the last lap it is out: racing starts again on
+     * the lap after. Only in a race with battles.
+     */
+    safetyCar: z
+      .strictObject({
+        calledOnLap: z.number().int().min(1),
+        /** The race time from which every car slows, in seconds. */
+        calledAtInSeconds: z.number().min(0),
+        lastLap: z.number().int().min(1),
+      })
+      .readonly()
+      .optional(),
     /** Whether moves can end in contact: the career's choice when the race starts. */
     crashesEnabled: z.boolean(),
   })

@@ -166,6 +166,46 @@ const errorBalanceSchema = z
   )
   .readonly();
 
+/** When the safety car comes out, and what it changes (see safetyCar.ts). */
+const safetyCarBalanceSchema = z
+  .strictObject({
+    /** The chance that contact or a driver error that retires a car brings it out. 0 means never. */
+    chanceAfterCrash: z.number().min(0).max(1),
+    /** The chance that a mechanical failure brings it out. 0 means never. */
+    chanceAfterMechanicalFailure: z.number().min(0).max(1),
+    /** The fewest and the most laps it stays out, counting the lap it is called on. */
+    shortestStayInLaps: z.number().int().min(1),
+    longestStayInLaps: z.number().int().min(1),
+    /** What the yellow flag pace multiplies a lap by, before a car catches the queue. */
+    yellowLapMultiplier: z.number().min(1),
+    /** What driving behind the safety car multiplies a lap by: more, so that the field closes up. */
+    queueLapMultiplier: z.number().min(1),
+    /** How far apart cars queue behind it, in seconds. */
+    queueGapInSeconds: z.number().min(0),
+    /** The share of the circuit's pit loss that a stop costs while it is out. */
+    pitLossShare: z.number().min(0).max(1),
+    /**
+     * The least and the most time over the rest of the race that a stop must gain for a team to
+     * make it while the safety car is out, in seconds. Each team draws its own between the two.
+     */
+    leastGainToBoxInSeconds: z.number(),
+    mostGainToBoxInSeconds: z.number(),
+  })
+  .refine(
+    ({ shortestStayInLaps, longestStayInLaps }) => shortestStayInLaps <= longestStayInLaps,
+    'The shortest stay cannot be longer than the longest',
+  )
+  .refine(
+    ({ yellowLapMultiplier, queueLapMultiplier }) => yellowLapMultiplier <= queueLapMultiplier,
+    'Cars cannot catch a queue that is quicker than the yellow flag pace',
+  )
+  .refine(
+    ({ leastGainToBoxInSeconds, mostGainToBoxInSeconds }) =>
+      leastGainToBoxInSeconds <= mostGainToBoxInSeconds,
+    'The least gain to box cannot be more than the most',
+  )
+  .readonly();
+
 /** When a car in the race state gets past the one ahead, and what happens when it cannot. */
 const overtakingBalanceSchema = z
   .strictObject({
@@ -280,6 +320,7 @@ export const raceBalanceSchema = z.strictObject({
   overtaking: overtakingBalanceSchema,
   crashes: crashBalanceSchema,
   errors: errorBalanceSchema,
+  safetyCar: safetyCarBalanceSchema,
   tyres: tyreBalanceSchema,
   pitRules: pitRulesSchema,
   aiStrategy: aiStrategyBalanceSchema,
@@ -290,4 +331,5 @@ export type TyreBalance = z.infer<typeof tyreBalanceSchema>;
 export type OvertakingBalance = z.infer<typeof overtakingBalanceSchema>;
 export type CrashBalance = z.infer<typeof crashBalanceSchema>;
 export type ErrorBalance = z.infer<typeof errorBalanceSchema>;
+export type SafetyCarBalance = z.infer<typeof safetyCarBalanceSchema>;
 export type BattleBalance = z.infer<typeof battleBalanceSchema>;

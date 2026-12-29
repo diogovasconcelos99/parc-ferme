@@ -1,0 +1,23 @@
+<!doctype html>
+<!--
+  Cloudflare Pages serves this with a 404 status when a file does not exist. Without it, Pages
+  answers with index.html and a 200, which browsers then keep for a year for anything under /assets.
+  The Content-Security-Policy in _headers blocks inline styles, so they are in 404.css.
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/404.css" />
+    <title>Page not found – Parc Fermé</title>
+  </head>
+  <body>
+    <main>
+      <h1>Page not found</h1>
+      <p>This address doesn't exist. Your saved career is not affected.</p>
+      <a href="/">Back to the game</a>
+    </main>
+  </body>
+</html>

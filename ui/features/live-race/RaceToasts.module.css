@@ -54,6 +54,14 @@
   color: var(--color-negative);
 }
 
+.fastestLap {
+  color: var(--color-sector-best);
+}
+
+.lapTime {
+  font-variant-numeric: tabular-nums;
+}
+
 .lap {
   color: var(--color-text-debug);
   font-size: var(--font-size-detail);

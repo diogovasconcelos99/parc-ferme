@@ -3,7 +3,7 @@ import { Places } from '../../shared/components/Places';
 import { StintList } from '../../shared/components/StintList';
 import styles from './FullTower.module.css';
 import type { LiveRaceRow } from './liveRaceView';
-import type { SectorCell } from './sectorCells';
+import type { SectorCell, SectorMark } from './sectorCells';
 import tower from './Tower.module.css';
 import {
   DriverCell,
@@ -69,7 +69,7 @@ export function FullTower({ rows, inBoxDriverIds, overtakingDriverIds, debug }: 
               <th
                 scope="col"
                 className={styles.lapTime}
-                title="The car's time over the last lap it completed, a stop's whole pit loss included"
+                title="The car's time over the last lap it completed, a stop's whole pit loss included. Purple: fastest of the race. Green: the driver's best."
               >
                 Last lap
               </th>
@@ -154,7 +154,9 @@ function FullRow({
       {SECTOR_LABELS.map((label, sector) => (
         <SectorTimeCell key={label} cell={row.sectors[sector]} />
       ))}
-      <td className={styles.number}>{row.lastLap}</td>
+      <td className={styles.number}>
+        <MarkedTime time={row.lastLap} mark={row.lastLapBest} />
+      </td>
       {debug && (
         <>
           <td className={styles.debug}>{row.cleanAirLap}</td>
@@ -170,19 +172,31 @@ function FullRow({
   );
 }
 
-/* A sector time in its colour, with the meaning on hover so it does not hang on the colour alone. */
 function SectorTimeCell({ cell }: { readonly cell: SectorCell | undefined }) {
-  const mark = cell?.mark ? SECTOR_MARKS[cell.mark] : null;
   return (
     <td className={styles.number}>
-      <span className={mark?.className} title={mark?.meaning}>
-        {cell?.time}
-      </span>
+      <MarkedTime time={cell?.time} mark={cell?.mark} />
     </td>
   );
 }
 
-const SECTOR_MARKS = {
+/* A time in its colour, with the meaning on hover so it does not hang on the colour alone. */
+function MarkedTime({
+  time,
+  mark,
+}: {
+  readonly time: string | undefined;
+  readonly mark: SectorMark | null | undefined;
+}) {
+  const shown = mark ? MARKS[mark] : null;
+  return (
+    <span className={shown?.className} title={shown?.meaning}>
+      {time}
+    </span>
+  );
+}
+
+const MARKS = {
   'race-best': { className: styles.raceBest, meaning: 'Best of the race' },
   'personal-best': { className: styles.personalBest, meaning: "Driver's best" },
   neutral: { className: styles.neutralSector, meaning: 'No best' },

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { IncidentToasts, MOST_TOASTS, TOAST_DURATION_IN_MILLISECONDS } from './IncidentToasts';
+import { RaceToasts, MOST_TOASTS, TOAST_DURATION_IN_MILLISECONDS } from './RaceToasts';
 import type { RaceIncident } from './incidents';
 import type { PreciseRaceTime } from './raceClock';
 
@@ -41,9 +41,7 @@ const rows = ['ana', 'bea'].map((driverId) => ({
 }));
 
 const shownTexts = () =>
-  [...screen.getByRole('log', { name: 'Race incidents' }).children].map(
-    (toast) => toast.textContent,
-  );
+  [...screen.getByRole('log', { name: 'Race events' }).children].map((toast) => toast.textContent);
 const waitOnScreen = (milliseconds: number) =>
   act(() => {
     vi.advanceTimersByTime(milliseconds);
@@ -57,7 +55,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('IncidentToasts', () => {
+describe('RaceToasts', () => {
   it('says what happened, on which lap, to whom and who is out, once the clock is there', () => {
     const { preciseTime, moveTo } = fakeClock();
     const crash = incidentAt(10, {
@@ -67,9 +65,7 @@ describe('IncidentToasts', () => {
         { driverId: 'bea', retired: false },
       ],
     });
-    render(
-      <IncidentToasts incidents={[crash]} preciseTime={preciseTime} paused={false} rows={rows} />,
-    );
+    render(<RaceToasts events={[crash]} preciseTime={preciseTime} paused={false} rows={rows} />);
 
     moveTo(9);
     expect(shownTexts()).toEqual([]);
@@ -81,7 +77,7 @@ describe('IncidentToasts', () => {
     const { preciseTime, moveTo } = fakeClock();
     const incidents = [incidentAt(10)];
     const toasts = (paused: boolean) => (
-      <IncidentToasts incidents={incidents} preciseTime={preciseTime} paused={paused} rows={rows} />
+      <RaceToasts events={incidents} preciseTime={preciseTime} paused={paused} rows={rows} />
     );
     const { rerender } = render(toasts(false));
     moveTo(10);
@@ -101,9 +97,7 @@ describe('IncidentToasts', () => {
   it('puts the newest on top and drops the oldest past the most it shows', () => {
     const { preciseTime, moveTo } = fakeClock();
     const incidents = [10, 11, 12, 13].map((time) => incidentAt(time));
-    render(
-      <IncidentToasts incidents={incidents} preciseTime={preciseTime} paused={false} rows={rows} />,
-    );
+    render(<RaceToasts events={incidents} preciseTime={preciseTime} paused={false} rows={rows} />);
 
     moveTo(13);
 
@@ -114,14 +108,30 @@ describe('IncidentToasts', () => {
   it('clears the toasts when the clock skips ahead, without showing what it skipped', () => {
     const { preciseTime, moveTo } = fakeClock();
     const incidents = [incidentAt(10), incidentAt(20)];
-    render(
-      <IncidentToasts incidents={incidents} preciseTime={preciseTime} paused={false} rows={rows} />,
-    );
+    render(<RaceToasts events={incidents} preciseTime={preciseTime} paused={false} rows={rows} />);
     moveTo(10);
     expect(shownTexts()).toHaveLength(1);
 
     moveTo(100, true);
 
     expect(shownTexts()).toEqual([]);
+  });
+
+  it("gives a new fastest lap's driver, time and lap", () => {
+    const { preciseTime, moveTo } = fakeClock();
+    const fastestLap = {
+      id: 'fastest',
+      driverId: 'bea',
+      lap: 7,
+      lapTimeInMilliseconds: 82_096,
+      timeInSeconds: 10,
+    };
+    render(
+      <RaceToasts events={[fastestLap]} preciseTime={preciseTime} paused={false} rows={rows} />,
+    );
+
+    moveTo(10);
+
+    expect(shownTexts()).toEqual(['Fastest lap Lap 7BEA1:22.096']);
   });
 });

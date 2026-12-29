@@ -23,6 +23,7 @@ const row = (driverCode: string, overrides: Partial<LiveRaceRow> = {}): LiveRace
   tyreAge: 5,
   sectors: [],
   lastLap: '-',
+  lastLapBest: null,
   cleanAirLap: '-',
   passChance: '-',
   interval: '+0.400 s',

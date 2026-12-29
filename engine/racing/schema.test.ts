@@ -17,6 +17,7 @@ const details: RaceDetails = {
   retiredOnLaps: [12],
   retirementCauses: ['crash'],
   gapsToLeaderInSeconds: [0, 4.5],
+  fastestLap: null,
 };
 
 describe('race result schema', () => {

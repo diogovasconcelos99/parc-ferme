@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { rowCells } from '../../testing/tables';
 import { RaceResult } from './RaceResult';
@@ -14,6 +14,7 @@ const race: RaceResultView = {
   round: 4,
   rounds: 20,
   story: null,
+  fastestLap: null,
   rows: [
     {
       position: 1,
@@ -154,6 +155,41 @@ describe('RaceResult', () => {
     expect(marks).toHaveLength(1);
     expect(marks[0]?.title).toBe('No time in qualifying: mechanical failure');
     expect(screen.getByRole('row', { name: /Bruno/ }).contains(marks[0] ?? null)).toBe(true);
+  });
+
+  it("gives the race's fastest lap over the result, and marks who set it", () => {
+    render(
+      <RaceResult
+        race={{
+          ...race,
+          fastestLap: {
+            driverId: 'ana',
+            driverName: 'Ana',
+            isPlayer: false,
+            lapTime: '1:22.096',
+            lap: 33,
+          },
+        }}
+        onCalendar={vi.fn()}
+        onStandings={vi.fn()}
+        onDriver={vi.fn()}
+        onTeam={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Fastest lap').parentElement?.textContent).toBe(
+      'Fastest lap Ana 1:22.096 Lap 33',
+    );
+    const marks = within(screen.getByRole('table')).getAllByRole('img', { name: 'Fastest lap' });
+    expect(marks.map((mark) => mark.closest('tr')?.textContent)).toEqual([
+      expect.stringContaining('Ana'),
+    ]);
+  });
+
+  it('has no fastest lap line for a race that kept none', () => {
+    setup();
+
+    expect(screen.queryByText('Fastest lap')).toBeNull();
   });
 
   it.each([

@@ -1,8 +1,8 @@
+import { StopwatchIcon } from '../../shared/components/StopwatchIcon';
 import { TeamColourBar } from '../../shared/components/TeamColourBar';
 import { finishCell } from '../../shared/format';
 import { ChequeredFlagIcon } from './ChequeredFlagIcon';
 import type { LiveRaceRow } from './liveRaceView';
-import { StopwatchIcon } from './StopwatchIcon';
 import styles from './Tower.module.css';
 
 /* The parts of a row that the compact and full towers share. */

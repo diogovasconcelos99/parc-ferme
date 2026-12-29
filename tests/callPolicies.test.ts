@@ -62,6 +62,7 @@ const raceAfter = (
     seed: 1,
     lapsCompleted,
     crashesEnabled: true,
+    fastestLap: null,
     cars: cars.map((each) => ({ ...each, tyreAge: lapsCompleted })),
   };
   return { race, playerDriverId: 'me', playerStops };

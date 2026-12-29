@@ -166,6 +166,13 @@ const incidentSchema = z
   })
   .readonly();
 
+/** The fastest lap of a race: who set it, on which lap, and its time to the thousandth. */
+const fastestLapShape = {
+  driverId: id,
+  lap: z.number().int().min(1),
+  lapTimeInSeconds: z.number().positive(),
+};
+
 /** A race in progress. It moves on only through race actions and laps. */
 export const raceStateSchema = z
   .strictObject({
@@ -200,6 +207,14 @@ export const raceStateSchema = z
       })
       .readonly()
       .optional(),
+    /**
+     * The fastest lap so far, with the race time it was completed at, in seconds. Null before a car
+     * completes a lap. Kept for the result: the race never reads it.
+     */
+    fastestLap: z
+      .strictObject({ ...fastestLapShape, completedAtInSeconds: z.number().min(0) })
+      .readonly()
+      .nullable(),
     /** Whether moves can end in contact: the career's choice when the race starts. */
     crashesEnabled: z.boolean(),
   })
@@ -254,6 +269,8 @@ const raceDetailsSchema = z
      * the thousandth: 0 for the winner.
      */
     gapsToLeaderInSeconds: z.array(z.number().min(0)).readonly(),
+    /** By any car, one that later retired or was disqualified included. Null if none completed a lap. */
+    fastestLap: z.strictObject(fastestLapShape).readonly().nullable(),
   })
   .readonly();
 

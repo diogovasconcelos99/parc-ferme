@@ -58,25 +58,6 @@
   vertical-align: middle;
 }
 
-.fastestLap {
-  display: inline-grid;
-  place-items: center;
-  width: 1.125rem;
-  height: 1rem;
-  border-radius: 2px;
-  background: var(--color-fastest-lap);
-  vertical-align: middle;
-}
-
-.fastestLap svg {
-  width: 0.75rem;
-  height: 0.75rem;
-  fill: none;
-  stroke: var(--color-text);
-  stroke-width: 1.8;
-  stroke-linecap: round;
-}
-
 /* Held empty until the flag, so that nothing moves when the flags come out. */
 .table .flagCell {
   width: 0.75rem;

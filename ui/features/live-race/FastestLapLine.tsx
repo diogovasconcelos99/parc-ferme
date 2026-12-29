@@ -1,7 +1,7 @@
+import { StopwatchIcon } from '../../shared/components/StopwatchIcon';
 import { TeamColourBar } from '../../shared/components/TeamColourBar';
 import styles from './FastestLapLine.module.css';
 import type { FastestLapView } from './liveRaceView';
-import { StopwatchIcon } from './StopwatchIcon';
 
 /**
  * The race's fastest lap so far, over the timing tower: who set it, its time and its lap. It keeps

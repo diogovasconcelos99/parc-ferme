@@ -951,6 +951,43 @@ describe('passOddsOnNextLap with battles', () => {
   });
 });
 
+describe('the fastest lap', () => {
+  /* On medium, half a second a lap slower, until the stop on lap 3, then on soft. */
+  const strategies = {
+    a: { startingCompound: 'medium', stops: [{ lap: 3, compound: 'soft' }] },
+  } as const;
+  const race = createRace(setupOf({ paces: [80], strategies }));
+  const fastestAfter = (laps: number) => stepLaps(race, laps).fastestLap;
+
+  it('is null on the grid, then the quickest lap so far', () => {
+    expect(race.fastestLap).toBeNull();
+    expect(fastestAfter(3)).toMatchObject({
+      driverId: 'a',
+      lap: 1,
+      lapTimeInSeconds: 92.4,
+    });
+    expect(fastestAfter(4)).toMatchObject({ driverId: 'a', lap: 4, lapTimeInSeconds: 91.9 });
+  });
+
+  it('stays with whoever set it first when it is only equalled', () => {
+    expect(fastestAfter(circuit.laps)?.lap).toBe(4);
+    const { fastestLap } = stepLapsToFlag(createRace(setupOf({ paces: [80, 80] })));
+    expect(fastestLap).toMatchObject({ driverId: 'a', lap: 1 });
+  });
+
+  it('is kept when the car that set it retires', () => {
+    const afterLapOne = stepLap(race, oneCompound);
+    const [car] = afterLapOne.cars;
+    if (!car) throw new Error('The race has a car');
+    const breakingDown = { ...afterLapOne, cars: [{ ...car, failureChancePerLap: 1 }] };
+
+    const next = stepLap(breakingDown, oneCompound);
+
+    expect(carOf(next, 'a').retiredOnLap).toBe(2);
+    expect(next.fastestLap).toEqual(afterLapOne.fastestLap);
+  });
+});
+
 describe('runToFlag', () => {
   /* Noise, failures and stops, so the race has something of everything to agree on. */
   const noisy = { ...balance, raceNoise: 2 };
@@ -1043,6 +1080,7 @@ describe('raceResultOf', () => {
    */
   const atTheFlag: RaceState = {
     ...finished,
+    fastestLap: { driverId: 'a', lap: 2, lapTimeInSeconds: 88.123, completedAtInSeconds: 180 },
     cars: [
       carAt(c, 2, {
         raceTimeInSeconds: 900,
@@ -1084,6 +1122,7 @@ describe('raceResultOf', () => {
       retiredOnLaps: [7, 3],
       retirementCauses: ['mechanical', 'mechanical'],
       gapsToLeaderInSeconds: [0, 12.346],
+      fastestLap: { driverId: 'a', lap: 2, lapTimeInSeconds: 88.123 },
     });
   });
 
@@ -1145,6 +1184,7 @@ describe('raceResultOf', () => {
         retiredOnLaps: [3],
         retirementCauses: ['mechanical'],
         gapsToLeaderInSeconds: [0, 10.5],
+        fastestLap: { driverId: 'a', lap: 2, lapTimeInSeconds: 88.123 },
       });
       expect(raceResultSchema.parse(result)).toEqual(result);
     });

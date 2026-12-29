@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadSeedWorld } from '../engine';
 import type { CarState, RaceState } from '../engine/racing';
-import { onTrackPasses, raceOutcomes } from '../scripts/raceOutcomes';
+import { onTrackPasses, raceOutcomes, safetyCarStopsOf } from '../scripts/raceOutcomes';
 
 /* A car known only by its id, with the stops it has made and whether it has broken down. */
 const car = (id: string, stops = 0, retiredOnLap: number | null = null): CarState => ({
@@ -35,6 +35,25 @@ const raceOf = (...cars: CarState[]): RaceState => ({
   lapsCompleted: 0,
   crashesEnabled: true,
   cars,
+});
+
+describe('safetyCarStopsOf', () => {
+  it('counts the cars that stopped from the call to the end of the last lap', () => {
+    const safetyCar = { calledOnLap: 1, calledAtInSeconds: 50, lastLap: 2 };
+    const after = (lapsCompleted: number, ...cars: CarState[]): RaceState => ({
+      ...raceOf(...cars),
+      lapsCompleted,
+      safetyCar,
+    });
+    const laps = [
+      raceOf(car('a'), car('b'), car('c')),
+      after(1, car('a'), car('b'), car('c', 0, 1)),
+      after(2, car('b'), car('a', 1), car('c', 0, 1)),
+    ];
+
+    expect(safetyCarStopsOf(laps)).toEqual([{ cars: 2, stopped: 1 }]);
+    expect(safetyCarStopsOf([raceOf(car('a'))])).toEqual([]);
+  });
 });
 
 describe('onTrackPasses', () => {

@@ -33,6 +33,18 @@ export const fakeBalance: Balance = {
     minimumLostTimeInSeconds: 3,
     maximumLostTimeInSeconds: 20,
   },
+  safetyCar: {
+    chanceAfterCrash: 0,
+    chanceAfterMechanicalFailure: 0,
+    shortestStayInLaps: 3,
+    longestStayInLaps: 5,
+    yellowLapMultiplier: 1.3,
+    queueLapMultiplier: 1.8,
+    queueGapInSeconds: 0.5,
+    pitLossShare: 0.65,
+    leastGainToBoxInSeconds: 2,
+    mostGainToBoxInSeconds: 20,
+  },
   tyres: {
     referenceLapInSeconds: 90,
     pacePointInSeconds: 0.12,

@@ -7,6 +7,9 @@
  * AI cars then vary around the fastest plan, with draws from the race seed taken after qualifying's
  * (see weekendDraws.ts), by grid slot, so a car's strategy depends only on the race seed and its
  * grid slot.
+ *
+ * With the safety car out, a team weighs a stop by the same tyre model (see
+ * `safetyCarStopPlanner`).
  */
 import { clamp, floatAtDraw, MAX_RATING, weightedIndexAt } from '../shared';
 import type { RaceBalance, TyreBalance } from './balance';
@@ -54,6 +57,12 @@ interface StintPlan {
   laps: number;
   /** The time the stint's next lap would take, at a tyre age of `startingTyreAge + laps`, in seconds. */
   nextLapInSeconds: number;
+}
+
+/* Stints that cover the laps planned, and the time they take with their stops. */
+interface StintsPlan {
+  readonly stints: readonly StintPlan[];
+  readonly timeInSeconds: number;
 }
 
 /** The set a car is on, for planning the laps it has left. */
@@ -240,6 +249,106 @@ export function replanStops(
   const hasRacedOneCompound = new Set([...usedCompounds, tyresOn.compound]).size === 1;
   const stints = hasRacedOneCompound ? changeCompoundAtFirstStop(quickest.stints) : quickest.stints;
   return [...strategyOfStints(stints, fromLap - 1).stops];
+}
+
+/** A stop with the safety car out, against staying out. */
+export interface SafetyCarStop {
+  /** The stop, then the ones the team plans after it. */
+  readonly stops: readonly PlannedStop[];
+  /**
+   * How much less time the laps after it take than on the quickest plan that stays out, in seconds.
+   * What the stop itself costs is left out: the field closes up, so nearly all of it comes back.
+   * Infinite when only a stop now can still meet the pit rules.
+   */
+  readonly gainInSeconds: number;
+}
+
+/** What a team weighs a stop with the safety car out on. */
+export interface SafetyCarStopInput {
+  /** The set the car is on, at its age at the start of `lap`. */
+  readonly tyresOn: TyresOn;
+  /** The lap the car would stop on. */
+  readonly lap: number;
+  /** The compounds the car has raced on so far. */
+  readonly usedCompounds: readonly TyreCompound[];
+}
+
+/**
+ * Works out the best stop a car can make on a lap with the safety car out: null when no lap is left
+ * after it, or no plan can meet the pit rules. Plans allow for the stops still to come, which cost
+ * what they do in racing. One planner serves every car while the safety car is out, as cars on the
+ * same tyres share their plans.
+ */
+export function safetyCarStopPlanner(
+  circuit: Circuit,
+  balance: RaceBalance,
+): (input: SafetyCarStopInput) => SafetyCarStop | null {
+  const lapTimes = lapTimesByTyreAge(circuit, balance.tyres);
+  const stopCost = stopCostInSeconds(circuit, balance.tyres);
+  const compoundSetsToCome = laterCompoundSets();
+  const plansSoFar = new Map<string, StintsPlan | null>();
+
+  /* The quickest plan that meets the rules for the laps after `lap`, with `mostStops` at most. */
+  const quickestPlanAfter = (
+    lap: number,
+    { compound, tyreAge }: TyresOn,
+    usedCompounds: readonly TyreCompound[],
+    mostStops: number,
+  ): StintsPlan | null => {
+    const used = [...new Set([...usedCompounds, compound])].sort();
+    const key = [lap, compound, tyreAge, mostStops, ...used].join(' ');
+    const planned = plansSoFar.get(key);
+    if (planned !== undefined) return planned;
+    const lapsLeft = circuit.laps - lap;
+    let quickest: StintsPlan | null = null;
+    for (const later of compoundSetsToCome) {
+      if (later.length > mostStops || later.length + 1 > lapsLeft) continue;
+      if (new Set([...used, ...later]).size < balance.pitRules.minimumDryCompounds) continue;
+      const plan = fastestStints(
+        [
+          { compound, startingTyreAge: tyreAge },
+          ...later.map((laterCompound) => ({ compound: laterCompound, startingTyreAge: 0 })),
+        ],
+        lapsLeft,
+        stopCost,
+        lapTimes,
+      );
+      if (!quickest || plan.timeInSeconds < quickest.timeInSeconds) quickest = plan;
+    }
+    plansSoFar.set(key, quickest);
+    return quickest;
+  };
+
+  return ({ tyresOn, lap, usedCompounds }) => {
+    let boxing: StintsPlan | null = null;
+    for (const compound of tyreCompoundSchema.options) {
+      const plan = quickestPlanAfter(
+        lap,
+        { compound, tyreAge: 0 },
+        [...usedCompounds, tyresOn.compound],
+        MOST_STOPS - 1,
+      );
+      if (plan && (!boxing || plan.timeInSeconds < boxing.timeInSeconds)) boxing = plan;
+    }
+    if (!boxing) return null;
+    const stayingOut = quickestPlanAfter(
+      lap,
+      { compound: tyresOn.compound, tyreAge: tyresOn.tyreAge + 1 },
+      usedCompounds,
+      MOST_STOPS,
+    );
+    /* The set the car is on ends with the lap, so the first stop is on it. */
+    const stints = [
+      { compound: tyresOn.compound, startingTyreAge: 0, laps: 0, nextLapInSeconds: 0 },
+      ...boxing.stints,
+    ];
+    const hasRacedOneCompound = new Set([...usedCompounds, tyresOn.compound]).size === 1;
+    return {
+      stops: strategyOfStints(hasRacedOneCompound ? changeCompoundAtFirstStop(stints) : stints, lap)
+        .stops,
+      gainInSeconds: stayingOut ? stayingOut.timeInSeconds - boxing.timeInSeconds : Infinity,
+    };
+  };
 }
 
 /*

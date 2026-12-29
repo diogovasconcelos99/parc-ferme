@@ -13,11 +13,25 @@
 import type { Season } from '../season';
 import { floatAtDraw, integerPower, isUint32, wholeRoot } from '../shared';
 import type { OvertakingBalance, RaceBalance, TyreBalance } from './balance';
-import { runBattleLap, type BattleCrashes, type BattleErrors, type BattleRun } from './battles';
+import {
+  runBattleLap,
+  type BattleCrashes,
+  type BattleErrors,
+  type BattleLap,
+  type BattleRun,
+  type SafetyCarCall,
+} from './battles';
 import { errorChancesPerLapOf, errorOutcomeOf, highestErrorChanceOf } from './errors';
-import { MOST_SPOTS_PER_CIRCUIT, overtakingSpotsOf } from './overtakingSpots';
+import { MOST_SPOTS_PER_CIRCUIT, overtakingSpotsOf, type OvertakingSpot } from './overtakingSpots';
 import { carAndDriverPace, carRatingsOf } from './pace';
 import { lapNoiseDeviationInSeconds, noisyFollowingGapInSeconds } from './raceNoise';
+import {
+  gainToBoxInSeconds,
+  safetyCarBroughtOut,
+  safetyCarPitLossInSeconds,
+  settleSafetyCarLap,
+  type SafetyCarCause,
+} from './safetyCar';
 import {
   failuresAreBackOfGrid,
   type CarState,
@@ -30,6 +44,7 @@ import {
   type TyreCompound,
 } from './schema';
 import { strategyCode } from './strategyCode';
+import { safetyCarStopPlanner } from './strategyOptions';
 import {
   gapShareOf,
   passChanceOf,
@@ -71,10 +86,11 @@ export interface RaceSetup {
 type WorkingCar = { -readonly [Key in keyof CarState]: CarState[Key] };
 interface WorkingRace extends Omit<
   RaceState,
-  'cars' | 'lapsCompleted' | 'lastLapMoves' | 'lastLapIncidents'
+  'cars' | 'lapsCompleted' | 'lastLapMoves' | 'lastLapIncidents' | 'safetyCar'
 > {
   lastLapMoves?: RaceState['lastLapMoves'];
   lastLapIncidents?: RaceState['lastLapIncidents'];
+  safetyCar?: RaceState['safetyCar'];
   lapsCompleted: number;
   cars: WorkingCar[];
 }
@@ -82,6 +98,9 @@ interface WorkingRace extends Omit<
 /* One running car's lap. */
 interface LapRun extends BattleRun {
   readonly car: WorkingCar;
+  /* A safety car called on the lap may send the car into the pits, or make its stop cheaper. */
+  pitting: boolean;
+  pitLossInSeconds: number;
 }
 
 /*
@@ -91,13 +110,18 @@ interface LapRun extends BattleRun {
  * The sector times' draws follow, then each car's rolls at the overtaking spots, and then, one a
  * lap, how close each car follows when it is held up. Last come each car's rolls for contact at
  * the overtaking spots, and after them each car's rolls for its own errors, lap by lap, so a race
- * without crashes or errors draws everything else just the same.
+ * without crashes or errors draws everything else just the same. The safety car's rolls follow, lap
+ * by lap: the lap's own, then each car's.
  */
 const PACE_NOISE_DRAWS = 12;
 const DRAWS_PER_CAR_LAP = 3;
 const PASS_DRAWS_PER_CAR_LAP = 1;
 const CONTACT_DRAWS_PER_SPOT = 5;
 const ERROR_DRAWS_PER_CAR_LAP = 3;
+/* Whether it comes out, then two for how long it stays. */
+const SAFETY_CAR_DRAWS_PER_LAP = 3;
+/* Where a car that breaks down on the lap stops, and how much its team must gain to box. */
+const SAFETY_CAR_DRAWS_PER_CAR_LAP = 2;
 /** The draws each car's sector times take on each lap, after every other draw of the race. */
 export const SECTOR_DRAWS_PER_CAR_LAP = 3;
 /* Two uniform draws minus 1 spread with a standard deviation of 1 / sqrt(6): this makes it 1. */
@@ -126,6 +150,31 @@ function firstErrorDraw(carCount: number, laps: number): number {
   return (
     firstGapDraw(carCount, laps) +
     carCount * laps * (1 + MOST_SPOTS_PER_CIRCUIT * CONTACT_DRAWS_PER_SPOT)
+  );
+}
+
+/* Where the safety car's rolls for a lap start: after the rolls for drivers' errors. */
+function firstSafetyCarDrawOfLap(carCount: number, laps: number, lap: number): number {
+  return (
+    firstErrorDraw(carCount, laps) +
+    carCount * laps * ERROR_DRAWS_PER_CAR_LAP +
+    (lap - 1) * (SAFETY_CAR_DRAWS_PER_LAP + carCount * SAFETY_CAR_DRAWS_PER_CAR_LAP)
+  );
+}
+
+/* One of a car's own rolls for the safety car on a lap: `draw` counts them from 0. */
+function safetyCarRollOf(
+  { seed, circuit, cars }: Pick<RaceState, 'seed' | 'circuit' | 'cars'>,
+  lap: number,
+  { gridSlot }: Pick<CarState, 'gridSlot'>,
+  draw: number,
+): number {
+  return floatAtDraw(
+    seed,
+    firstSafetyCarDrawOfLap(cars.length, circuit.laps, lap) +
+      SAFETY_CAR_DRAWS_PER_LAP +
+      gridSlot * SAFETY_CAR_DRAWS_PER_CAR_LAP +
+      draw,
   );
 }
 
@@ -320,6 +369,11 @@ function applyRaceActionTo(
   cars[index] = changed;
 }
 
+/** What a lap needs to know besides the race. */
+export interface LapOptions {
+  readonly calledDriverId?: string | undefined;
+}
+
 /**
  * The race after its next lap. Every running car may break down, with its failure chance per lap,
  * and otherwise laps in the tyre model's time with its lap noise, plus the pit loss if it pits and
@@ -333,12 +387,19 @@ function applyRaceActionTo(
  * With `overtaking.battles` in the balance, a circuit with overtaking spots settles traffic at each
  * of them instead (see `runBattleLap`), and the race records the lap's moves and each car's time at
  * each spot. There a move may end in contact instead (see contact.ts), which retires a car or costs
- * it time, unless the race has crashes off.
+ * it time, unless the race has crashes off. A crash or a breakdown may bring out the safety car (see
+ * safetyCar.ts), and every team then weighs a stop, on that lap for a car still to reach the pit
+ * entry and on the next for the others. `calledDriverId` is a driver whose player has made a call
+ * for this lap, so their team leaves their stop on it alone.
  */
-export function stepLap(race: RaceState, balance: RaceBalance): RaceState {
+export function stepLap(
+  race: RaceState,
+  balance: RaceBalance,
+  { calledDriverId }: LapOptions = {},
+): RaceState {
   if (isRaceFinished(race)) throw new RangeError('The race is already over');
   const working: WorkingRace = { ...race, cars: race.cars.map((car) => ({ ...car })) };
-  advanceLap(working, balance);
+  advanceLap(working, balance, calledDriverId);
   return working;
 }
 
@@ -450,9 +511,16 @@ export function isRaceFinished(race: Pick<RaceState, 'lapsCompleted' | 'circuit'
  * Runs the next lap on a working copy, changing it in place. `stepLap` copies the state first and
  * runs one lap; `runToFlag` copies it once and runs every lap left, with the same results.
  */
-function advanceLap(race: WorkingRace, balance: RaceBalance): void {
+function advanceLap(race: WorkingRace, balance: RaceBalance, calledDriverId?: string): void {
   const { circuit, seed } = race;
   const lap = race.lapsCompleted + 1;
+  if (race.safetyCar) {
+    if (lap <= race.safetyCar.lastLap) {
+      advanceSafetyCarLap(race, race.safetyCar, balance);
+      return;
+    }
+    race.safetyCar = undefined;
+  }
   const carCount = race.cars.length;
   const firstDrawOfLap =
     firstRaceDraw(carCount) + carCount * (PACE_NOISE_DRAWS + (lap - 1) * DRAWS_PER_CAR_LAP);
@@ -474,21 +542,16 @@ function advanceLap(race: WorkingRace, balance: RaceBalance): void {
       retiredBefore.push(car);
       continue;
     }
-    const draw = firstDrawOfLap + car.gridSlot * DRAWS_PER_CAR_LAP;
-    if (floatAtDraw(seed, draw) < car.failureChancePerLap) {
-      car.retiredOnLap = lap;
-      car.retirementCause = 'mechanical';
-      /* Only when it has one: deleting a property slows the object down for good. */
-      if (car.lastLapSpotTimesInSeconds) delete car.lastLapSpotTimesInSeconds;
-      if (car.fightBack) car.fightBack = undefined;
+    if (breaksDown(race, car, lap, lapValues.referenceLapInSeconds)) {
       newlyRetired.push(car);
       continue;
     }
+    const draw = firstDrawOfLap + car.gridSlot * DRAWS_PER_CAR_LAP;
     const lapWithoutNoiseInSeconds = nextLapWithoutNoiseInSeconds(car, lapValues, balance.tyres);
     const triangular = floatAtDraw(seed, draw + 1) + floatAtDraw(seed, draw + 2) - 1;
     const noise =
       triangular * TRIANGULAR_SCALE * lapNoiseDeviationInSeconds(lapValues.referenceLapInSeconds);
-    const isPitting = car.plannedStops[0]?.lap === lap;
+    const isPitting = isStoppingOn(car, lap);
     const lapInSeconds =
       lapWithoutNoiseInSeconds + noise + (isPitting ? circuit.pitLossInSeconds : 0);
     const isOutLap = car.tyreAge === 0 && car.stopsMade.length > 0;
@@ -513,16 +576,27 @@ function advanceLap(race: WorkingRace, balance: RaceBalance): void {
   if (battles && spots.length > 0) {
     const firstBattleDrawOfLap =
       firstBattleDraw(carCount, circuit.laps) + (lap - 1) * carCount * MOST_SPOTS_PER_CIRCUIT;
-    const battleLap = runBattleLap({
-      runs,
-      spots,
-      overtaking: balance.overtaking,
-      battles,
-      rollOf: ({ car }, spotIndex) =>
-        floatAtDraw(seed, firstBattleDrawOfLap + car.gridSlot * MOST_SPOTS_PER_CIRCUIT + spotIndex),
-      crashes: race.crashesEnabled ? crashesOnLap(race, lap, balance) : undefined,
-      errors: race.crashesEnabled ? errorsOnLap(race, lap, spots.length, balance) : undefined,
-    });
+    const raceLap = (safetyCar?: SafetyCarCall<LapRun>) =>
+      runBattleLap({
+        safetyCar,
+        runs,
+        spots,
+        overtaking: balance.overtaking,
+        battles,
+        rollOf: ({ car }, spotIndex) =>
+          floatAtDraw(
+            seed,
+            firstBattleDrawOfLap + car.gridSlot * MOST_SPOTS_PER_CIRCUIT + spotIndex,
+          ),
+        crashes: race.crashesEnabled ? crashesOnLap(race, lap, balance) : undefined,
+        errors: race.crashesEnabled ? errorsOnLap(race, lap, spots.length, balance) : undefined,
+      });
+    let battleLap = raceLap();
+    race.safetyCar = safetyCarCalledOn(race, lap, { battleLap, newlyRetired, spots }, balance);
+    if (race.safetyCar) {
+      /* The lap again, with everything before the call just as it was. */
+      battleLap = raceLap(safetyCarCallOf(race, race.safetyCar, balance, calledDriverId));
+    }
     for (const { car } of runs) {
       const spotTimes = battleLap.spotTimesInSeconds.get(car.gridSlot);
       if (spotTimes) car.lastLapSpotTimesInSeconds = spotTimes;
@@ -549,6 +623,9 @@ function advanceLap(race: WorkingRace, balance: RaceBalance): void {
         run.cleanAirFinishInSeconds += battleLap.lostTimesInSeconds.get(run.car.gridSlot) ?? 0;
       }
     }
+    if (race.safetyCar) {
+      for (const run of battleLap.finishers) run.cleanAirFinishInSeconds = run.finishInSeconds;
+    }
     settled = [...battleLap.finishers];
   } else {
     settled = settleTraffic(
@@ -561,6 +638,46 @@ function advanceLap(race: WorkingRace, balance: RaceBalance): void {
 
   /* In finishing order. The sort is stable, so on a tie a car on track stays ahead of a pitting one. */
   const finishers = settled.sort((a, b) => a.finishInSeconds - b.finishInSeconds);
+  completeLap(race, { finishers, newlyRetired, retiredBefore });
+  if (race.safetyCar) planStopsOnNextLap(race, race.safetyCar, finishers, balance);
+}
+
+/* Whether a car breaks down on a lap, which retires it. */
+function breaksDown(
+  race: WorkingRace,
+  car: WorkingCar,
+  lap: number,
+  referenceLapInSeconds: number,
+): boolean {
+  const carCount = race.cars.length;
+  const draw =
+    firstRaceDraw(carCount) +
+    carCount * (PACE_NOISE_DRAWS + (lap - 1) * DRAWS_PER_CAR_LAP) +
+    car.gridSlot * DRAWS_PER_CAR_LAP;
+  if (floatAtDraw(race.seed, draw) >= car.failureChancePerLap) return false;
+  car.retiredOnLap = lap;
+  car.retirementCause = 'mechanical';
+  car.failedAtInSeconds =
+    car.raceTimeInSeconds + safetyCarRollOf(race, lap, car, 0) * referenceLapInSeconds;
+  /* Only when it has one: deleting a property slows the object down for good. */
+  if (car.lastLapSpotTimesInSeconds) delete car.lastLapSpotTimesInSeconds;
+  if (car.fightBack) car.fightBack = undefined;
+  return true;
+}
+
+/* Moves the race on by a lap its finishers have run, given in finishing order. */
+function completeLap(
+  race: WorkingRace,
+  {
+    finishers,
+    newlyRetired,
+    retiredBefore,
+  }: {
+    readonly finishers: readonly LapRun[];
+    readonly newlyRetired: readonly WorkingCar[];
+    readonly retiredBefore: readonly WorkingCar[];
+  },
+): void {
   for (const run of finishers) {
     const { car, finishInSeconds, pitting: isPitting } = run;
     car.cleanAirLastLapInSeconds = run.cleanAirFinishInSeconds - run.startInSeconds;
@@ -575,7 +692,176 @@ function advanceLap(race: WorkingRace, balance: RaceBalance): void {
     }
   }
   race.cars = [...finishers.map((run) => run.car), ...newlyRetired, ...retiredBefore];
-  race.lapsCompleted = lap;
+  race.lapsCompleted += 1;
+}
+
+/* The safety car the incidents of a lap bring out, if any. */
+function safetyCarCalledOn(
+  race: WorkingRace,
+  lap: number,
+  {
+    battleLap: { incidents, spotTimesInSeconds },
+    newlyRetired,
+    spots,
+  }: {
+    readonly battleLap: Pick<BattleLap<LapRun>, 'incidents' | 'spotTimesInSeconds'>;
+    readonly newlyRetired: readonly WorkingCar[];
+    readonly spots: readonly OvertakingSpot[];
+  },
+  { safetyCar: balance }: Pick<RaceBalance, 'safetyCar'>,
+): RaceState['safetyCar'] {
+  const { chanceAfterCrash, chanceAfterMechanicalFailure } = balance;
+  const causes: SafetyCarCause[] = [];
+  if (chanceAfterCrash > 0) {
+    for (const { at, cars } of incidents) {
+      const [first] = cars;
+      if (!first || !cars.some((car) => car.retired)) continue;
+      const gridSlot = race.cars.find(({ entry }) => entry.driverId === first.driverId)?.gridSlot;
+      const spotIndex = spots.findIndex((spot) => spot.at === at);
+      const spotTimeInSeconds =
+        gridSlot === undefined ? undefined : spotTimesInSeconds.get(gridSlot)?.[spotIndex];
+      if (spotTimeInSeconds === undefined) continue;
+      causes.push({
+        happenedAtInSeconds: spotTimeInSeconds - first.lostTimeInSeconds,
+        chance: chanceAfterCrash,
+      });
+    }
+  }
+  if (chanceAfterMechanicalFailure > 0) {
+    for (const { failedAtInSeconds } of newlyRetired) {
+      if (failedAtInSeconds === undefined) continue;
+      causes.push({
+        happenedAtInSeconds: failedAtInSeconds,
+        chance: chanceAfterMechanicalFailure,
+      });
+    }
+  }
+  /* Nearly every lap ends here, which keeps races fast. */
+  if (causes.length === 0) return undefined;
+  const { seed, circuit, cars } = race;
+  const firstDraw = firstSafetyCarDrawOfLap(cars.length, circuit.laps, lap);
+  return safetyCarBroughtOut(
+    causes,
+    {
+      call: floatAtDraw(seed, firstDraw),
+      laps: [floatAtDraw(seed, firstDraw + 1), floatAtDraw(seed, firstDraw + 2)],
+    },
+    { lap, raceLaps: circuit.laps },
+    balance,
+  );
+}
+
+/* The safety car as the lap it is called on needs it: a car yet to reach the pit entry may box. */
+function safetyCarCallOf(
+  race: WorkingRace,
+  { calledOnLap, calledAtInSeconds }: NonNullable<RaceState['safetyCar']>,
+  balance: RaceBalance,
+  calledDriverId: string | undefined,
+): SafetyCarCall<LapRun> {
+  const planStop = teamStopsOnLap(race, calledOnLap, balance);
+  return {
+    calledAtInSeconds,
+    yellowLapMultiplier: balance.safetyCar.yellowLapMultiplier,
+    onPitEntry: (run) => {
+      if (run.car.entry.driverId !== calledDriverId) planStop(run.car);
+      run.pitting = isStoppingOn(run.car, calledOnLap);
+      run.pitLossInSeconds = run.pitting
+        ? safetyCarPitLossInSeconds(race.circuit, balance.safetyCar)
+        : 0;
+    },
+  };
+}
+
+/* The cars that had passed the pit entry when the safety car came out may box on the next lap. */
+function planStopsOnNextLap(
+  race: WorkingRace,
+  { calledAtInSeconds }: NonNullable<RaceState['safetyCar']>,
+  finishers: readonly LapRun[],
+  balance: RaceBalance,
+): void {
+  const planStop = teamStopsOnLap(race, race.lapsCompleted + 1, balance);
+  for (const { car } of finishers) {
+    const reachedPitEntryInSeconds = car.lastLapSpotTimesInSeconds?.at(-1) ?? 0;
+    if (reachedPitEntryInSeconds <= calledAtInSeconds) planStop(car);
+  }
+}
+
+/*
+ * How each team decides whether to box on a lap with the safety car out, before that lap ends: it
+ * changes the car's stops when it does. A car already stopping on the lap keeps its plan.
+ */
+function teamStopsOnLap(
+  race: WorkingRace,
+  lap: number,
+  balance: RaceBalance,
+): (car: WorkingCar) => void {
+  const stopOf = safetyCarStopPlanner(race.circuit, balance);
+  return (car) => {
+    const compound = currentCompound(car);
+    if (compound === null || isStoppingOn(car, lap)) return;
+    const stop = stopOf({
+      tyresOn: { compound, tyreAge: car.tyreAge },
+      lap,
+      usedCompounds: compoundsUsed(car),
+    });
+    if (!stop) return;
+    const roll = safetyCarRollOf(race, lap, car, 1);
+    if (stop.gainInSeconds > gainToBoxInSeconds(roll, balance.safetyCar)) {
+      car.plannedStops = stop.stops;
+    }
+  };
+}
+
+function isStoppingOn({ plannedStops }: Pick<CarState, 'plannedStops'>, lap: number): boolean {
+  return plannedStops[0]?.lap === lap;
+}
+
+/* Runs a whole lap with the safety car out, on a working copy. */
+function advanceSafetyCarLap(
+  race: WorkingRace,
+  safetyCar: NonNullable<RaceState['safetyCar']>,
+  balance: RaceBalance,
+): void {
+  const { circuit } = race;
+  const lap = race.lapsCompleted + 1;
+  const { referenceLapInSeconds } = circuitLapValues(circuit, balance.tyres);
+  const runs: LapRun[] = [];
+  const newlyRetired: WorkingCar[] = [];
+  const retiredBefore: WorkingCar[] = [];
+  for (const car of race.cars) {
+    if (car.lastLapSpotTimesInSeconds) car.lastLapSpotTimesInSeconds = undefined;
+    if (car.fightBack) car.fightBack = undefined;
+    if (car.retiredOnLap !== null) {
+      retiredBefore.push(car);
+      continue;
+    }
+    if (breaksDown(race, car, lap, referenceLapInSeconds)) {
+      newlyRetired.push(car);
+      continue;
+    }
+    const pitting = isStoppingOn(car, lap);
+    runs.push({
+      car,
+      startInSeconds: car.raceTimeInSeconds,
+      cleanAirFinishInSeconds: car.raceTimeInSeconds,
+      finishInSeconds: car.raceTimeInSeconds,
+      lapWithoutNoiseInSeconds: referenceLapInSeconds,
+      pitting,
+      outLapLossInSeconds: 0,
+      pitLossInSeconds: pitting ? safetyCarPitLossInSeconds(circuit, balance.safetyCar) : 0,
+    });
+  }
+  const finishers = settleSafetyCarLap(
+    runs,
+    { lap, safetyCar },
+    referenceLapInSeconds,
+    balance.safetyCar,
+  );
+  /* Nobody is held up behind the safety car: the lap is what it is. */
+  for (const run of finishers) run.cleanAirFinishInSeconds = run.finishInSeconds;
+  completeLap(race, { finishers, newlyRetired, retiredBefore });
+  race.lastLapMoves = [];
+  race.lastLapIncidents = [];
 }
 
 /* The contact rolls of a lap's moves, picked by the attacking car's grid slot, lap and spot. */

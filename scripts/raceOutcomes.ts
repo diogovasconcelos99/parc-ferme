@@ -42,6 +42,11 @@ export interface RaceOutcomes {
   readonly driverErrorsPerRace: number;
   /** Cars their driver's own error retired, a race. */
   readonly errorRetirementsPerRace: number;
+  readonly safetyCarsPerRace: number;
+  /** Share of races with at least one safety car. */
+  readonly safetyCarRaceShare: number;
+  /** Share of the cars running with a safety car out that stopped under it: null with none. */
+  readonly safetyCarStopShare: number | null;
   /**
    * Passes a race from lap 2 on. With battles it counts every pass where it happens, so a place
    * taken and taken back counts twice; without them it is the net figure below.
@@ -102,6 +107,9 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
   let crashRetirements = 0;
   let driverErrors = 0;
   let errorRetirements = 0;
+  let safetyCars = 0;
+  let safetyCarRaces = 0;
+  const safetyCarStops = { cars: 0, stopped: 0 };
   let overtakes = 0;
   let overtakesOnLapOne = 0;
   let heldUp = 0;
@@ -134,6 +142,13 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
       runningCarLaps += after.cars.filter((car) => car.retiredOnLap === null).length;
     });
     undercuts.push(...undercutsOf(laps));
+    const stopsByPeriod = safetyCarStopsOf(laps);
+    safetyCars += stopsByPeriod.length;
+    if (stopsByPeriod.length > 0) safetyCarRaces += 1;
+    for (const { cars, stopped } of stopsByPeriod) {
+      safetyCarStops.cars += cars;
+      safetyCarStops.stopped += stopped;
+    }
     const passes = passesOf(laps, raceInput.balance);
     const raceContacts = contactsOf(laps);
     /* Retakes leave out what any incident cut short, but only contact counts as contact. */
@@ -191,6 +206,10 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
     crashRetirementsPerRace: crashRetirements / races,
     driverErrorsPerRace: driverErrors / races,
     errorRetirementsPerRace: errorRetirements / races,
+    safetyCarsPerRace: safetyCars / races,
+    safetyCarRaceShare: safetyCarRaces / races,
+    safetyCarStopShare:
+      safetyCarStops.cars === 0 ? null : safetyCarStops.stopped / safetyCarStops.cars,
     overtakesPerRace:
       (world.balance.overtaking.battles ? moves : overtakes - overtakesOnLapOne) / races,
     netOvertakesPerRace: (overtakes - overtakesOnLapOne) / races,
@@ -252,6 +271,20 @@ export function heldUpCars(
   }).length;
 }
 
+/** For each safety car of a race, the cars still running at its end and how many stopped under it. */
+export function safetyCarStopsOf(
+  laps: readonly RaceState[],
+): readonly { readonly cars: number; readonly stopped: number }[] {
+  return laps.flatMap(({ safetyCar, lapsCompleted }) => {
+    if (safetyCar?.calledOnLap !== lapsCompleted) return [];
+    const running = laps[safetyCar.lastLap]?.cars.filter((car) => car.retiredOnLap === null) ?? [];
+    const stopped = running.filter((car) =>
+      car.stopsMade.some(({ lap }) => lap >= safetyCar.calledOnLap && lap <= safetyCar.lastLap),
+    );
+    return [{ cars: running.length, stopped: stopped.length }];
+  });
+}
+
 /** One car stopping while the car directly ahead of it stays out. */
 export interface Undercut {
   /** The gap to the car ahead at the start of the in-lap, in seconds. */
@@ -263,12 +296,13 @@ export interface Undercut {
 /**
  * Every undercut of a race: a car stops while the car directly ahead, close enough for a call
  * policy to aim at and with as many stops made, stays out and stops on a later lap. Left out when
- * either car breaks down before both have stopped. `laps[i]` is the race after i laps.
+ * either car breaks down before both have stopped, and for stops with the safety car out, which
+ * follow it rather than a rival. `laps[i]` is the race after i laps.
  */
 export function undercutsOf(laps: readonly RaceState[]): Undercut[] {
   return laps.slice(1).flatMap((after, index) => {
     const before = laps[index];
-    if (!before) return [];
+    if (!before || after.safetyCar) return [];
     const lap = index + 1;
     const stopsIn = (race: RaceState, driverId: string) =>
       race.cars.find((car) => car.entry.driverId === driverId)?.stopsMade.length ?? 0;

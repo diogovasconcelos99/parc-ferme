@@ -14,6 +14,7 @@ import {
   type ContactRolls,
 } from './contact';
 import type { OvertakingSpot } from './overtakingSpots';
+import { slowedFinishInSeconds } from './safetyCar';
 import type { CarState, Incident, OvertakingMove } from './schema';
 import {
   gapShareOf,
@@ -52,6 +53,18 @@ export interface BattleErrors<Run> {
   readonly errorOf: (
     run: Run,
   ) => { readonly spotIndex: number; readonly outcome: IncidentOutcome } | null;
+}
+
+/** The safety car being called part way through a lap. */
+export interface SafetyCarCall<Run> {
+  readonly calledAtInSeconds: number;
+  /** What the yellow flag pace multiplies a lap by. */
+  readonly yellowLapMultiplier: number;
+  /**
+   * Told of each car that reaches the pit entry once it is out, with the time it does. It may change
+   * whether the run pits, and what the stop costs.
+   */
+  readonly onPitEntry: (run: Run, timeInSeconds: number) => void;
 }
 
 /** A lap once its battles are settled. */
@@ -119,6 +132,9 @@ export function fightBackStartedByPass({
  * past may have tried and been denied, more often the closer it is. A move costs both cars
  * `fightLossInSeconds`, and a car close behind another at the start of a stretch loses its share
  * of `dirtyAirInSecondsPerLap` on it.
+ *
+ * From the moment the safety car is called, if it is, every car slows and nothing more happens
+ * between them: whatever happened before then stays as it is without the call.
  */
 export function runBattleLap<Run extends BattleRun>({
   runs,
@@ -128,6 +144,7 @@ export function runBattleLap<Run extends BattleRun>({
   rollOf,
   crashes,
   errors,
+  safetyCar,
 }: {
   readonly runs: readonly Run[];
   readonly spots: readonly OvertakingSpot[];
@@ -138,6 +155,8 @@ export function runBattleLap<Run extends BattleRun>({
   readonly crashes?: BattleCrashes<Run> | undefined;
   /** Without it, no driver errs. */
   readonly errors?: BattleErrors<Run> | undefined;
+  /** Without it, the whole lap is raced. */
+  readonly safetyCar?: SafetyCarCall<Run> | undefined;
 }): BattleLap<Run> {
   const { followingGapInSeconds, gapThresholdInSeconds, halfPassChanceGapInSeconds } = overtaking;
   const totalStrength = spots.reduce((sum, spot) => sum + spot.strength, 0);
@@ -167,6 +186,11 @@ export function runBattleLap<Run extends BattleRun>({
   }));
   const incidents: Incident[] = [];
   const crashed: Stretch<Run>[] = [];
+  const isNeutralised = (timeInSeconds: number) =>
+    safetyCar !== undefined && timeInSeconds > safetyCar.calledAtInSeconds;
+  /* When a car would get past the one ahead: as it catches it, at the latest where the other ends up. */
+  const meetingTimeOf = (attacker: Stretch<Run>, defender: Stretch<Run>) =>
+    Math.min(attacker.cleanAirFinishInSeconds, defender.finishInSeconds);
   const isOutOfQueue = (stretch: Stretch<Run>) =>
     stretch.isCrashedOut || stretch.delayInSeconds > 0;
 
@@ -237,6 +261,13 @@ export function runBattleLap<Run extends BattleRun>({
         stretch.drivingInSeconds * (to - from) +
         (from === 0 ? run.outLapLossInSeconds : 0) +
         battles.dirtyAirInSecondsPerLap * dirtyAirShare * (to - from);
+      if (safetyCar) {
+        stretch.cleanAirFinishInSeconds = slowedFinishInSeconds(
+          { startInSeconds, finishInSeconds: stretch.cleanAirFinishInSeconds },
+          safetyCar.calledAtInSeconds,
+          safetyCar.yellowLapMultiplier,
+        );
+      }
       stretch.finishInSeconds = stretch.cleanAirFinishInSeconds;
       aheadStartInSeconds = startInSeconds;
     }
@@ -308,12 +339,13 @@ export function runBattleLap<Run extends BattleRun>({
     /* A car that errs is out of the queue before traffic is settled, so it holds nobody up. */
     for (const { stretch, outcome } of errorsBySpot?.[spotIndex] ?? []) {
       /* Contact at an earlier spot may have retired it already. */
-      if (!order.includes(stretch)) continue;
+      if (!order.includes(stretch) || isNeutralised(stretch.finishInSeconds)) continue;
       incidents.push({ kind: 'error', at: spot.at, cars: [harm(stretch, outcome)] });
       order.splice(order.indexOf(stretch), 1);
       hitOnThisStretch.push(stretch);
     }
     const getsPast = (attacker: Stretch<Run>, defender: Stretch<Run>) => {
+      if (isNeutralised(meetingTimeOf(attacker, defender))) return false;
       if (breezesPast(attacker, defender, spot.at)) return true;
       const gapInSeconds = attacker.startInSeconds - defender.startInSeconds;
       if (gapInSeconds > outOfReachInSeconds) return false;
@@ -379,6 +411,11 @@ export function runBattleLap<Run extends BattleRun>({
     from = spot.at;
   }
 
+  if (safetyCar) {
+    for (const { run, finishInSeconds } of order) {
+      if (isNeutralised(finishInSeconds)) safetyCar.onPitEntry(run, finishInSeconds);
+    }
+  }
   /*
    * The last stretch, to the line: pitting cars leave the track, and the others can only be held up,
    * unless they are quick enough to pass anywhere.
@@ -387,7 +424,8 @@ export function runBattleLap<Run extends BattleRun>({
   const onTrack = settleTraffic(
     order.filter(({ run }) => !run.pitting),
     followingGapInSeconds,
-    (attacker, defender) => breezesPast(attacker, defender, 1),
+    (attacker, defender) =>
+      !isNeutralised(meetingTimeOf(attacker, defender)) && breezesPast(attacker, defender, 1),
   );
   const pitting = order.filter(({ run }) => run.pitting);
   for (const { run, finishInSeconds } of onTrack) run.finishInSeconds = finishInSeconds;

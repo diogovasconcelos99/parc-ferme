@@ -370,3 +370,79 @@ describe('the two-compound rule at the flag', () => {
     expect(disqualifications).toBeGreaterThan(SEEDS.length / 2);
   });
 });
+
+describe('a race with a safety car', () => {
+  /* A real circuit's spots, crashes in most races, and a team that always finds a stop worth it. */
+  const albertPark: Circuit = { ...circuit, id: 'albert-park' };
+  const boxing: RaceBalance = {
+    ...balance,
+    overtaking: {
+      ...balance.overtaking,
+      battles: {
+        towInSeconds: 0.2,
+        dirtyAirInSecondsPerLap: 0,
+        fightLossInSeconds: 0,
+        deniedMovesPerPass: 1,
+      },
+    },
+    errors: { ...balance.errors, retirementChancePerRace: 0.2 },
+    safetyCar: {
+      ...balance.safetyCar,
+      chanceAfterCrash: 1,
+      leastGainToBoxInSeconds: -1000,
+      mostGainToBoxInSeconds: -1000,
+    },
+  };
+  const startOf = (seed: number) =>
+    createRace({
+      seed,
+      circuit: albertPark,
+      grid,
+      strategies: Object.fromEntries(
+        grid.map(({ driverId }, i) => [driverId, driverId === PLAYER ? playerPlan : aiPlan(i)]),
+      ),
+      balance: boxing,
+      form: { drivers: {} },
+      ratings,
+    });
+  /* The laps the player's team boxed on because of a safety car, on the lap it was called. */
+  const teamStops = SEEDS.flatMap((seed) => {
+    const laps = playRace(playerRaceOf(startOf(seed), PLAYER), boxing, []);
+    const called = laps.find(
+      ({ race }) =>
+        race.safetyCar?.calledOnLap === race.lapsCompleted &&
+        playerOf(race).stopsMade.some(({ lap }) => lap === race.lapsCompleted) &&
+        !playerPlan.stops.some(({ lap }) => lap === race.lapsCompleted),
+    );
+    return called ? [{ seed, lap: called.race.lapsCompleted }] : [];
+  });
+
+  it("gives the quick sim's race with no calls: the team makes the player's stops in both", () => {
+    for (const seed of SEEDS) {
+      const start = startOf(seed);
+      const watched = runRace(playerRaceOf(start, PLAYER), boxing, []);
+
+      expect(outcomeOf(watched)).toEqual(outcomeOf(runToFlag(start, boxing)));
+    }
+    expect(teamStops.length).toBeGreaterThan(0);
+  });
+
+  it('lets the player stay out when the team would box', () => {
+    for (const { seed, lap } of teamStops) {
+      const laps = playRace(playerRaceOf(startOf(seed), PLAYER), boxing, [{ lap, boxFor: null }]);
+      const race = laps[lap - 1]?.race;
+
+      expect(race?.safetyCar?.calledOnLap).toBe(lap);
+      expect(race && playerOf(race).stopsMade.some((stop) => stop.lap === lap)).toBe(false);
+    }
+  });
+
+  it('lets the player box for another compound than the team would', () => {
+    for (const { seed, lap } of teamStops) {
+      const laps = playRace(playerRaceOf(startOf(seed), PLAYER), boxing, [{ lap, boxFor: 'soft' }]);
+      const race = laps[lap - 1]?.race;
+
+      expect(race && playerOf(race).stopsMade.at(-1)).toEqual({ lap, compound: 'soft' });
+    }
+  });
+});

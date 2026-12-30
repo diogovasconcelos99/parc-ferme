@@ -19,7 +19,7 @@ export {
   type PlayerRace,
   type RaceCall,
 } from './playerRace';
-export { fightBackStartedByPass } from './battles';
+export { endsFightBack, fightBackStartedByPass } from './battles';
 export {
   isSlowedBySafetyCar,
   lastLapPitLossInSeconds,

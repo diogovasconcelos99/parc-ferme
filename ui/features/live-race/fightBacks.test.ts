@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  endsFightBack,
   fightBackStartedByPass,
   lapIncidentsOf,
   passOddsOnNextLap,
@@ -75,13 +76,14 @@ const withB = (afterTwo: Partial<CarState> = {}) => [
 const contactHarmingB = {
   kind: 'contact',
   timeInSeconds: 155,
-  harmedCars: [{ driverId: 'b', retired: false }],
+  harmedCars: [{ driverId: 'b', retired: false, lostTimeInSeconds: 6 }],
 } as const;
 
 beforeEach(() => {
   vi.mocked(passOddsOnNextLap).mockReturnValue({ advantageInSeconds: 0.2, passChance: 0.1 });
   vi.mocked(fightBackStartedByPass).mockReturnValue(undefined);
   vi.mocked(lapIncidentsOf).mockReturnValue([]);
+  vi.mocked(endsFightBack).mockReturnValue(true);
 });
 
 describe('fightBacksOf', () => {
@@ -118,6 +120,14 @@ describe('fightBacksOf', () => {
 
     expect(fightBacksAt(154, [], withB())).toMatchObject({ b: 'a' });
     expect(fightBacksAt(155, [], withB())).toMatchObject({ b: null });
+  });
+
+  it('keeps it after an incident that ends no fight-back', () => {
+    vi.mocked(lapIncidentsOf).mockReturnValue([contactHarmingB]);
+    vi.mocked(endsFightBack).mockReturnValue(false);
+
+    expect(fightBacksAt(155, [], withB())).toMatchObject({ b: 'a' });
+    expect(endsFightBack).toHaveBeenCalledWith('contact');
   });
 
   it('replays incidents and passes in the order they came', () => {

@@ -111,8 +111,9 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
   Each may retire (a **crash**, unlike a **mechanical** failure) or lose time. The closer the two
   are on pace, the likelier it is. A career can turn it off. `[racing]`
 - **Driver error**: a driver's own mistake at an overtaking spot, with no other car involved: it
-  loses time or retires the car. Likelier on tyres past their cliff, mostly the kind that only
-  loses time. The crashes switch turns it off too. `[racing]`
+  is a **wide moment**, which costs a little time, a **spin**, which costs more, or it retires the
+  car. Likelier on tyres past their cliff, mostly the kinds that only cost time. A wide moment is
+  the only incident that does not end a **fight-back**. The crashes switch turns it off too. `[racing]`
 - **Safety car**: comes out after some crashes and mechanical failures, the moment they happen.
   Every car keeps to the **yellow flag pace**, so the gaps hold, and every team weighs a stop, which
   costs less, at its car's first pit entry; the player's calls come first. The safety car joins on

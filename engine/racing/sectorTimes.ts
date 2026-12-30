@@ -36,7 +36,12 @@ export interface TimedIncident {
   readonly kind: Incident['kind'];
   readonly timeInSeconds: number;
   /** The cars in it that retired or lost time: an unharmed car carries on as it was. */
-  readonly harmedCars: readonly { readonly driverId: string; readonly retired: boolean }[];
+  readonly harmedCars: readonly {
+    readonly driverId: string;
+    readonly retired: boolean;
+    /** The time a car that carries on lost to it, in seconds: 0 for one that retired. */
+    readonly lostTimeInSeconds: number;
+  }[];
 }
 
 /** Time a car lost at one place on a lap already run, and carried on: it stands there meanwhile. */
@@ -203,9 +208,9 @@ export function lapIncidentsOf({
       kind,
       /* A delayed car's time there already holds what the incident cost it. */
       timeInSeconds: spotTime - firstCar.lostTimeInSeconds,
-      harmedCars: involved
-        .filter(({ retired, lostTimeInSeconds }) => retired || lostTimeInSeconds > 0)
-        .map(({ driverId, retired }) => ({ driverId, retired })),
+      harmedCars: involved.filter(
+        ({ retired, lostTimeInSeconds }) => retired || lostTimeInSeconds > 0,
+      ),
     };
   });
 }

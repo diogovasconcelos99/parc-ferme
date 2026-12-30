@@ -26,12 +26,13 @@ export const fakeBalance: Balance = {
     maximumLostTimeInSeconds: 15,
   },
   errors: {
-    timeLossChancePerRace: 0,
+    wideMomentChancePerRace: 0,
+    spinChancePerRace: 0,
     retirementChancePerRace: 0,
     pastCliffTimeLossMultiplier: 3,
     pastCliffRetirementMultiplier: 1.2,
-    minimumLostTimeInSeconds: 3,
-    maximumLostTimeInSeconds: 20,
+    wideMomentLostTime: { minimumLostTimeInSeconds: 0.5, maximumLostTimeInSeconds: 5 },
+    spinLostTime: { minimumLostTimeInSeconds: 3, maximumLostTimeInSeconds: 20 },
   },
   safetyCar: {
     chanceAfterCrash: 0,

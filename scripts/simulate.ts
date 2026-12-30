@@ -597,6 +597,7 @@ function printRaceOutcomes(world: World) {
       ['Contacts a race', outcomes.contactsPerRace.toFixed(2)],
       ['Cars retired by contact a race', outcomes.crashRetirementsPerRace.toFixed(2)],
       ['Driver errors a race', outcomes.driverErrorsPerRace.toFixed(2)],
+      ['Wide moments among them', outcomes.wideMomentsPerRace.toFixed(2)],
       ['Cars retired by driver errors a race', outcomes.errorRetirementsPerRace.toFixed(2)],
       ['Safety cars a race', outcomes.safetyCarsPerRace.toFixed(2)],
       ['Races with a safety car', percent(outcomes.safetyCarRaceShare, 1)],

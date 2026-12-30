@@ -321,12 +321,20 @@ describe('a lap with contact', () => {
         kind: 'contact',
         timeInSeconds: 38,
         harmedCars: [
-          { driverId: 'ann', retired: false },
-          { driverId: 'bob', retired: true },
+          { driverId: 'ann', retired: false, lostTimeInSeconds: 8 },
+          { driverId: 'bob', retired: true, lostTimeInSeconds: 0 },
         ],
       },
-      { kind: 'contact', timeInSeconds: 37, harmedCars: [{ driverId: 'bob', retired: true }] },
-      { kind: 'error', timeInSeconds: 43, harmedCars: [{ driverId: 'ann', retired: false }] },
+      {
+        kind: 'contact',
+        timeInSeconds: 37,
+        harmedCars: [{ driverId: 'bob', retired: true, lostTimeInSeconds: 0 }],
+      },
+      {
+        kind: 'error',
+        timeInSeconds: 43,
+        harmedCars: [{ driverId: 'ann', retired: false, lostTimeInSeconds: 3 }],
+      },
     ]);
   });
 });

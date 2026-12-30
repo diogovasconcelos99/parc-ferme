@@ -1341,12 +1341,18 @@ describe('crashes', () => {
     expect(race.cars.every((car) => car.retiredOnLap === 1)).toBe(true);
   });
 
-  it('costs a car time on its own error, and it carries on', () => {
-    const race = raced(erring({ timeLossChancePerRace: 1 }));
+  it.each([
+    { chance: 'spinChancePerRace', kind: 'error' },
+    { chance: 'wideMomentChancePerRace', kind: 'wide-moment' },
+  ])('costs a car time on its own error, and it carries on ($chance)', ({ chance, kind }) => {
+    const race = raced(erring({ [chance]: 1 }));
     const clean = raced(erring({}));
 
     expect(race.cars.every((car) => car.retiredOnLap === null)).toBe(true);
     expect(race.cars[0]?.raceTimeInSeconds).toBeGreaterThan(clean.cars[0]?.raceTimeInSeconds ?? 0);
+    expect(race.lastLapIncidents?.map((incident) => incident.kind)).toEqual(
+      race.cars.map(() => kind),
+    );
   });
 
   it('runs a race with crashes off without any driver errors', () => {

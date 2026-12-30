@@ -3,6 +3,7 @@
  * passes and incidents, and this replays the ones the clock has reached.
  */
 import {
+  endsFightBack,
   fightBackStartedByPass,
   lapIncidentsOf,
   passOddsOnNextLap,
@@ -48,7 +49,7 @@ export function fightBacksOf({
   );
   const afterLap = timeline.raceStates[lap];
   const incidents = (afterLap ? lapIncidentsOf(afterLap) : []).filter(
-    (incident) => incident.timeInSeconds <= raceTimeInSeconds,
+    ({ kind, timeInSeconds }) => endsFightBack(kind) && timeInSeconds <= raceTimeInSeconds,
   );
   const replayPass = ({ attackerDriverId, defenderDriverId }: (typeof passes)[number]) => {
     const attacker = lineStates.get(attackerDriverId);
@@ -66,7 +67,7 @@ export function fightBacksOf({
     });
     if (started) fightBacks.set(defenderDriverId, started);
   };
-  /* A car an incident harms drops its fight-back, so both are replayed in the order they came. */
+  /* These incidents end the fight-backs of the cars they harm, so both are replayed in order. */
   const events = [
     ...passes.map((pass) => ({
       timeInSeconds: pass.attackerTimeInSeconds,

@@ -14,6 +14,7 @@ import {
   type ContactRolls,
 } from './contact';
 import type { OvertakingSpot } from './overtakingSpots';
+import type { DriverError } from './errors';
 import { slowedFinishInSeconds } from './safetyCar';
 import type { CarState, Incident, OvertakingMove } from './schema';
 import {
@@ -49,10 +50,10 @@ export interface BattleCrashes<Run> {
 
 /** The errors drivers make on their own on a lap. */
 export interface BattleErrors<Run> {
-  /** The spot a car errs at on the lap and what it does to it, or null when it makes no error. */
+  /** The spot a car errs at on the lap and the error it makes, or null when it makes none. */
   readonly errorOf: (
     run: Run,
-  ) => { readonly spotIndex: number; readonly outcome: IncidentOutcome } | null;
+  ) => { readonly spotIndex: number; readonly error: DriverError } | null;
 }
 
 /** The safety car being called part way through a lap. */
@@ -119,6 +120,14 @@ export function fightBackStartedByPass({
 }): FightBack | undefined {
   if (!battles.fightBack || !isDefenderQuicker) return undefined;
   return { againstDriverId: attackerDriverId, lapsLeft: battles.fightBack.laps };
+}
+
+/**
+ * Whether an incident ends the fight-back of the cars it harms. A wide moment does not: it costs so
+ * little that the car is often still in the fight.
+ */
+export function endsFightBack(kind: Incident['kind']): boolean {
+  return kind !== 'wide-moment';
 }
 
 /**
@@ -194,22 +203,26 @@ export function runBattleLap<Run extends BattleRun>({
     stretch.isCrashedOut || stretch.delayInSeconds > 0;
 
   /* What contact or an error does to a car: it takes its new place once traffic is settled. */
-  const harm = (stretch: Stretch<Run>, { retired, lostTimeInSeconds }: IncidentOutcome) => {
+  const harm = (
+    stretch: Stretch<Run>,
+    kind: Incident['kind'],
+    { retired, lostTimeInSeconds }: IncidentOutcome,
+  ) => {
     stretch.isCrashedOut = retired;
     stretch.delayInSeconds = lostTimeInSeconds;
     stretch.lostTimeInSeconds += lostTimeInSeconds;
-    if (retired || lostTimeInSeconds > 0) stretch.fightBack = undefined;
+    if (endsFightBack(kind) && (retired || lostTimeInSeconds > 0)) stretch.fightBack = undefined;
     return { driverId: stretch.car.entry.driverId, retired, lostTimeInSeconds };
   };
 
   /* The errors of the lap, by the spot they happen at. Worked out only for a lap that has any. */
-  let errorsBySpot: { stretch: Stretch<Run>; outcome: IncidentOutcome }[][] | undefined;
+  let errorsBySpot: { stretch: Stretch<Run>; error: DriverError }[][] | undefined;
   if (errors) {
     for (const stretch of order) {
-      const error = errors.errorOf(stretch.run);
-      if (!error) continue;
+      const erring = errors.errorOf(stretch.run);
+      if (!erring) continue;
       errorsBySpot ??= spots.map(() => []);
-      errorsBySpot[error.spotIndex]?.push({ stretch, outcome: error.outcome });
+      errorsBySpot[erring.spotIndex]?.push({ stretch, error: erring.error });
     }
   }
 
@@ -239,7 +252,7 @@ export function runBattleLap<Run extends BattleRun>({
     incidents.push({
       kind: 'contact',
       at,
-      cars: hit.map(([stretch, hurt]) => harm(stretch, hurt)),
+      cars: hit.map(([stretch, hurt]) => harm(stretch, 'contact', hurt)),
     });
     return true;
   };
@@ -335,10 +348,10 @@ export function runBattleLap<Run extends BattleRun>({
     startStretch(from, spot.at);
     const hitOnThisStretch: Stretch<Run>[] = [];
     /* A car that errs is out of the queue before traffic is settled, so it holds nobody up. */
-    for (const { stretch, outcome } of errorsBySpot?.[spotIndex] ?? []) {
+    for (const { stretch, error } of errorsBySpot?.[spotIndex] ?? []) {
       /* Contact at an earlier spot may have retired it already. */
       if (!order.includes(stretch) || isNeutralised(stretch.finishInSeconds)) continue;
-      incidents.push({ kind: 'error', at: spot.at, cars: [harm(stretch, outcome)] });
+      incidents.push({ kind: error.kind, at: spot.at, cars: [harm(stretch, error.kind, error)] });
       order.splice(order.indexOf(stretch), 1);
       hitOnThisStretch.push(stretch);
     }

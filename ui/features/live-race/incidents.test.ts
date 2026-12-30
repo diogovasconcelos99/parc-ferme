@@ -19,8 +19,8 @@ function timelineOf(incidentsByLap: readonly LapIncidents[], cars: Partial<CarTi
   return { raceStates, cars } as unknown as RaceTimeline;
 }
 
-const unhurt = (driverId: string) => ({ driverId, retired: false });
-const out = (driverId: string) => ({ driverId, retired: true });
+const delayed = (driverId: string) => ({ driverId, retired: false, lostTimeInSeconds: 4 });
+const out = (driverId: string) => ({ driverId, retired: true, lostTimeInSeconds: 0 });
 
 beforeEach(() => {
   vi.mocked(lapIncidentsOf).mockReset();
@@ -31,10 +31,11 @@ describe('raceIncidentsOf', () => {
     const incidents = raceIncidentsOf(
       timelineOf([
         [
-          { kind: 'error', timeInSeconds: 10, harmedCars: [unhurt('ana')] },
+          { kind: 'error', timeInSeconds: 10, harmedCars: [delayed('ana')] },
           { kind: 'error', timeInSeconds: 20, harmedCars: [out('bea')] },
-          { kind: 'contact', timeInSeconds: 30, harmedCars: [unhurt('ana'), unhurt('carl')] },
-          { kind: 'contact', timeInSeconds: 40, harmedCars: [out('ana'), unhurt('carl')] },
+          { kind: 'contact', timeInSeconds: 30, harmedCars: [delayed('ana'), delayed('carl')] },
+          { kind: 'contact', timeInSeconds: 40, harmedCars: [out('ana'), delayed('carl')] },
+          { kind: 'wide-moment', timeInSeconds: 50, harmedCars: [delayed('bea')] },
         ],
       ]),
     );
@@ -44,8 +45,9 @@ describe('raceIncidentsOf', () => {
       'Driver error',
       'Contact',
       'Crash',
+      'Wide moment',
     ]);
-    expect(incidents.at(-1)?.cars).toEqual([out('ana'), unhurt('carl')]);
+    expect(incidents[3]?.cars).toEqual([out('ana'), delayed('carl')]);
   });
 
   it('leaves out a contact that harmed no one', () => {

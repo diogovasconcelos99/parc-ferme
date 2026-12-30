@@ -154,15 +154,16 @@ with a move: every driver has the same chance, in traffic or in clean air.
 
 | Error                             | Chance per driver, per race | On tyres past their cliff |
 | --------------------------------- | --------------------------- | ------------------------- |
-| Spins and carries on, losing time | 7%                          | 3 times as likely         |
+| Wide moment, losing a little time | 20%                         | 2.5 times as likely       |
+| Spins and carries on, losing time | 5%                          | 2.5 times as likely       |
 | Retires                           | 1.4%                        | 1.2 times as likely       |
 
-A spin costs 2 to 10 s, and as in contact, the more time it is, the less likely. The car holds nobody
-up and loses any fight-back it was on. A race has about 1.4 spins, and one retirement from an error
-every three or four races. Turning crashes off for a career turns these off too.
+A wide moment costs 0.5 to 5 s and a spin 2 to 10 s. As in contact, the more time it is, the less
+likely, so they cost 2 s and 4.7 s on average. The car holds nobody up. A spin ends any fight-back it
+was on, but a wide moment does not.
 
-There is a third kind, a **wide moment**: like a spin, but it costs only 0.5 to 5 s, on the same curve,
-and does not end a fight-back. Its chance is 0 for now, so it never happens yet.
+A race has about 4.3 wide moments and one spin, and one retirement from an error every three or four
+races. Turning crashes off for a career turns these off too.
 
 ### Passing anywhere
 
@@ -201,8 +202,8 @@ The balance values are `evenPassChanceDeltaInSeconds` (0.6), `certainPassAdvanta
 `deniedMovesPerPass` (1), `passAnywhereAdvantageInSeconds` (2.5) and `fightBack` (0.55 s, 3 laps).
 Contact has its own under `crashes`: `contactChanceAtEqualPace` (0.04), `noContactPaceGapInSeconds`
 (0.9), `oneRetiresShare` (0.6), `bothRetireShare` (0.1) and 2 to 10 s of lost time. Driver errors
-have theirs under `errors`: `wideMomentChancePerRace` (0), `spinChancePerRace` (0.07),
-`retirementChancePerRace` (0.014), `pastCliffTimeLossMultiplier` (3), `pastCliffRetirementMultiplier`
+have theirs under `errors`: `wideMomentChancePerRace` (0.2), `spinChancePerRace` (0.05),
+`retirementChancePerRace` (0.014), `pastCliffTimeLossMultiplier` (2.5), `pastCliffRetirementMultiplier`
 (1.2), `wideMomentLostTime` (0.5 to 5 s) and `spinLostTime` (2 to 10 s).
 
 The safety car closes the field up, so it sets how much passing follows a restart. Its values are under

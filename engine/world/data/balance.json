@@ -36,10 +36,10 @@
     "maximumLostTimeInSeconds": 10
   },
   "errors": {
-    "wideMomentChancePerRace": 0,
-    "spinChancePerRace": 0.07,
+    "wideMomentChancePerRace": 0.2,
+    "spinChancePerRace": 0.05,
     "retirementChancePerRace": 0.014,
-    "pastCliffTimeLossMultiplier": 3,
+    "pastCliffTimeLossMultiplier": 2.5,
     "pastCliffRetirementMultiplier": 1.2,
     "wideMomentLostTime": { "minimumLostTimeInSeconds": 0.5, "maximumLostTimeInSeconds": 5 },
     "spinLostTime": { "minimumLostTimeInSeconds": 2, "maximumLostTimeInSeconds": 10 }

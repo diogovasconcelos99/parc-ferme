@@ -271,7 +271,8 @@ export function createRace(setup: RaceSetup): RaceState {
       plannedStops: [],
       retiredOnLap: null,
       retirementCause: null,
-      timeLossErrorChancePerLap: errorChances.timeLoss,
+      wideMomentChancePerLap: errorChances.wideMoment,
+      spinChancePerLap: errorChances.spin,
       retiringErrorChancePerLap: errorChances.retirement,
       /*
        * Set on some laps only, but there from the start: adding a field to a car part way through a
@@ -1077,7 +1078,10 @@ function errorsOnLap(
   spotCount: number,
   { errors, tyres }: Pick<RaceBalance, 'errors' | 'tyres'>,
 ): BattleErrors<LapRun> | undefined {
-  if (errors.timeLossChancePerRace === 0 && errors.retirementChancePerRace === 0) return undefined;
+  const { wideMomentChancePerRace, spinChancePerRace, retirementChancePerRace } = errors;
+  if (wideMomentChancePerRace === 0 && spinChancePerRace === 0 && retirementChancePerRace === 0) {
+    return undefined;
+  }
   const carCount = cars.length;
   const firstDrawOfLap =
     firstErrorDraw(carCount, circuit.laps) + (lap - 1) * carCount * ERROR_DRAWS_PER_CAR_LAP;
@@ -1087,21 +1091,22 @@ function errorsOnLap(
       const first = firstDrawOfLap + car.gridSlot * ERROR_DRAWS_PER_CAR_LAP;
       const outcomeRoll = floatAtDraw(seed, first);
       const chances = {
-        timeLoss: car.timeLossErrorChancePerLap,
+        wideMoment: car.wideMomentChancePerLap,
+        spin: car.spinChancePerLap,
         retirement: car.retiringErrorChancePerLap,
       };
       /* Nearly every lap ends here, which keeps races fast. */
       if (outcomeRoll >= highestErrorChanceOf(chances, errors)) return null;
       const compound = currentCompound(car);
-      const outcome = errorOutcomeOf(
+      const error = errorOutcomeOf(
         { outcome: outcomeRoll, lostTime: floatAtDraw(seed, first + 2) },
         chances,
         compound !== null &&
           isPastCliff({ compound, tyreAge: car.tyreAge }, circuitWearMultiplier, tyres),
         errors,
       );
-      if (!outcome) return null;
-      return { spotIndex: Math.floor(floatAtDraw(seed, first + 1) * spotCount), outcome };
+      if (!error) return null;
+      return { spotIndex: Math.floor(floatAtDraw(seed, first + 1) * spotCount), error };
     },
   };
 }

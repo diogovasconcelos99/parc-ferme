@@ -154,9 +154,9 @@ function IncidentToast({
   readonly incident: RaceIncident;
   readonly rows: readonly ToastRow[];
 }) {
-  const toastCars = cars.flatMap(({ driverId, retired }) => {
+  const toastCars = cars.flatMap(({ driverId, retired, lostTimeInSeconds }) => {
     const row = rows.find((candidate) => candidate.driverId === driverId);
-    return row ? { row, retired } : [];
+    return row ? { row, retired, lostTimeInSeconds } : [];
   });
   return (
     <Toast
@@ -165,9 +165,16 @@ function IncidentToast({
       lap={lap}
       hasPlayer={toastCars.some(({ row }) => row.isPlayer)}
     >
-      {toastCars.map(({ row, retired }) => (
-        <ToastCar key={row.driverId} row={row} retired={retired} />
-      ))}
+      {toastCars.map(({ row, retired, lostTimeInSeconds }) =>
+        lostTimeInSeconds > 0 ? (
+          <span key={row.driverId} className={styles.delayedCar}>
+            <ToastCar row={row} />{' '}
+            <span className={styles.lostTime}>est. loss {lostTimeInSeconds.toFixed(1)} s</span>
+          </span>
+        ) : (
+          <ToastCar key={row.driverId} row={row} retired={retired} />
+        ),
+      )}
     </Toast>
   );
 }

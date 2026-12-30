@@ -29,7 +29,7 @@ const incidentAt = (timeInSeconds: number, overrides: Partial<RaceIncident> = {}
   title: `At ${timeInSeconds} s`,
   lap: 7,
   timeInSeconds,
-  cars: [{ driverId: 'ana', retired: false }],
+  cars: [{ driverId: 'ana', retired: false, lostTimeInSeconds: 2 }],
   ...overrides,
 });
 const rows = ['ana', 'bea'].map((driverId) => ({
@@ -63,8 +63,8 @@ describe('RaceToasts', () => {
     const crash = incidentAt(10, {
       title: 'Crash',
       cars: [
-        { driverId: 'ana', retired: true },
-        { driverId: 'bea', retired: false },
+        { driverId: 'ana', retired: true, lostTimeInSeconds: 0 },
+        { driverId: 'bea', retired: true, lostTimeInSeconds: 0 },
       ],
     });
     render(
@@ -80,7 +80,31 @@ describe('RaceToasts', () => {
     moveTo(9);
     expect(shownTexts()).toEqual([]);
     moveTo(10);
-    expect(shownTexts()).toEqual(['Crash Lap 7ANA outBEA']);
+    expect(shownTexts()).toEqual(['Crash Lap 7ANA outBEA out']);
+  });
+
+  it('estimates the time each car that carries on lost, to the tenth', () => {
+    const { preciseTime, moveTo } = fakeClock();
+    const contact = incidentAt(10, {
+      title: 'Contact',
+      cars: [
+        { driverId: 'ana', retired: false, lostTimeInSeconds: 7.24 },
+        { driverId: 'bea', retired: false, lostTimeInSeconds: 12.58 },
+      ],
+    });
+    render(
+      <RaceToasts
+        events={[contact]}
+        preciseTime={preciseTime}
+        paused={false}
+        rows={rows}
+        stopCosts={stopCosts}
+      />,
+    );
+
+    moveTo(10);
+
+    expect(shownTexts()).toEqual(['Contact Lap 7ANA est. loss 7.2 sBEA est. loss 12.6 s']);
   });
 
   it('takes a toast down after its time on screen, which stands still while paused', () => {

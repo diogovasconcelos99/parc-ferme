@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BattleBalance, CrashBalance, OvertakingBalance } from './balance';
-import { fightBackStartedByPass, runBattleLap, type BattleRun } from './battles';
+import { endsFightBack, fightBackStartedByPass, runBattleLap, type BattleRun } from './battles';
 import type { CarState } from './schema';
 import type { OvertakingSpot } from './overtakingSpots';
 
@@ -302,6 +302,14 @@ describe('fightBackStartedByPass', () => {
   });
 });
 
+describe('endsFightBack', () => {
+  it('is true of every incident but a wide moment', () => {
+    const kinds = ['contact', 'error', 'wide-moment'] as const;
+
+    expect(kinds.map(endsFightBack)).toEqual([true, true, false]);
+  });
+});
+
 describe('runBattleLap with driver errors', () => {
   const errorLap = (outcome: { retired: boolean; lostTimeInSeconds: number }, spotIndex = 0) =>
     runBattleLap({
@@ -311,7 +319,8 @@ describe('runBattleLap with driver errors', () => {
       battles: quiet,
       rollOf: () => 0.999,
       errors: {
-        errorOf: ({ car }) => (car.entry.driverId === 'ann' ? { spotIndex, outcome } : null),
+        errorOf: ({ car }) =>
+          car.entry.driverId === 'ann' ? { spotIndex, error: { kind: 'error', ...outcome } } : null,
       },
     });
 
@@ -337,6 +346,38 @@ describe('runBattleLap with driver errors', () => {
     expect(lap.incidents[0]?.at).toBe(0.75);
     /* It got through the first spot, and its times end at the second. */
     expect(lap.spotTimesInSeconds.get(0)).toHaveLength(2);
+  });
+});
+
+describe('runBattleLap with a car on a fight-back that errs', () => {
+  const lapWithError = (kind: 'error' | 'wide-moment') =>
+    runBattleLap({
+      runs: [
+        runOf('bob', 1, 0),
+        runOf('ann', 0, 5, 0.1, { fightBack: { againstDriverId: 'bob', lapsLeft: 3 } }),
+      ],
+      spots,
+      overtaking,
+      battles: quiet,
+      rollOf: () => 0.999,
+      errors: {
+        errorOf: ({ car }) =>
+          car.entry.driverId === 'ann'
+            ? { spotIndex: 0, error: { kind, retired: false, lostTimeInSeconds: 2 } }
+            : null,
+      },
+    });
+
+  it('keeps it after a wide moment, which still costs the car its time', () => {
+    const lap = lapWithError('wide-moment');
+
+    expect([...lap.fightBacks]).toEqual([[0, { againstDriverId: 'bob', lapsLeft: 2 }]]);
+    expect(lap.lostTimesInSeconds.get(0)).toBe(2);
+    expect(lap.incidents[0]?.kind).toBe('wide-moment');
+  });
+
+  it('ends it after a spin', () => {
+    expect(lapWithError('error').fightBacks.size).toBe(0);
   });
 });
 
@@ -456,7 +497,10 @@ describe('runBattleLap with the safety car called', () => {
       battles: quiet,
       rollOf: () => 0.999,
       errors: {
-        errorOf: () => ({ spotIndex: 1, outcome: { retired: true, lostTimeInSeconds: 0 } }),
+        errorOf: () => ({
+          spotIndex: 1,
+          error: { kind: 'error', retired: true, lostTimeInSeconds: 0 },
+        }),
       },
       safetyCar: {
         calledAtInSeconds: 30,

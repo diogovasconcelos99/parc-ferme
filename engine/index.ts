@@ -58,6 +58,7 @@ export {
   lapPassesOf,
   lapTimeLossesOf,
   lapTimingPointsOf,
+  endsFightBack,
   fightBackStartedByPass,
   isSlowedBySafetyCar,
   lastLapPitLossInSeconds,

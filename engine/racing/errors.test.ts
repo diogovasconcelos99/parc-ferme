@@ -3,26 +3,28 @@ import type { ErrorBalance } from './balance';
 import { errorChancesPerLapOf, errorOutcomeOf, highestErrorChanceOf } from './errors';
 
 const errors: ErrorBalance = {
-  timeLossChancePerRace: 0.2,
+  wideMomentChancePerRace: 0.3,
+  spinChancePerRace: 0.2,
   retirementChancePerRace: 0.1,
   pastCliffTimeLossMultiplier: 3,
   pastCliffRetirementMultiplier: 1.2,
-  minimumLostTimeInSeconds: 4,
-  maximumLostTimeInSeconds: 20,
+  wideMomentLostTime: { minimumLostTimeInSeconds: 1, maximumLostTimeInSeconds: 5 },
+  spinLostTime: { minimumLostTimeInSeconds: 4, maximumLostTimeInSeconds: 20 },
 };
 
 describe('errorChancesPerLapOf', () => {
   it("spreads the balance's chances over the race's laps", () => {
     const perLap = errorChancesPerLapOf(10, errors);
 
-    expect(1 - (1 - perLap.timeLoss) ** 10).toBeCloseTo(0.2);
+    expect(1 - (1 - perLap.wideMoment) ** 10).toBeCloseTo(0.3);
+    expect(1 - (1 - perLap.spin) ** 10).toBeCloseTo(0.2);
     expect(1 - (1 - perLap.retirement) ** 10).toBeCloseTo(0.1);
   });
 });
 
 describe('highestErrorChanceOf', () => {
   it('is never under a chance that ends in an error, on fresh tyres or past the cliff', () => {
-    const chances = { timeLoss: 0.02, retirement: 0.01 };
+    const chances = { wideMoment: 0.03, spin: 0.02, retirement: 0.01 };
     const multipliers = [
       { pastCliffTimeLossMultiplier: 3, pastCliffRetirementMultiplier: 1.2 },
       { pastCliffTimeLossMultiplier: 1.2, pastCliffRetirementMultiplier: 3 },
@@ -40,20 +42,28 @@ describe('highestErrorChanceOf', () => {
 });
 
 describe('errorOutcomeOf', () => {
-  const chances = { timeLoss: 0.2, retirement: 0.1 };
+  const chances = { wideMoment: 0.05, spin: 0.2, retirement: 0.1 };
   const outcomeOf = (roll: number, isPastCliff = false) =>
     errorOutcomeOf({ outcome: roll, lostTime: 0.75 }, chances, isPastCliff, errors);
-  const retired = { retired: true, lostTimeInSeconds: 0 };
-  const delayed = { retired: false, lostTimeInSeconds: 12 };
+  const retirement = { kind: 'error', retired: true, lostTimeInSeconds: 0 };
+  const spin = { kind: 'error', retired: false, lostTimeInSeconds: 12 };
+  const wideMoment = { kind: 'wide-moment', retired: false, lostTimeInSeconds: 3 };
 
-  it('retires, delays or leaves a car alone by its roll', () => {
-    expect([outcomeOf(0.05), outcomeOf(0.2), outcomeOf(0.31)]).toEqual([retired, delayed, null]);
+  it('has a car retire, spin, run wide or make no error by its roll', () => {
+    expect([outcomeOf(0.05), outcomeOf(0.2), outcomeOf(0.31), outcomeOf(0.36)]).toEqual([
+      retirement,
+      spin,
+      wideMoment,
+      null,
+    ]);
   });
 
   it('raises losing time a lot and retiring a little past the cliff', () => {
-    expect([outcomeOf(0.11, true), outcomeOf(0.71, true), outcomeOf(0.73, true)]).toEqual([
-      retired,
-      delayed,
+    expect([0.11, 0.71, 0.73, 0.86, 0.88].map((outcome) => outcomeOf(outcome, true))).toEqual([
+      retirement,
+      spin,
+      wideMoment,
+      wideMoment,
       null,
     ]);
   });

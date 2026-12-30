@@ -144,18 +144,9 @@ const crashBalanceSchema = z
   )
   .readonly();
 
-/** A driver's own errors, and what they cost (see errors.ts). */
-const errorBalanceSchema = z
+/** The least and the most time a kind of driver error costs, in seconds (see lostTime.ts). */
+const lostTimeRangeSchema = z
   .strictObject({
-    /** The chance of an error that only costs time, over a race. 0 means never. */
-    timeLossChancePerRace: z.number().min(0).max(1),
-    /** The chance of an error that retires the car, over a race. 0 means never. */
-    retirementChancePerRace: z.number().min(0).max(1),
-    /** What tyres past their cliff multiply the chance of losing time by. */
-    pastCliffTimeLossMultiplier: z.number().min(1),
-    /** The same for the chance of retiring. */
-    pastCliffRetirementMultiplier: z.number().min(1),
-    /** The least and the most time an error that only costs time loses, in seconds, as above. */
     minimumLostTimeInSeconds: z.number().min(0),
     maximumLostTimeInSeconds: z.number().min(0),
   })
@@ -164,6 +155,24 @@ const errorBalanceSchema = z
       minimumLostTimeInSeconds <= maximumLostTimeInSeconds,
     'The least time lost cannot be more than the most',
   )
+  .readonly();
+
+/** A driver's own errors, and what they cost (see errors.ts). */
+const errorBalanceSchema = z
+  .strictObject({
+    /** The chance of running wide, which costs a little time, over a race. 0 means never. */
+    wideMomentChancePerRace: z.number().min(0).max(1),
+    /** The chance of a spin that only costs time, over a race. 0 means never. */
+    spinChancePerRace: z.number().min(0).max(1),
+    /** The chance of an error that retires the car, over a race. 0 means never. */
+    retirementChancePerRace: z.number().min(0).max(1),
+    /** What tyres past their cliff multiply the chances of a wide moment and of a spin by. */
+    pastCliffTimeLossMultiplier: z.number().min(1),
+    /** The same for the chance of retiring. */
+    pastCliffRetirementMultiplier: z.number().min(1),
+    wideMomentLostTime: lostTimeRangeSchema,
+    spinLostTime: lostTimeRangeSchema,
+  })
   .readonly();
 
 /** When the safety car comes out, and what it changes (see safetyCar.ts). */

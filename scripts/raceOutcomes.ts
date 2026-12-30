@@ -40,6 +40,8 @@ export interface RaceOutcomes {
   readonly crashRetirementsPerRace: number;
   /** Drivers' own errors, a race: those that only cost time and those that retired the car. */
   readonly driverErrorsPerRace: number;
+  /** Those of them that were wide moments, a race. */
+  readonly wideMomentsPerRace: number;
   /** Cars their driver's own error retired, a race. */
   readonly errorRetirementsPerRace: number;
   readonly safetyCarsPerRace: number;
@@ -106,6 +108,7 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
   let contacts = 0;
   let crashRetirements = 0;
   let driverErrors = 0;
+  let wideMoments = 0;
   let errorRetirements = 0;
   let safetyCars = 0;
   let safetyCarRaces = 0;
@@ -154,7 +157,8 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
     /* Retakes leave out what any incident cut short, but only contact counts as contact. */
     const incidents = laps.flatMap(({ lastLapIncidents = [] }) => lastLapIncidents);
     contacts += incidents.filter(({ kind }) => kind === 'contact').length;
-    driverErrors += incidents.filter(({ kind }) => kind === 'error').length;
+    driverErrors += incidents.filter(({ kind }) => kind !== 'contact').length;
+    wideMoments += incidents.filter(({ kind }) => kind === 'wide-moment').length;
     const retirementCauses = result.details?.retirementCauses ?? [];
     crashRetirements += retirementCauses.filter((cause) => cause === 'crash').length;
     errorRetirements += retirementCauses.filter((cause) => cause === 'error').length;
@@ -205,6 +209,7 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
     contactsPerRace: contacts / races,
     crashRetirementsPerRace: crashRetirements / races,
     driverErrorsPerRace: driverErrors / races,
+    wideMomentsPerRace: wideMoments / races,
     errorRetirementsPerRace: errorRetirements / races,
     safetyCarsPerRace: safetyCars / races,
     safetyCarRaceShare: safetyCarRaces / races,

@@ -1,16 +1,19 @@
 /**
- * A driver's own errors, with no other car involved: a mistake that only costs time, or one that
- * retires the car. Both happen at an overtaking spot.
+ * A driver's own errors, with no other car involved: a wide moment, which costs a little time, a
+ * spin, which costs more, or a mistake that retires the car. All happen at an overtaking spot.
  */
 import { wholeRoot } from '../shared';
 import type { ErrorBalance } from './balance';
 import type { IncidentOutcome } from './contact';
 import { lostTimeInSecondsOf } from './lostTime';
+import type { Incident } from './schema';
 
 /** The chances of each kind of error over a stretch of running: a lap or a whole race. */
 export interface ErrorChances {
-  /** An error that costs time, the car carrying on. */
-  readonly timeLoss: number;
+  /** Running wide, the car carrying on with little time lost. */
+  readonly wideMoment: number;
+  /** A spin, the car carrying on with more time lost. */
+  readonly spin: number;
   /** An error that retires the car. */
   readonly retirement: number;
 }
@@ -22,7 +25,8 @@ export interface ErrorChances {
 export function errorChancesPerLapOf(laps: number, errors: ErrorBalance): ErrorChances {
   const perLap = (chancePerRace: number) => 1 - wholeRoot(1 - chancePerRace, laps);
   return {
-    timeLoss: perLap(errors.timeLossChancePerRace),
+    wideMoment: perLap(errors.wideMomentChancePerRace),
+    spin: perLap(errors.spinChancePerRace),
     retirement: perLap(errors.retirementChancePerRace),
   };
 }
@@ -33,7 +37,7 @@ export function errorChancesPerLapOf(laps: number, errors: ErrorBalance): ErrorC
  */
 export function highestErrorChanceOf(chances: ErrorChances, errors: ErrorBalance): number {
   return (
-    (chances.timeLoss + chances.retirement) *
+    (chances.retirement + chances.spin + chances.wideMoment) *
     Math.max(1, errors.pastCliffTimeLossMultiplier, errors.pastCliffRetirementMultiplier)
   );
 }
@@ -47,19 +51,35 @@ export interface ErrorRolls {
   readonly lostTime: number;
 }
 
+/** What a driver's error does to the car. A spin and an error that retires it are both an `error`. */
+export interface DriverError extends IncidentOutcome {
+  readonly kind: Exclude<Incident['kind'], 'contact'>;
+}
+
 /**
- * What a car's error on a lap does to it, or null when it makes none. Tyres past their cliff
- * multiply each chance by its own factor.
+ * A car's error on a lap, or null when it makes none. Tyres past their cliff multiply the chance of
+ * each kind by its own factor.
  */
 export function errorOutcomeOf(
   { outcome, lostTime }: Pick<ErrorRolls, 'outcome' | 'lostTime'>,
   chances: ErrorChances,
   isPastCliff: boolean,
   errors: ErrorBalance,
-): IncidentOutcome | null {
+): DriverError | null {
   const retirement = chances.retirement * (isPastCliff ? errors.pastCliffRetirementMultiplier : 1);
-  if (outcome < retirement) return { retired: true, lostTimeInSeconds: 0 };
-  const timeLoss = chances.timeLoss * (isPastCliff ? errors.pastCliffTimeLossMultiplier : 1);
-  if (outcome >= retirement + timeLoss) return null;
-  return { retired: false, lostTimeInSeconds: lostTimeInSecondsOf(lostTime, errors) };
+  if (outcome < retirement) return { kind: 'error', retired: true, lostTimeInSeconds: 0 };
+  const timeLossMultiplier = isPastCliff ? errors.pastCliffTimeLossMultiplier : 1;
+  const costingTime = (
+    kind: DriverError['kind'],
+    lostTimeRange: ErrorBalance['spinLostTime'],
+  ): DriverError => ({
+    kind,
+    retired: false,
+    lostTimeInSeconds: lostTimeInSecondsOf(lostTime, lostTimeRange),
+  });
+  const retirementOrSpin = retirement + chances.spin * timeLossMultiplier;
+  if (outcome < retirementOrSpin) return costingTime('error', errors.spinLostTime);
+  const anyError = retirementOrSpin + chances.wideMoment * timeLossMultiplier;
+  if (outcome < anyError) return costingTime('wide-moment', errors.wideMomentLostTime);
+  return null;
 }

@@ -105,8 +105,10 @@ const carStateSchema = z
     retirementCause: retirementCauseSchema.nullable(),
     /** The race time a mechanical failure stopped it at, in seconds. Only for a car that had one. */
     failedAtInSeconds: z.number().min(0).optional(),
-    /** The driver's chance on each lap of an error that only costs time, on tyres short of the cliff. */
-    timeLossErrorChancePerLap: z.number().min(0).max(1),
+    /** The driver's chance on each lap of a wide moment, on tyres short of the cliff. */
+    wideMomentChancePerLap: z.number().min(0).max(1),
+    /** The same for a spin that only costs time. */
+    spinChancePerLap: z.number().min(0).max(1),
     /** The same for an error that retires the car. */
     retiringErrorChancePerLap: z.number().min(0).max(1),
     /**
@@ -150,7 +152,8 @@ const overtakingMoveSchema = z
 /** Contact between two cars at a spot, or one driver's own error there, and what it did. */
 const incidentSchema = z
   .strictObject({
-    kind: z.enum(['contact', 'error']),
+    /** A driver's own error is a `wide-moment` when it costs little, else an `error`. */
+    kind: z.enum(['contact', 'error', 'wide-moment']),
     /** How far round the lap it happened, from 0 to 1: at a spot. */
     at: z.number().gt(0).max(1),
     /** In contact, the attacking car, then the one it was trying to pass; else the car that erred. */

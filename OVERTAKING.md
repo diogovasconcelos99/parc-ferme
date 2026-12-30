@@ -161,6 +161,9 @@ A spin costs 2 to 10 s, and as in contact, the more time it is, the less likely.
 up and loses any fight-back it was on. A race has about 1.4 spins, and one retirement from an error
 every three or four races. Turning crashes off for a career turns these off too.
 
+There is a third kind, a **wide moment**: like a spin, but it costs only 0.5 to 5 s, on the same curve,
+and does not end a fight-back. Its chance is 0 for now, so it never happens yet.
+
 ### Passing anywhere
 
 A car at least **2.5 s a lap** quicker goes past as soon as it catches the car ahead, even between
@@ -198,8 +201,9 @@ The balance values are `evenPassChanceDeltaInSeconds` (0.61), `certainPassAdvant
 `deniedMovesPerPass` (1), `passAnywhereAdvantageInSeconds` (2.5) and `fightBack` (0.55 s, 3 laps).
 Contact has its own under `crashes`: `contactChanceAtEqualPace` (0.04), `noContactPaceGapInSeconds`
 (0.9), `oneRetiresShare` (0.6), `bothRetireShare` (0.1) and 2 to 10 s of lost time. Driver errors
-have theirs under `errors`: `timeLossChancePerRace` (0.07), `retirementChancePerRace` (0.014),
-`pastCliffTimeLossMultiplier` (3), `pastCliffRetirementMultiplier` (1.2) and 2 to 10 s of lost time.
+have theirs under `errors`: `wideMomentChancePerRace` (0), `spinChancePerRace` (0.07),
+`retirementChancePerRace` (0.014), `pastCliffTimeLossMultiplier` (3), `pastCliffRetirementMultiplier`
+(1.2), `wideMomentLostTime` (0.5 to 5 s) and `spinLostTime` (2 to 10 s).
 
 The safety car closes the field up, so it sets how much passing follows a restart. Its values are under
 `safetyCar`: `chanceAfterCrash` (0.5), `chanceAfterMechanicalFailure` (0.05), a stay of 3 to 5 laps,

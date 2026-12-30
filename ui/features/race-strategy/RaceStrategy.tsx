@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { stintsOf, type Strategy } from '../../../engine';
-import { COMPOUND_LETTERS } from '../../shared/compounds';
+import { COMPOUND_LETTERS, COMPOUND_NAMES } from '../../shared/compounds';
+import { CompoundBadge } from '../../shared/components/CompoundBadge';
 import { CompoundButtons } from '../../shared/components/CompoundButtons';
 import { Screen } from '../../shared/components/Screen';
 import screen from '../../shared/components/Screen.module.css';
@@ -38,7 +39,7 @@ interface RaceStrategyProps {
 
 /**
  * The next race after qualifying: the player's plan for it, starting from the team's plan, beside
- * the suggested plans and the grid. The player can load any suggestion, or edit the starting
+ * what to expect of the tyres, the suggested plans and the grid. The player can load any suggestion, or edit the starting
  * compound and each stop, and starts the race once the plan keeps to the pit rules. The plan is
  * not kept on leaving.
  */
@@ -76,6 +77,7 @@ export function RaceStrategy({
           </Button>
         </>
       }
+      wide
       fillsWindow
     >
       <dl className={styles.facts}>
@@ -155,35 +157,38 @@ export function RaceStrategy({
           </Button>
         </section>
 
-        <section className={styles.panel} aria-labelledby="suggested-plans">
-          <div className={styles.panelHeader}>
-            <h2 id="suggested-plans">Suggested plans</h2>
-          </div>
-          <ul className={styles.plans}>
-            {view.options.map((option) => (
-              <li key={option.summary}>
-                <button
-                  type="button"
-                  className={styles.plan}
-                  aria-label={`Use ${option.summary}`}
-                  aria-pressed={isSamePlan(option.strategy, plan)}
-                  title={option.summary}
-                  onClick={() => setPlan(option.strategy)}
-                >
-                  <span className={styles.planLine}>
-                    <span>{shortPlan(option.strategy)}</span>
-                    <span className={styles.quiet}>
-                      {option.timeBehindFastestInSeconds === 0
-                        ? 'fastest'
-                        : secondsBehind(option.timeBehindFastestInSeconds)}
+        <div className={styles.tyresAndPlans}>
+          <TyreTable tyres={view.tyres} />
+          <section className={styles.panel} aria-labelledby="suggested-plans">
+            <div className={styles.panelHeader}>
+              <h2 id="suggested-plans">Suggested plans</h2>
+            </div>
+            <ul className={styles.plans}>
+              {view.options.map((option) => (
+                <li key={option.summary}>
+                  <button
+                    type="button"
+                    className={styles.plan}
+                    aria-label={`Use ${option.summary}`}
+                    aria-pressed={isSamePlan(option.strategy, plan)}
+                    title={option.summary}
+                    onClick={() => setPlan(option.strategy)}
+                  >
+                    <span className={styles.planLine}>
+                      <span>{shortPlan(option.strategy)}</span>
+                      <span className={styles.quiet}>
+                        {option.timeBehindFastestInSeconds === 0
+                          ? 'fastest'
+                          : secondsBehind(option.timeBehindFastestInSeconds)}
+                      </span>
                     </span>
-                  </span>
-                  <StintBar thin stints={stintsOf(option.strategy, view.laps)} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
+                    <StintBar thin stints={stintsOf(option.strategy, view.laps)} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
 
         <section ref={gridPanel} className={styles.panel}>
           <Table>
@@ -229,6 +234,45 @@ function PlanComparison({ seconds }: { readonly seconds: number | null }) {
     <>
       Behind the fastest plan: <strong>{behind}</strong>
     </>
+  );
+}
+
+/* What each compound offers the player's car. Its wear holds only until its cliff. */
+function TyreTable({ tyres }: Pick<RaceStrategyView, 'tyres'>) {
+  return (
+    <section className={styles.panel} aria-labelledby="tyres">
+      <div className={styles.panelHeader}>
+        <h2 id="tyres">Tyres</h2>
+        <span className={styles.quiet}>Estimates for your car in clean air</span>
+      </div>
+      <Table>
+        <thead>
+          <tr>
+            <th scope="col">Tyre</th>
+            <NumberHeader>New tyre lap</NumberHeader>
+            <NumberHeader>Loss per lap</NumberHeader>
+            <NumberHeader>Cliff after</NumberHeader>
+          </tr>
+        </thead>
+        <tbody>
+          {tyres.map(({ compound, newTyreLap, lossPerLap, cliffAfter }) => (
+            <tr key={compound}>
+              <td>
+                <span className={styles.tyre}>
+                  <CompoundBadge compound={compound} />
+                  <span aria-hidden="true">{COMPOUND_NAMES[compound]}</span>
+                </span>
+              </td>
+              <NumberCell>
+                <strong>{newTyreLap}</strong>
+              </NumberCell>
+              <NumberCell>{lossPerLap}</NumberCell>
+              <NumberCell>{cliffAfter}</NumberCell>
+            </tr>
+          ))}
+        </tbody>
+      </Table>
+    </section>
   );
 }
 

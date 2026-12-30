@@ -46,6 +46,21 @@ const upcoming: UpcomingRaceWeekend = {
   round: 3,
   weekend: { seed: 7, circuit, grid: [carl, ana, bea, dan], qualifyingFailures: [dan] },
   playerGridSlot: 2,
+  tyreEstimates: [
+    {
+      compound: 'soft',
+      newTyreLapInSeconds: 96.8716,
+      wearInSecondsPerLap: 0.12,
+      lapsBeforeCliff: 22,
+    },
+    {
+      compound: 'medium',
+      newTyreLapInSeconds: 97.4216,
+      wearInSecondsPerLap: 0.0285,
+      lapsBeforeCliff: 69,
+    },
+    { compound: 'hard', newTyreLapInSeconds: 60, wearInSecondsPerLap: 0.0166, lapsBeforeCliff: 70 },
+  ],
   teamStrategy: teamPlan,
   options: [
     { strategy: teamPlan, timeBehindFastestInSeconds: 0 },
@@ -74,6 +89,14 @@ describe('raceStrategyView', () => {
       gridPosition: 3,
     });
     expect(stopCostInSeconds).toHaveBeenCalledWith(circuit, career.world.balance.tyres);
+  });
+
+  it('writes out what to expect of each compound, with no cliff for a set that lasts the race', () => {
+    expect(raceStrategyView(career, upcoming).tyres).toEqual([
+      { compound: 'soft', newTyreLap: '1:36.872', lossPerLap: '+0.120 s', cliffAfter: '22 laps' },
+      { compound: 'medium', newTyreLap: '1:37.422', lossPerLap: '+0.029 s', cliffAfter: '69 laps' },
+      { compound: 'hard', newTyreLap: '1:00.000', lossPerLap: '+0.017 s', cliffAfter: 'None' },
+    ]);
   });
 
   it('lists the grid in starting order, marking the player and the cars without a time', () => {

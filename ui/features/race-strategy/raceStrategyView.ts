@@ -8,6 +8,7 @@ import {
   type UpcomingRaceWeekend,
 } from '../../../engine';
 import { COMPOUND_NAMES } from '../../shared/compounds';
+import { lapTime, lossPerLap } from '../../shared/format';
 import { namesOf } from '../../shared/names';
 
 /** The most stops the player may plan. The AI never plans more than two. */
@@ -34,6 +35,16 @@ interface StrategyOptionRow {
   readonly timeBehindFastestInSeconds: number;
 }
 
+interface TyreRow {
+  readonly compound: TyreCompound;
+  /** The first lap on a new set, for the player's car in clean air: "1:36.872". */
+  readonly newTyreLap: string;
+  /** What each lap after it adds until the cliff: "+0.120 s". */
+  readonly lossPerLap: string;
+  /** How many laps a set runs before its cliff, or "None" when the race has no more than that. */
+  readonly cliffAfter: string;
+}
+
 export interface RaceStrategyView {
   readonly year: number;
   /** 1-based. */
@@ -46,6 +57,8 @@ export interface RaceStrategyView {
   readonly stopCostInSeconds: number;
   /** How hard the circuit is on tyres, from 1 (gentle) to 5 (severe). */
   readonly tyreStress: number;
+  /** What the player's car can expect of each compound, softest first. */
+  readonly tyres: readonly TyreRow[];
   readonly driverName: string;
   /** The player's 1-based starting position. */
   readonly gridPosition: number;
@@ -69,7 +82,7 @@ export interface PlanCheck {
 /** The player's next race weekend, after qualifying, as the race strategy screen shows it. */
 export function raceStrategyView(
   career: Career,
-  { round, weekend, playerGridSlot, teamStrategy, options }: UpcomingRaceWeekend,
+  { round, weekend, playerGridSlot, tyreEstimates, teamStrategy, options }: UpcomingRaceWeekend,
 ): RaceStrategyView {
   const { world, season, playerDriverId } = career;
   const names = namesOf(career);
@@ -84,6 +97,14 @@ export function raceStrategyView(
     laps: circuit.laps,
     stopCostInSeconds: stopCostInSeconds(circuit, world.balance.tyres),
     tyreStress: circuit.tyreStress,
+    tyres: tyreEstimates.map(
+      ({ compound, newTyreLapInSeconds, wearInSecondsPerLap, lapsBeforeCliff }) => ({
+        compound,
+        newTyreLap: lapTime(newTyreLapInSeconds),
+        lossPerLap: lossPerLap(wearInSecondsPerLap),
+        cliffAfter: lapsBeforeCliff < circuit.laps ? `${lapsBeforeCliff} laps` : 'None',
+      }),
+    ),
     driverName: names.driver(playerDriverId),
     gridPosition: playerGridSlot + 1,
     grid: grid.map((entry, gridSlot) => ({

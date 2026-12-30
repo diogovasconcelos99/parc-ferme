@@ -79,5 +79,11 @@ export {
 } from './sectorTimes';
 export { stintsOf, type Stint } from './stints';
 export { strategyOfCode } from './strategyCode';
-export { lastLapBeforeCliff, stopCostInSeconds, currentCompound } from './tyres';
+export {
+  lastLapBeforeCliff,
+  stopCostInSeconds,
+  currentCompound,
+  tyreEstimates,
+  type TyreEstimate,
+} from './tyres';
 export { constructorStandings, driverStandings, type Standing } from './standings';

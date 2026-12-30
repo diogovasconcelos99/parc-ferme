@@ -9,6 +9,7 @@ import {
   percent,
   playerStatusLine,
   position,
+  lossPerLap,
   raceGap,
   rating,
   RETIREMENT_DETAILS,
@@ -153,5 +154,9 @@ describe('format', () => {
       '+1:02.349',
       '+10:00.000',
     ]);
+  });
+
+  it("writes a tyre's loss a lap to the thousandth", () => {
+    expect([0.12, 0.0285, 0.0166].map(lossPerLap)).toEqual(['+0.120 s', '+0.029 s', '+0.017 s']);
   });
 });

@@ -106,9 +106,11 @@ the strategy screen on the grid, with the team plan (the player's car's own AI s
 the five fastest plans with their time behind the fastest, and the starting compound and up to
 three stops to edit. The weekend is worked out ahead from the career's state without saving anything
 (`upcomingRaceWeekend`), so the race then runs on the same grid, and the player's plan changes no
-other car's strategy or luck. Next race is offered only while the player has a seat. Sim race runs
-the next race at once, and Sim to season end every race left; both, and every race the player is
-not in, keep the player's car on its AI strategy.
+other car's strategy or luck. The screen also shows what to expect of each compound at the player's
+own race pace (`tyreEstimates` in `engine/racing/tyres.ts`): its lap on new tyres, what it loses a
+lap and when it reaches its cliff. Next race is offered only while the player has a seat. Sim race
+runs the next race at once, and Sim to season end every race left; both, and every race the player
+is not in, keep the player's car on its AI strategy.
 
 Start race on the strategy screen opens the live race view (`ui/features/live-race/`): every car in
 race order with its stints so far (the last three, where it has had more), its time over the last lap it completed, its interval to the car

@@ -397,6 +397,8 @@ export function runBattleLap<Run extends BattleRun>({
       }
 
       const passed = isUnder(roll);
+      /* A pass is only made once the car gets to the spot, which may be after the call. */
+      if (passed && isNeutralised(attacker.cleanAirFinishInSeconds)) return false;
       attacker.cleanAirFinishInSeconds += battles.fightLossInSeconds;
       attacker.finishInSeconds += battles.fightLossInSeconds;
       defender.finishInSeconds += battles.fightLossInSeconds;

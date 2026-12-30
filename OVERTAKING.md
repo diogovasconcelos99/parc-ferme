@@ -46,13 +46,13 @@ For a car right behind:
 | ------------------- | ---------------- |
 | 0.10 s              | under 1%         |
 | 0.27 s              | 6%               |
-| 0.40 s              | 19%              |
-| 0.61 s              | 50%              |
-| 0.90 s              | 83%              |
+| 0.40 s              | 20%              |
+| 0.60 s              | 50%              |
+| 0.90 s              | 84%              |
 | 1.20 s              | 96%              |
 | 1.50 s or more      | 100%             |
 
-Small advantages are worth very little, and the chance climbs steeply around 0.61 s.
+Small advantages are worth very little, and the chance climbs steeply around 0.6 s.
 
 ### 2. Gap
 
@@ -72,7 +72,7 @@ The gap is measured at the start of the stretch. The share follows a bell curve:
 There is no rule that a car must be within a set time to try. The cut at about 2.7 s is only a
 shortcut: under 1 in 8000 of the chance is left there, and skipping it keeps races fast.
 
-So a car 0.90 s a lap quicker has an 83% chance right behind, and about 42% from 1 s back.
+So a car 0.90 s a lap quicker has an 84% chance right behind, and about 42% from 1 s back.
 
 ### 3. Sharing it out between spots
 
@@ -116,8 +116,8 @@ A **move** is an attempt, and it either passes or is **denied**.
 - Every move costs **both** cars 0.1 s, so a long fight lets other cars close in.
 - Cars close together are denied more often: right behind there is about one denied move for each
   pass, and fewer as the gap grows.
-- A car that passes moves up to the time of the car it passed, which then drops at least the following gap
-  behind it.
+- A car that passes keeps its own time, so a pass never makes its lap quicker. The car it passed drops
+  at least the following gap behind it.
 
 ### Contact
 
@@ -195,7 +195,7 @@ The main files are `traffic.ts` (chances), `battles.ts` (a lap of battles),
 check the results against the targets with `npm run simulate -- --race-outcomes` and
 `--strategy-metrics`.
 
-The balance values are `evenPassChanceDeltaInSeconds` (0.61), `certainPassAdvantageInSeconds`
+The balance values are `evenPassChanceDeltaInSeconds` (0.6), `certainPassAdvantageInSeconds`
 (1.5), `halfPassChanceGapInSeconds` (1), `followingGapInSeconds` (0.35), and under `battles`:
 `towInSeconds` (0.27), `dirtyAirInSecondsPerLap` (0.2), `fightLossInSeconds` (0.1),
 `deniedMovesPerPass` (1), `passAnywhereAdvantageInSeconds` (2.5) and `fightBack` (0.55 s, 3 laps).

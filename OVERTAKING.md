@@ -168,6 +168,10 @@ safety car it costs nothing.
   already made a call for the lap keeps it.
 - **With the safety car out**, damage counts in what a stop gains. The wing takes as long to change.
 
+The live race says which part was damaged in the toast for the contact, and the pit wall has what the
+damage costs the player's car on every lap, what a stop costs with a new wing and whether the next one
+changes it. All of it shows from the moment of the contact.
+
 ### Driver errors
 
 A driver can also make a mistake alone, at a spot, with no other car involved. It has nothing to do

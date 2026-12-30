@@ -492,6 +492,15 @@ describe('runBattleLap with crashes', () => {
       expect(onDamageToPitEntry).toHaveBeenCalledExactlyOnceWith(bob, bentWing);
     });
 
+    it('has the damage in the incident, for the car it was done to', () => {
+      const lap = crashLap(0.9, 0, {
+        damageOf: (_attacker, _spotIndex, role) => (role === 'attacker' ? bentWing : null),
+      });
+
+      expect(lap.incidents[0]?.cars[0]).toMatchObject({ driverId: 'bob', damage: bentWing });
+      expect(lap.incidents[0]?.cars[1]).not.toHaveProperty('damage');
+    });
+
     it('pits a car sent in for its damage', () => {
       const lap = crashLap(0.9, 0, {
         damageOf: (_attacker, _spotIndex, role) => (role === 'attacker' ? bentWing : null),

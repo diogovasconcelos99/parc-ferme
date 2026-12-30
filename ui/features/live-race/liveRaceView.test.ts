@@ -15,16 +15,20 @@ import {
   safetyCarStopCostInSeconds,
   stintsOf,
   stopCostInSeconds,
+  wingChangeInSeconds,
+  type CarDamage,
   type Career,
   type RaceCall,
   type TyreCompound,
 } from '../../../engine';
+import { damageAt, damageFigureOf } from './damage';
 import { liveRaceView, pitCallView } from './liveRaceView';
 import { fightBacksOf } from './fightBacks';
 import { raceTimelineOf } from './raceTimeline';
 
 vi.mock('../../../engine');
 vi.mock('../../shared/names');
+vi.mock('./damage');
 vi.mock('./fightBacks');
 /* These only read what they are given, so the real functions stand in for the mocks. */
 const engine = await vi.importActual<typeof import('../../../engine')>('../../../engine');
@@ -37,6 +41,9 @@ beforeEach(() => {
   vi.mocked(namesOf).mockReturnValue(fakeNames);
   vi.mocked(fightBacksOf).mockReturnValue(new Map());
   vi.mocked(stopCostInSeconds).mockReturnValue(21.25);
+  vi.mocked(wingChangeInSeconds).mockReturnValue(0);
+  /* No car has more damage than it last crossed the line with, which is none. */
+  vi.mocked(damageAt).mockReturnValue(null);
   vi.mocked(safetyCarStopCostInSeconds).mockReturnValue(13);
   vi.mocked(isSlowedBySafetyCar).mockImplementation(engine.isSlowedBySafetyCar);
   /* A stand-in that says what it was given: the stops made and the laps completed. */
@@ -52,6 +59,11 @@ beforeEach(() => {
 /* Bea, the fake career's player, two races into a season of three: this is round 3, at East. */
 const career = fakeCareer();
 const timeline = raceTimelineOf(fakeRaceLaps);
+const bentWing: CarDamage = {
+  permanentInSecondsPerLap: 0,
+  frontWingInSecondsPerLap: 0.6,
+  blownTyreInSecondsPerLap: 0,
+};
 const view = (raceTimeInSeconds: number, started = true) =>
   liveRaceView(career, timeline, raceTimeInSeconds, started);
 const rowsAt = (raceTimeInSeconds: number) =>
@@ -277,6 +289,29 @@ describe('liveRaceView', () => {
     expect(view(99).planLine).toBe('No more stops planned.');
   });
 
+  it("has the figure for the damage on the player's car, until it has broken down", () => {
+    const figure = { lossPerLap: '0.6 s', kinds: 'front wing', severity: 'damaged' } as const;
+    vi.mocked(damageAt).mockReturnValue(bentWing);
+    vi.mocked(damageFigureOf).mockReturnValue(figure);
+
+    expect(view(0).damage).toBe(figure);
+    expect(damageFigureOf).toHaveBeenCalledWith(bentWing);
+    expect(liveRaceView(fakeCareer({ playerDriverId: 'carl' }), timeline, 200, true).damage).toBe(
+      null,
+    );
+  });
+
+  it('says whether the next stop changes a damaged front wing', () => {
+    vi.mocked(damageAt).mockReturnValue(bentWing);
+    vi.mocked(wingChangeInSeconds).mockReturnValueOnce(7.5);
+
+    expect(view(0).planLine).toBe('Next stop: box on lap 1 for Hard, with a new front wing.');
+    expect(wingChangeInSeconds).toHaveBeenCalledWith(bentWing, 1, career.world.balance.damage);
+    expect(view(0).planLine).toBe('Next stop: box on lap 1 for Hard, without a new front wing.');
+    /* Bea's stop is made: none is left to change it at. */
+    expect(view(99).planLine).toBe('No more stops planned: the front wing stays as it is.');
+  });
+
   it('gives what a stop costs when raced and with the safety car out', () => {
     const { circuits, balance } = career.world;
     const east = circuits.find(({ id }) => id === 'east');
@@ -483,6 +518,26 @@ describe('pitCallView', () => {
     });
   });
 
+  it('says that new tyres fix a blown one, in place of its age', () => {
+    vi.mocked(damageAt).mockReturnValue({ ...bentWing, blownTyreInSecondsPerLap: 24.5 });
+
+    expect(pitCallView(withRules(2), timeline, 50, 1, []).tyresLine).toBe(
+      'New tyres fix the blown one.',
+    );
+  });
+
+  it('adds a new front wing to what a stop costs, for the laps left after the call', () => {
+    vi.mocked(damageAt).mockReturnValue(bentWing);
+    vi.mocked(wingChangeInSeconds).mockReturnValue(7.5);
+
+    expect(pitCallView(withRules(2), timeline, 50, 1, [])).toMatchObject({
+      stopCost: '28.8 s',
+      stopCostNote: 'with a new wing',
+      isStopCheaper: false,
+    });
+    expect(vi.mocked(wingChangeInSeconds).mock.lastCall?.slice(0, 2)).toEqual([bentWing, 1]);
+  });
+
   it('gives what a stop costs while the player has one to make', () => {
     const costAt = (raceTimeInSeconds: number, playerDriverId = 'bea') =>
       pitCallView(withRules(2, playerDriverId), timeline, raceTimeInSeconds, null, []).stopCost;
@@ -563,20 +618,30 @@ describe('with the safety car out', () => {
 
   it('makes a stop cheaper up to its last lap, on which racing starts with the out-lap', () => {
     const costOn = (raceTimeInSeconds: number, callLap: number) => {
-      const { stopCost, isStopCheaper } = pitCallDuring(raceTimeInSeconds, callLap);
-      return [stopCost, isStopCheaper];
+      const panel = pitCallDuring(raceTimeInSeconds, callLap);
+      return [panel.stopCost, panel.stopCostNote, panel.isStopCheaper];
     };
 
-    expect(costOn(149, 2)).toEqual(['21.3 s', false]);
-    expect(costOn(150, 2)).toEqual(['13.0 s', true]);
+    expect(costOn(149, 2)).toEqual(['21.3 s', null, false]);
+    expect(costOn(150, 2)).toEqual(['13.0 s', 'usually 21.3 s', true]);
     expect(vi.mocked(safetyCarStopCostInSeconds).mock.lastCall?.[2]).toEqual({
       isOutLapRaced: false,
     });
-    expect(costOn(400, 4)).toEqual(['13.0 s', true]);
+    expect(costOn(400, 4)).toEqual(['13.0 s', 'usually 21.3 s', true]);
     expect(vi.mocked(safetyCarStopCostInSeconds).mock.lastCall?.[2]).toEqual({
       isOutLapRaced: true,
     });
     /* Past the pit entry on lap 4, the next chance to stop is back in racing. */
-    expect(costOn(520, 5)).toEqual(['21.3 s', false]);
+    expect(costOn(520, 5)).toEqual(['21.3 s', null, false]);
+  });
+
+  it('has a new front wing in what a stop costs and what it usually does', () => {
+    vi.mocked(wingChangeInSeconds).mockReturnValue(7.5);
+
+    expect(pitCallDuring(150, 2)).toMatchObject({
+      stopCost: '20.5 s',
+      stopCostNote: 'new wing, usually 28.8 s',
+      isStopCheaper: true,
+    });
   });
 });

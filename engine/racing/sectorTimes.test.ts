@@ -287,6 +287,24 @@ describe('a lap with contact', () => {
     });
   });
 
+  it('names a car an incident only damaged, with its damage', () => {
+    const damage = { permanentInSecondsPerLap: 0.3 };
+    const ann = { driverId: 'ann', retired: false, lostTimeInSeconds: 0, damage };
+    const after = {
+      ...race(1, [runningCar('ann', 46), crashedCar('bob')]),
+      circuit: { id: 'ring' },
+      lastLapIncidents: [
+        {
+          kind: 'contact',
+          at: 0.4,
+          cars: [{ driverId: 'bob', retired: true, lostTimeInSeconds: 0 }, ann],
+        },
+      ],
+    } as unknown as RaceState;
+
+    expect(lapIncidentsOf(after)[0]?.harmedCars[1]).toEqual(ann);
+  });
+
   it('times each incident, without the time it cost, and names the cars it harmed', () => {
     const after = {
       ...race(1, [runningCar('ann', 46), crashedCar('bob')]),

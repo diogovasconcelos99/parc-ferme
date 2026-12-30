@@ -279,20 +279,22 @@ export function runBattleLap<Run extends BattleRun>({
     const rolls = crashes.rollsOf(attacker.run, spotIndex);
     if (rolls.contact >= chance) return false;
     const outcome = contactOutcomeOf(rolls, crashes.balance);
+    const damageOf = (role: 'attacker' | 'defender') =>
+      outcome[role].retired ? null : crashes.damageOf?.(attacker.run, spotIndex, role);
     const hit = [
-      [attacker, outcome.attacker],
-      [defender, outcome.defender],
+      [attacker, outcome.attacker, damageOf('attacker')],
+      [defender, outcome.defender, damageOf('defender')],
     ] as const;
     incidents.push({
       kind: 'contact',
       at,
-      cars: hit.map(([stretch, hurt]) => harm(stretch, 'contact', hurt)),
+      cars: hit.map(([stretch, hurt, damage]) => {
+        const car = harm(stretch, 'contact', hurt);
+        if (!damage) return car;
+        addDamage(stretch, damage, at);
+        return { ...car, damage };
+      }),
     });
-    for (const role of ['attacker', 'defender'] as const) {
-      if (outcome[role].retired) continue;
-      const damage = crashes.damageOf?.(attacker.run, spotIndex, role);
-      if (damage) addDamage(role === 'attacker' ? attacker : defender, damage, at);
-    }
     return true;
   };
 

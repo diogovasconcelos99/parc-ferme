@@ -216,11 +216,34 @@
   min-width: calc(1.25rem + 3ch);
 }
 
+/* "28.8 s with a new wing" and "0.9 s front wing, permanent". */
+.figures .stopValue {
+  min-width: 10.5rem;
+}
+
+.figures .damageValue {
+  min-width: 12rem;
+}
+
 .figures .cheaperStop {
   color: var(--color-positive);
 }
 
-.figures .usualCost {
+.figures .noDamage {
+  color: var(--color-text-debug);
+  font-weight: normal;
+}
+
+.figures .damaged {
+  color: var(--color-warning);
+}
+
+.figures .criticalDamage {
+  color: var(--color-negative);
+}
+
+/* What a figure is made up of, in small print beside it. */
+.figures .valueNote {
   margin-inline-start: var(--space-2);
   color: var(--color-text-debug);
   font-size: var(--font-size-detail);

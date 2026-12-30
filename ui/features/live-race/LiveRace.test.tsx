@@ -21,6 +21,7 @@ const timeline: RaceTimeline = {
   cars: [],
   passes: [],
   timeLosses: [],
+  damages: [],
   safetyCarPeriods: [],
   momentsInSeconds: [5, 10, 20],
   finishInSeconds: 20,
@@ -37,6 +38,7 @@ const viewAt = (raceTimeInSeconds: number, started: boolean): LiveRaceView => ({
   lap: started ? 1 : 0,
   laps: 2,
   planLine: null,
+  damage: { lossPerLap: 'None', kinds: null, severity: 'none' },
   safetyCarLine: null,
   stopCosts: { racing: '20.8 s', behindSafetyCar: '13.0 s' },
   playerStints: null,
@@ -59,6 +61,7 @@ const pitCallAt = (_raceTimeInSeconds: number, callLap: number | null): PitCallV
   tyresLine: 'On Soft, 6 laps old.',
   warningLine: 'The plan races on fewer than 2 compounds.',
   stopCost: '19.3 s',
+  stopCostNote: null,
   isStopCheaper: false,
 });
 
@@ -186,7 +189,7 @@ describe('LiveRace', () => {
     expect(screen.queryByText('Parc Fermé')).toBeNull();
   });
 
-  it("shows what a stop costs in the pit wall, beside the player's position", () => {
+  it("shows what a stop and any damage cost in the pit wall, beside the player's position", () => {
     const running = (raceTimeInSeconds: number, started: boolean): LiveRaceView => ({
       ...viewAt(raceTimeInSeconds, started),
       rows: [
@@ -216,22 +219,32 @@ describe('LiveRace', () => {
         },
       ],
     });
-    render(
+    const raceWith = (damage: LiveRaceView['damage'], stopCostNote: string | null) => (
       <LiveRace
         timeline={timeline}
         outline={fakeCircuitOutline}
         playerDriverId="ana"
-        viewAt={running}
-        pitCallAt={pitCallAt}
+        viewAt={(...at) => ({ ...running(...at), damage })}
+        pitCallAt={(...at) => ({ ...pitCallAt(...at), stopCostNote })}
         safetyCarPlansFor={noPlans}
         onCall={vi.fn()}
         onFinish={vi.fn()}
-      />,
+      />
     );
+    const { rerender } = render(raceWith(viewAt(0, false).damage, null));
 
-    expect(screen.getByText('Est. time lost per stop').nextElementSibling?.textContent).toBe(
-      '19.3 s',
+    const figure = (label: string) => screen.getByText(label).nextElementSibling?.textContent;
+    expect(figure('Est. time lost per stop')).toBe('19.3 s');
+    expect(figure('Est. damage loss per lap')).toBe('None');
+
+    rerender(
+      raceWith(
+        { lossPerLap: '0.9 s', kinds: 'front wing, permanent', severity: 'damaged' },
+        'with a new wing',
+      ),
     );
+    expect(figure('Est. time lost per stop')).toBe('19.3 s with a new wing');
+    expect(figure('Est. damage loss per lap')).toBe('0.9 s front wing, permanent');
   });
 
   it('marks a disqualified car DSQ and tells the player why, as a status', () => {

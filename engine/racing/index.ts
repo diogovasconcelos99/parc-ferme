@@ -20,6 +20,7 @@ export {
   type RaceCall,
 } from './playerRace';
 export { endsFightBack, fightBackStartedByPass } from './battles';
+export { damageLossInSecondsPerLap, wingChangeInSeconds, withDamage } from './damage';
 export {
   isSlowedBySafetyCar,
   lastLapPitLossInSeconds,
@@ -44,6 +45,7 @@ export {
   failuresAreBackOfGrid,
   pointsSchema,
   raceResultSchema,
+  type CarDamage,
   type CarState,
   type Circuit,
   type Entry,

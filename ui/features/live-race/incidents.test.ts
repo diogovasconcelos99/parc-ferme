@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { lapIncidentsOf, type RaceState } from '../../../engine';
+import { damageNameOf } from './damage';
 import { raceIncidentsOf } from './incidents';
 import type { CarTimeline, RaceTimeline } from './raceTimeline';
 
 vi.mock('../../../engine');
+vi.mock('./damage');
 
 type LapIncidents = ReturnType<typeof lapIncidentsOf>;
 
@@ -21,6 +23,12 @@ function timelineOf(incidentsByLap: readonly LapIncidents[], cars: Partial<CarTi
 
 const delayed = (driverId: string) => ({ driverId, retired: false, lostTimeInSeconds: 4 });
 const out = (driverId: string) => ({ driverId, retired: true, lostTimeInSeconds: 0 });
+/* What the toasts are given of a car. */
+const shown = (driverId: string, retired: boolean, damage: string | null = null) => ({
+  driverId,
+  retired,
+  damage,
+});
 
 beforeEach(() => {
   vi.mocked(lapIncidentsOf).mockReset();
@@ -47,7 +55,30 @@ describe('raceIncidentsOf', () => {
       'Crash',
       'Wide moment',
     ]);
-    expect(incidents[3]?.cars).toEqual([out('ana'), delayed('carl')]);
+    expect(incidents[3]?.cars).toEqual([shown('ana', true), shown('carl', false)]);
+  });
+
+  it('says what a contact damaged', () => {
+    vi.mocked(damageNameOf).mockReturnValue('front wing');
+    const damage = {
+      permanentInSecondsPerLap: 0,
+      frontWingInSecondsPerLap: 0.6,
+      blownTyreInSecondsPerLap: 0,
+    };
+    const incidents = raceIncidentsOf(
+      timelineOf([
+        [
+          {
+            kind: 'contact',
+            timeInSeconds: 10,
+            harmedCars: [{ ...delayed('ana'), damage }, delayed('bea')],
+          },
+        ],
+      ]),
+    );
+
+    expect(incidents[0]?.cars).toEqual([shown('ana', false, 'front wing'), shown('bea', false)]);
+    expect(damageNameOf).toHaveBeenCalledExactlyOnceWith(damage);
   });
 
   it('leaves out a contact that harmed no one', () => {
@@ -78,8 +109,8 @@ describe('raceIncidentsOf', () => {
     );
 
     expect(incidents).toMatchObject([
-      { title: 'Mechanical failure', lap: 1, timeInSeconds: 90, cars: [out('bea')] },
-      { title: 'Crash', lap: 2, timeInSeconds: 150, cars: [out('ana')] },
+      { title: 'Mechanical failure', lap: 1, timeInSeconds: 90, cars: [shown('bea', true)] },
+      { title: 'Crash', lap: 2, timeInSeconds: 150, cars: [shown('ana', true)] },
     ]);
   });
 });

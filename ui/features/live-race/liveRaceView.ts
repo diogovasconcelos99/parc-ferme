@@ -9,6 +9,7 @@ import {
   safetyCarStopCostInSeconds,
   stintsOf,
   stopCostInSeconds,
+  wingChangeInSeconds,
   type Career,
   type CarState,
   type RaceCall,
@@ -31,13 +32,14 @@ import {
   secondsDifference,
 } from '../../shared/format';
 import { namesOf } from '../../shared/names';
+import { damageFigureOf, type DamageFigure } from './damage';
 import { driverCodesOf } from './driverCodes';
 import { fastestLapsOf, lapTimesInMilliseconds, type FastestLap } from './fastestLaps';
 import { fightBacksOf, type FightBack } from './fightBacks';
 import { sectorCellsOf, type SectorCell, type SectorMark } from './sectorCells';
 import { raceAt, type CarTimeline, type RaceTimeline } from './raceTimeline';
 import { isSlowedLap, safetyCarAt, type SafetyCarPeriod } from './safetyCarPeriods';
-import { isTeamsChoice, withTeamStop } from './teamStops';
+import { isTeamsChoice, playerCarAt } from './teamStops';
 
 export interface LiveRaceRow {
   /** Null for a car that has broken down, or that took the flag against the pit rules. */
@@ -147,9 +149,11 @@ export interface LiveRaceView {
   readonly playerStints: readonly Stint[] | null;
   /**
    * The player's next planned stop, "Next stop: box on lap 24 for Hard", or that none is
-   * left. Null once their car has broken down.
+   * left, and what becomes of a damaged front wing. Null once their car has broken down.
    */
   readonly planLine: string | null;
+  /** What damage costs the player's car. Null once it has broken down. */
+  readonly damage: DamageFigure | null;
   /** What a stop is expected to cost over the race, "19.3 s", when raced and with the safety car out. */
   readonly stopCosts: StopCosts;
   /**
@@ -279,7 +283,7 @@ export function liveRaceView(
   }));
 
   const player = running.find(({ car }) => car.entry.driverId === playerDriverId);
-  const playerCar = player && withTeamStop(timeline, player, raceTimeInSeconds);
+  const playerCar = player && playerCarAt(timeline, player, raceTimeInSeconds);
   return {
     year: season.year,
     circuitName: names.circuit(circuitId),
@@ -293,7 +297,8 @@ export function liveRaceView(
       laps: timeline.laps,
     }),
     safetyCarLine: safetyCar && !finished ? safetyCarLineOf(safetyCar, raceTimeInSeconds) : null,
-    planLine: player ? planLineOf(playerCar) : null,
+    planLine: player ? planLineOf(playerCar, timeline.laps, world.balance.damage) : null,
+    damage: playerCar ? damageFigureOf(playerCar.damage) : null,
     stopCosts: {
       racing: circuit ? stopCost(stopCostInSeconds(circuit, world.balance.tyres)) : NO_VALUE,
       behindSafetyCar: circuit
@@ -480,10 +485,23 @@ function stopCost(seconds: number): string {
 }
 
 /* The player's next planned stop, from their car as it is now. */
-function planLineOf(car: CarState | undefined): string {
+function planLineOf(
+  car: CarState | undefined,
+  laps: number,
+  balance: Career['world']['balance']['damage'],
+): string {
   const next = car?.plannedStops[0];
-  if (!next) return 'No more stops planned.';
-  return `Next stop: box on lap ${next.lap} for ${COMPOUND_NAMES[next.compound]}.`;
+  const damage = car?.damage ?? null;
+  const isWingDamaged = (damage?.frontWingInSecondsPerLap ?? 0) > 0;
+  if (!next) {
+    return isWingDamaged
+      ? 'No more stops planned: the front wing stays as it is.'
+      : 'No more stops planned.';
+  }
+  const stop = `Next stop: box on lap ${next.lap} for ${COMPOUND_NAMES[next.compound]}`;
+  if (!isWingDamaged) return `${stop}.`;
+  const isWingChanged = wingChangeInSeconds(damage, laps - next.lap, balance) > 0;
+  return `${stop}, ${isWingChanged ? 'with' : 'without'} a new front wing.`;
 }
 
 /** A tyre button on the player's pit panel. */
@@ -510,7 +528,10 @@ export interface PitCallView {
    * safety car out; null when no call can be made.
    */
   readonly callLine: string | null;
-  /** "On Soft, 14 laps old, before its cliff until lap 22." or that it is past its cliff. */
+  /**
+   * "On Soft, 14 laps old, before its cliff until lap 22.", that it is past its cliff, or that one
+   * is blown.
+   */
   readonly tyresLine: string | null;
   /** A warning when the plan no longer meets the pit rules' compounds; null when it does. */
   readonly warningLine: string | null;
@@ -519,6 +540,8 @@ export interface PitCallView {
    * make: at the flag, or once the car has retired.
    */
   readonly stopCost: string | null;
+  /** What makes that differ from usual: "with a new wing", "usually 19.3 s", or null. */
+  readonly stopCostNote: string | null;
   /** True when the safety car makes that less than usual. */
   readonly isStopCheaper: boolean;
 }
@@ -544,7 +567,7 @@ export function pitCallView(
   const player = raceAt(timeline, raceTimeInSeconds).running.find(
     ({ car }) => car.entry.driverId === playerDriverId,
   );
-  const car = player && withTeamStop(timeline, player, raceTimeInSeconds);
+  const car = player && playerCarAt(timeline, player, raceTimeInSeconds);
   const cost = stopCostOf();
   const boxFor =
     callLap === null
@@ -579,12 +602,15 @@ export function pitCallView(
   const compound = currentCompound(car);
   const cliffLap = lastLapBeforeCliff(car, player.lapsCompleted, circuit, world.balance.tyres);
   const age = `${car.tyreAge} ${car.tyreAge === 1 ? 'lap' : 'laps'} old`;
+  const isTyreBlown = (car.damage?.blownTyreInSecondsPerLap ?? 0) > 0;
   const tyresLine =
     compound === null
       ? null
-      : cliffLap !== null && cliffLap > player.lapsCompleted
-        ? `On ${COMPOUND_NAMES[compound]}, ${age}, before its cliff until lap ${cliffLap}.`
-        : `On ${COMPOUND_NAMES[compound]}, ${age}, past its cliff: every lap now costs more.`;
+      : isTyreBlown
+        ? 'New tyres fix the blown one.'
+        : cliffLap !== null && cliffLap > player.lapsCompleted
+          ? `On ${COMPOUND_NAMES[compound]}, ${age}, before its cliff until lap ${cliffLap}.`
+          : `On ${COMPOUND_NAMES[compound]}, ${age}, past its cliff: every lap now costs more.`;
 
   const required = world.balance.pitRules.minimumDryCompounds;
   const used = compoundsUsed(car);
@@ -609,19 +635,30 @@ export function pitCallView(
     ...cost,
   };
 
-  function stopCostOf(): Pick<PitCallView, 'stopCost' | 'isStopCheaper'> {
-    if (!player || !circuit || raceTimeInSeconds >= timeline.finishInSeconds) {
-      return { stopCost: null, isStopCheaper: false };
+  function stopCostOf(): Pick<PitCallView, 'stopCost' | 'stopCostNote' | 'isStopCheaper'> {
+    if (!player || !car || !circuit || raceTimeInSeconds >= timeline.finishInSeconds) {
+      return { stopCost: null, stopCostNote: null, isStopCheaper: false };
     }
     const safetyCar = safetyCarAt(timeline.safetyCarPeriods, raceTimeInSeconds);
     /* A car past the pit entry on the safety car's last lap can only stop once racing is back on. */
     const isStopCheaper =
       safetyCar !== undefined && callLap !== null && callLap <= safetyCar.lastLap;
-    const seconds = isStopCheaper
-      ? safetyCarStopCostInSeconds(circuit, world.balance, {
-          isOutLapRaced: callLap === safetyCar.lastLap,
-        })
-      : stopCostInSeconds(circuit, world.balance.tyres);
-    return { stopCost: stopCost(seconds), isStopCheaper };
+    const lapsAfterStop = timeline.laps - (callLap ?? player.lapsCompleted + 1);
+    const wingChange = wingChangeInSeconds(car.damage, lapsAfterStop, world.balance.damage);
+    const usual = stopCostInSeconds(circuit, world.balance.tyres) + wingChange;
+    if (!isStopCheaper) {
+      const stopCostNote = wingChange > 0 ? 'with a new wing' : null;
+      return { stopCost: stopCost(usual), stopCostNote, isStopCheaper };
+    }
+    const cheaper =
+      safetyCarStopCostInSeconds(circuit, world.balance, {
+        isOutLapRaced: callLap === safetyCar.lastLap,
+      }) + wingChange;
+    const usually = `usually ${stopCost(usual)}`;
+    return {
+      stopCost: stopCost(cheaper),
+      stopCostNote: wingChange > 0 ? `new wing, ${usually}` : usually,
+      isStopCheaper,
+    };
   }
 }

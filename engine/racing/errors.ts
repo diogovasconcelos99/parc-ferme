@@ -5,6 +5,7 @@
 import { wholeRoot } from '../shared';
 import type { ErrorBalance } from './balance';
 import type { IncidentOutcome } from './contact';
+import { lostTimeInSecondsOf } from './lostTime';
 
 /** The chances of each kind of error over a stretch of running: a lap or a whole race. */
 export interface ErrorChances {
@@ -60,10 +61,5 @@ export function errorOutcomeOf(
   if (outcome < retirement) return { retired: true, lostTimeInSeconds: 0 };
   const timeLoss = chances.timeLoss * (isPastCliff ? errors.pastCliffTimeLossMultiplier : 1);
   if (outcome >= retirement + timeLoss) return null;
-  const { minimumLostTimeInSeconds, maximumLostTimeInSeconds } = errors;
-  return {
-    retired: false,
-    lostTimeInSeconds:
-      minimumLostTimeInSeconds + lostTime * (maximumLostTimeInSeconds - minimumLostTimeInSeconds),
-  };
+  return { retired: false, lostTimeInSeconds: lostTimeInSecondsOf(lostTime, errors) };
 }

@@ -129,7 +129,7 @@ const crashBalanceSchema = z
     oneRetiresShare: z.number().min(0).max(1),
     /** The share of contacts that retire both. In the rest, both cars lose time. */
     bothRetireShare: z.number().min(0).max(1),
-    /** The least and the most time a car that carries on loses, in seconds. */
+    /** The least and the most time a car that carries on loses, in seconds (see lostTime.ts). */
     minimumLostTimeInSeconds: z.number().min(0),
     maximumLostTimeInSeconds: z.number().min(0),
   })
@@ -155,7 +155,7 @@ const errorBalanceSchema = z
     pastCliffTimeLossMultiplier: z.number().min(1),
     /** The same for the chance of retiring. */
     pastCliffRetirementMultiplier: z.number().min(1),
-    /** The least and the most time an error that only costs time loses, in seconds. */
+    /** The least and the most time an error that only costs time loses, in seconds, as above. */
     minimumLostTimeInSeconds: z.number().min(0),
     maximumLostTimeInSeconds: z.number().min(0),
   })

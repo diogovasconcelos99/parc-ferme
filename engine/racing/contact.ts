@@ -4,6 +4,7 @@
  */
 import { square } from '../shared';
 import type { CrashBalance } from './balance';
+import { lostTimeInSecondsOf } from './lostTime';
 
 /**
  * The chance that a move ends in contact, from how much quicker a lap the attacking car is on pace
@@ -39,8 +40,7 @@ export function contactOutcomeOf(
   rolls: ContactRolls,
   crashes: CrashBalance,
 ): { readonly attacker: IncidentOutcome; readonly defender: IncidentOutcome } {
-  const { bothRetireShare, oneRetiresShare, minimumLostTimeInSeconds, maximumLostTimeInSeconds } =
-    crashes;
+  const { bothRetireShare, oneRetiresShare } = crashes;
   const retired: IncidentOutcome = { retired: true, lostTimeInSeconds: 0 };
   const unharmed: IncidentOutcome = { retired: false, lostTimeInSeconds: 0 };
   if (rolls.outcome < bothRetireShare) return { attacker: retired, defender: retired };
@@ -51,8 +51,7 @@ export function contactOutcomeOf(
   }
   const delayedBy = (roll: number): IncidentOutcome => ({
     retired: false,
-    lostTimeInSeconds:
-      minimumLostTimeInSeconds + roll * (maximumLostTimeInSeconds - minimumLostTimeInSeconds),
+    lostTimeInSeconds: lostTimeInSecondsOf(roll, crashes),
   });
   return {
     attacker: delayedBy(rolls.attackerLostTime),

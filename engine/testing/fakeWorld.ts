@@ -25,6 +25,17 @@ export const fakeBalance: Balance = {
     minimumLostTimeInSeconds: 5,
     maximumLostTimeInSeconds: 15,
   },
+  damage: {
+    permanentChance: 0,
+    frontWingChance: 0,
+    blownTyreChance: 0,
+    minimumPermanentLossInSecondsPerLap: 0.2,
+    maximumPermanentLossInSecondsPerLap: 0.5,
+    minimumFrontWingLossInSecondsPerLap: 0.2,
+    maximumFrontWingLossInSecondsPerLap: 1,
+    frontWingChangeInSeconds: 7.5,
+    blownTyreLapMultiplier: 1.3,
+  },
   errors: {
     wideMomentChancePerRace: 0,
     spinChancePerRace: 0,

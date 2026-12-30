@@ -144,6 +144,44 @@ const crashBalanceSchema = z
   )
   .readonly();
 
+/** The damage contact leaves a car that carries on with (see damage.ts). */
+const damageBalanceSchema = z
+  .strictObject({
+    /**
+     * The chance that a car carrying on from contact has each kind of damage: at most one of them
+     * from one contact. 0 means never.
+     */
+    permanentChance: z.number().min(0).max(1),
+    frontWingChance: z.number().min(0).max(1),
+    blownTyreChance: z.number().min(0).max(1),
+    /** The least and the most permanent damage costs, in seconds a lap. */
+    minimumPermanentLossInSecondsPerLap: z.number().min(0),
+    maximumPermanentLossInSecondsPerLap: z.number().min(0),
+    /** The least and the most a damaged front wing costs, in seconds a lap. */
+    minimumFrontWingLossInSecondsPerLap: z.number().min(0),
+    maximumFrontWingLossInSecondsPerLap: z.number().min(0),
+    /** What a new front wing adds to the time of a normal stop, in seconds. */
+    frontWingChangeInSeconds: z.number().min(0),
+    /** What a blown tyre multiplies the circuit's reference lap by. */
+    blownTyreLapMultiplier: z.number().min(1),
+  })
+  .refine(
+    ({ permanentChance, frontWingChance, blownTyreChance }) =>
+      permanentChance + frontWingChance + blownTyreChance <= 1 + 1e-9,
+    'The chances of each kind of damage cannot add up to more than 1',
+  )
+  .refine(
+    ({ minimumPermanentLossInSecondsPerLap, maximumPermanentLossInSecondsPerLap }) =>
+      minimumPermanentLossInSecondsPerLap <= maximumPermanentLossInSecondsPerLap,
+    'The least permanent damage cannot cost more than the most',
+  )
+  .refine(
+    ({ minimumFrontWingLossInSecondsPerLap, maximumFrontWingLossInSecondsPerLap }) =>
+      minimumFrontWingLossInSecondsPerLap <= maximumFrontWingLossInSecondsPerLap,
+    'The least front wing damage cannot cost more than the most',
+  )
+  .readonly();
+
 /** The least and the most time a kind of driver error costs, in seconds (see lostTime.ts). */
 const lostTimeRangeSchema = z
   .strictObject({
@@ -340,6 +378,7 @@ export const raceBalanceSchema = z.strictObject({
   start: startBalanceSchema,
   overtaking: overtakingBalanceSchema,
   crashes: crashBalanceSchema,
+  damage: damageBalanceSchema,
   errors: errorBalanceSchema,
   safetyCar: safetyCarBalanceSchema,
   tyres: tyreBalanceSchema,
@@ -351,6 +390,7 @@ export type RaceBalance = Readonly<z.infer<typeof raceBalanceSchema>>;
 export type TyreBalance = z.infer<typeof tyreBalanceSchema>;
 export type OvertakingBalance = z.infer<typeof overtakingBalanceSchema>;
 export type CrashBalance = z.infer<typeof crashBalanceSchema>;
+export type DamageBalance = z.infer<typeof damageBalanceSchema>;
 export type ErrorBalance = z.infer<typeof errorBalanceSchema>;
 export type SafetyCarBalance = z.infer<typeof safetyCarBalanceSchema>;
 export type BattleBalance = z.infer<typeof battleBalanceSchema>;

@@ -25,6 +25,7 @@ const car = (id: string, stops = 0, retiredOnLap: number | null = null): CarStat
   plannedStops: [],
   retiredOnLap,
   retirementCause: null,
+  damage: null,
 });
 
 /* A race state holding these cars in this order, with nothing else that matters here. */

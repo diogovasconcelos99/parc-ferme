@@ -110,6 +110,10 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
 - **Contact**: a move that ends with the two cars touching, in place of the pass or the denial.
   Each may retire (a **crash**, unlike a **mechanical** failure) or lose time. The closer the two
   are on pace, the likelier it is. A career can turn it off. `[racing]`
+- **Damage**: what contact can leave a car that carries on with, which makes its laps slower. It is
+  **permanent**, a damaged **front wing**, which a stop can change for some extra time, or a **blown
+  tyre**, gone with the next set of tyres. The team changes a wing only when the laps left win that
+  time back, and boxes at once when that is the quicker plan. `[racing]`
 - **Driver error**: a driver's own mistake at an overtaking spot, with no other car involved: it
   is a **wide moment**, which costs a little time, a **spin**, which costs more, or it retires the
   car. Likelier on tyres past their cliff, mostly the kinds that only cost time. A wide moment is

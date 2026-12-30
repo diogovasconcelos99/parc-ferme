@@ -16,7 +16,8 @@ import {
 import type { OvertakingSpot } from './overtakingSpots';
 import type { DriverError } from './errors';
 import { slowedFinishInSeconds } from './safetyCar';
-import type { CarState, Incident, OvertakingMove } from './schema';
+import { damageLossInSecondsPerLap, withDamage } from './damage';
+import type { CarDamage, CarState, Incident, OvertakingMove } from './schema';
 import {
   gapShareOf,
   outOfReachGapInSeconds,
@@ -30,7 +31,7 @@ type FightBack = NonNullable<CarState['fightBack']>;
 
 /** One car's lap as the battles need it. */
 export interface BattleRun extends TrafficRun {
-  readonly car: Pick<CarState, 'entry' | 'gridSlot' | 'fightBack'>;
+  readonly car: Pick<CarState, 'entry' | 'gridSlot' | 'fightBack' | 'damage'>;
   readonly pitting: boolean;
   /** The part of its clean-air lap that cold tyres cost, all of it before the first spot. */
   readonly outLapLossInSeconds: number;
@@ -46,6 +47,18 @@ export interface BattleCrashes<Run> {
   readonly balance: CrashBalance;
   /** A car's rolls for a move at a spot: one for contact itself, then what it does. */
   readonly rollsOf: (run: Run, spotIndex: number) => ContactRolls & { readonly contact: number };
+  /**
+   * The damage a contact does to a car that carries on, by the attacking car, the spot and which of
+   * the two it is. Null when it does none. Without it, contact never damages a car.
+   */
+  readonly damageOf?:
+    | ((attacker: Run, spotIndex: number, role: 'attacker' | 'defender') => CarDamage | null)
+    | undefined;
+  /**
+   * Told of each car damaged on the lap as it reaches the pit entry, with all of its damage. It may
+   * change whether the run pits, and what the stop costs.
+   */
+  readonly onDamageToPitEntry?: ((run: Run, damage: CarDamage) => void) | undefined;
 }
 
 /** The errors drivers make on their own on a lap. */
@@ -82,7 +95,10 @@ export interface BattleLap<Run extends BattleRun> {
   readonly incidents: readonly Incident[];
   /** The cars contact or an error retired on the lap. Their spot times end where they retired. */
   readonly crashed: readonly Run[];
-  /** The time contact and errors cost each car that carries on, by grid slot. */
+  /**
+   * The time contact and errors cost each car that carries on, by grid slot, with what damage from
+   * the lap's contacts then cost it up to the line.
+   */
   readonly lostTimesInSeconds: ReadonlyMap<number, number>;
   /** The fight-backs still on after the lap, by grid slot. */
   readonly fightBacks: ReadonlyMap<number, FightBack>;
@@ -93,7 +109,9 @@ interface Stretch<Run> extends TrafficRun {
   readonly run: Run;
   startInSeconds: number;
   /** Its clean-air lap less the out-lap and pit losses, which the stretches share out. */
-  readonly drivingInSeconds: number;
+  drivingInSeconds: number;
+  /** As `TrafficRun` has it. Damage on the lap adds to it. */
+  lapWithoutNoiseInSeconds: number;
   /** Its race time at the end of each stretch up to a spot. */
   readonly spotTimesInSeconds: number[];
   /** The fight-back it is on, if any, and whether it started on this lap. */
@@ -103,6 +121,8 @@ interface Stretch<Run> extends TrafficRun {
   /* The time a contact has just cost it, until it takes its new place. */
   delayInSeconds: number;
   lostTimeInSeconds: number;
+  damage: CarDamage | null;
+  isNewlyDamaged: boolean;
 }
 
 /**
@@ -191,6 +211,8 @@ export function runBattleLap<Run extends BattleRun>({
     isCrashedOut: false,
     delayInSeconds: 0,
     lostTimeInSeconds: 0,
+    damage: run.car.damage,
+    isNewlyDamaged: false,
   }));
   const incidents: Incident[] = [];
   const crashed: Stretch<Run>[] = [];
@@ -213,6 +235,18 @@ export function runBattleLap<Run extends BattleRun>({
     stretch.lostTimeInSeconds += lostTimeInSeconds;
     if (endsFightBack(kind) && (retired || lostTimeInSeconds > 0)) stretch.fightBack = undefined;
     return { driverId: stretch.car.entry.driverId, retired, lostTimeInSeconds };
+  };
+
+  /* Slows a car down from here on, for the damage a contact has just done to it. */
+  const addDamage = (stretch: Stretch<Run>, added: CarDamage, at: number) => {
+    const damage = withDamage(stretch.damage, added);
+    const extraLossInSecondsPerLap =
+      damageLossInSecondsPerLap(damage) - damageLossInSecondsPerLap(stretch.damage);
+    stretch.damage = damage;
+    stretch.isNewlyDamaged = true;
+    stretch.drivingInSeconds += extraLossInSecondsPerLap;
+    stretch.lapWithoutNoiseInSeconds += extraLossInSecondsPerLap;
+    stretch.lostTimeInSeconds += extraLossInSecondsPerLap * (1 - at);
   };
 
   /* The errors of the lap, by the spot they happen at. Worked out only for a lap that has any. */
@@ -254,6 +288,11 @@ export function runBattleLap<Run extends BattleRun>({
       at,
       cars: hit.map(([stretch, hurt]) => harm(stretch, 'contact', hurt)),
     });
+    for (const role of ['attacker', 'defender'] as const) {
+      if (outcome[role].retired) continue;
+      const damage = crashes.damageOf?.(attacker.run, spotIndex, role);
+      if (damage) addDamage(role === 'attacker' ? attacker : defender, damage, at);
+    }
     return true;
   };
 
@@ -424,6 +463,12 @@ export function runBattleLap<Run extends BattleRun>({
     from = spot.at;
   }
 
+  /* Contact is rare: nearly every lap has none, and so no car to look for. */
+  if (crashes?.onDamageToPitEntry && incidents.length > 0) {
+    for (const { run, damage, isNewlyDamaged } of order) {
+      if (isNewlyDamaged && damage) crashes.onDamageToPitEntry(run, damage);
+    }
+  }
   if (safetyCar) {
     const { calledAtInSeconds, yellowLapMultiplier, pitEntryAt, onPitEntry } = safetyCar;
     for (const { run, drivingInSeconds, finishInSeconds: startInSeconds } of order) {

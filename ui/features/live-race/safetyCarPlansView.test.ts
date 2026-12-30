@@ -4,7 +4,7 @@ import {
   currentCompound,
   nextCircuitIdOf,
   safetyCarStopCostInSeconds,
-  safetyCarStopPlanner,
+  stopOnLapPlanner,
   stintsOf,
   type Career,
   type Stint,
@@ -58,7 +58,7 @@ beforeEach(() => {
   vi.mocked(compoundsUsed).mockReturnValue(['soft']);
   vi.mocked(safetyCarStopCostInSeconds).mockReturnValue(13);
   plannerFor.mockReturnValue({ stops: [{ lap: 2, compound: 'medium' }], gainInSeconds: -3 });
-  vi.mocked(safetyCarStopPlanner).mockReturnValue(plannerFor);
+  vi.mocked(stopOnLapPlanner).mockReturnValue(plannerFor);
 });
 
 describe('safetyCarPlansView', () => {
@@ -90,6 +90,7 @@ describe('safetyCarPlansView', () => {
       tyresOn: { compound: 'soft', tyreAge: 1 },
       lap: 2,
       usedCompounds: ['soft'],
+      damage: null,
     });
   });
 

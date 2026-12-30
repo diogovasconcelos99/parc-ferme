@@ -65,7 +65,7 @@ export {
   overtakingSpotsOf,
   pitEntryAtOf,
   safetyCarStopCostInSeconds,
-  safetyCarStopPlanner,
+  stopOnLapPlanner,
   timingPointShares,
   TIMING_POINTS_PER_SECTOR,
   withCall,

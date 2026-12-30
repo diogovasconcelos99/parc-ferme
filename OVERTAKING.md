@@ -147,6 +147,27 @@ The more time it is, the less likely, so a car loses 4.7 s on average.
 Neither car passes. A retired or delayed car holds nobody up, and it loses any fight-back it was
 on. The player can turn crashes off for a career, and change that between races.
 
+### Damage
+
+A car that carries on from contact may be damaged, which makes it slower on every lap after. Every
+chance is 0 for now, so this is not on yet.
+
+| Damage     | Costs, per lap                     | Put right by                          |
+| ---------- | ---------------------------------- | ------------------------------------- |
+| Permanent  | 0.2 to 0.5 s                       | nothing                               |
+| Front wing | 0.2 to 1 s                         | a stop 7.5 s longer than a normal one |
+| Blown tyre | 30% of the circuit's reference lap | any stop                              |
+
+Different kinds add up, and of two of the same kind the worse one counts. It counts as pace, so a
+damaged car is easier to pass and less likely to touch a car it is now much slower than. Behind the
+safety car it costs nothing.
+
+- **At a stop**, the team changes a damaged wing only when the laps left win back more than the 7.5 s.
+- **On the lap of the contact**, the team weighs boxing at once against staying out, by the tyre
+  model, and takes the quicker. If a later stop is best, it plans that one instead. A player who has
+  already made a call for the lap keeps it.
+- **With the safety car out**, damage counts in what a stop gains. The wing takes as long to change.
+
 ### Driver errors
 
 A driver can also make a mistake alone, at a spot, with no other car involved. It has nothing to do
@@ -192,7 +213,7 @@ spot, and dirty air, stops and retirements can change what happens.
 | Curve shapes, rules                | `engine/racing/`                 | every career        |
 
 The main files are `traffic.ts` (chances), `battles.ts` (a lap of battles),
-`contact.ts` and `errors.ts`. After a change,
+`contact.ts`, `damage.ts` and `errors.ts`. After a change,
 check the results against the targets with `npm run simulate -- --race-outcomes` and
 `--strategy-metrics`.
 
@@ -201,7 +222,9 @@ The balance values are `evenPassChanceDeltaInSeconds` (0.6), `certainPassAdvanta
 `towInSeconds` (0.27), `dirtyAirInSecondsPerLap` (0.2), `fightLossInSeconds` (0.1),
 `deniedMovesPerPass` (1), `passAnywhereAdvantageInSeconds` (2.5) and `fightBack` (0.55 s, 3 laps).
 Contact has its own under `crashes`: `contactChanceAtEqualPace` (0.04), `noContactPaceGapInSeconds`
-(0.9), `oneRetiresShare` (0.6), `bothRetireShare` (0.1) and 2 to 10 s of lost time. Driver errors
+(0.9), `oneRetiresShare` (0.6), `bothRetireShare` (0.1) and 2 to 10 s of lost time. Damage has its own
+under `damage`: `permanentChance`, `frontWingChance` and `blownTyreChance` (all 0), the range of loss
+of the first two, `frontWingChangeInSeconds` (7.5) and `blownTyreLapMultiplier` (1.3). Driver errors
 have theirs under `errors`: `wideMomentChancePerRace` (0.2), `spinChancePerRace` (0.05),
 `retirementChancePerRace` (0.014), `pastCliffTimeLossMultiplier` (2.5), `pastCliffRetirementMultiplier`
 (1.2), `wideMomentLostTime` (0.5 to 5 s) and `spinLostTime` (2 to 10 s).

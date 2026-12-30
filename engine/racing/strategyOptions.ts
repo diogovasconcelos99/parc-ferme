@@ -8,13 +8,15 @@
  * (see weekendDraws.ts), by grid slot, so a car's strategy depends only on the race seed and its
  * grid slot.
  *
- * With the safety car out, a team weighs a stop by the same tyre model (see
- * `safetyCarStopPlanner`).
+ * With the safety car out, or a damaged car, a team weighs a stop by the same tyre model (see
+ * `stopOnLapPlanner`).
  */
 import { clamp, floatAtDraw, MAX_RATING, weightedIndexAt } from '../shared';
 import type { RaceBalance, TyreBalance } from './balance';
+import { damageAfterStop } from './damage';
 import {
   tyreCompoundSchema,
+  type CarDamage,
   type Circuit,
   type Entry,
   type PlannedStop,
@@ -58,6 +60,8 @@ interface StintPlan {
   /** The tyre age the stint starts at: 0 for a new set, more for the set a car is already on. */
   readonly startingTyreAge: number;
   laps: number;
+  /** What damage adds to each of its laps, in seconds. */
+  readonly lossInSecondsPerLap: number;
   /** The time the stint's next lap would take, at a tyre age of `startingTyreAge + laps`, in seconds. */
   nextLapInSeconds: number;
 }
@@ -66,6 +70,11 @@ interface StintPlan {
 interface StintsPlan {
   readonly stints: readonly StintPlan[];
   readonly timeInSeconds: number;
+}
+
+/* The same for a car that may be damaged, and whether a stop of it puts any of that right. */
+interface RepairPlan extends StintsPlan {
+  readonly isRepairing: boolean;
 }
 
 /** The set a car is on, for planning the laps it has left. */
@@ -234,7 +243,7 @@ export function replanStops(
           lapsLeft,
           stopCostInSeconds(circuit, balance.tyres),
           lapTimes,
-          firstStintLaps,
+          { firstStintLaps },
         );
         return { ...plan, meetsRules: compounds.size >= balance.pitRules.minimumDryCompounds };
       });
@@ -257,42 +266,50 @@ export function replanStops(
   return [...strategyOfStints(stints, fromLap - 1).stops];
 }
 
-/** A stop with the safety car out, against staying out. */
-export interface SafetyCarStop {
+/** A stop on a lap, against staying out on it. */
+export interface StopOnLap {
   /** The stop, then the ones the team plans after it. */
   readonly stops: readonly PlannedStop[];
   /**
    * How much less time the laps after it take than on the quickest plan that stays out, in seconds.
-   * What the stop itself costs is left out: the field closes up, so nearly all of it comes back.
+   * What the stop itself costs is left out, a new front wing included: with the safety car out the
+   * field closes up, so nearly all of it comes back.
    * Infinite when only a stop now can still meet the pit rules.
    */
   readonly gainInSeconds: number;
+  /**
+   * The stops of that plan that stays out, when it changes a damaged front wing or a blown tyre on
+   * the way. Null when it does neither, as damage then gives the team no reason to change its plan.
+   */
+  readonly stopsForRepair: readonly PlannedStop[] | null;
 }
 
-/** What a team weighs a stop with the safety car out on. */
-export interface SafetyCarStopInput {
+/** What a team weighs a stop on a lap on. */
+export interface StopOnLapInput {
   /** The set the car is on, at its age at the start of `lap`. */
   readonly tyresOn: TyresOn;
   /** The lap the car would stop on. */
   readonly lap: number;
   /** The compounds the car has raced on so far. */
   readonly usedCompounds: readonly TyreCompound[];
+  readonly damage: CarDamage | null;
 }
 
 /**
- * Works out the best stop a car can make on a lap with the safety car out: null when no lap is left
- * after it, or no plan can meet the pit rules. Plans allow for the stops still to come, which cost
- * what they do in racing. One planner serves every car while the safety car is out, as cars on the
- * same tyres share their plans.
+ * Works out the best stop a car can make on a lap, for a team that has reason to think again: the
+ * safety car is out, or its car is damaged. Null when no lap is left after it, or no plan can meet
+ * the pit rules. Plans allow for the stops still to come, which cost what they do in racing, and for
+ * what damage costs until a stop puts it right. One planner serves every car while the safety car is
+ * out, as cars on the same tyres share their plans.
  */
-export function safetyCarStopPlanner(
+export function stopOnLapPlanner(
   circuit: Circuit,
   balance: RaceBalance,
-): (input: SafetyCarStopInput) => SafetyCarStop | null {
+): (input: StopOnLapInput) => StopOnLap | null {
   const lapTimes = lapTimesByTyreAge(circuit, balance.tyres);
   const stopCost = stopCostInSeconds(circuit, balance.tyres);
   const compoundSetsToCome = laterCompoundSets();
-  const plansSoFar = new Map<string, StintsPlan | null>();
+  const plansSoFar = new Map<string, RepairPlan | null>();
 
   /* The quickest plan that meets the rules for the laps after `lap`, with `mostStops` at most. */
   const quickestPlanAfter = (
@@ -300,32 +317,52 @@ export function safetyCarStopPlanner(
     { compound, tyreAge }: TyresOn,
     usedCompounds: readonly TyreCompound[],
     mostStops: number,
-  ): StintsPlan | null => {
+    damage: CarDamage | null = null,
+  ): RepairPlan | null => {
     const used = [...new Set([...usedCompounds, compound])].sort();
-    const key = [lap, compound, tyreAge, mostStops, ...used].join(' ');
+    const wingLoss = damage?.frontWingInSecondsPerLap ?? 0;
+    const tyreLoss = damage?.blownTyreInSecondsPerLap ?? 0;
+    const key = [lap, compound, tyreAge, mostStops, wingLoss, tyreLoss, ...used].join(' ');
     const planned = plansSoFar.get(key);
     if (planned !== undefined) return planned;
     const lapsLeft = circuit.laps - lap;
-    let quickest: StintsPlan | null = null;
+    let quickest: RepairPlan | null = null;
     for (const later of compoundSetsToCome) {
       if (later.length > mostStops || later.length + 1 > lapsLeft) continue;
       if (new Set([...used, ...later]).size < balance.pitRules.minimumDryCompounds) continue;
-      const plan = fastestStints(
-        [
-          { compound, startingTyreAge: tyreAge },
-          ...later.map((laterCompound) => ({ compound: laterCompound, startingTyreAge: 0 })),
-        ],
-        lapsLeft,
-        stopCost,
-        lapTimes,
-      );
-      if (!quickest || plan.timeInSeconds < quickest.timeInSeconds) quickest = plan;
+      const sets = [
+        { compound, startingTyreAge: tyreAge },
+        ...later.map((laterCompound) => ({ compound: laterCompound, startingTyreAge: 0 })),
+      ];
+      const planWith = (firstStintLossInSecondsPerLap: number) =>
+        fastestStints(sets, lapsLeft, stopCost, lapTimes, { firstStintLossInSecondsPerLap });
+      /* The damaged wing stays on to the flag. */
+      const keeping = planWith(tyreLoss);
+      const plans: RepairPlan[] = [
+        {
+          stints: keeping.stints,
+          timeInSeconds: keeping.timeInSeconds + wingLoss * lapsLeft,
+          isRepairing: tyreLoss > 0 && later.length > 0,
+        },
+      ];
+      if (wingLoss > 0 && later.length > 0) {
+        /* A new one at the first stop. */
+        const changing = planWith(tyreLoss + wingLoss);
+        plans.push({
+          stints: changing.stints,
+          timeInSeconds: changing.timeInSeconds + balance.damage.frontWingChangeInSeconds,
+          isRepairing: true,
+        });
+      }
+      for (const plan of plans) {
+        if (!quickest || plan.timeInSeconds < quickest.timeInSeconds) quickest = plan;
+      }
     }
     plansSoFar.set(key, quickest);
     return quickest;
   };
 
-  return ({ tyresOn, lap, usedCompounds }) => {
+  return ({ tyresOn, lap, usedCompounds, damage }) => {
     let boxing: StintsPlan | null = null;
     for (const compound of tyreCompoundSchema.options) {
       const plan = quickestPlanAfter(
@@ -342,17 +379,29 @@ export function safetyCarStopPlanner(
       { compound: tyresOn.compound, tyreAge: tyresOn.tyreAge + 1 },
       usedCompounds,
       MOST_STOPS,
+      damage,
     );
-    /* The set the car is on ends with the lap, so the first stop is on it. */
-    const stints = [
-      { compound: tyresOn.compound, startingTyreAge: 0, laps: 0, nextLapInSeconds: 0 },
-      ...boxing.stints,
-    ];
+    /* A wing not worth changing on the stop still costs its time on every lap after it. */
+    const lapsAfterStop = circuit.laps - lap;
+    const wingLossAfterStop =
+      damageAfterStop(damage, lapsAfterStop, balance.damage)?.frontWingInSecondsPerLap ?? 0;
+    const boxingInSeconds = boxing.timeInSeconds + wingLossAfterStop * lapsAfterStop;
     const hasRacedOneCompound = new Set([...usedCompounds, tyresOn.compound]).size === 1;
+    const stopsOf = (stints: readonly StintPlan[], lapsBefore: number) =>
+      strategyOfStints(hasRacedOneCompound ? changeCompoundAtFirstStop(stints) : stints, lapsBefore)
+        .stops;
+    /* The set the car is on ends with the lap, so the first stop is on it. */
+    const endingSet = {
+      compound: tyresOn.compound,
+      startingTyreAge: 0,
+      laps: 0,
+      lossInSecondsPerLap: 0,
+      nextLapInSeconds: 0,
+    };
     return {
-      stops: strategyOfStints(hasRacedOneCompound ? changeCompoundAtFirstStop(stints) : stints, lap)
-        .stops,
-      gainInSeconds: stayingOut ? stayingOut.timeInSeconds - boxing.timeInSeconds : Infinity,
+      stops: stopsOf([endingSet, ...boxing.stints], lap),
+      gainInSeconds: stayingOut ? stayingOut.timeInSeconds - boxingInSeconds : Infinity,
+      stopsForRepair: stayingOut?.isRepairing ? stopsOf(stayingOut.stints, lap) : null,
     };
   };
 }
@@ -431,27 +480,40 @@ function lapTimesByTyreAge(circuit: Circuit, tyres: TyreBalance): LapTimesByTyre
  * seconds with what its stops cost. The first stint starts with `firstStintLaps` laps (at most all
  * of them) and every other with one, then each lap left goes to the stint whose next lap is
  * quickest, the earlier stint on a tie. A stint's laps only get slower as its tyres age, so this
- * finds the quickest share with the first stint that long at least.
+ * finds the quickest share with the first stint that long at least. Damage a stop puts right adds
+ * `firstStintLossInSecondsPerLap` to every lap of the first stint.
  */
 function fastestStints(
   sets: readonly { readonly compound: TyreCompound; readonly startingTyreAge: number }[],
   laps: number,
   costPerStopInSeconds: number,
   lapTimes: LapTimesByTyreAge,
-  firstStintLaps = 1,
+  {
+    firstStintLaps = 1,
+    firstStintLossInSecondsPerLap = 0,
+  }: {
+    readonly firstStintLaps?: number;
+    readonly firstStintLossInSecondsPerLap?: number;
+  } = {},
 ): { stints: StintPlan[]; timeInSeconds: number } {
   /* A stint never reaches the last tyre age of the table: no set runs more laps than the race. */
   const lapInSeconds = (compound: TyreCompound, tyreAge: number) =>
     lapTimes[compound][tyreAge] ?? Infinity;
   const startingLaps = (index: number) =>
     index === 0 ? Math.min(firstStintLaps, laps - (sets.length - 1)) : 1;
-  const stints = sets.map(({ compound, startingTyreAge }, index): StintPlan => ({
-    compound,
-    startingTyreAge,
-    laps: startingLaps(index),
-    nextLapInSeconds: lapInSeconds(compound, startingTyreAge + startingLaps(index)),
-  }));
-  let timeInSeconds = (sets.length - 1) * costPerStopInSeconds;
+  const stints = sets.map(({ compound, startingTyreAge }, index): StintPlan => {
+    const lossInSecondsPerLap = index === 0 ? firstStintLossInSecondsPerLap : 0;
+    return {
+      compound,
+      startingTyreAge,
+      laps: startingLaps(index),
+      lossInSecondsPerLap,
+      nextLapInSeconds:
+        lapInSeconds(compound, startingTyreAge + startingLaps(index)) + lossInSecondsPerLap,
+    };
+  });
+  let timeInSeconds =
+    (sets.length - 1) * costPerStopInSeconds + startingLaps(0) * firstStintLossInSecondsPerLap;
   for (const [index, { compound, startingTyreAge }] of sets.entries()) {
     for (let lap = 0; lap < startingLaps(index); lap++) {
       timeInSeconds += lapInSeconds(compound, startingTyreAge + lap);
@@ -467,10 +529,9 @@ function fastestStints(
     if (!quickest) break;
     timeInSeconds += quickest.nextLapInSeconds;
     quickest.laps += 1;
-    quickest.nextLapInSeconds = lapInSeconds(
-      quickest.compound,
-      quickest.startingTyreAge + quickest.laps,
-    );
+    quickest.nextLapInSeconds =
+      lapInSeconds(quickest.compound, quickest.startingTyreAge + quickest.laps) +
+      quickest.lossInSecondsPerLap;
   }
   return { stints, timeInSeconds };
 }

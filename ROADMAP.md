@@ -162,7 +162,7 @@ while the race runs; it does not rewrite the race model. No decision ever stops 
 - [x] Crashes, with a realism toggle; very unlikely when one car is much quicker than the other
 - [x] Solo crashes and individual driver errors: a driver can spin, lose time or crash out on their own
 - [x] Safety car, with the player's calls and the AI's reaction to it, on top of the pit calls on any lap
-- [ ] Damage from contact and driver errors, which can force a stop
+- [ ] Damage from contact, which can force a stop
 - [ ] Penalties, for causing contact and other offences
 - [ ] Weather, with the calls and AI reactions it brings
 

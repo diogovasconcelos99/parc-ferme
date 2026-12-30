@@ -8,7 +8,7 @@ import {
   currentCompound,
   nextCircuitIdOf,
   safetyCarStopCostInSeconds,
-  safetyCarStopPlanner,
+  stopOnLapPlanner,
   stintsOf,
   type Career,
   type Stint,
@@ -84,13 +84,14 @@ export function safetyCarPlansView(
 
   function teamsCompound(): TyreCompound | undefined {
     if (!circuit || !car || !tyresOn) return undefined;
-    const stop = safetyCarStopPlanner(
+    const stop = stopOnLapPlanner(
       circuit,
       balance,
     )({
       tyresOn: { compound: tyresOn, tyreAge: car.tyreAge },
       lap,
       usedCompounds: compoundsUsed(car),
+      damage: car.damage,
     });
     return stop?.stops[0]?.compound;
   }

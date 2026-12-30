@@ -60,7 +60,7 @@ export {
 } from './schema';
 export {
   aiStrategies,
-  safetyCarStopPlanner,
+  stopOnLapPlanner,
   strategyOptions,
   strategyTimeBehindFastestInSeconds,
   type StrategyOption,

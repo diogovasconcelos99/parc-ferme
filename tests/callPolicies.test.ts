@@ -50,6 +50,7 @@ const car = (driverId: string, raceTimeInSeconds: number, stops: PlannedStop[] =
   plannedStops: [],
   retiredOnLap: null,
   retirementCause: null,
+  damage: null,
 });
 
 /* The player, "me", in a 30-lap race of the reference tyre stress, its cars in running order. */

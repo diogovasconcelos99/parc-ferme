@@ -65,6 +65,21 @@ export const strategySchema = z
 export const retirementCauseSchema = z.enum(['mechanical', 'crash', 'error']);
 
 /**
+ * What each kind of damage a car has costs it, in seconds a lap: 0 for a kind it does not have. A car
+ * with none at all has null instead.
+ */
+const carDamageSchema = z
+  .strictObject({
+    /** Stays to the flag. */
+    permanentInSecondsPerLap: z.number().min(0),
+    /** Until a stop changes the wing. */
+    frontWingInSecondsPerLap: z.number().min(0),
+    /** Until a stop changes the tyres. */
+    blownTyreInSecondsPerLap: z.number().min(0),
+  })
+  .readonly();
+
+/**
  * One car in a race state. Its randomness comes from the race seed and its grid slot alone, so no
  * other car's strategy or retirement can change it.
  */
@@ -121,6 +136,10 @@ const carStateSchema = z
      * car is called on until cars queue behind it, while it settles what a stop costs.
      */
     lastLapPitEntryInSeconds: z.number().min(0).optional(),
+    /** The damage contact has left the car with, or null when it has none. */
+    damage: carDamageSchema.nullable(),
+    /** How much longer the car's stop on the last lap took for a new front wing, in seconds. */
+    lastLapWingChangeInSeconds: z.number().min(0).optional(),
     /**
      * The slower car that passed this one and that it is fighting to get back past, with the laps
      * still to come on which it does. Only in a race with battles.
@@ -362,6 +381,7 @@ export type Circuit = z.infer<typeof circuitSchema>;
 export type Entry = z.infer<typeof entrySchema>;
 export type PlannedStop = z.infer<typeof plannedStopSchema>;
 export type Strategy = z.infer<typeof strategySchema>;
+export type CarDamage = z.infer<typeof carDamageSchema>;
 export type CarState = z.infer<typeof carStateSchema>;
 export type RetirementCause = z.infer<typeof retirementCauseSchema>;
 export type Incident = z.infer<typeof incidentSchema>;

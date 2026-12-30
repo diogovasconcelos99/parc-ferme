@@ -156,7 +156,8 @@ player's plan would put it and every other car on its AI strategy. The report gi
 the places each car could gain or lose against its team plan: the best and worst option in
 hindsight, the fastest option, and the informed pick (the option that did best at that circuit
 from that grid band in the even seasons, scored in the odd ones). It then counts the stops the AI
-raced at each circuit.
+raced at each circuit. A car that retires on any of the options is left out of the comparison, and
+the report says how many were.
 
 The same command then measures pit calls (`scripts/callMetrics.ts`). Each classified car is raced
 again with each of the policies standing in for a player (`scripts/callPolicies.ts`): the undercut
@@ -166,7 +167,8 @@ staying on the team plan, by grid band, circuit and policy, and gives how often 
 overcut get ahead of the car they aim at, against the same race with no call. It also gives the
 season effect: one driver follows a policy in every race and the championship is counted again, for
 the points, places and titles it wins or loses. AI cars never react to a call, so these gains are
-the most a player could make against them.
+the most a player could make against them. Cars that retire with any of the policies are left out here
+too.
 
 The default `npm run simulate` report ends with how the seasons play out
 (`scripts/seasonMetrics.ts`): race winners and podium finishers a season, the title margins and the

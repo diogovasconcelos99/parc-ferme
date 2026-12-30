@@ -1609,6 +1609,16 @@ describe('the safety car', () => {
     expect(failedAt).toContain(called?.safetyCar?.calledAtInSeconds);
   });
 
+  it('gives cars every field from the start, as adding one part way through slows the race down', () => {
+    const fieldsOf = (race: RaceState | undefined) => race?.cars.map((car) => Object.keys(car));
+
+    for (const { laps } of racesWithOne(withSafetyCar({ chanceAfterMechanicalFailure: 1 }), {
+      reliability: 0.7,
+    })) {
+      expect(fieldsOf(laps.at(-1))).toEqual(fieldsOf(laps[0]));
+    }
+  });
+
   it('plays out the same for the same seed, lap by lap or straight to the flag', () => {
     const raceBalance = withSafetyCar({ leastGainToBoxInSeconds: 0, mostGainToBoxInSeconds: 20 });
     for (const { laps } of racesWithOne(raceBalance)) {

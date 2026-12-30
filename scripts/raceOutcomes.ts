@@ -297,7 +297,8 @@ export interface Undercut {
  * Every undercut of a race: a car stops while the car directly ahead, close enough for a call
  * policy to aim at and with as many stops made, stays out and stops on a later lap. Left out when
  * either car breaks down before both have stopped, and for stops with the safety car out, which
- * follow it rather than a rival. `laps[i]` is the race after i laps.
+ * follow it rather than a rival. Also left out when the safety car comes out between the two stops,
+ * as the cheaper second stop decides it. `laps[i]` is the race after i laps.
  */
 export function undercutsOf(laps: readonly RaceState[]): Undercut[] {
   return laps.slice(1).flatMap((after, index) => {
@@ -315,8 +316,12 @@ export function undercutsOf(laps: readonly RaceState[]): Undercut[] {
       const stops = car.stopsMade.length;
       if (gapInSeconds > CLOSE_GAP_IN_SECONDS || target.stopsMade.length !== stops) return [];
       if (stopsIn(after, driverId) === stops || stopsIn(after, targetDriverId) !== stops) return [];
-      const last = laps.at(-1);
-      if (!last || stopsIn(last, targetDriverId) === stops) return [];
+      const targetStopLap = laps.findIndex((race) => stopsIn(race, targetDriverId) > stops);
+      if (targetStopLap < 0) return [];
+      const isInterrupted = laps
+        .at(-1)
+        ?.safetyCars.some(({ calledOnLap }) => calledOnLap > lap && calledOnLap <= targetStopLap);
+      if (isInterrupted) return [];
       const succeeded = aheadOnceBothStopped(laps, lap, driverId, targetDriverId);
       return succeeded === null ? [] : [{ gapInSeconds, succeeded }];
     });

@@ -10,6 +10,7 @@ import {
 } from '../scripts/callMetrics';
 import { CALL_POLICIES } from '../scripts/callPolicies';
 import { LONG_TEST_TIMEOUT_MS } from './timeouts';
+import { worldOfCrashes } from './worldOfCrashes';
 
 const points = { race: [25, 18, 15, 12] };
 
@@ -112,6 +113,17 @@ describe('callMetrics', () => {
         titlesLost: 0,
       });
       expect(callMetrics(world, 2, 1)).toEqual(metrics);
+    },
+  );
+
+  it(
+    'leaves out a car that retires with one of the policies',
+    { timeout: LONG_TEST_TIMEOUT_MS },
+    () => {
+      const metrics = callMetrics(worldOfCrashes(), 2, 1);
+
+      expect(metrics.carRacesLeftOut).toBeGreaterThan(0);
+      expect(metrics.byPolicy[0]?.gains.carRaces).toBe(metrics.all.carRaces);
     },
   );
 });

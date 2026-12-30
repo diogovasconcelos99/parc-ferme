@@ -635,6 +635,12 @@ function printRaceOutcomes(world: World) {
   printTable('Race targets', targetsTable(raceTargetChecks(outcomes)));
 }
 
+/** Says how many car races a report leaves out, since a car that retired has no finish to compare. */
+function printCarRacesLeftOut(carRacesLeftOut: number, when: string) {
+  if (carRacesLeftOut === 0) return;
+  console.log(`Car races left out because the car retired ${when}: ${carRacesLeftOut}`);
+}
+
 /** Places gained with two decimals and their sign: "+0.45", "-3.61". */
 const signedPlaces = (places: number) => (places >= 0 ? '+' : '') + places.toFixed(2);
 
@@ -644,6 +650,7 @@ function printStrategyMetrics(world: World) {
     `\n${metrics.races} races of ${seasons} seasons from seed ${seed}: each classified car raced ` +
       'again on each strategy option, every other car on its AI strategy',
   );
+  printCarRacesLeftOut(metrics.carRacesLeftOut, 'on one of the options');
   for (const line of [
     'Places gained against the team plan, on average:',
     '  Spread: the worst finish over the options minus the best.',
@@ -725,6 +732,7 @@ function printCallMetrics(world: World) {
     `\n${metrics.races} races of ${seasons} seasons from seed ${seed}: each classified car raced ` +
       'again with each policy of pit calls, every other car on its AI strategy',
   );
+  printCarRacesLeftOut(metrics.carRacesLeftOut, 'with one of the policies');
   for (const line of [
     'Against staying on the team plan. AI cars never react to a call.',
     '  Best, Worst: the best and the worst policy in hindsight.',

@@ -18,7 +18,7 @@ const car = (
   }) as unknown as CarState;
 
 /* A race after a lap, its cars in running order. */
-const lap = (...cars: CarState[]) => ({ cars }) as unknown as RaceState;
+const lap = (...cars: CarState[]) => ({ cars, safetyCars: [] }) as unknown as RaceState;
 
 const start = lap(car('rival', 0, 100), car('me', 0, 100.5));
 

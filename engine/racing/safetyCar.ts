@@ -3,9 +3,10 @@
  *
  * It is called the moment an incident happens. From then on every car keeps to the yellow flag pace,
  * so the gaps hold, and each team weighs a stop as its car next reaches the pit entry. The safety
- * car joins on the lap after the leader does so, and the cars queue up behind it, slower still, until
- * racing starts again on the lap after its last. Nobody passes, errs or has contact meanwhile, though
- * cars still break down, and stops cost less.
+ * car joins on the lap after the leader does so, and the cars queue up behind it, slower still, while
+ * those further back catch up. It stays out until the last of them is in the queue, and racing starts
+ * again on the lap after its last. Nobody passes, errs or has contact meanwhile, though cars still
+ * break down, and stops cost less.
  */
 import type { SafetyCarBalance, TyreBalance } from './balance';
 import type { CarState, RaceState, SafetyCar } from './schema';
@@ -141,7 +142,7 @@ export interface SafetyCarRun {
  * with their finish times set. `runs` come in running order. Only a stop changes the order.
  *
  * The gaps hold until the lap it joins on. From then the leader is behind the safety car, and every
- * other car keeps to the yellow flag pace until it catches the queue.
+ * other car drives faster until it catches the queue.
  */
 export function settleSafetyCarLap<Run extends SafetyCarRun>(
   runs: readonly Run[],
@@ -155,15 +156,17 @@ export function settleSafetyCarLap<Run extends SafetyCarRun>(
   referenceLapInSeconds: number,
   balance: SafetyCarBalance,
 ): Run[] {
-  const { yellowLapMultiplier, queueLapMultiplier, queueGapInSeconds } = balance;
+  const { yellowLapMultiplier, queueLapMultiplier, catchUpLapMultiplier, queueGapInSeconds } =
+    balance;
   const isQueueing = lap >= safetyCar.joinsOnLap;
   let aheadInSeconds = -Infinity;
   for (const [place, run] of runs.entries()) {
     const { startInSeconds } = run;
+    const queueingLapMultiplier = place === 0 ? queueLapMultiplier : catchUpLapMultiplier;
     let onTrackInSeconds = slowedFinishInSeconds(
       { startInSeconds, finishInSeconds: startInSeconds + referenceLapInSeconds },
       safetyCar.calledAtInSeconds,
-      isQueueing && place === 0 ? queueLapMultiplier : yellowLapMultiplier,
+      isQueueing ? queueingLapMultiplier : yellowLapMultiplier,
     );
     if (isQueueing) {
       onTrackInSeconds = Math.max(onTrackInSeconds, aheadInSeconds + queueGapInSeconds);
@@ -184,6 +187,46 @@ export function settleSafetyCarLap<Run extends SafetyCarRun>(
     }
   }
   return inOrder;
+}
+
+/* Leeway for the rounding of adding up the gaps of a queue, in seconds. */
+const QUEUE_ROUNDING_IN_SECONDS = 1e-6;
+
+/**
+ * The safety car at the end of a lap. On the lap before its last it looks ahead: when some car would
+ * end that last lap still short of the queue, it stays out a lap more, unless the race ends first.
+ * `runs` are the cars still running as they start the next lap, in running order.
+ */
+export function safetyCarUntilQueueCloses(
+  safetyCar: SafetyCar,
+  runs: readonly SafetyCarRun[],
+  {
+    lapsCompleted,
+    raceLaps,
+    referenceLapInSeconds,
+  }: {
+    readonly lapsCompleted: number;
+    readonly raceLaps: number;
+    readonly referenceLapInSeconds: number;
+  },
+  balance: SafetyCarBalance,
+): SafetyCar {
+  const { lastLap } = safetyCar;
+  if (lapsCompleted !== lastLap - 1 || lastLap >= raceLaps) return safetyCar;
+  const atEndOfLastLap = settleSafetyCarLap(
+    runs.map((run) => ({ ...run })),
+    { lap: lastLap, safetyCar },
+    referenceLapInSeconds,
+    balance,
+  );
+  const [first] = atEndOfLastLap;
+  const last = atEndOfLastLap.at(-1);
+  if (!first || !last) return safetyCar;
+  const closedQueueInSeconds = (atEndOfLastLap.length - 1) * balance.queueGapInSeconds;
+  const isClosed =
+    last.finishInSeconds - first.finishInSeconds <=
+    closedQueueInSeconds + QUEUE_ROUNDING_IN_SECONDS;
+  return isClosed ? safetyCar : { ...safetyCar, lastLap: lastLap + 1 };
 }
 
 /** What a stop costs in the pit lane with the safety car out, in seconds. */

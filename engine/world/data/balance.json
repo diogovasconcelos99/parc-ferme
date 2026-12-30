@@ -3,7 +3,7 @@
     "car": 0.7,
     "driver": 0.3
   },
-  "raceNoise": 0.9,
+  "raceNoise": 0.8,
   "qualifyingNoise": 2,
   "qualifyingFailureShare": 0.2,
   "failureBalancing": {
@@ -44,16 +44,17 @@
     "maximumLostTimeInSeconds": 20
   },
   "safetyCar": {
-    "chanceAfterCrash": 0,
-    "chanceAfterMechanicalFailure": 0,
+    "chanceAfterCrash": 0.5,
+    "chanceAfterMechanicalFailure": 0.05,
     "shortestStayInLaps": 3,
     "longestStayInLaps": 5,
     "yellowLapMultiplier": 1.3,
     "queueLapMultiplier": 1.8,
+    "catchUpLapMultiplier": 1.1,
     "queueGapInSeconds": 0.5,
     "pitLossShare": 0.65,
-    "leastGainToBoxInSeconds": 2,
-    "mostGainToBoxInSeconds": 20
+    "leastGainToBoxInSeconds": 3,
+    "mostGainToBoxInSeconds": 18
   },
   "tyres": {
     "referenceLapInSeconds": 90,

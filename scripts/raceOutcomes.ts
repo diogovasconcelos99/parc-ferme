@@ -275,13 +275,13 @@ export function heldUpCars(
 export function safetyCarStopsOf(
   laps: readonly RaceState[],
 ): readonly { readonly cars: number; readonly stopped: number }[] {
-  return laps.flatMap(({ safetyCar, lapsCompleted }) => {
-    if (safetyCar?.calledOnLap !== lapsCompleted) return [];
-    const running = laps[safetyCar.lastLap]?.cars.filter((car) => car.retiredOnLap === null) ?? [];
+  /* As the race ends: a safety car may stay out longer than it was called for. */
+  return (laps.at(-1)?.safetyCars ?? []).map(({ calledOnLap, lastLap }) => {
+    const running = laps[lastLap]?.cars.filter((car) => car.retiredOnLap === null) ?? [];
     const stopped = running.filter((car) =>
-      car.stopsMade.some(({ lap }) => lap >= safetyCar.calledOnLap && lap <= safetyCar.lastLap),
+      car.stopsMade.some(({ lap }) => lap >= calledOnLap && lap <= lastLap),
     );
-    return [{ cars: running.length, stopped: stopped.length }];
+    return { cars: running.length, stopped: stopped.length };
   });
 }
 

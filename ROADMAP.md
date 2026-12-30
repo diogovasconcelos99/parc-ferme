@@ -161,7 +161,7 @@ while the race runs; it does not rewrite the race model. No decision ever stops 
 - [x] Overtaking worked out at several points round the lap instead of once per lap, so battles and passes happen where they are shown (changes results)
 - [x] Crashes, with a realism toggle; very unlikely when one car is much quicker than the other
 - [x] Solo crashes and individual driver errors: a driver can spin, lose time or crash out on their own
-- [ ] Safety car, with the player's calls and the AI's reaction to it, on top of the pit calls on any lap
+- [x] Safety car, with the player's calls and the AI's reaction to it, on top of the pit calls on any lap
 - [ ] Damage from contact and driver errors, which can force a stop
 - [ ] Penalties, for causing contact and other offences
 - [ ] Better AI strategy that thinks like a human: AI cars change their plans during the race, going for the undercut or overcut and covering a rival's stop

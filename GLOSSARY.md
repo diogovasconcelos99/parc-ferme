@@ -116,8 +116,8 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
 - **Safety car**: comes out after some crashes and mechanical failures, the moment they happen.
   Every car keeps to the **yellow flag pace**, so the gaps hold, and every team weighs a stop, which
   costs less, at its car's first pit entry; the player's calls come first. The safety car joins on
-  the lap after the leader's first pit entry, and the cars then **queue** behind it, slower still.
-  Nobody passes. In the live race it slows the playback to 1x for the player to choose. The
+  the lap after the leader's first pit entry, and the cars then **queue** behind it, slower still,
+  while those further back catch up. It stays out until the last car is in the queue. Nobody passes. In the live race it slows the playback to 1x for the player to choose. The
   **green flag** is racing starting again, as the leader crosses the line after its last lap.
   `[racing]`
 - **Race state**: a race in progress: lap, gaps, each car's tyres and its strategy. It moves on

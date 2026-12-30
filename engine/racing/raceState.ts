@@ -36,6 +36,8 @@ import {
   lastLapPitLossInSeconds,
   safetyCarAfterCall,
   safetyCarBroughtOut,
+  safetyCarPitLossInSeconds,
+  safetyCarUntilQueueCloses,
   settleSafetyCarLap,
   slowedFinishInSeconds,
   type SafetyCarCalled,
@@ -711,7 +713,7 @@ function advanceLap(race: WorkingRace, balance: RaceBalance, options: LapOptions
   /* In finishing order. The sort is stable, so on a tie a car on track stays ahead of a pitting one. */
   const finishers = settled.sort((a, b) => a.finishInSeconds - b.finishInSeconds);
   completeLap(race, { finishers, newlyRetired, retiredBefore });
-  if (race.safetyCar) planStopsOnNextLap(race, race.safetyCar, balance, options);
+  if (race.safetyCar) prepareNextSafetyCarLap(race, race.safetyCar, balance, options);
 }
 
 /* Whether a car breaks down on a lap, which retires it. */
@@ -914,6 +916,37 @@ function planStopsOnNextLap(
   }
 }
 
+/* What a lap with the safety car out leaves for the next: the teams' stops, and whether it stays on. */
+function prepareNextSafetyCarLap(
+  race: WorkingRace,
+  safetyCar: SafetyCar,
+  balance: RaceBalance,
+  options: LapOptions,
+): void {
+  planStopsOnNextLap(race, safetyCar, balance, options);
+  const { circuit, lapsCompleted } = race;
+  if (lapsCompleted !== safetyCar.lastLap - 1) return;
+  const runs = race.cars
+    .filter((car) => car.retiredOnLap === null)
+    .map((car) => ({
+      startInSeconds: car.raceTimeInSeconds,
+      finishInSeconds: car.raceTimeInSeconds,
+      pitLossInSeconds: isStoppingOn(car, lapsCompleted + 1)
+        ? safetyCarPitLossInSeconds(circuit, balance.safetyCar)
+        : 0,
+    }));
+  const { referenceLapInSeconds } = circuitLapValues(circuit, balance.tyres);
+  const staying = safetyCarUntilQueueCloses(
+    safetyCar,
+    runs,
+    { lapsCompleted, raceLaps: circuit.laps, referenceLapInSeconds },
+    balance.safetyCar,
+  );
+  if (staying === safetyCar) return;
+  race.safetyCar = staying;
+  race.safetyCars = [...race.safetyCars.slice(0, -1), staying];
+}
+
 /*
  * How each team decides whether to box on a lap with the safety car out, before that lap ends: it
  * changes the car's stops when it does. A car already stopping on the lap keeps its plan.
@@ -1001,7 +1034,7 @@ function advanceSafetyCarLap(
   /* Nobody is held up behind the safety car: the lap is what it is. */
   for (const run of finishers) run.cleanAirFinishInSeconds = run.finishInSeconds;
   completeLap(race, { finishers, newlyRetired, retiredBefore });
-  planStopsOnNextLap(race, safetyCar, balance, options);
+  prepareNextSafetyCarLap(race, safetyCar, balance, options);
   race.lastLapMoves = [];
   race.lastLapIncidents = [];
 }

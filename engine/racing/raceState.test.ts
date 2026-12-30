@@ -1476,6 +1476,28 @@ describe('the safety car', () => {
     }
   });
 
+  it('stays out until the last car is in the queue, and records the laps it was out in the end', () => {
+    /* The queue is hardly slower than the cars catching it, so the field takes laps to close up. */
+    const slowToClose = withSafetyCar({ queueLapMultiplier: 1.35, catchUpLapMultiplier: 1.3 });
+    const { queueGapInSeconds, longestStayInLaps } = slowToClose.safetyCar;
+    let longestInLaps = 0;
+
+    for (const { laps, called } of racesWithOne(slowToClose)) {
+      const [safetyCar] = laps.at(-1)?.safetyCars ?? [];
+      if (!safetyCar) throw new Error('The race had a safety car');
+      expect(laps[safetyCar.lastLap]?.safetyCar).toEqual(safetyCar);
+      if (safetyCar.lastLap === albertPark.laps) continue;
+
+      const cars = running(laps[safetyCar.lastLap]);
+      const spreadInSeconds =
+        (cars.at(-1)?.raceTimeInSeconds ?? 0) - (cars[0]?.raceTimeInSeconds ?? 0);
+      expect(spreadInSeconds).toBeCloseTo((cars.length - 1) * queueGapInSeconds);
+      expect(laps[safetyCar.lastLap + 1]?.safetyCar?.calledOnLap).not.toBe(called.lapsCompleted);
+      longestInLaps = Math.max(longestInLaps, safetyCar.lastLap - safetyCar.calledOnLap + 1);
+    }
+    expect(longestInLaps).toBeGreaterThan(longestStayInLaps);
+  });
+
   it('keeps every safety car of the race, in order, and records their laps in the result', () => {
     const eager = withSafetyCar({ shortestStayInLaps: 1, longestStayInLaps: 1 });
     const races = Array.from({ length: 30 }, (_, seed) => lapsOf(eager, seed));

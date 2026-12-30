@@ -173,13 +173,21 @@ const safetyCarBalanceSchema = z
     chanceAfterCrash: z.number().min(0).max(1),
     /** The chance that a mechanical failure brings it out. 0 means never. */
     chanceAfterMechanicalFailure: z.number().min(0).max(1),
-    /** The fewest and the most laps it stays out, counting the lap it is called on. */
+    /**
+     * The fewest and the most laps it stays out, counting the lap it is called on. It stays longer
+     * than the most when the last car needs more laps to catch the queue.
+     */
     shortestStayInLaps: z.number().int().min(1),
     longestStayInLaps: z.number().int().min(1),
-    /** What the yellow flag pace multiplies a lap by, before a car catches the queue. */
+    /** What the yellow flag pace multiplies a lap by, before the safety car joins. */
     yellowLapMultiplier: z.number().min(1),
     /** What driving behind the safety car multiplies a lap by: more, so that the field closes up. */
     queueLapMultiplier: z.number().min(1),
+    /**
+     * What a lap is multiplied by for a car still to catch the queue once the safety car has joined:
+     * less than the yellow flag pace, so that the back of the field gets there sooner.
+     */
+    catchUpLapMultiplier: z.number().min(1),
     /** How far apart cars queue behind it, in seconds. */
     queueGapInSeconds: z.number().min(0),
     /** The share of the circuit's pit loss that a stop costs while it is out. */
@@ -198,6 +206,10 @@ const safetyCarBalanceSchema = z
   .refine(
     ({ yellowLapMultiplier, queueLapMultiplier }) => yellowLapMultiplier <= queueLapMultiplier,
     'Cars cannot catch a queue that is quicker than the yellow flag pace',
+  )
+  .refine(
+    ({ yellowLapMultiplier, catchUpLapMultiplier }) => catchUpLapMultiplier <= yellowLapMultiplier,
+    'Cars catching the queue cannot be slower than the yellow flag pace',
   )
   .refine(
     ({ leastGainToBoxInSeconds, mostGainToBoxInSeconds }) =>

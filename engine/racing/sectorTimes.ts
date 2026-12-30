@@ -9,7 +9,7 @@ import { overtakingSpotsOf } from './overtakingSpots';
 import { lapNoiseDeviationInSeconds } from './raceNoise';
 import { firstSectorDraw, SECTOR_DRAWS_PER_CAR_LAP } from './raceState';
 import { lastLapPitLossInSeconds } from './safetyCar';
-import type { CarState, Incident, RaceState } from './schema';
+import type { CarDamage, CarState, Incident, RaceState } from './schema';
 import { circuitLapValues } from './tyres';
 
 /** The timing points in each of a lap's three sectors, its end included. */
@@ -35,12 +35,14 @@ export interface TimedPass {
 export interface TimedIncident {
   readonly kind: Incident['kind'];
   readonly timeInSeconds: number;
-  /** The cars in it that retired or lost time: an unharmed car carries on as it was. */
+  /** The cars it retired, delayed or damaged: an unharmed car carries on as it was. */
   readonly harmedCars: readonly {
     readonly driverId: string;
     readonly retired: boolean;
     /** The time a car that carries on lost to it, in seconds: 0 for one that retired. */
     readonly lostTimeInSeconds: number;
+    /** The damage it did to a car that carries on, if any. */
+    readonly damage?: CarDamage | undefined;
   }[];
 }
 
@@ -209,7 +211,7 @@ export function lapIncidentsOf({
       /* A delayed car's time there already holds what the incident cost it. */
       timeInSeconds: spotTime - firstCar.lostTimeInSeconds,
       harmedCars: involved.filter(
-        ({ retired, lostTimeInSeconds }) => retired || lostTimeInSeconds > 0,
+        ({ retired, lostTimeInSeconds, damage }) => retired || lostTimeInSeconds > 0 || damage,
       ),
     };
   });

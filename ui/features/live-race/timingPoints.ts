@@ -12,6 +12,7 @@ import {
   timingPointShares,
   type SectorEnds,
 } from '../../../engine';
+import { damagesOf } from './damage';
 import {
   momentsOf,
   type CarTimeline,
@@ -61,6 +62,7 @@ export function withTimingPoints(
     lapTimeLossesOf(state).map((loss) => ({ ...loss, lap: state.lapsCompleted })),
   );
   const passes = passesOf(timeline, cars, shares, timeLosses);
+  const damages = damagesOf(timeline.raceStates);
   const timed = {
     ...timeline,
     timingPointsPerLap: TIMING_POINTS_PER_LAP,
@@ -68,7 +70,8 @@ export function withTimingPoints(
     cars,
     passes,
     timeLosses,
-    momentsInSeconds: momentsOf(cars, passes, timeline.safetyCarPeriods),
+    damages,
+    momentsInSeconds: momentsOf(cars, passes, timeline.safetyCarPeriods, damages),
   };
   cache.set(timeline, timed);
   return timed;

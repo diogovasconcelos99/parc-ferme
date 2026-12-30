@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { lapPassesOf, lapTimeLossesOf } from '../../../engine';
 import { fakeCircuitRaceLaps } from '../../testing/fakeCircuitRaceLaps';
 import { fakeSafetyCarRaceLaps } from '../../testing/fakeSafetyCarRaceLaps';
+import { damagesOf } from './damage';
 import { raceAt, raceTimelineOf } from './raceTimeline';
 import { TIMING_POINTS_PER_LAP, withTimingPoints } from './timingPoints';
 
@@ -10,6 +11,8 @@ vi.mock('../../../engine', async (importOriginal) => ({
   lapPassesOf: vi.fn(() => []),
   lapTimeLossesOf: vi.fn(() => []),
 }));
+
+vi.mock('./damage', () => ({ damagesOf: vi.fn(() => []) }));
 
 /* A reference lap of 0 for no noise, and no out-lap loss, so the fake race's round times stay round. */
 const balance = {
@@ -64,6 +67,24 @@ describe('withTimingPoints', () => {
     /* Bea is in the pits while Ana goes by the point Bea has yet to reach. */
     expect(orderAt(116)).toEqual(['ana', 'bea', 'carl']);
     expect(timed.momentsInSeconds).toContain(115);
+  });
+
+  it('moves on as a car is damaged', () => {
+    const damage = {
+      permanentInSecondsPerLap: 0.3,
+      frontWingInSecondsPerLap: 0,
+      blownTyreInSecondsPerLap: 0,
+    };
+    const damages = [{ driverId: 'ana', lap: 1, timeInSeconds: 33.3, damage }];
+    vi.mocked(damagesOf).mockReturnValueOnce(damages);
+    const withDamages = withTimingPoints(
+      raceTimelineOf([...fakeCircuitRaceLaps]),
+      [0.3, 0.65],
+      balance,
+    );
+
+    expect(withDamages.damages).toBe(damages);
+    expect(withDamages.momentsInSeconds).toContain(33.3);
   });
 
   it('gives the same timeline back for the same race', () => {

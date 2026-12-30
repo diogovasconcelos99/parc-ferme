@@ -4,13 +4,14 @@
  */
 import { lapIncidentsOf, type RetirementCause } from '../../../engine';
 import { RETIREMENT_CAUSE_TITLES } from '../../shared/format';
+import { damageNameOf } from './damage';
 import type { RaceTimeline } from './raceTimeline';
 
 export interface IncidentCar {
   readonly driverId: string;
   readonly retired: boolean;
-  /** The time a car that carries on lost to it, in seconds: 0 for one that retired. */
-  readonly lostTimeInSeconds: number;
+  /** What it damaged on a car that carries on, such as "front wing", or null. */
+  readonly damage: string | null;
 }
 
 export interface RaceIncident {
@@ -19,7 +20,7 @@ export interface RaceIncident {
   readonly title: string;
   readonly lap: number;
   readonly timeInSeconds: number;
-  /** The cars that retired or lost time. A car a contact left unharmed is not one of them. */
+  /** The cars it retired, delayed or damaged. A car a contact left unharmed is not one of them. */
   readonly cars: readonly IncidentCar[];
 }
 
@@ -47,7 +48,11 @@ export function raceIncidentsOf(timeline: RaceTimeline): readonly RaceIncident[]
             : TIME_LOSS_TITLES[kind],
           lap: state.lapsCompleted,
           timeInSeconds,
-          cars: harmedCars,
+          cars: harmedCars.map(({ driverId, retired, damage }) => ({
+            driverId,
+            retired,
+            damage: damage ? damageNameOf(damage) : null,
+          })),
         }),
       ),
   );
@@ -59,7 +64,7 @@ export function raceIncidentsOf(timeline: RaceTimeline): readonly RaceIncident[]
           title: RETIREMENT_CAUSE_TITLES.mechanical,
           lap: car.retiredOnLap,
           timeInSeconds: car.retiresAtInSeconds,
-          cars: [{ driverId: car.entry.driverId, retired: true, lostTimeInSeconds: 0 }],
+          cars: [{ driverId: car.entry.driverId, retired: true, damage: null }],
         })
       : [],
   );

@@ -4,7 +4,7 @@ import { Screen } from '../../shared/components/Screen';
 import screen from '../../shared/components/Screen.module.css';
 import { CompoundBadge } from '../../shared/components/CompoundBadge';
 import { StintBar } from '../../shared/components/StintBar';
-import { finishCell } from '../../shared/format';
+import { finishCell, NO_VALUE } from '../../shared/format';
 import { CircuitMap } from './CircuitMap';
 import { pitStaysOf } from './carPlaces';
 import { CompactTower, type TowerMode } from './CompactTower';
@@ -29,6 +29,12 @@ import type { RaceTimeline } from './raceTimeline';
 import type { SafetyCarPlan } from './safetyCarPlansView';
 import { SafetyCarPlans } from './SafetyCarPlans';
 import { Button } from '../../shared/components/Button';
+
+const DAMAGE_STYLES = {
+  none: styles.noDamage,
+  damaged: styles.damaged,
+  critical: styles.criticalDamage,
+};
 
 interface LiveRaceProps {
   readonly timeline: RaceTimeline;
@@ -245,11 +251,20 @@ export function LiveRace({
                 {/* Kept at the flag, with no stop left, so the stints beside it do not move. */}
                 <Figure
                   label="Est. time lost per stop"
-                  valueClassName={pitCall.isStopCheaper ? styles.cheaperStop : undefined}
+                  valueClassName={`${styles.stopValue} ${pitCall.isStopCheaper ? styles.cheaperStop : ''}`}
                 >
-                  {pitCall.stopCost ?? '-'}
-                  {pitCall.isStopCheaper && (
-                    <span className={styles.usualCost}> usually {view.stopCosts.racing}</span>
+                  {pitCall.stopCost ?? NO_VALUE}
+                  {pitCall.stopCostNote !== null && (
+                    <span className={styles.valueNote}> {pitCall.stopCostNote}</span>
+                  )}
+                </Figure>
+                <Figure
+                  label="Est. damage loss per lap"
+                  valueClassName={`${styles.damageValue} ${view.damage ? DAMAGE_STYLES[view.damage.severity] : ''}`}
+                >
+                  {view.damage?.lossPerLap ?? NO_VALUE}
+                  {view.damage && view.damage.kinds !== null && (
+                    <span className={styles.valueNote}> {view.damage.kinds}</span>
                   )}
                 </Figure>
               </dl>

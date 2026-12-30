@@ -184,6 +184,8 @@ const incidentSchema = z
             retired: z.boolean(),
             /** The time a car that carries on lost to it, in seconds. */
             lostTimeInSeconds: z.number().min(0),
+            /** The damage it did to a car that carries on. Left out when it did none. */
+            damage: carDamageSchema.optional(),
           })
           .readonly(),
       )

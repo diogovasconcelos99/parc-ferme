@@ -8,6 +8,7 @@
 import {
   overtakingSpotsOf,
   pitEntryAtOf,
+  type CarDamage,
   type CarState,
   type Entry,
   type RaceState,
@@ -84,6 +85,16 @@ export interface TimelineTimeLoss extends TimeLoss {
   readonly lap: number;
 }
 
+/** Damage a contact did to a car, on the race clock. */
+export interface TimelineDamage {
+  readonly driverId: string;
+  /** The lap it happened on. */
+  readonly lap: number;
+  readonly timeInSeconds: number;
+  /** What that contact did, without any the car had before. */
+  readonly damage: CarDamage;
+}
+
 export interface RaceTimeline {
   /** The race's laps. */
   readonly laps: number;
@@ -100,13 +111,15 @@ export interface RaceTimeline {
   readonly passes: readonly TimelinePass[];
   /** Every time loss of the race, lap by lap. None until `withTimingPoints`. */
   readonly timeLosses: readonly TimelineTimeLoss[];
+  /** Every time a car was damaged, in order. None until `withTimingPoints`. */
+  readonly damages: readonly TimelineDamage[];
   /** Every time the safety car is out, in order. */
   readonly safetyCarPeriods: readonly SafetyCarPeriod[];
   /** Every car, in the order the finished race keeps them: the finishers, then the retirements. */
   readonly cars: readonly CarTimeline[];
   /**
    * Every time on the clock at which what the view shows changes, in seconds, in order: a car
-   * passing a timing point or another car, or breaking down, or the safety car coming out. Ties are
+   * passing a timing point or another car, being damaged, or breaking down, or the safety car coming out. Ties are
    * kept once.
    */
   readonly momentsInSeconds: readonly number[];
@@ -187,6 +200,7 @@ export function raceTimelineOf(laps: readonly RaceState[]): RaceTimeline {
     cars,
     passes: [],
     timeLosses: [],
+    damages: [],
     safetyCarPeriods,
     momentsInSeconds: momentsOf(cars, [], safetyCarPeriods),
     finishInSeconds,
@@ -295,17 +309,19 @@ function placesTimedOnTrack(
 }
 
 /**
- * Every time a car passes a timing point or another car, or breaks down, or the safety car comes
- * out, in order, ties kept once. It goes in as a car crosses the line, which is one already.
+ * Every time a car passes a timing point or another car, is damaged or breaks down, or the safety car
+ * comes out, in order, ties kept once. It goes in as a car crosses the line, which is one already.
  */
 export function momentsOf(
   cars: readonly CarTimeline[],
   passes: readonly TimelinePass[] = [],
   safetyCarPeriods: readonly SafetyCarPeriod[] = [],
+  damages: readonly TimelineDamage[] = [],
 ): readonly number[] {
   const moments = new Set<number>([
     ...passes.map((pass) => pass.attackerTimeInSeconds),
     ...safetyCarPeriods.map((period) => period.calledAtInSeconds),
+    ...damages.map((damage) => damage.timeInSeconds),
   ]);
   for (const car of cars) {
     /* A retired car's later points are never reached. */

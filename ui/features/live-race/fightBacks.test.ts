@@ -122,6 +122,18 @@ describe('fightBacksOf', () => {
     expect(fightBacksAt(155, [], withB())).toMatchObject({ b: null });
   });
 
+  it('keeps the fight-back of a car a contact only damages', () => {
+    const damage = {
+      permanentInSecondsPerLap: 0,
+      frontWingInSecondsPerLap: 0.6,
+      blownTyreInSecondsPerLap: 0,
+    };
+    const harmedCars = [{ driverId: 'b', retired: false, lostTimeInSeconds: 0, damage }];
+    vi.mocked(lapIncidentsOf).mockReturnValue([{ ...contactHarmingB, harmedCars }]);
+
+    expect(fightBacksAt(155, [], withB())).toMatchObject({ b: 'a' });
+  });
+
   it('keeps it after an incident that ends no fight-back', () => {
     vi.mocked(lapIncidentsOf).mockReturnValue([contactHarmingB]);
     vi.mocked(endsFightBack).mockReturnValue(false);

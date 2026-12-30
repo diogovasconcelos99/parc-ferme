@@ -78,18 +78,6 @@
   gap: var(--space-1) var(--space-4);
 }
 
-/* A car that carries on has a line of its own, for the time it lost. */
-.delayedCar {
-  display: flex;
-  flex: 1 0 100%;
-  justify-content: space-between;
-}
-
-.lostTime {
-  color: var(--color-text-debug);
-  font-variant-numeric: tabular-nums;
-}
-
 .code {
   font-weight: var(--font-weight-bold);
   text-decoration: none;
@@ -97,4 +85,10 @@
 
 .out {
   color: var(--color-text-debug);
+}
+
+/* Set off from the driver's code a little more than "out" is, as it says something new. */
+.damage {
+  margin-inline-start: var(--space-1);
+  color: var(--color-warning);
 }

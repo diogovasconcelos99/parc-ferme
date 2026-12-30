@@ -75,7 +75,11 @@ export function fightBacksOf({
     })),
     ...incidents.map(({ timeInSeconds, harmedCars }) => ({
       timeInSeconds,
-      replay: () => harmedCars.forEach(({ driverId }) => fightBacks.set(driverId, undefined)),
+      replay: () =>
+        harmedCars
+          /* Damage alone leaves a car in its fight. */
+          .filter(({ retired, lostTimeInSeconds }) => retired || lostTimeInSeconds > 0)
+          .forEach(({ driverId }) => fightBacks.set(driverId, undefined)),
     })),
   ].sort((a, b) => a.timeInSeconds - b.timeInSeconds);
   for (const event of events) event.replay();

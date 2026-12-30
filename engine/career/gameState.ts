@@ -104,7 +104,7 @@ export interface UpcomingRaceWeekend {
    * AI team would pick it. The plan the player is offered first.
    */
   readonly teamStrategy: Strategy;
-  /** The fastest plan for each set of compounds, fastest first (see `strategyOptions`). */
+  /** The fastest plans for the circuit, fastest first (see `strategyOptions`). */
   readonly options: readonly StrategyOption[];
 }
 

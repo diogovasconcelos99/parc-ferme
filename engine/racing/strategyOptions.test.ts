@@ -5,6 +5,7 @@ import { strategyProblems } from './raceState';
 import type { Circuit, Entry, Strategy } from './schema';
 import {
   aiStrategies,
+  MOST_STRATEGY_OPTIONS,
   replanStops,
   safetyCarStopPlanner,
   strategyOptions,
@@ -112,11 +113,23 @@ describe('strategyOptions', () => {
     expect(strategyOptions({ ...circuit }, balance)).toEqual(options);
   });
 
-  it('lists one plan for each set of compounds of a one-stop or a two-stop plan', () => {
+  it('lists the five fastest plans, fastest first, each on its own set of compounds', () => {
     const options = strategyOptions(circuit, balance);
-    /* 3 one-stop sets of two compounds, and 7 two-stop sets of three with at least two compounds. */
-    expect(options.map(({ strategy }) => strategy.stops.length).sort()).toEqual([
-      1, 1, 1, 2, 2, 2, 2, 2, 2, 2,
+    /*
+     * The three one-stop plans, then the two fastest of the seven two-stop sets: 8 soft laps and
+     * 2 medium ones take 3.6 s of tyre time, and 9 soft laps and a hard one 4.3 s. The next, with
+     * 4 soft laps and 6 medium ones, takes 5.1 s.
+     */
+    const compoundsRaced = options.map(({ strategy: { startingCompound, stops } }) =>
+      [startingCompound, ...stops.map(({ compound }) => compound)].sort().join(' '),
+    );
+    expect(MOST_STRATEGY_OPTIONS).toBe(5);
+    expect(compoundsRaced).toEqual([
+      'medium soft',
+      'hard soft',
+      'hard medium',
+      'medium soft soft',
+      'hard soft soft',
     ]);
     const times = options.map((option) => option.timeBehindFastestInSeconds);
     expect(times).toEqual([...times].sort((a, b) => a - b));
@@ -149,12 +162,15 @@ describe('strategyOptions', () => {
   });
 
   it('keeps to the pit rules: one compound allows single-compound plans, three need all of them', () => {
-    const oneCompound = strategyOptions(circuit, {
+    /* Two 5-lap soft stints take 4.0 s of tyre time, against 5.75 s for soft and medium. */
+    const [fastest] = strategyOptions(circuit, {
       ...balance,
       pitRules: { minimumDryCompounds: 1 },
     });
-    /* 6 one-stop sets of any two compounds, 10 two-stop sets of any three. */
-    expect(oneCompound).toHaveLength(6 + 10);
+    expect(fastest?.strategy).toEqual({
+      startingCompound: 'soft',
+      stops: [{ lap: 5, compound: 'soft' }],
+    });
     const threeCompounds = strategyOptions(circuit, {
       ...balance,
       pitRules: { minimumDryCompounds: 3 },

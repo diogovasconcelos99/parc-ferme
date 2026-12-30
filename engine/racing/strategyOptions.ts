@@ -49,6 +49,9 @@ export interface AiStrategySetup {
  */
 const MOST_STOPS = STRATEGY_DRAWS_PER_CAR - 1;
 
+/** The most plans a team weighs up before a race, the player's and the AI's alike. */
+export const MOST_STRATEGY_OPTIONS = 5;
+
 /* One stint of a plan while its laps are being shared out. */
 interface StintPlan {
   readonly compound: TyreCompound;
@@ -80,12 +83,14 @@ export interface TyresOn {
 const optionsByCircuit = new WeakMap<Circuit, WeakMap<RaceBalance, readonly StrategyOption[]>>();
 
 /**
- * The fastest one-stop and two-stop plan for every set of compounds the pit rules allow, fastest
- * first. In the tyre model a plan takes the same time whatever order its stints come in, so the
- * order is a choice: each plan starts on its softest compound, its other stints run from softer to
- * harder, and the first stop changes compound when the plan can (see
- * `changeCompoundAtFirstStop`). Plans that take the same time keep the order of their compound
- * sets, softest first.
+ * The `MOST_STRATEGY_OPTIONS` fastest plans, fastest first, or fewer when the pit rules or a short
+ * race allow fewer. No two use the same set of compounds: each is the fastest one-stop or two-stop
+ * plan for its set, and every set is timed to find them.
+ *
+ * In the tyre model a plan takes the same time whatever order its stints come in, so the order is a
+ * choice: each plan starts on its softest compound, its other stints run from softer to harder, and
+ * the first stop changes compound when the plan can (see `changeCompoundAtFirstStop`). Plans that
+ * take the same time keep the order of their compound sets, softest first.
  *
  * The options depend only on the circuit and the balance, so they are worked out the first time
  * a circuit and balance are asked for, and that same list is given back every time after.
@@ -120,6 +125,7 @@ function workOutStrategyOptions(circuit: Circuit, balance: RaceBalance): Strateg
   const fastestInSeconds = Math.min(...plans.map((plan) => plan.timeInSeconds));
   return plans
     .sort((a, b) => a.timeInSeconds - b.timeInSeconds)
+    .slice(0, MOST_STRATEGY_OPTIONS)
     .map(({ stints, timeInSeconds }) => ({
       strategy: strategyOfStints(changeCompoundAtFirstStop(stints), 0),
       timeBehindFastestInSeconds: timeInSeconds - fastestInSeconds,
@@ -148,11 +154,11 @@ export function strategyTimeBehindFastestInSeconds(
 }
 
 /**
- * Each car's strategy, by driver id. A car picks one of the plans less than `planWindowInSeconds`
- * behind the fastest (the fastest alone when it is 0), each with a weight of 1 minus its time
- * behind over the window, so the fastest is likeliest. Then each stop moves by a whole number of
- * laps from -`maxStopLapShift` to +`maxStopLapShift`, each as likely, kept so that every stint
- * lasts at least a lap. Throws when no plan fits the circuit.
+ * Each car's strategy, by driver id. A car picks one of the `strategyOptions` less than
+ * `planWindowInSeconds` behind the fastest (the fastest alone when it is 0), each with a weight of
+ * 1 minus its time behind over the window, so the fastest is likeliest. Then each stop moves by a
+ * whole number of laps from -`maxStopLapShift` to +`maxStopLapShift`, each as likely, kept so that
+ * every stint lasts at least a lap. Throws when no plan fits the circuit.
  */
 export function aiStrategies({
   seed,

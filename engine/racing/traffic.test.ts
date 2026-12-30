@@ -141,6 +141,13 @@ describe('settleTraffic', () => {
     expect(settled.map((run) => run.finishInSeconds)).toEqual([11, 11.5, 12]);
   });
 
+  it('gives a car that passes no time, and drops the one it passed behind it', () => {
+    const settled = settleTraffic([runOf('ann', 10), runOf('bob', 10.75)], 0.5, () => true);
+
+    expect(orderOf(settled)).toEqual(['bob', 'ann']);
+    expect(settled.map((run) => run.finishInSeconds)).toEqual([10.75, 11.25]);
+  });
+
   describe('with a contact', () => {
     /* bob and cat hit each other; `out` names those that leave the queue. */
     const settle = (...out: string[]) =>

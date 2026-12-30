@@ -71,6 +71,14 @@ describe('runBattleLap', () => {
     ]);
   });
 
+  it('makes the lap of a car that passes no quicker than it would be alone', () => {
+    const [passer, passed] = battle([runOf('ann', 0, 0), runOf('bob', 1, 0.9, 1.5)]).finishers;
+
+    expect(passer?.car.entry.driverId).toBe('bob');
+    expect((passer?.finishInSeconds ?? 0) - 0.9).toBeCloseTo(88.5);
+    expect(passed?.finishInSeconds).toBeGreaterThan(90);
+  });
+
   it('lets one car pass a car at each spot', () => {
     const lap = battle([runOf('ann', 0, 0), runOf('bob', 1, 0.4), runOf('cat', 2, 0.8, 3)]);
 
@@ -487,6 +495,16 @@ describe('runBattleLap with the safety car called', () => {
 
     expect(orderOf(lap)).toEqual(['b', 'a']);
     expect(lap.moves).toHaveLength(1);
+  });
+
+  it('keeps a pass at a spot only if the car passing gets there before the call', () => {
+    /* ann gets to the first spot at 22.5 s, and bob at 23.025 s. */
+    const runs = () => [runOf('ann', 0, 0), runOf('bob', 1, 0.9, 1.5)];
+
+    expect(called(runs(), 23.1).moves).toHaveLength(1);
+    const calledBetween = called(runs(), 22.8);
+    expect(calledBetween.moves).toEqual([]);
+    expect(orderOf(calledBetween)).toEqual(['ann', 'bob']);
   });
 
   it('lets no driver err after the call', () => {

@@ -15,7 +15,7 @@
   },
   "overtaking": {
     "halfPassChanceGapInSeconds": 1,
-    "evenPassChanceDeltaInSeconds": 0.61,
+    "evenPassChanceDeltaInSeconds": 0.6,
     "followingGapInSeconds": 0.35,
     "certainPassAdvantageInSeconds": 1.5,
     "battles": {

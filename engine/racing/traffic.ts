@@ -85,8 +85,8 @@ export function settleTraffic<Run extends TrafficRun>(
       index = Math.max(index + staying.length - 2, 0);
     } else if (outcome) {
       const front = placed[index - 2];
-      /* It ends no later than the car it passed would have, and never past the next. */
-      run.finishInSeconds = Math.min(run.cleanAirFinishInSeconds, ahead.finishInSeconds);
+      /* It keeps its own time, so a pass never makes it quicker, and never gets past the next. */
+      run.finishInSeconds = run.cleanAirFinishInSeconds;
       if (front) {
         run.finishInSeconds = Math.max(run.finishInSeconds, front.finishInSeconds + gapOf(run));
       }

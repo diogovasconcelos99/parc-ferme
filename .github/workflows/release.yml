@@ -1,8 +1,11 @@
 name: Release
 
-# Run by hand from the Actions tab, on main. The build job checks and builds main, then creates the
-# GitHub Release and its tag with the build attached. The deploy job then uploads that same build to
-# Cloudflare Pages. Nothing else deploys: pushes to main and pull requests only run CI.
+# Run by hand from the Actions tab, on main. Each job waits for the one before it:
+#   version  checks the version and the branch
+#   checks   runs every CI job on main
+#   build    builds main and creates the GitHub Release and its tag, with the build attached
+#   deploy   uploads that same build to Cloudflare Pages
+# Nothing else deploys: pushes to main and pull requests only run CI.
 on:
   workflow_dispatch:
     inputs:
@@ -24,10 +27,9 @@ env:
   RELEASE_VERSION: ${{ inputs.version }}
 
 jobs:
-  build:
+  # On its own and first, so that a mistyped version fails before the checks run, not after.
+  version:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write # create the release and its tag
     steps:
       - name: Check the version and branch
         env:
@@ -43,6 +45,16 @@ jobs:
             echo "::error::The tag $RELEASE_VERSION already exists." && exit 1
           fi
 
+  checks:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the release and its tag
+    steps:
       # The write token is not left in the git config, where npm packages and their scripts could
       # read it. The release itself is made through the API, with the token given to that step only.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,7 +65,6 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npm run check
       - run: npm run build
 
       # The deploy job uses this artifact, so the site gets exactly the files attached to the release.

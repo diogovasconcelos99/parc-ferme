@@ -164,15 +164,25 @@ while the race runs; it does not rewrite the race model. No decision ever stops 
 - [x] Safety car, with the player's calls and the AI's reaction to it, on top of the pit calls on any lap
 - [ ] Damage from contact and driver errors, which can force a stop
 - [ ] Penalties, for causing contact and other offences
-- [ ] Better AI strategy that thinks like a human: AI cars change their plans during the race, going for the undercut or overcut and covering a rival's stop
 - [ ] Weather, with the calls and AI reactions it brings
-- [ ] Qualifying engine, run like the race engine (`state + action -> new state`): the track gains grip through the session, so leaving later is faster but risks a yellow or red flag mid-lap. Comes with fuel load: low fuel in qualifying, and a race that starts heavy and gets faster as it burns off (changes results)
 
 **Done when:** race events change results and the player has to react to them.
 
 ---
 
-## Milestone 7: Career depth
+## Milestone 7: Qualifying engine
+
+**Goal:** qualifying is a session that plays out, not a single roll per car.
+
+- [ ] Qualifying run like the race engine (`state + action -> new state`)
+- [ ] The track gains grip through the session, so leaving later is faster but risks a yellow or red flag mid-lap
+- [ ] Fuel load: low fuel in qualifying, and a race that starts heavy and gets faster as it burns off (changes results)
+
+**Done when:** the moment a car goes out for its lap can change where it starts the race.
+
+---
+
+## Milestone 8: Career depth
 
 **Goal:** turn the career into a game with real trade-offs.
 
@@ -186,7 +196,7 @@ while the race runs; it does not rewrite the race model. No decision ever stops 
 
 ---
 
-## Milestone 8: Feeder categories and multiple series
+## Milestone 9: Feeder categories and multiple series
 
 **Goal:** prove the architecture generalizes.
 
@@ -198,7 +208,7 @@ while the race runs; it does not rewrite the race model. No decision ever stops 
 
 ---
 
-## Milestone 9: Real data and eras
+## Milestone 10: Real data and eras
 
 **Goal:** historical depth.
 
@@ -212,7 +222,7 @@ while the race runs; it does not rewrite the race model. No decision ever stops 
 
 ---
 
-## Milestone 10: Official release
+## Milestone 11: Official release
 
 **Goal:** a polished game ready for players.
 
@@ -228,7 +238,7 @@ while the race runs; it does not rewrite the race model. No decision ever stops 
 
 ---
 
-## Milestone 11: Multiplayer
+## Milestone 12: Multiplayer
 
 **Goal:** several players share one career, each racing as their own driver on the same grid.
 
@@ -242,7 +252,7 @@ while the race runs; it does not rewrite the race model. No decision ever stops 
 
 ---
 
-## Milestone 12: Team principal mode
+## Milestone 13: Team principal mode
 
 **Goal:** a second way to play, reusing the same engine.
 
@@ -261,6 +271,7 @@ Not scheduled in any milestone.
 - [ ] Internationalization (i18n)
 - [ ] Audio and animations
 - [ ] Sprint races: a shorter race on selected weekends, with its own points
+- [ ] Better AI strategy that thinks like a human: AI cars change their plans during the race, going for the undercut or overcut and covering a rival's stop
 
 ---
 

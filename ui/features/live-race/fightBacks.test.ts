@@ -100,7 +100,6 @@ describe('fightBacksOf', () => {
     expect(vi.mocked(fightBackStartedByPass).mock.calls[0]?.[0]).toMatchObject({
       attackerDriverId: 'c',
       isDefenderQuicker: true,
-      isDefenderPitting: false,
     });
 
     vi.mocked(passOddsOnNextLap).mockReturnValueOnce({ advantageInSeconds: -0.2, passChance: 0 });
@@ -108,13 +107,10 @@ describe('fightBacksOf', () => {
     expect(fightBacksAt(160, passes)).toMatchObject({ b: null });
   });
 
-  it('ends the fight-back of a car going into the pits, as the race does', () => {
+  it('keeps the fight-back of a car that boxes on the lap, so a stop changes nothing before it', () => {
     const stopsMade = [{ lap: 2, compound: 'hard' }] as const;
 
-    expect(fightBacksAt(150, [pass('c', 'b')], withB({ stopsMade }))).toMatchObject({ b: null });
-    expect(vi.mocked(fightBackStartedByPass).mock.lastCall?.[0]).toMatchObject({
-      isDefenderPitting: true,
-    });
+    expect(fightBacksAt(150, [], withB({ stopsMade }))).toMatchObject({ b: 'a' });
   });
 
   it('drops the fight-back of a car a contact harms, once the clock reaches it', () => {

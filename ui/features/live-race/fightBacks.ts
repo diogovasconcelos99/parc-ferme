@@ -16,8 +16,9 @@ export type FightBack = CarState['fightBack'];
 
 /**
  * Each car's fight-back on the lap after `lapsCompleted`, by driver id, at `raceTimeInSeconds` on
- * the race clock: the one it started the lap with, as the passes and incidents since have left it. A car without
- * one maps to undefined.
+ * the race clock: the one it started the lap with, as the passes and incidents since have left it. A
+ * car without one maps to undefined. A car that boxes on the lap keeps its own until the line, though
+ * in the race its stop ends it at the pit entry.
  */
 export function fightBacksOf({
   timeline,
@@ -33,24 +34,12 @@ export function fightBacksOf({
   readonly balance: Career['world']['balance'];
 }): ReadonlyMap<string, FightBack> {
   const lap = lapsCompleted + 1;
-  const statesAfterLap = new Map(
-    timeline.raceStates[lap]?.cars.map((car) => [car.entry.driverId, car]),
-  );
-  const isPitting = (driverId: string) =>
-    statesAfterLap.get(driverId)?.stopsMade.some((stop) => stop.lap === lap) ?? false;
-
   const lineStates = new Map(
     timeline.cars
       .flatMap((car) => car.lapStates[lapsCompleted] ?? [])
       .map((car) => [car.entry.driverId, car]),
   );
-  /* A stop ends a car's fight-back, as in the race. */
-  const fightBacks = new Map(
-    [...lineStates].map(([driverId, car]) => [
-      driverId,
-      isPitting(driverId) ? undefined : car.fightBack,
-    ]),
-  );
+  const fightBacks = new Map([...lineStates].map(([driverId, car]) => [driverId, car.fightBack]));
   const { battles } = balance.overtaking;
   if (!battles) return fightBacks;
 
@@ -73,7 +62,6 @@ export function fightBacksOf({
       attackerDriverId,
       /* The attacker's advantage is negative when the car it passed is the quicker one. */
       isDefenderQuicker: advantageInSeconds < 0,
-      isDefenderPitting: isPitting(defenderDriverId),
       battles,
     });
     if (started) fightBacks.set(defenderDriverId, started);

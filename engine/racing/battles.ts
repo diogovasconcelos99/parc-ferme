@@ -106,20 +106,18 @@ interface Stretch<Run> extends TrafficRun {
 
 /**
  * The fight-back a car starts once it has been passed: one against the car that passed it, when it
- * is the quicker of the two and is not pitting on the lap, in a race with fight-backs.
+ * is the quicker of the two, in a race with fight-backs.
  */
 export function fightBackStartedByPass({
   attackerDriverId,
   isDefenderQuicker,
-  isDefenderPitting,
   battles,
 }: {
   readonly attackerDriverId: string;
   readonly isDefenderQuicker: boolean;
-  readonly isDefenderPitting: boolean;
   readonly battles: Pick<BattleBalance, 'fightBack'>;
 }): FightBack | undefined {
-  if (!battles.fightBack || !isDefenderQuicker || isDefenderPitting) return undefined;
+  if (!battles.fightBack || !isDefenderQuicker) return undefined;
   return { againstDriverId: attackerDriverId, lapsLeft: battles.fightBack.laps };
 }
 
@@ -179,8 +177,7 @@ export function runBattleLap<Run extends BattleRun>({
     lapWithoutNoiseInSeconds: run.lapWithoutNoiseInSeconds,
     followingGapInSeconds: run.followingGapInSeconds ?? followingGapInSeconds,
     spotTimesInSeconds: [],
-    /* A stop ends the fight: the two are no longer racing from where the pass left them. */
-    fightBack: run.pitting ? undefined : run.car.fightBack,
+    fightBack: run.car.fightBack,
     isFightBackNew: false,
     isCrashedOut: false,
     delayInSeconds: 0,
@@ -285,7 +282,6 @@ export function runBattleLap<Run extends BattleRun>({
     const started = fightBackStartedByPass({
       attackerDriverId: attacker.car.entry.driverId,
       isDefenderQuicker,
-      isDefenderPitting: defender.run.pitting,
       battles,
     });
     if (started) {
@@ -443,10 +439,13 @@ export function runBattleLap<Run extends BattleRun>({
   for (const { run, finishInSeconds } of pitting) {
     run.finishInSeconds = finishInSeconds + run.pitLossInSeconds;
   }
-  /* A fight-back that started on an earlier lap has used up one of its laps. */
+  /*
+   * A fight-back that started on an earlier lap has used up one of its laps. A stop ends it, but only
+   * from the pit entry: ending it any sooner would change what has already happened on the lap.
+   */
   const fightBacks = new Map<number, FightBack>();
-  for (const { car, fightBack, isFightBackNew } of order) {
-    if (!fightBack) continue;
+  for (const { run, car, fightBack, isFightBackNew } of order) {
+    if (!fightBack || run.pitting) continue;
     const lapsLeft = isFightBackNew ? fightBack.lapsLeft : fightBack.lapsLeft - 1;
     if (lapsLeft > 0) fightBacks.set(car.gridSlot, { ...fightBack, lapsLeft });
   }

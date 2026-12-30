@@ -202,6 +202,42 @@ describe('runBattleLap', () => {
 
       expect(lap.fightBacks.size).toBe(0);
     });
+
+    it('keeps it up to the pit entry, so a stop changes no earlier move', () => {
+      const lapWith = (pitting: boolean) =>
+        battle(
+          [
+            runOf('bob', 1, 0),
+            runOf('ann', 0, 0.3, 0.1, {
+              pitting,
+              fightBack: { againstDriverId: 'bob', lapsLeft: 2 },
+            }),
+          ],
+          { battles: { fightBack }, roll: 0.2 },
+        );
+
+      const staysOut = lapWith(false);
+      const pits = lapWith(true);
+
+      expect(staysOut.moves).toMatchObject([{ attackerDriverId: 'ann', passed: true }]);
+      expect(pits.moves).toEqual(staysOut.moves);
+      expect(pits.spotTimesInSeconds).toEqual(staysOut.spotTimesInSeconds);
+    });
+
+    it('starts it for a car passed by a slower one on the lap it pits', () => {
+      const lapWith = (pitting: boolean) =>
+        battle([runOf('ann', 0, 0, 0.1, { pitting }), runOf('bob', 1, 0.3)], {
+          battles: withTow,
+          roll: 0.2,
+        });
+
+      const staysOut = lapWith(false);
+      const pits = lapWith(true);
+
+      expect(staysOut.moves.map((move) => move.attackerDriverId)).toEqual(['bob', 'ann']);
+      expect(pits.moves).toEqual(staysOut.moves);
+      expect(pits.spotTimesInSeconds).toEqual(staysOut.spotTimesInSeconds);
+    });
   });
 
   it('shows the same spots whether or not a car pits at the end of the lap', () => {
@@ -251,7 +287,6 @@ describe('fightBackStartedByPass', () => {
   const pass = {
     attackerDriverId: 'slower',
     isDefenderQuicker: true,
-    isDefenderPitting: false,
     battles: { fightBack: { advantageInSeconds: 1, laps: 3 } },
   };
 
@@ -259,12 +294,11 @@ describe('fightBackStartedByPass', () => {
     expect(fightBackStartedByPass(pass)).toEqual({ againstDriverId: 'slower', lapsLeft: 3 });
   });
 
-  it('starts none for a car no quicker, one going into the pits or a race without them', () => {
+  it('starts none for a car no quicker or a race without them', () => {
     expect([
       fightBackStartedByPass({ ...pass, isDefenderQuicker: false }),
-      fightBackStartedByPass({ ...pass, isDefenderPitting: true }),
       fightBackStartedByPass({ ...pass, battles: {} }),
-    ]).toEqual([undefined, undefined, undefined]);
+    ]).toEqual([undefined, undefined]);
   });
 });
 

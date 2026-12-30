@@ -96,8 +96,9 @@ spot, 0.18 s at strength 2 and 0.09 s at strength 1.
 ### Fight-back
 
 If a car is passed by a **slower** one, it gets **0.55 s** of extra advantage against that car,
-for the rest of the lap and 3 more. It ends early once the place is retaken, or if the car pits.
-This is why a quicker car that loses a place usually gets it back soon.
+for the rest of the lap and 3 more. It ends early once the place is retaken, or if the car boxes. A
+stop ends it at the pit entry, so the car still fights back at every spot before that. This is why a
+quicker car that loses a place usually gets it back soon.
 
 ### Dirty air
 

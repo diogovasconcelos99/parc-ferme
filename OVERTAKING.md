@@ -197,3 +197,9 @@ Contact has its own under `crashes`: `contactChanceAtEqualPace` (0.04), `noConta
 (0.9), `oneRetiresShare` (0.6), `bothRetireShare` (0.1) and 5 to 15 s of lost time. Driver errors
 have theirs under `errors`: `timeLossChancePerRace` (0.07), `retirementChancePerRace` (0.014),
 `pastCliffTimeLossMultiplier` (3), `pastCliffRetirementMultiplier` (1.2) and 3 to 20 s of lost time.
+
+The safety car closes the field up, so it sets how much passing follows a restart. Its values are under
+`safetyCar`: `chanceAfterCrash` (0.5), `chanceAfterMechanicalFailure` (0.05), a stay of 3 to 5 laps,
+or more until the queue has closed, `yellowLapMultiplier` (1.3), `queueLapMultiplier` (1.8),
+`catchUpLapMultiplier` (1.1), `queueGapInSeconds` (0.5), `pitLossShare` (0.65) and a gain of 3 to 18 s
+for a team to box.

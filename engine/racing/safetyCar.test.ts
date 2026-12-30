@@ -7,6 +7,7 @@ import {
   safetyCarAfterCall,
   safetyCarBroughtOut,
   safetyCarStopCostInSeconds,
+  safetyCarUntilQueueCloses,
   settleSafetyCarLap,
   slowedFinishInSeconds,
   type SafetyCarRun,
@@ -20,6 +21,7 @@ const balance: SafetyCarBalance = {
   longestStayInLaps: 5,
   yellowLapMultiplier: 1.5,
   queueLapMultiplier: 2,
+  catchUpLapMultiplier: 1.2,
   queueGapInSeconds: 0.5,
   pitLossShare: 0.6,
   leastGainToBoxInSeconds: 2,
@@ -161,18 +163,69 @@ describe('settleSafetyCarLap', () => {
     expect(finishesOf(settled)).toEqual([1110, 1150]);
   });
 
-  it('queues the cars that catch up, and leaves the others at the yellow flag pace', () => {
+  it('queues the cars that catch up, and has the others drive faster to get there', () => {
     const settled = settle(12, [runOf(1150), runOf(1158), runOf(1190), runOf(1240)]);
 
-    expect(finishesOf(settled)).toEqual([1350, 1350.5, 1351, 1390]);
+    expect(finishesOf(settled)).toEqual([1350, 1350.5, 1351, 1360]);
   });
 
   it('puts a car that stops back where its time does, in a place of its own', () => {
     const leader = runOf(1150, 12);
-    const settled = settle(12, [leader, runOf(1158), runOf(1190), runOf(1212)]);
+    const settled = settle(12, [leader, runOf(1158), runOf(1190), runOf(1242)]);
 
     expect(settled[2]).toBe(leader);
     expect(finishesOf(settled)).toEqual([1350.5, 1351, 1362, 1362.5]);
+  });
+});
+
+describe('safetyCarUntilQueueCloses', () => {
+  const safetyCar = {
+    calledOnLap: 10,
+    calledAtInSeconds: 990,
+    lastLap: 13,
+    firstPitEntryLaps: {},
+    joinsOnLap: 12,
+  };
+  const runOf = (startInSeconds: number, pitLossInSeconds = 0): SafetyCarRun => ({
+    startInSeconds,
+    pitLossInSeconds,
+    finishInSeconds: startInSeconds,
+  });
+  const lastLapWith = (runs: SafetyCarRun[], lapsCompleted = 12, raceLaps = 50) =>
+    safetyCarUntilQueueCloses(
+      safetyCar,
+      runs,
+      { lapsCompleted, raceLaps, referenceLapInSeconds: REFERENCE_LAP },
+      balance,
+    ).lastLap;
+
+  it('goes in as planned when the last car catches the queue on its last lap', () => {
+    /* A car makes up 80 s a lap on the leader. */
+    expect(lastLapWith([runOf(1350), runOf(1350.5), runOf(1430)])).toBe(13);
+  });
+
+  it('stays out a lap more when a car would still be short of the queue', () => {
+    expect(lastLapWith([runOf(1350), runOf(1350.5), runOf(1440)])).toBe(14);
+  });
+
+  it('stays out a lap more for a car that a stop takes out of the queue', () => {
+    expect(lastLapWith([runOf(1350), runOf(1350.5, 12), runOf(1351)])).toBe(14);
+  });
+
+  it('decides only at the end of the lap before its last', () => {
+    expect(lastLapWith([runOf(1350), runOf(1440)], 11)).toBe(13);
+    expect(lastLapWith([runOf(1350), runOf(1440)], 13)).toBe(13);
+  });
+
+  it('never stays out past the flag', () => {
+    expect(lastLapWith([runOf(1350), runOf(1440)], 12, 13)).toBe(13);
+  });
+
+  it('leaves the cars as they were', () => {
+    const runs = [runOf(1350), runOf(1440)];
+    lastLapWith(runs);
+
+    expect(runs).toEqual([runOf(1350), runOf(1440)]);
   });
 });
 

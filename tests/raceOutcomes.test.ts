@@ -45,27 +45,42 @@ const raceOf = (...cars: CarState[]): RaceState => ({
 });
 
 describe('safetyCarStopsOf', () => {
+  const safetyCar = {
+    calledOnLap: 1,
+    calledAtInSeconds: 50,
+    lastLap: 2,
+    firstPitEntryLaps: {},
+    joinsOnLap: 2,
+  };
+  const after = (lastLap: number, ...cars: CarState[]): RaceState => ({
+    ...raceOf(...cars),
+    safetyCars: [{ ...safetyCar, lastLap }],
+  });
+  const stoppedOnLap = (id: string, lap: number): CarState => ({
+    ...car(id),
+    stopsMade: [{ lap, compound: 'hard' }],
+  });
+
   it('counts the cars that stopped from the call to the end of the last lap', () => {
-    const safetyCar = {
-      calledOnLap: 1,
-      calledAtInSeconds: 50,
-      lastLap: 2,
-      firstPitEntryLaps: {},
-      joinsOnLap: 2,
-    };
-    const after = (lapsCompleted: number, ...cars: CarState[]): RaceState => ({
-      ...raceOf(...cars),
-      lapsCompleted,
-      safetyCar,
-    });
     const laps = [
       raceOf(car('a'), car('b'), car('c')),
-      after(1, car('a'), car('b'), car('c', 0, 1)),
+      after(2, car('a'), car('b'), car('c', 0, 1)),
       after(2, car('b'), car('a', 1), car('c', 0, 1)),
     ];
 
     expect(safetyCarStopsOf(laps)).toEqual([{ cars: 2, stopped: 1 }]);
     expect(safetyCarStopsOf([raceOf(car('a'))])).toEqual([]);
+  });
+
+  it('goes by the lap it went in on in the end, when it stayed out longer', () => {
+    const laps = [
+      raceOf(car('a'), car('b')),
+      after(2, car('a'), car('b')),
+      after(3, car('a'), car('b')),
+      after(3, car('b'), stoppedOnLap('a', 3)),
+    ];
+
+    expect(safetyCarStopsOf(laps)).toEqual([{ cars: 2, stopped: 1 }]);
   });
 });
 

@@ -40,6 +40,7 @@ export const fakeBalance: Balance = {
     longestStayInLaps: 5,
     yellowLapMultiplier: 1.3,
     queueLapMultiplier: 1.8,
+    catchUpLapMultiplier: 1.1,
     queueGapInSeconds: 0.5,
     pitLossShare: 0.65,
     leastGainToBoxInSeconds: 2,

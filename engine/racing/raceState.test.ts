@@ -23,6 +23,7 @@ import {
 } from './raceState';
 import {
   raceResultSchema,
+  type CarDamage,
   type CarState,
   type Circuit,
   type Entry,
@@ -1383,6 +1384,199 @@ describe('crashes', () => {
 
     expect(off).toEqual({ ...raced(crashing(0)), crashesEnabled: false });
     expect(off.cars.every((car) => car.retiredOnLap === null)).toBe(true);
+  });
+});
+
+describe('damage', () => {
+  const noDamage: CarDamage = {
+    permanentInSecondsPerLap: 0,
+    frontWingInSecondsPerLap: 0,
+    blownTyreInSecondsPerLap: 0,
+  };
+  const everything: CarDamage = {
+    permanentInSecondsPerLap: 0.3,
+    frontWingInSecondsPerLap: 2,
+    blownTyreInSecondsPerLap: 20,
+  };
+  /* The race with car a damaged. */
+  const withDamaged = (race: RaceState, damage: CarDamage): RaceState => ({
+    ...race,
+    cars: race.cars.map((car) => (car.entry.driverId === 'a' ? { ...car, damage } : car)),
+  });
+
+  describe('a car has', () => {
+    const start = (strategies: Readonly<Record<string, Strategy>> = {}) =>
+      createRace(setupOf({ strategies }));
+    const cleanAirLapOf = (race: RaceState) =>
+      carOf(stepLap(race, oneCompound), 'a').cleanAirLastLapInSeconds ?? NaN;
+
+    it('makes every lap slower by what it costs', () => {
+      const race = start();
+
+      expect(cleanAirLapOf(withDamaged(race, everything)) - cleanAirLapOf(race)).toBeCloseTo(22.3);
+    });
+
+    it('gives the car behind a better chance to pass', () => {
+      const race = stepLap(start(), oneCompound);
+      const [ahead, behind] = race.cars as [CarState, CarState];
+      const damaged = { ...ahead, damage: everything };
+
+      expect(
+        passOddsOnNextLap(behind, damaged, circuit, oneCompound).advantageInSeconds -
+          passOddsOnNextLap(behind, ahead, circuit, oneCompound).advantageInSeconds,
+      ).toBeCloseTo(22.3);
+    });
+
+    it('is put right by a stop, all but the permanent part, which takes longer for a new wing', () => {
+      const race = start({ a: oneStop(1) });
+      const stopped = stepLap(withDamaged(race, everything), oneCompound);
+
+      expect(carOf(stopped, 'a')).toMatchObject({
+        damage: { ...noDamage, permanentInSecondsPerLap: 0.3 },
+        lastLapWingChangeInSeconds: 7.5,
+      });
+      expect(cleanAirLapOf(withDamaged(race, everything)) - cleanAirLapOf(race)).toBeCloseTo(
+        22.3 + 7.5,
+      );
+      expect(carOf(stepLap(stopped, oneCompound), 'a').lastLapWingChangeInSeconds).toBeUndefined();
+    });
+
+    it('keeps a damaged wing on a stop too late to win the change back', () => {
+      const bentWing = { ...noDamage, frontWingInSecondsPerLap: 2 };
+      const lateStop = circuit.laps - 3;
+      const race = stepLaps(start({ a: oneStop(lateStop) }), lateStop - 1);
+
+      const stopped = carOf(stepLap(withDamaged(race, bentWing), oneCompound), 'a');
+
+      expect(stopped.stopsMade).toHaveLength(1);
+      expect(stopped.damage).toEqual(bentWing);
+      expect(stopped.lastLapWingChangeInSeconds).toBeUndefined();
+    });
+  });
+
+  describe('from contact', () => {
+    const albertPark: Circuit = { ...circuit, laps: 30, id: 'albert-park' };
+    /* Every move is a contact both cars carry on from. */
+    const touching = (damage: Partial<RaceBalance['damage']>): RaceBalance => ({
+      ...oneCompound,
+      overtaking: {
+        ...oneCompound.overtaking,
+        evenPassChanceDeltaInSeconds: 0.5,
+        battles: {
+          towInSeconds: 0.5,
+          dirtyAirInSecondsPerLap: 0,
+          fightLossInSeconds: 0,
+          deniedMovesPerPass: 100,
+        },
+      },
+      crashes: {
+        ...oneCompound.crashes,
+        contactChanceAtEqualPace: 1,
+        oneRetiresShare: 0,
+        bothRetireShare: 0,
+      },
+      damage: { ...oneCompound.damage, ...damage },
+    });
+    const firstLap = (
+      raceBalance: RaceBalance,
+      options: { crashesEnabled?: boolean; calledDriverId?: string } = {},
+    ) => {
+      const { crashesEnabled, calledDriverId } = options;
+      const setup = setupOf({
+        paces: [80, 80],
+        balance: raceBalance,
+        circuit: albertPark,
+        strategies: { a: oneStop(15), b: oneStop(15) },
+      });
+      return stepLap(createRace({ ...setup, crashesEnabled }), raceBalance, { calledDriverId });
+    };
+
+    it('has the team box on the same lap for a blown tyre', () => {
+      const race = firstLap(touching({ blownTyreChance: 1 }));
+
+      expect(race.lastLapIncidents?.[0]?.kind).toBe('contact');
+      for (const car of race.cars) {
+        expect(car.stopsMade.map((stop) => stop.lap)).toEqual([1]);
+        expect(car.damage).toBeNull();
+      }
+    });
+
+    it('leaves the stop to a player who has made their call for the lap', () => {
+      const race = firstLap(touching({ blownTyreChance: 1 }), { calledDriverId: 'a' });
+
+      expect(carOf(race, 'a')).toMatchObject({
+        stopsMade: [],
+        plannedStops: oneStop(15).stops,
+        damage: { ...noDamage, blownTyreInSecondsPerLap: expect.closeTo(27) as number },
+      });
+      expect(carOf(race, 'b').stopsMade).toHaveLength(1);
+    });
+
+    it('keeps the plan for permanent damage, which no stop helps', () => {
+      const race = firstLap(touching({ permanentChance: 1 }));
+
+      for (const car of race.cars) {
+        expect(car.damage?.permanentInSecondsPerLap).toBeGreaterThanOrEqual(0.2);
+        expect(car.plannedStops).toEqual(oneStop(15).stops);
+      }
+    });
+
+    it('never comes with crashes off', () => {
+      const race = firstLap(touching({ blownTyreChance: 1 }), { crashesEnabled: false });
+
+      expect(race.cars.every((car) => car.damage === null)).toBe(true);
+    });
+
+    describe('in races with a safety car', () => {
+      const raceBalance: RaceBalance = {
+        ...touching({ permanentChance: 0.2, frontWingChance: 0.5, blownTyreChance: 0.3 }),
+        errors: { ...balance.errors, retirementChancePerRace: 0.3 },
+        safetyCar: { ...balance.safetyCar, chanceAfterCrash: 1 },
+      };
+      const races = () =>
+        Array.from({ length: 20 }, (_, seed) => {
+          const paces = Array.from({ length: 10 }, (_slot, slot) => 85 - slot / 4);
+          const setup = setupOf({ paces, balance: raceBalance, circuit: albertPark, seed });
+          return lapsToFlag(createRace(setup), raceBalance);
+        });
+
+      it('plays out the same lap by lap or straight to the flag', () => {
+        for (const laps of races()) {
+          expect(runToFlag(laps[0] as RaceState, raceBalance)).toEqual(laps.at(-1));
+        }
+      });
+
+      it('changes a wing while it is out too', () => {
+        const hasBoth = races().filter((laps) =>
+          laps.some(
+            ({ safetyCar, cars }) =>
+              safetyCar !== undefined && cars.some((car) => car.lastLapWingChangeInSeconds),
+          ),
+        );
+        expect(hasBoth.length).toBeGreaterThan(0);
+      });
+
+      it('damages no car that a call earlier on the lap kept from contact', () => {
+        const callLaps = races().flatMap((laps) =>
+          laps.flatMap((after, lap) => {
+            const before = laps[lap - 1];
+            return before && after.safetyCar?.calledOnLap === lap ? [{ before, after }] : [];
+          }),
+        );
+        expect(callLaps.length).toBeGreaterThan(5);
+        for (const { before, after } of callLaps) {
+          const touched = (after.lastLapIncidents ?? [])
+            .filter(({ kind }) => kind === 'contact')
+            .flatMap(({ cars }) => cars.map((car) => car.driverId));
+          const newlyDamaged = after.cars.filter(
+            (car) => car.damage && !carOf(before, car.entry.driverId).damage,
+          );
+          expect(touched).toEqual(
+            expect.arrayContaining(newlyDamaged.map((car) => car.entry.driverId)),
+          );
+        }
+      });
+    });
   });
 });
 

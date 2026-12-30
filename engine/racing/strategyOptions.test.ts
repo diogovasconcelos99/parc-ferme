@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { fakeBalance } from '../testing/fakeWorld';
 import type { RaceBalance } from './balance';
 import { strategyProblems } from './raceState';
-import type { Circuit, Entry, Strategy } from './schema';
+import type { CarDamage, Circuit, Entry, Strategy } from './schema';
 import {
   aiStrategies,
   MOST_STRATEGY_OPTIONS,
   replanStops,
-  safetyCarStopPlanner,
+  stopOnLapPlanner,
   strategyOptions,
   strategyTimeBehindFastestInSeconds,
 } from './strategyOptions';
@@ -425,17 +425,17 @@ describe('replanStops', () => {
   });
 });
 
-describe('safetyCarStopPlanner', () => {
+describe('stopOnLapPlanner', () => {
   const stopFor = (
     compound: 'soft' | 'medium' | 'hard',
     tyreAge: number,
     lap: number,
     raceBalance = balance,
   ) =>
-    safetyCarStopPlanner(
+    stopOnLapPlanner(
       circuit,
       raceBalance,
-    )({ tyresOn: { compound, tyreAge }, lap, usedCompounds: [compound] });
+    )({ tyresOn: { compound, tyreAge }, lap, usedCompounds: [compound], damage: null });
 
   it('gains the stop still to come, and what fresher tyres are worth, less the laps they cost', () => {
     const stop = stopFor('soft', 3, 4);
@@ -449,13 +449,14 @@ describe('safetyCarStopPlanner', () => {
   });
 
   it('gains little for a car that has stopped already', () => {
-    const usedBoth = safetyCarStopPlanner(
+    const usedBoth = stopOnLapPlanner(
       circuit,
       balance,
     )({
       tyresOn: { compound: 'medium', tyreAge: 1 },
       lap: 7,
       usedCompounds: ['soft', 'medium'],
+      damage: null,
     });
 
     /* 3 soft laps, 0.6 s, against 3 medium laps at ages 2 to 4, 2.55 s. */
@@ -477,17 +478,71 @@ describe('safetyCarStopPlanner', () => {
 
   it('changes compound at the stop when the plan has another after it', () => {
     const freeStops = { ...circuit, pitLossInSeconds: 0.01 };
-    const stop = safetyCarStopPlanner(
+    const stop = stopOnLapPlanner(
       freeStops,
       balance,
     )({
       tyresOn: { compound: 'soft', tyreAge: 0 },
       lap: 1,
       usedCompounds: ['soft'],
+      damage: null,
     });
 
     expect(stop?.stops).toHaveLength(2);
     expect(stop?.stops[0]).toMatchObject({ lap: 1 });
     expect(stop?.stops[0]?.compound).not.toBe('soft');
+  });
+
+  describe('with a damaged car', () => {
+    /*
+     * On softs after lap 4 of 10, both compounds raced. Boxing leaves 6 fresh soft laps, 3.0 s.
+     * Staying out costs 7.8 s of tyre time to the flag, or 0.8 s for a lap and 2.0 s for 5 fresh ones.
+     */
+    const stopWith = (damage: Partial<CarDamage>) =>
+      stopOnLapPlanner(
+        circuit,
+        balance,
+      )({
+        tyresOn: { compound: 'soft', tyreAge: 3 },
+        lap: 4,
+        usedCompounds: ['soft', 'medium'],
+        damage: {
+          permanentInSecondsPerLap: 0,
+          frontWingInSecondsPerLap: 0,
+          blownTyreInSecondsPerLap: 0,
+          ...damage,
+        },
+      });
+    const undamagedGainInSeconds = 7.8 - 3;
+
+    it('gains the laps a new front wing saves, with its change on the later stop only', () => {
+      const stop = stopWith({ frontWingInSecondsPerLap: 5 });
+
+      /* Staying out stops a lap later: 5 s lost, a 20 s stop and 7.5 s for the wing. */
+      expect(stop?.gainInSeconds).toBeCloseTo(0.8 + 5 + 20 + 7.5 + 2 - 3);
+      expect(stop?.stops).toEqual([{ lap: 4, compound: 'soft' }]);
+      expect(stop?.stopsForRepair).toEqual([{ lap: 5, compound: 'soft' }]);
+    });
+
+    it('gains nothing for a front wing not worth changing', () => {
+      const stop = stopWith({ frontWingInSecondsPerLap: 0.2 });
+
+      expect(stop?.gainInSeconds).toBeCloseTo(undamagedGainInSeconds);
+      expect(stop?.stopsForRepair).toBeNull();
+    });
+
+    it('gains the slow lap a blown tyre would cost before the next stop', () => {
+      const stop = stopWith({ blownTyreInSecondsPerLap: 27 });
+
+      expect(stop?.gainInSeconds).toBeCloseTo(0.8 + 27 + 20 + 2 - 3);
+      expect(stop?.stopsForRepair).toEqual([{ lap: 5, compound: 'soft' }]);
+    });
+
+    it('is the same as without damage for permanent damage, which no stop helps', () => {
+      const stop = stopWith({ permanentInSecondsPerLap: 0.5 });
+
+      expect(stop?.gainInSeconds).toBeCloseTo(undamagedGainInSeconds);
+      expect(stop?.stopsForRepair).toBeNull();
+    });
   });
 });

@@ -21,6 +21,7 @@ export const car = (
   plannedStops: [],
   retiredOnLap: null,
   retirementCause: null,
+  damage: null,
   ...overrides,
 });
 

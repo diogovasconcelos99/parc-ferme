@@ -1,7 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { BattleBalance, CrashBalance, OvertakingBalance } from './balance';
-import { endsFightBack, fightBackStartedByPass, runBattleLap, type BattleRun } from './battles';
-import type { CarState } from './schema';
+import {
+  endsFightBack,
+  fightBackStartedByPass,
+  runBattleLap,
+  type BattleCrashes,
+  type BattleRun,
+} from './battles';
+import type { CarDamage, CarState } from './schema';
 import type { OvertakingSpot } from './overtakingSpots';
 
 const overtaking: OvertakingBalance = {
@@ -32,7 +38,7 @@ function runOf(
   const lapInSeconds = 90 - quickerInSeconds;
   const pitLossInSeconds = pitting ? 20 : 0;
   return {
-    car: { entry: { driverId, teamId: 'team' }, gridSlot, fightBack },
+    car: { entry: { driverId, teamId: 'team' }, gridSlot, fightBack, damage: null },
     startInSeconds,
     cleanAirFinishInSeconds: startInSeconds + lapInSeconds + pitLossInSeconds,
     finishInSeconds: startInSeconds + lapInSeconds + pitLossInSeconds,
@@ -399,7 +405,11 @@ describe('runBattleLap with crashes', () => {
     maximumLostTimeInSeconds: 15,
   };
   /* Ann, then bob 0.5 s quicker right behind, then cat: bob always tries a move. */
-  const crashLap = (outcome: number, contact = 0) =>
+  const crashLap = (
+    outcome: number,
+    contact = 0,
+    damage: Pick<BattleCrashes<BattleRun>, 'damageOf' | 'onDamageToPitEntry'> = {},
+  ) =>
     runBattleLap({
       runs: [runOf('ann', 0, 0), runOf('bob', 1, 0.3, 0.5), runOf('cat', 2, 8)],
       spots,
@@ -415,6 +425,7 @@ describe('runBattleLap with crashes', () => {
           attackerLostTime: 0,
           defenderLostTime: 0.75,
         }),
+        ...damage,
       },
     });
 
@@ -458,6 +469,45 @@ describe('runBattleLap with crashes', () => {
 
     expect(lap.incidents).toEqual([]);
     expect(lap.moves[0]).toMatchObject({ attackerDriverId: 'bob', passed: false });
+  });
+
+  describe('with damage', () => {
+    const bentWing: CarDamage = {
+      permanentInSecondsPerLap: 0,
+      frontWingInSecondsPerLap: 4,
+      blownTyreInSecondsPerLap: 0,
+    };
+
+    it('slows a damaged car from the spot on, and tells of it at the pit entry', () => {
+      const onDamageToPitEntry = vi.fn();
+      const lap = crashLap(0.9, 0, {
+        damageOf: (_attacker, _spotIndex, role) => (role === 'attacker' ? bentWing : null),
+        onDamageToPitEntry,
+      });
+
+      /* bob, 5 s down from the contact, loses three quarters of 4 s more. */
+      const bob = lap.finishers.find((run) => run.car.entry.driverId === 'bob');
+      expect(bob?.finishInSeconds).toBeCloseTo(97.8);
+      expect(lap.lostTimesInSeconds.get(1)).toBe(8);
+      expect(onDamageToPitEntry).toHaveBeenCalledExactlyOnceWith(bob, bentWing);
+    });
+
+    it('pits a car sent in for its damage', () => {
+      const lap = crashLap(0.9, 0, {
+        damageOf: (_attacker, _spotIndex, role) => (role === 'attacker' ? bentWing : null),
+        onDamageToPitEntry: (run) => Object.assign(run, { pitting: true, pitLossInSeconds: 20 }),
+      });
+
+      expect(orderOf(lap).at(-1)).toBe('bob');
+      expect(lap.finishers.at(-1)?.finishInSeconds).toBeCloseTo(117.8);
+    });
+
+    it('leaves a car that retires out of it', () => {
+      const damageOf = vi.fn(() => null);
+      crashLap(0.3, 0, { damageOf });
+
+      expect(damageOf.mock.calls.map((call) => call.at(-1))).toEqual(['defender']);
+    });
   });
 });
 

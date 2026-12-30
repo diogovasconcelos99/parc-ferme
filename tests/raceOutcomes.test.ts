@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { loadSeedWorld } from '../engine';
 import type { CarState, RaceState } from '../engine/racing';
-import { onTrackPasses, raceOutcomes, safetyCarStopsOf } from '../scripts/raceOutcomes';
+import {
+  onTrackPasses,
+  raceOutcomes,
+  safetyCarStopsOf,
+  undercutsOf,
+} from '../scripts/raceOutcomes';
 
 /* A car known only by its id, with the stops it has made and whether it has broken down. */
 const car = (id: string, stops = 0, retiredOnLap: number | null = null): CarState => ({
@@ -61,6 +66,33 @@ describe('safetyCarStopsOf', () => {
 
     expect(safetyCarStopsOf(laps)).toEqual([{ cars: 2, stopped: 1 }]);
     expect(safetyCarStopsOf([raceOf(car('a'))])).toEqual([]);
+  });
+});
+
+describe('undercutsOf', () => {
+  /* b stops on lap 1 and a on lap 3: b comes out ahead. */
+  const start = raceOf(car('a'), car('b'));
+  const afterFirstStop = raceOf(car('a'), car('b', 1));
+  const afterBothStops = raceOf(car('b', 1), car('a', 1));
+  const lapsWith = (safetyCars: RaceState['safetyCars']) => [
+    start,
+    afterFirstStop,
+    afterFirstStop,
+    { ...afterBothStops, safetyCars },
+    { ...afterBothStops, safetyCars },
+  ];
+  const safetyCarCalledOn = (calledOnLap: number) => ({
+    calledOnLap,
+    calledAtInSeconds: 50,
+    lastLap: calledOnLap + 2,
+    firstPitEntryLaps: {},
+    joinsOnLap: calledOnLap + 1,
+  });
+
+  it('leaves out one that a safety car interrupts, but not one it comes out after', () => {
+    expect(undercutsOf(lapsWith([safetyCarCalledOn(2)]))).toEqual([]);
+    expect(undercutsOf(lapsWith([safetyCarCalledOn(3)]))).toEqual([]);
+    expect(undercutsOf(lapsWith([safetyCarCalledOn(4)]))).toHaveLength(1);
   });
 });
 

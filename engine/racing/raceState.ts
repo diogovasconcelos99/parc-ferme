@@ -271,6 +271,14 @@ export function createRace(setup: RaceSetup): RaceState {
       retirementCause: null,
       timeLossErrorChancePerLap: errorChances.timeLoss,
       retiringErrorChancePerLap: errorChances.retirement,
+      /*
+       * Set on some laps only, but there from the start: adding a field to a car part way through a
+       * race slows down every lap after it.
+       */
+      failedAtInSeconds: undefined,
+      lastLapSpotTimesInSeconds: undefined,
+      lastLapPitEntryInSeconds: undefined,
+      fightBack: undefined,
     };
   });
 
@@ -723,9 +731,9 @@ function breaksDown(
   car.retirementCause = 'mechanical';
   car.failedAtInSeconds =
     car.raceTimeInSeconds + safetyCarRollOf(race, lap, car, 0) * referenceLapInSeconds;
-  /* Only when it has one: deleting a property slows the object down for good. */
-  if (car.lastLapSpotTimesInSeconds) delete car.lastLapSpotTimesInSeconds;
-  if (car.fightBack) car.fightBack = undefined;
+  /* Cleared rather than deleted: deleting a property slows the object down for good. */
+  car.lastLapSpotTimesInSeconds = undefined;
+  car.fightBack = undefined;
   return true;
 }
 

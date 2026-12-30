@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadSeedWorld } from '../engine';
 import type { RaceResult } from '../engine/racing';
 import {
+  finishOf,
   gridBandOf,
   informedGainInPlaces,
   stopsByCircuit,
@@ -11,6 +12,7 @@ import {
   type CarRaceSample,
 } from '../scripts/strategyMetrics';
 import { LONG_TEST_TIMEOUT_MS } from './timeouts';
+import { worldOfCrashes } from './worldOfCrashes';
 
 /* A car race at the test ring from grid slot 0 in the first season, unless the test says otherwise. */
 const sample = (
@@ -46,6 +48,19 @@ const resultAt = (circuitId: string, codes: string[]): RaceResult => {
     },
   };
 };
+
+describe('finishOf', () => {
+  const entry = (id: string) => ({ driverId: id, teamId: `team-${id}` });
+  const result = { classified: [entry('a'), entry('b')], disqualified: [entry('c')] };
+
+  it('counts from the winner, with the disqualified after the classified', () => {
+    expect(['a', 'b', 'c'].map((id) => finishOf(result, id))).toEqual([0, 1, 2]);
+  });
+
+  it('is null for a car that retired', () => {
+    expect(finishOf(result, 'd')).toBeNull();
+  });
+});
 
 describe('gridBandOf', () => {
   it('puts grid slots in bands of four from pole, and P17 and behind together', () => {
@@ -182,7 +197,7 @@ describe('strategyMetrics', () => {
       expect(metrics.byGridBand.reduce((cars, { gains }) => cars + gains.carRaces, 0)).toBe(
         metrics.all.carRaces,
       );
-      expect(metrics.all.carRaces).toBe(
+      expect(metrics.all.carRaces + metrics.carRacesLeftOut).toBe(
         metrics.stopsByCircuit.reduce((cars, stops) => cars + stops.cars, 0),
       );
       expect(metrics.all.bestGainInPlaces).toBeGreaterThan(0);
@@ -190,6 +205,19 @@ describe('strategyMetrics', () => {
       expect(metrics.all.informedGainInPlaces).not.toBeNull();
       expect(metrics.stopsByCircuit.map((stops) => stops.circuitId)).toEqual(
         world.circuits.map((circuit) => circuit.id),
+      );
+    },
+  );
+
+  it(
+    'leaves out a car that retires on one of the options',
+    { timeout: LONG_TEST_TIMEOUT_MS },
+    () => {
+      const metrics = strategyMetrics(worldOfCrashes(), 2, 1);
+
+      expect(metrics.carRacesLeftOut).toBeGreaterThan(0);
+      expect(metrics.all.carRaces + metrics.carRacesLeftOut).toBe(
+        metrics.stopsByCircuit.reduce((cars, stops) => cars + stops.cars, 0),
       );
     },
   );

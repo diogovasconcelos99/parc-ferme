@@ -5,7 +5,7 @@
  * (see callPolicies.ts): that car takes the policy's calls on its team plan, the team re-planning
  * after each as it does in the game, and every other car keeps its AI strategy, with the same race
  * seed. AI cars never react, so the gains are the most a player could make against them. A car
- * that retired is left out, as in the strategy metrics.
+ * that retired is left out, on the team plan or with any of the policies, as in the strategy metrics.
  */
 import type { World } from '../engine';
 import {
@@ -33,6 +33,7 @@ import {
 import { seasonRaces, type SeasonRace } from './seasonRaces';
 import { aheadOnceBothStopped, GAP_BANDS, gapBandOf } from './pitstopBattles';
 import {
+  finishOf,
   GRID_BANDS,
   gridBandOf,
   strategyGains,
@@ -99,6 +100,8 @@ export interface AttemptSuccess {
 
 export interface CallMetrics {
   readonly races: number;
+  /** Car races left out because the car retired with one of the policies. */
+  readonly carRacesLeftOut: number;
   /** Over the policies, as the strategy metrics are over the options. */
   readonly all: StrategyGains;
   readonly byGridBand: readonly { readonly band: GridBand; readonly gains: StrategyGains }[];
@@ -126,6 +129,7 @@ export function callMetrics(
   const attempts: CallAttempt[] = [];
   const seasonEffects: DriverSeasonEffect[][] = policies.map(() => []);
   let races = 0;
+  let carRacesLeftOut = 0;
   /* The season being raced: its results, and each driver's races that a policy changed. */
   let season: SeasonSoFar | undefined;
   const countSeason = () => {
@@ -153,36 +157,38 @@ export function callMetrics(
     const plannedStates = lapsToFlag(raceOnGrid(raceInput), world.balance);
     result.classified.forEach(({ driverId }, teamPlanFinish) => {
       const plannedLaps = plannedStates.map((state) => playerRaceOf(state, driverId));
-      const outcomes = policies.map((policy, policyIndex) => {
+      const policyRuns = policies.map((policy) => {
         const run = runPolicy(plannedLaps, world.balance, policy);
         const atFlag = run.laps.at(-1);
         if (!atFlag) throw new RangeError('A race has at least its start');
-        const [aimed] = run.aimedCalls;
-        if (aimed && (policy.kind === 'undercut' || policy.kind === 'overcut')) {
-          const attempt = attemptOf(policy, aimed, run.laps, plannedLaps);
-          if (attempt) attempts.push(attempt);
-        }
         const finished = raceResultOf(
           atFlag.race,
           raceInput.qualifyingFailures,
           world.balance.pitRules,
         );
+        const outcome = outcomeOf(finished, driverId, run.calls.length > 0, world.points);
+        return { policy, run, finished, outcome };
+      });
+      if (policyRuns[0]?.outcome?.finish !== teamPlanFinish) {
+        throw new Error(`The first policy did not replay the team plan of ${driverId}`);
+      }
+      const outcomes = policyRuns.flatMap(({ outcome }) => outcome ?? []);
+      if (outcomes.length < policies.length) {
+        carRacesLeftOut += 1;
+        return;
+      }
+      policyRuns.forEach(({ policy, run, finished }, policyIndex) => {
+        const [aimed] = run.aimedCalls;
+        if (aimed && (policy.kind === 'undercut' || policy.kind === 'overcut')) {
+          const attempt = attemptOf(policy, aimed, run.laps, plannedLaps);
+          if (attempt) attempts.push(attempt);
+        }
         if (run.calls.length > 0) {
           const key = calledKey(policyIndex, driverId);
           const changed = called.get(key) ?? new Map<number, RaceResult>();
           called.set(key, changed.set(raceIndex, finished));
         }
-        return outcomeOf(
-          finished.classified,
-          finished.disqualified ?? [],
-          driverId,
-          run.calls.length > 0,
-          world.points,
-        );
       });
-      if (outcomes[0]?.finish !== teamPlanFinish) {
-        throw new Error(`The first policy did not replay the team plan of ${driverId}`);
-      }
       samples.push({
         seasonIndex,
         circuitId: raceInput.circuit.id,
@@ -198,6 +204,7 @@ export function callMetrics(
   const circuitIds = [...new Set(samples.map((sample) => sample.circuitId))];
   return {
     races,
+    carRacesLeftOut,
     all: strategyGains(samples),
     byGridBand: GRID_BANDS.map((band) => ({
       band,
@@ -229,17 +236,16 @@ interface SeasonSoFar {
 
 const calledKey = (policyIndex: number, driverId: string) => `${policyIndex} ${driverId}`;
 
-/* A car's outcome from a race's classified and disqualified cars. */
+/* A car's outcome from a race's result, or null when it retired. */
 function outcomeOf(
-  classified: readonly { readonly driverId: string }[],
-  disqualified: readonly { readonly driverId: string }[],
+  result: RaceResult,
   driverId: string,
   called: boolean,
   points: PointsSystem,
-): CallOutcome {
-  const finish = [...classified, ...disqualified].findIndex((entry) => entry.driverId === driverId);
-  if (finish < 0) throw new RangeError(`${driverId} did not take the flag`);
-  const isDisqualified = finish >= classified.length;
+): CallOutcome | null {
+  const finish = finishOf(result, driverId);
+  if (finish === null) return null;
+  const isDisqualified = finish >= result.classified.length;
   return {
     finish,
     points: isDisqualified ? 0 : (points.race[finish] ?? 0),

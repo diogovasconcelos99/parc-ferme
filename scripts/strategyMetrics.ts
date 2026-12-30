@@ -3,10 +3,11 @@
  *
  * Every race of the simulated seasons is raced again once for each classified car and each of the
  * circuit's strategy options: that car on the option, as a player's plan replaces its team plan,
- * and every other car on its AI strategy, with the same race seed. A car that retired is left out:
- * its failure rolls depend only on the seed, its grid slot and the lap, so no strategy changes
- * them. Places gained are counted against the car's finish on its team plan, the race the season
- * recorded.
+ * and every other car on its AI strategy, with the same race seed. A car that retired is left out,
+ * on its team plan or on any of the options. Its mechanical failures depend only on the seed, its
+ * grid slot and the lap, so no strategy changes them, but another strategy can lead it into contact
+ * or an error. Places gained are counted against the car's finish on its team plan, the race the
+ * season recorded.
  *
  * The stops per circuit are read from the seasons' results alone (`details.strategyCodes`).
  */
@@ -91,6 +92,8 @@ export interface CircuitStops extends StopCounts {
 
 export interface StrategyMetrics {
   readonly races: number;
+  /** Car races left out because the car retired on one of the options. */
+  readonly carRacesLeftOut: number;
   readonly all: StrategyGains;
   readonly byGridBand: readonly { readonly band: GridBand; readonly gains: StrategyGains }[];
   /** By circuit, in calendar order. */
@@ -104,28 +107,33 @@ export interface StrategyMetrics {
 export function strategyMetrics(world: World, seasons: number, firstSeed: number): StrategyMetrics {
   const samples: CarRaceSample[] = [];
   const results: RaceResult[] = [];
+  let carRacesLeftOut = 0;
 
   for (const { seasonIndex, raceInput, result } of seasonRaces(world, seasons, firstSeed)) {
     results.push(result);
     const finishOn = (driverId: string, strategy: Strategy) =>
-      simulateRace({ ...raceInput, playerStrategy: { driverId, strategy } }).classified.findIndex(
-        (entry) => entry.driverId === driverId,
-      );
+      finishOf(simulateRace({ ...raceInput, playerStrategy: { driverId, strategy } }), driverId);
 
     const options = strategyOptions(raceInput.circuit, world.balance);
     result.classified.forEach(({ driverId }, teamPlanFinish) => {
+      const optionFinishes = options.flatMap((option) => finishOn(driverId, option.strategy) ?? []);
+      if (optionFinishes.length < options.length) {
+        carRacesLeftOut += 1;
+        return;
+      }
       samples.push({
         seasonIndex,
         circuitId: raceInput.circuit.id,
         gridSlot: raceInput.grid.findIndex((entry) => entry.driverId === driverId),
         teamPlanFinish,
-        optionFinishes: options.map((option) => finishOn(driverId, option.strategy)),
+        optionFinishes,
       });
     });
   }
 
   return {
     races: results.length,
+    carRacesLeftOut,
     all: strategyGains(samples),
     byGridBand: GRID_BANDS.map((band) => ({
       band,
@@ -133,6 +141,18 @@ export function strategyMetrics(world: World, seasons: number, firstSeed: number
     })),
     stopsByCircuit: stopsByCircuit(results),
   };
+}
+
+/**
+ * Where a car finished, counted from 0: the disqualified come after the classified. Null for a car
+ * that retired, as one racing another plan than its team's may end in contact.
+ */
+export function finishOf(
+  { classified, disqualified = [] }: Pick<RaceResult, 'classified' | 'disqualified'>,
+  driverId: string,
+): number | null {
+  const finish = [...classified, ...disqualified].findIndex((entry) => entry.driverId === driverId);
+  return finish < 0 ? null : finish;
 }
 
 /** The grid band a grid slot falls in. */

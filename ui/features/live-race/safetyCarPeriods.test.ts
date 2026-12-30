@@ -23,12 +23,18 @@ describe('safetyCarPeriodsOf', () => {
         calledOnLap: 2,
         calledAtInSeconds: 150,
         lastLap: 4,
+        firstPitEntryLaps: { ana: 3, bea: 2 },
+        joinsOnLap: 4,
         queueStartsAtInSeconds: 345,
         lastLapStartsAtInSeconds: 345,
         endsAtInSeconds: 525,
         staysToFlag: false,
       },
     ]);
+  });
+
+  it('joins on the lap the race has it join on, however soon', () => {
+    expect(periodWith({ joinsOnLap: 3 })?.queueStartsAtInSeconds).toBe(215);
   });
 
   it('ends with the race when it stays out to the flag', () => {
@@ -41,9 +47,9 @@ describe('safetyCarPeriodsOf', () => {
 
   it('starts nothing before it is called, when the leader is already a lap on', () => {
     /* A backmarker's incident on lap 1, once Ana has started lap 3. */
-    expect(periodWith({ calledOnLap: 1, calledAtInSeconds: 220 })?.queueStartsAtInSeconds).toBe(
-      220,
-    );
+    expect(
+      periodWith({ calledOnLap: 1, calledAtInSeconds: 220, joinsOnLap: 3 })?.queueStartsAtInSeconds,
+    ).toBe(220);
   });
 
   it('has none for a race without one', () => {

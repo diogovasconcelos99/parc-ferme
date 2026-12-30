@@ -268,10 +268,10 @@ describe('actions', () => {
       ],
       [
         'recordRace with a plan and calls',
-        (s) => s.recordRace(playerPlan, [{ lap: 12, boxFor: null }]),
+        (s) => s.recordRace(playerPlan, [{ lap: 12, boxFor: null, safetyCarCalledOnLap: null }]),
         () =>
           expect(advanceRace).toHaveBeenCalledWith(afterStart, playerPlan, [
-            { lap: 12, boxFor: null },
+            { lap: 12, boxFor: null, safetyCarCalledOnLap: null },
           ]),
       ],
       [

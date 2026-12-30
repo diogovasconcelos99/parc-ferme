@@ -3,7 +3,7 @@
  * A plain reducer with no React and no game state, so every navigation rule can be tested on
  * its own. App dispatches these actions and renders whatever the state says.
  */
-import type { RaceCall, Strategy } from '../../engine';
+import { withCall, type RaceCall, type Strategy } from '../../engine';
 import { openProfile, type Profile } from './profileStack';
 
 export type ScreenName =
@@ -53,7 +53,7 @@ export interface Navigation {
   readonly raceRound: number | null;
   /** The player's plan for the race on Live race, from Start race; null when none is being raced. */
   readonly livePlan: Strategy | null;
-  /** The player's pit calls in the race on Live race so far, one per lap at most, in lap order. */
+  /** The player's pit calls in the race on Live race so far, in order (see `withCall`). */
   readonly liveCalls: readonly RaceCall[];
 }
 
@@ -111,13 +111,7 @@ export function navigate(state: Navigation, action: NavigationAction): Navigatio
     case 'start-race':
       return { ...state, screen: 'live-race', profiles: [], livePlan: action.plan, liveCalls: [] };
     case 'pit-call':
-      return {
-        ...state,
-        liveCalls: [
-          ...state.liveCalls.filter((call) => call.lap !== action.call.lap),
-          action.call,
-        ].sort((a, b) => a.lap - b.lap),
-      };
+      return { ...state, liveCalls: withCall(state.liveCalls, action.call) };
     case 'race-run':
       return {
         ...state,

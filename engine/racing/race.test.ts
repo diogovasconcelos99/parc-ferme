@@ -91,7 +91,7 @@ describe('simulateRace', () => {
 
   it('runs a race the player watched with their pit calls', () => {
     const plan: Strategy = { startingCompound: 'medium', stops: [{ lap: 6, compound: 'hard' }] };
-    const calls = [{ lap: 5, boxFor: 'soft' } as const];
+    const calls = [{ lap: 5, boxFor: 'soft', safetyCarCalledOnLap: null } as const];
     const race = input({ playerStrategy: { driverId: 'a', strategy: plan, calls } });
 
     expect(simulateRace(race)).toBe(result);

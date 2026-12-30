@@ -60,11 +60,13 @@ export interface SafetyCarCall<Run> {
   readonly calledAtInSeconds: number;
   /** What the yellow flag pace multiplies a lap by. */
   readonly yellowLapMultiplier: number;
+  /** How far round the lap the pit entry is, from 0 to 1: after the last spot. */
+  readonly pitEntryAt: number;
   /**
-   * Told of each car that reaches the pit entry once it is out, with the time it does. It may change
-   * whether the run pits, and what the stop costs.
+   * Told of each car as it reaches the pit entry, before the call or after it, with the time it
+   * does. It may change whether the run pits, and what the stop costs.
    */
-  readonly onPitEntry: (run: Run, timeInSeconds: number) => void;
+  readonly onPitEntry: (run: Run, reachedInSeconds: number) => void;
 }
 
 /** A lap once its battles are settled. */
@@ -412,8 +414,17 @@ export function runBattleLap<Run extends BattleRun>({
   }
 
   if (safetyCar) {
-    for (const { run, finishInSeconds } of order) {
-      if (isNeutralised(finishInSeconds)) safetyCar.onPitEntry(run, finishInSeconds);
+    const { calledAtInSeconds, yellowLapMultiplier, pitEntryAt, onPitEntry } = safetyCar;
+    for (const { run, drivingInSeconds, finishInSeconds: startInSeconds } of order) {
+      const finishInSeconds = startInSeconds + drivingInSeconds * (pitEntryAt - from);
+      onPitEntry(
+        run,
+        slowedFinishInSeconds(
+          { startInSeconds, finishInSeconds },
+          calledAtInSeconds,
+          yellowLapMultiplier,
+        ),
+      );
     }
   }
   /*

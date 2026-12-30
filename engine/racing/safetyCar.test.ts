@@ -4,6 +4,7 @@ import {
   gainToBoxInSeconds,
   isSlowedBySafetyCar,
   lastLapPitLossInSeconds,
+  safetyCarAfterCall,
   safetyCarBroughtOut,
   safetyCarStopCostInSeconds,
   settleSafetyCarLap,
@@ -88,6 +89,44 @@ describe('safetyCarBroughtOut', () => {
   });
 });
 
+describe('safetyCarAfterCall', () => {
+  const called = { calledOnLap: 20, calledAtInSeconds: 1950, lastLap: 22 };
+  const lap = { pitEntryAt: 0.9, referenceLapInSeconds: REFERENCE_LAP, raceLaps: 50 };
+  const early = { driverId: 'early', pitEntryInSeconds: 1940, finishInSeconds: 1955 };
+  const late = { driverId: 'late', pitEntryInSeconds: 1960, finishInSeconds: 1980 };
+
+  it('joins as the leader starts the next lap, when every car is still to reach the pit entry', () => {
+    expect(safetyCarAfterCall(called, [late], lap)).toEqual({
+      ...called,
+      firstPitEntryLaps: { late: 20 },
+      joinsOnLap: 21,
+    });
+  });
+
+  it('waits a lap more for cars that had passed the pit entry, so they get there first', () => {
+    expect(safetyCarAfterCall(called, [early, late], lap)).toMatchObject({
+      firstPitEntryLaps: { early: 21, late: 20 },
+      joinsOnLap: 22,
+      lastLap: 22,
+    });
+  });
+
+  it('waits for a car nearly a lap ahead, and stays out long enough to lead the queue', () => {
+    /* It ended the lap 95 s before the call, so it had passed the next pit entry too. */
+    const farAhead = { driverId: 'far', pitEntryInSeconds: 1845, finishInSeconds: 1855 };
+
+    expect(safetyCarAfterCall(called, [farAhead, late], lap)).toMatchObject({
+      firstPitEntryLaps: { far: 22, late: 20 },
+      joinsOnLap: 23,
+      lastLap: 23,
+    });
+  });
+
+  it('goes in at the flag at the latest', () => {
+    expect(safetyCarAfterCall(called, [early], { ...lap, raceLaps: 21 }).lastLap).toBe(21);
+  });
+});
+
 describe('slowedFinishInSeconds', () => {
   const stretch = { startInSeconds: 100, finishInSeconds: 120 };
 
@@ -99,7 +138,7 @@ describe('slowedFinishInSeconds', () => {
 });
 
 describe('settleSafetyCarLap', () => {
-  const safetyCar = { calledOnLap: 10, calledAtInSeconds: 990, lastLap: 12 };
+  const safetyCar = { calledAtInSeconds: 990, joinsOnLap: 12 };
   const runOf = (startInSeconds: number, pitLossInSeconds = 0): SafetyCarRun => ({
     startInSeconds,
     pitLossInSeconds,
@@ -109,7 +148,7 @@ describe('settleSafetyCarLap', () => {
     settleSafetyCarLap(runs, { lap, safetyCar }, REFERENCE_LAP, balance);
   const finishesOf = (runs: SafetyCarRun[]) => runs.map((run) => run.finishInSeconds);
 
-  it('holds the gaps on the lap after the call, at the yellow flag pace', () => {
+  it('holds the gaps until it joins, at the yellow flag pace', () => {
     const settled = settle(11, [runOf(1000), runOf(1008), runOf(1060)]);
 
     expect(finishesOf(settled)).toEqual([1150, 1158, 1210]);
@@ -139,25 +178,21 @@ describe('settleSafetyCarLap', () => {
 
 describe('lastLapPitLossInSeconds', () => {
   const circuit = { pitLossInSeconds: 20 } as RaceState['circuit'];
-  const safetyCar = { calledOnLap: 10, calledAtInSeconds: 990, lastLap: 12 };
-  const lossOn = (lapsCompleted: number, spotTimes?: number[]) =>
-    lastLapPitLossInSeconds(
-      { circuit, lapsCompleted, safetyCar },
-      { lastLapSpotTimesInSeconds: spotTimes },
-      balance,
-    );
+  const safetyCar = { calledAtInSeconds: 990 };
+  const lossOf = (lastLapPitEntryInSeconds?: number) =>
+    lastLapPitLossInSeconds({ circuit, safetyCar }, { lastLapPitEntryInSeconds }, balance);
 
   it('is the full pit loss without a safety car', () => {
-    expect(lastLapPitLossInSeconds({ circuit, lapsCompleted: 10 }, {}, balance)).toBe(20);
+    expect(lastLapPitLossInSeconds({ circuit }, {}, balance)).toBe(20);
   });
 
-  it('is cheaper on the lap it is called for a car that reaches the pit entry after it', () => {
-    expect(lossOn(10, [900, 989])).toBe(20);
-    expect(lossOn(10, [900, 991])).toBe(12);
+  it('is cheaper for a car that reaches the pit entry after the call', () => {
+    expect(lossOf(989)).toBe(20);
+    expect(lossOf(991)).toBe(12);
   });
 
-  it('is cheaper on every later lap it is out', () => {
-    expect(lossOn(11)).toBe(12);
+  it('is cheaper on every lap behind it, where the pit entry is not timed', () => {
+    expect(lossOf()).toBe(12);
   });
 });
 

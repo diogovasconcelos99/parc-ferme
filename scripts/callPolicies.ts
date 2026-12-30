@@ -88,7 +88,7 @@ export function runPolicy(
     const decision = playerCar(current).retiredOnLap === null ? decide(laps) : null;
     const planned = current.playerStops[0]?.lap === lap ? current.playerStops[0] : undefined;
     if (decision && decision.boxFor !== (planned?.compound ?? null)) {
-      const call = { lap, boxFor: decision.boxFor };
+      const call: RaceCall = { lap, boxFor: decision.boxFor, safetyCarCalledOnLap: null };
       calls.push(call);
       if (decision.aim) aimedCalls.push({ lap, ...decision.aim });
       ahead = playRace(current, balance, [call]);

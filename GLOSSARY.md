@@ -87,6 +87,9 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
   tyres already past it, unless the pit rules need one sooner. `[racing]`
 - **Pit entry cutoff**: the moment the player's car reaches the pit entry on screen. A pit call
   made before it is for the lap the car is on; one made after it, for the next lap. `[live-race]`
+- **First pit entry**: the lap on which a car next reaches the pit entry once the safety car is
+  called, and its team weighs a stop. Until then the player's call takes the team's place, and it
+  can change nothing that happened before the safety car came out. `[racing]`
 - **Undercut**: stopping before the car ahead to gain time on fresh tyres and come out ahead of
   it once it stops. **Overcut**: staying out longer to the same end. `[racing]`
 - **Held up**: a car close behind the car ahead but not quick enough to pass it, so it ends the
@@ -111,9 +114,10 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
   loses time or retires the car. Likelier on tyres past their cliff, mostly the kind that only
   loses time. The crashes switch turns it off too. `[racing]`
 - **Safety car**: comes out after some crashes and mechanical failures, the moment they happen.
-  Every car keeps to the **yellow flag pace** for the rest of that lap and the next, so the gaps
-  hold, then joins the **queue** behind the safety car, which is slower still. Nobody passes, and
-  a stop costs less. Every team weighs one, the player's included, whose calls come first. The
+  Every car keeps to the **yellow flag pace**, so the gaps hold, and every team weighs a stop, which
+  costs less, at its car's first pit entry; the player's calls come first. The safety car joins on
+  the lap after the leader's first pit entry, and the cars then **queue** behind it, slower still.
+  Nobody passes. In the live race it slows the playback to 1x for the player to choose. The
   **green flag** is racing starting again, as the leader crosses the line after its last lap.
   `[racing]`
 - **Race state**: a race in progress: lap, gaps, each car's tyres and its strategy. It moves on
@@ -124,13 +128,12 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
   (one draw a race) when the weekend starts. Qualifying, the AI strategies and the race take
   their randomness from it, in that order, so strategy choices never change later races.
   `[racing]`
-- **Decision point**: a moment in a race when it stops for the player to choose. Not used yet: pit
-  calls never stop the race; events such as a safety car may. `[racing]`
-- **Quick sim**: running a race to the flag with no decision points, every car on its strategy.
-  `[racing]`
+- **Quick sim**: running a race to the flag at once, without playing it on screen, every car on its
+  strategy. `[racing]`
 - **Live race view**: the player's race played on screen on its **race clock**, at 1x (a second
-  on screen is a second of the race) up to 32x. **Sim to flag** leaves it at once, running the rest
-  of the race as a quick sim. `[racing]`
+  on screen is a second of the race) up to 32x. No decision stops the race: the player makes each
+  one while it runs. **Sim to flag** leaves it at once, running the rest of the race as a quick sim.
+  `[racing]`
 
 ## Seasons
 

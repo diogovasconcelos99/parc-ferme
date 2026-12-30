@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { circuitOutlineOf, loadSeedWorld, pitEntryAtOf } from '../../../engine';
 import { fakeCircuitOutline } from '../../testing/fakeCircuitOutline';
 import {
   circuitPathsOf,
@@ -112,6 +113,14 @@ describe('circuitPathsOf', () => {
   it('finds where the pit lane leaves and rejoins the track, round the lap from the line', () => {
     expect(paths.pitEntryAlongTrack).toBe(2900);
     expect(paths.pitExitAlongTrack).toBe(300);
+  });
+
+  it('has the pit entry where the race has it, at every circuit', () => {
+    for (const { id } of loadSeedWorld().circuits) {
+      const { pitEntryAlongTrack, track } = circuitPathsOf(circuitOutlineOf(id));
+
+      expect(pitEntryAlongTrack / track.length, id).toBeCloseTo(pitEntryAtOf(id), 3);
+    }
   });
 
   it("finds the pit lane's point beside the start/finish line", () => {

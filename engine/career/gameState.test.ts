@@ -227,7 +227,7 @@ describe('advanceRace', () => {
   it("races the player's pit calls with their plan, as the live race view ran it", () => {
     const season = seasonOf(2026, 1);
     vi.mocked(strategyProblems).mockReturnValue([]);
-    const calls = [{ lap: 17, boxFor: null }];
+    const calls = [{ lap: 17, boxFor: null, safetyCarCalledOnLap: null }];
 
     advanceRace(stateWith(careerIn(season), rngAt(40)), playerPlan, calls);
 
@@ -239,7 +239,7 @@ describe('advanceRace', () => {
   });
 
   it('refuses calls without the plan they were made on, running nothing', () => {
-    const calls = [{ lap: 17, boxFor: null }];
+    const calls = [{ lap: 17, boxFor: null, safetyCarCalledOnLap: null }];
     expect(() => advanceRace(stateWith(careerIn(seasonOf(2026))), undefined, calls)).toThrow(
       RangeError,
     );

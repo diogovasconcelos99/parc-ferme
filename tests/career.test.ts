@@ -667,7 +667,7 @@ describe("the player's pit calls during the race", () => {
   const balance = midSeason.career?.world.balance;
   if (!balance) throw new Error('The career has started');
   /* An early stop for hards, the team re-planning the laps after it. */
-  const calls: RaceCall[] = [{ lap: 6, boxFor: 'hard' }];
+  const calls: RaceCall[] = [{ lap: 6, boxFor: 'hard', safetyCarCalledOnLap: null }];
 
   it('records with no calls exactly the race the plan gives as a quick sim', () => {
     expect(advanceRace(midSeason, plan, [])).toEqual(advanceRace(midSeason, plan));
@@ -696,6 +696,7 @@ describe("the player's pit calls during the race", () => {
     const stayingOut: RaceCall[] = Array.from({ length: laps - 1 }, (_, i) => ({
       lap: i + 1,
       boxFor: null,
+      safetyCarCalledOnLap: null,
     }));
     const recorded = advanceRace(midSeason, plan, stayingOut).career;
     const result = recorded?.season.results.at(-1);

@@ -546,8 +546,18 @@ describe('with the safety car out', () => {
       callLine: 'Your team is boxing this lap for Hard.',
       warningLine: null,
     });
-    expect(pitCallDuring(150, 2, [{ lap: 2, boxFor: 'hard' }]).callLine).toBe(
-      'Boxing this lap for Hard.',
+    expect(
+      pitCallDuring(150, 2, [{ lap: 2, boxFor: 'hard', safetyCarCalledOnLap: null }]).callLine,
+    ).toBe('Boxing this lap for Hard.');
+  });
+
+  it("says when staying out is the team's own choice, and when it is the player's", () => {
+    const anasCallLine = (calls: RaceCall[]) =>
+      pitCallView({ ...withPitRules, playerDriverId: 'ana' }, raced, 150, 3, calls).callLine;
+
+    expect(anasCallLine([])).toBe('Your team is staying out next lap.');
+    expect(anasCallLine([{ lap: 3, boxFor: null, safetyCarCalledOnLap: 2 }])).toBe(
+      'Staying out next lap.',
     );
   });
 

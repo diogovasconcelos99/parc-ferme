@@ -14,8 +14,9 @@ interface PitCallButtonsProps {
   readonly onCall: (boxFor: TyreCompound | null) => void;
 }
 
-/** A button per compound to box for, and one to cancel the stop once a compound is picked. */
+/** A button per compound to box for, and one to stay out: the one the car is doing is ticked. */
 export function PitCallButtons({ heading, tyres, disabled = false, onCall }: PitCallButtonsProps) {
+  const isStayingOut = !tyres.some((tyre) => tyre.selected);
   return (
     <div className={styles.buttons} role="group" aria-label={heading}>
       <strong>{heading}</strong>
@@ -34,11 +35,17 @@ export function PitCallButtons({ heading, tyres, disabled = false, onCall }: Pit
           {COMPOUND_NAMES[compound]}
         </Button>
       ))}
-      {tyres.some((tyre) => tyre.selected) && (
-        <Button variant="danger-outline" disabled={disabled} onClick={() => onCall(null)}>
-          Cancel stop
-        </Button>
-      )}
+      <Button
+        className={styles.stayOut}
+        aria-pressed={isStayingOut}
+        disabled={disabled}
+        onClick={() => {
+          if (!isStayingOut) onCall(null);
+        }}
+      >
+        {isStayingOut && <span aria-hidden="true">✓</span>}
+        Stay out
+      </Button>
     </div>
   );
 }

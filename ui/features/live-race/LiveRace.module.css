@@ -172,6 +172,11 @@
   background: var(--color-row-stripe);
 }
 
+/* The safety car leaves the player a choice: an outline, which takes no room. */
+.awaitingChoice {
+  box-shadow: inset 0 0 0 2px var(--color-warning);
+}
+
 .pitWall p {
   margin: 0;
 }
@@ -213,6 +218,13 @@
 
 .figures .cheaperStop {
   color: var(--color-positive);
+}
+
+.figures .usualCost {
+  margin-inline-start: var(--space-2);
+  color: var(--color-text-debug);
+  font-size: var(--font-size-detail);
+  font-weight: normal;
 }
 
 .stints {

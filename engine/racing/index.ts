@@ -4,16 +4,18 @@
  * A race weekend: circuits, entries, qualifying and the race, their results, points and standings.
  */
 export { raceBalanceSchema } from './balance';
-export { overtakingSpotsOf, type OvertakingSpot } from './overtakingSpots';
+export { overtakingSpotsOf, pitEntryAtOf, type OvertakingSpot } from './overtakingSpots';
 export { carAndDriverPace } from './pace';
 export { simulateQualifying } from './qualifying';
 export { raceOnGrid, simulateRace, type PlayerStrategy, type RaceInput } from './race';
 export {
+  firstLapChangedBy,
   playRace,
   playerRaceOf,
   raceWithPlayerStops,
   runRace,
   stopsAfterCall,
+  withCall,
   type PlayerRace,
   type RaceCall,
 } from './playerRace';
@@ -58,6 +60,7 @@ export {
 } from './schema';
 export {
   aiStrategies,
+  safetyCarStopPlanner,
   strategyOptions,
   strategyTimeBehindFastestInSeconds,
   type StrategyOption,

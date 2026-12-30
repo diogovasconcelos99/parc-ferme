@@ -13,8 +13,8 @@ interface PlayerOnTrack {
 }
 
 /**
- * The player's car as it last crossed the line, with the stop its team makes on this lap or the
- * next now the safety car is out, if any, and the stops it leaves for after it.
+ * The player's car as it last crossed the line, with its stops as they stand now the safety car is
+ * out: the one made on the lap its team weighs one on, if any, and the ones left for after it.
  */
 export function withTeamStop(
   { safetyCarPeriods }: Pick<RaceTimeline, 'safetyCarPeriods'>,
@@ -23,31 +23,28 @@ export function withTeamStop(
 ): CarState | undefined {
   const atLine = car.lapStates[lapsCompleted];
   const safetyCar = safetyCarAt(safetyCarPeriods, raceTimeInSeconds);
-  if (!atLine || !safetyCar) return atLine;
-  for (const lap of [lapsCompleted + 1, lapsCompleted + 2]) {
-    if (atLine.plannedStops.some((planned) => planned.lap === lap)) continue;
-    const afterLap = lap <= safetyCar.lastLap ? car.lapStates[lap] : undefined;
-    const stop = afterLap?.stopsMade.find((made) => made.lap === lap);
-    if (!afterLap || !stop) continue;
-    /* The car may already be boxing on this lap, before a stop its team makes on the next. */
-    const stopsBefore = atLine.plannedStops.filter((planned) => planned.lap < lap);
-    return { ...atLine, plannedStops: [...stopsBefore, stop, ...afterLap.plannedStops] };
-  }
-  return atLine;
+  const lap = safetyCar?.firstPitEntryLaps[car.entry.driverId] ?? 0;
+  const afterLap = car.lapStates[lap];
+  if (!atLine || !afterLap || lap <= lapsCompleted) return atLine;
+  /* The car may already be boxing on an earlier lap, before the one its team weighs a stop on. */
+  const stopsBefore = atLine.plannedStops.filter((planned) => planned.lap < lap);
+  const stopOnLap = afterLap.stopsMade.filter((made) => made.lap === lap);
+  return { ...atLine, plannedStops: [...stopsBefore, ...stopOnLap, ...afterLap.plannedStops] };
 }
 
 /**
- * Whether a stop on `lap` is the team's own idea: neither planned before the safety car came out nor
- * called for by the player.
+ * Whether what the car does on `lap` is the team's own answer to the safety car: neither planned
+ * before it came out nor called for by the player.
  */
-export function isTeamStop(
+export function isTeamsChoice(
   { safetyCarPeriods }: Pick<RaceTimeline, 'safetyCarPeriods'>,
   car: CarTimeline,
   calls: readonly RaceCall[],
   { lap, raceTimeInSeconds }: { readonly lap: number; readonly raceTimeInSeconds: number },
 ): boolean {
   const safetyCar = safetyCarAt(safetyCarPeriods, raceTimeInSeconds);
-  if (!safetyCar || calls.some((call) => call.lap === lap)) return false;
+  if (safetyCar?.firstPitEntryLaps[car.entry.driverId] !== lap) return false;
+  if (calls.some((call) => call.lap === lap)) return false;
   const plannedBefore = car.lapStates[safetyCar.calledOnLap - 1]?.plannedStops ?? [];
   return !plannedBefore.some((stop) => stop.lap === lap);
 }

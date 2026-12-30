@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { fakeCircuitOutline } from '../../testing/fakeCircuitOutline';
 import { fakeCircuitRaceLaps } from '../../testing/fakeCircuitRaceLaps';
+import { fakeSafetyCarRaceLaps } from '../../testing/fakeSafetyCarRaceLaps';
 import { pitEntryAtInSeconds } from './carPlaces';
 import { circuitPathsOf } from './circuitPaths';
-import { callLapAt, playerPitEntriesInSeconds } from './pitCalls';
+import { nextCallAt, playerPitEntriesInSeconds, safetyCarChoicesInSeconds } from './pitCalls';
 import { raceTimelineOf } from './raceTimeline';
 
 /*
@@ -37,17 +38,57 @@ describe('pitEntryAtInSeconds', () => {
   });
 });
 
-describe('callLapAt', () => {
+describe('nextCallAt', () => {
+  const callLapAt = (driverId: string, seconds: number) =>
+    nextCallAt(timeline, paths, driverId, seconds)?.lap;
+
   it('is for the lap the car is on until it reaches the pit entry, and for the next lap after', () => {
-    expect(callLapAt(timeline, paths, 'ana', 0)).toBe(1);
-    expect(callLapAt(timeline, paths, 'ana', 90)).toBe(1);
-    expect(callLapAt(timeline, paths, 'ana', 90.625)).toBe(2);
-    expect(callLapAt(timeline, paths, 'ana', 150)).toBe(2);
+    expect([0, 90, 90.625, 150].map((seconds) => callLapAt('ana', seconds))).toEqual([1, 1, 2, 2]);
+    expect(nextCallAt(timeline, paths, 'ana', 0)?.safetyCarCalledOnLap).toBeNull();
   });
 
   it('takes no call for the last lap, where no stop can be made, nor for a car that broke down', () => {
-    expect(callLapAt(timeline, paths, 'ana', 191)).toBeNull();
-    expect(callLapAt(timeline, paths, 'carl', 210)).toBeNull();
+    expect(nextCallAt(timeline, paths, 'ana', 191)).toBeNull();
+    expect(nextCallAt(timeline, paths, 'carl', 210)).toBeNull();
+  });
+
+  it('is about the safety car from the call until the car next reaches the pit entry', () => {
+    const raced = raceTimelineOf(fakeSafetyCarRaceLaps);
+    const beasCallAt = (seconds: number) => nextCallAt(raced, paths, 'bea', seconds);
+
+    expect(beasCallAt(149)).toEqual({ lap: 2, safetyCarCalledOnLap: null });
+    expect(beasCallAt(150)).toEqual({ lap: 2, safetyCarCalledOnLap: 2 });
+    expect(beasCallAt(229)).toEqual({ lap: 3, safetyCarCalledOnLap: null });
+  });
+
+  it("is for the lap the team weighs a stop on, though that is not the car's next", () => {
+    const raced = raceTimelineOf(fakeSafetyCarRaceLaps);
+
+    /* Ana is half way round lap 2, and the race has her past the pit entry. */
+    expect(nextCallAt(raced, paths, 'ana', 150)).toEqual({ lap: 3, safetyCarCalledOnLap: 2 });
+  });
+});
+
+describe('safetyCarChoicesInSeconds', () => {
+  it('has the moment the safety car is called, for a car still racing with a lap to stop on', () => {
+    const raced = raceTimelineOf(fakeSafetyCarRaceLaps);
+    const calledLate = raceTimelineOf(
+      fakeSafetyCarRaceLaps.map((race) => ({
+        ...race,
+        safetyCars: race.safetyCars.map((safetyCar) => ({
+          ...safetyCar,
+          calledOnLap: 6,
+          calledAtInSeconds: 650,
+          lastLap: 6,
+          firstPitEntryLaps: { ana: 6, bea: 6 },
+          joinsOnLap: 7,
+        })),
+      })),
+    );
+
+    expect(safetyCarChoicesInSeconds(raced, paths, 'bea')).toEqual([150]);
+    expect(safetyCarChoicesInSeconds(raced, paths, 'nobody')).toEqual([]);
+    expect(safetyCarChoicesInSeconds(calledLate, paths, 'bea')).toEqual([]);
   });
 });
 

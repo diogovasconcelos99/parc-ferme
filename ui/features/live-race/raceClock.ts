@@ -9,6 +9,9 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 export const PLAYBACK_SPEEDS = [1, 2, 4, 8, 16, 32] as const;
 export type PlaybackSpeed = (typeof PLAYBACK_SPEEDS)[number];
 
+/** The speed the race slows down to by itself, for the player to follow what happens. */
+const SLOWED_SPEED: PlaybackSpeed = 1;
+
 /**
  * The most screen time one frame may move the clock by, in milliseconds. A browser stops drawing
  * frames in a hidden tab, so the first frame back would otherwise jump the race on by all the time
@@ -108,13 +111,16 @@ export interface RaceClock {
 
 /**
  * Runs the race clock from the start, paused, at 1x. While playing, each animation frame moves it
- * on by the screen time since the last frame, and it stops at the finish. The screen is drawn again
+ * on by the screen time since the last frame, and it stops at the finish. At each of
+ * `slowDownsAtInSeconds`, in order, it goes on at 1x until the player picks another speed: a frame
+ * never moves past one, so nothing after it is missed at a higher speed. The screen is drawn again
  * only when the clock passes one of `momentsInSeconds`, not on every frame; what reads
  * `preciseTime` through `usePreciseRaceTime` is drawn again on every frame.
  */
 export function useRaceClock(
   momentsInSeconds: readonly number[],
   finishInSeconds: number,
+  slowDownsAtInSeconds: readonly number[],
 ): RaceClock {
   const [playing, setPlaying] = useState(false);
   const [started, setStarted] = useState(false);
@@ -127,15 +133,26 @@ export function useRaceClock(
     if (!playing) return;
     let frame = 0;
     let lastFrameAt: number | null = null;
+    /* The next frame can come before the screen is drawn again with a new speed. */
+    let speedNow = speed;
     const onFrame = (now: number) => {
       const elapsedInMilliseconds = lastFrameAt === null ? 0 : now - lastFrameAt;
       lastFrameAt = now;
-      const raceTimeInSeconds = advanceRaceTime({
-        raceTimeInSeconds: preciseClock.time.raceTimeInSeconds(),
+      const previousInSeconds = preciseClock.time.raceTimeInSeconds();
+      const nextInSeconds = advanceRaceTime({
+        raceTimeInSeconds: previousInSeconds,
         elapsedInMilliseconds,
-        speed,
+        speed: speedNow,
         finishInSeconds,
       });
+      const slowDownAtInSeconds = slowDownsAtInSeconds.find(
+        (atInSeconds) => atInSeconds > previousInSeconds && atInSeconds <= nextInSeconds,
+      );
+      if (slowDownAtInSeconds !== undefined) {
+        speedNow = SLOWED_SPEED;
+        setSpeed(SLOWED_SPEED);
+      }
+      const raceTimeInSeconds = slowDownAtInSeconds ?? nextInSeconds;
       preciseClock.moveTo(raceTimeInSeconds);
       setShownTimeInSeconds(latestMoment(momentsInSeconds, raceTimeInSeconds));
       if (raceTimeInSeconds >= finishInSeconds) {
@@ -146,7 +163,7 @@ export function useRaceClock(
     };
     frame = requestAnimationFrame(onFrame);
     return () => cancelAnimationFrame(frame);
-  }, [playing, speed, momentsInSeconds, finishInSeconds, preciseClock]);
+  }, [playing, speed, momentsInSeconds, finishInSeconds, slowDownsAtInSeconds, preciseClock]);
 
   return {
     shownTimeInSeconds,

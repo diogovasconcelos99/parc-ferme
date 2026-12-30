@@ -101,6 +101,26 @@ describe('carPlacesAt', () => {
     expect(halfway?.point[1]).toBeCloseTo(900);
   });
 
+  it('puts a car at the pit entry when the race has it there, whether it stops or not', () => {
+    /* Slowed after the safety car: Ana 97 s into lap 2, and Bea 100 s into hers. */
+    const reachedAt = { ana: 197, bea: 202 } as Record<string, number>;
+    const slowed = raceTimelineOf(
+      fakeCircuitRaceLaps.map((state) => ({
+        ...state,
+        cars: state.cars.map((car) => ({
+          ...car,
+          ...(state.lapsCompleted === 2 && {
+            lastLapPitEntryInSeconds: reachedAt[car.entry.driverId],
+          }),
+        })),
+      })),
+    );
+
+    expect(placeOf('ana', 197, slowed)?.point).toEqual([200, 100]);
+    expect(placeOf('bea', 202, slowed)?.point[0]).toBeCloseTo(200);
+    expect(placeOf('bea', 202.01, slowed)?.inPitLane).toBe(true);
+  });
+
   it('stands a car where it loses time for as long as it does', () => {
     /* Ana errs half way round lap 2, 40 s in, and carries on 20 s later. */
     const anaErrs: RaceTimeline = {

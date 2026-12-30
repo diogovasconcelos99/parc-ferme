@@ -11,7 +11,8 @@
  * they started with, unless a safety car changes them.
  *
  * With the safety car out, the player's team weighs a stop as every AI team does, and changes the
- * player's stops to match. A call for a lap always comes before the team's choice for it.
+ * player's stops to match. A call for a lap always comes before the team's choice for it, and one
+ * made about the safety car itself takes the place of that choice.
  */
 import type { RaceBalance } from './balance';
 import { compoundsUsed, isRaceFinished, stepLap } from './raceState';
@@ -32,6 +33,35 @@ export interface PlayerRace {
 export interface RaceCall {
   readonly lap: number;
   readonly boxFor: TyreCompound | null;
+  /**
+   * The lap the safety car was called on, for the call that takes the place of what the player's
+   * team would do about it: the lap it is for is the car's first past the pit entry since. Null for
+   * any other call. A lap may have one of each, as the safety car can come out after a usual call.
+   */
+  readonly safetyCarCalledOnLap: number | null;
+}
+
+/* The order calls come in: by lap, a usual call before one about the safety car. */
+function compareCalls(a: RaceCall, b: RaceCall): number {
+  const isAboutSafetyCar = (call: RaceCall) => (call.safetyCarCalledOnLap === null ? 0 : 1);
+  return a.lap - b.lap || isAboutSafetyCar(a) - isAboutSafetyCar(b);
+}
+
+/** The calls with one more, in order, in place of the one it changes, if any. */
+export function withCall(calls: readonly RaceCall[], call: RaceCall): readonly RaceCall[] {
+  const { lap, safetyCarCalledOnLap } = call;
+  const others = calls.filter(
+    (other) => other.safetyCarCalledOnLap !== safetyCarCalledOnLap || other.lap !== lap,
+  );
+  return [...others, call].sort(compareCalls);
+}
+
+/**
+ * The first lap a call can change: the one it is for, or, for one about the safety car, the lap that
+ * was called on, as the team weighs its stops from then.
+ */
+export function firstLapChangedBy({ lap, safetyCarCalledOnLap }: RaceCall): number {
+  return safetyCarCalledOnLap ?? lap;
 }
 
 /**
@@ -114,8 +144,10 @@ export function stopsAfterCall(
 /**
  * The race after each lap from here to the flag, with the player's calls: before each lap, the
  * call for it, if any, changes the player's stops (`stopsAfterCall`), then the stop planned for
- * it, if any, goes into the race. Calls for laps already run are left out, so the calls made so
- * far can be given whole. Throws for calls out of lap order or two for one lap.
+ * it, if any, goes into the race. A call about a safety car on the very lap it is called on waits
+ * until the car reaches the pit entry, so it cannot change the lap before the safety car came out.
+ * Calls for laps already run are left out, so the calls made so far can be given whole. Throws for
+ * calls out of order (see `withCall`) or two of the same kind for one lap.
  */
 export function playRace(
   playerRace: PlayerRace,
@@ -124,22 +156,14 @@ export function playRace(
 ): PlayerRace[] {
   for (const [index, call] of calls.entries()) {
     const previous = calls[index - 1];
-    if (previous && previous.lap >= call.lap) {
+    if (previous && compareCalls(previous, call) >= 0) {
       throw new RangeError(`The call for lap ${call.lap} is out of lap order`);
     }
   }
   const laps: PlayerRace[] = [];
   let current = playerRace;
-  let nextCall = calls.findIndex((call) => call.lap > current.race.lapsCompleted);
-  if (nextCall < 0) nextCall = calls.length;
   while (!isRaceFinished(current.race)) {
-    const call = calls[nextCall];
-    const isCalled = call?.lap === current.race.lapsCompleted + 1;
-    if (isCalled) {
-      current = { ...current, playerStops: stopsAfterCall(current, call, balance) };
-      nextCall += 1;
-    }
-    current = runLap(current, balance, isCalled);
+    current = runLap(current, balance, calls);
     laps.push(current);
   }
   return laps;
@@ -158,14 +182,37 @@ export function runRace(
 }
 
 /*
- * The race after its next lap. The player's stops go into the race for the lap, as a safety car may
- * change them on it, and come back off their car after it. `isCalled` says whether the player has
- * made a call for the lap, which their team then leaves alone.
+ * The race after its next lap, with the calls for it. The player's stops go into the race for the
+ * lap, as a safety car may change them on it, and come back off their car after it.
  */
-function runLap(playerRace: PlayerRace, balance: RaceBalance, isCalled: boolean): PlayerRace {
-  const { playerDriverId } = playerRace;
-  const race = stepLap(raceWithPlayerStops(playerRace), balance, {
+function runLap(
+  playerRace: PlayerRace,
+  balance: RaceBalance,
+  calls: readonly RaceCall[],
+): PlayerRace {
+  const { playerDriverId, race } = playerRace;
+  const lap = race.lapsCompleted + 1;
+  const isCalled = calls.some((call) => call.lap === lap && call.safetyCarCalledOnLap === null);
+  /* In force from the lap the safety car is called on to the one the call is for. */
+  const safetyCarCall = calls.find(
+    (call) =>
+      call.safetyCarCalledOnLap !== null && call.safetyCarCalledOnLap <= lap && lap <= call.lap,
+  );
+  const waitsForPitEntry = safetyCarCall?.lap === lap && safetyCarCall.safetyCarCalledOnLap === lap;
+
+  let beforeLap = playerRace;
+  for (const call of calls) {
+    if (call.lap !== lap || (call === safetyCarCall && waitsForPitEntry)) continue;
+    beforeLap = { ...beforeLap, playerStops: stopsAfterCall(beforeLap, call, balance) };
+  }
+  const after = stepLap(raceWithPlayerStops(beforeLap), balance, {
     calledDriverId: isCalled ? playerDriverId : undefined,
+    safetyCarCall: safetyCarCall && {
+      driverId: playerDriverId,
+      stopsFromPitEntry: waitsForPitEntry
+        ? stopsAfterCall(beforeLap, safetyCarCall, balance)
+        : undefined,
+    },
   });
-  return playerRaceOf(race, playerDriverId);
+  return playerRaceOf(after, playerDriverId);
 }

@@ -1080,7 +1080,9 @@ describe('raceResultOf', () => {
    */
   const atTheFlag: RaceState = {
     ...finished,
-    safetyCars: [{ calledOnLap: 1, calledAtInSeconds: 60, lastLap: 3 }],
+    safetyCars: [
+      { calledOnLap: 1, calledAtInSeconds: 60, lastLap: 3, firstPitEntryLaps: {}, joinsOnLap: 2 },
+    ],
     fastestLap: { driverId: 'a', lap: 2, lapTimeInSeconds: 88.123, completedAtInSeconds: 180 },
     cars: [
       carAt(c, 2, {
@@ -1525,27 +1527,58 @@ describe('the safety car', () => {
     expect(winnerTime(full) - winnerTime(cheap)).toBeCloseTo(albertPark.pitLossInSeconds);
   });
 
-  it('has teams box on the lap of the call, or on the next once past the pit entry', () => {
-    const eager = withSafetyCar({ leastGainToBoxInSeconds: -1000, mostGainToBoxInSeconds: -1000 });
+  const eager = withSafetyCar({ leastGainToBoxInSeconds: -1000, mostGainToBoxInSeconds: -1000 });
+
+  it('has each team box on the lap its car first reaches the pit entry on after the call', () => {
     let boxedAtOnce = 0;
-    let boxedNextLap = 0;
+    let boxedLater = 0;
 
     for (const { laps, called, safetyCar } of racesWithOne(eager)) {
-      const next = running(laps[called.lapsCompleted + 1]);
       for (const car of running(called)) {
-        const after = next.find(({ entry }) => entry.driverId === car.entry.driverId);
+        const { driverId } = car.entry;
+        const stopLap = safetyCar.firstPitEntryLaps[driverId] ?? 0;
+        const after = running(laps[stopLap]).find(({ entry }) => entry.driverId === driverId);
         if (!after) continue;
-        const atPitEntry = car.lastLapSpotTimesInSeconds?.[lastSpot] ?? 0;
-        const wasPastPitEntry = atPitEntry <= safetyCar.calledAtInSeconds;
-        const stopLap = called.lapsCompleted + (wasPastPitEntry ? 1 : 0);
+        const wasPastPitEntry = (car.lastLapPitEntryInSeconds ?? 0) <= safetyCar.calledAtInSeconds;
+        expect(stopLap > called.lapsCompleted).toBe(wasPastPitEntry);
         expect(after.stopsMade.some((stop) => stop.lap === stopLap)).toBe(true);
-        if (wasPastPitEntry) boxedNextLap += 1;
+        if (wasPastPitEntry) boxedLater += 1;
         else boxedAtOnce += 1;
       }
     }
 
     expect(boxedAtOnce).toBeGreaterThan(0);
-    expect(boxedNextLap).toBeGreaterThan(0);
+    expect(boxedLater).toBeGreaterThan(0);
+  });
+
+  it('times the pit entry after the last spot, and joins once every car has reached it', () => {
+    for (const { called, safetyCar } of racesWithOne(eager)) {
+      for (const car of running(called)) {
+        const pitEntryInSeconds = car.lastLapPitEntryInSeconds ?? 0;
+        expect(pitEntryInSeconds).toBeGreaterThan(car.lastLapSpotTimesInSeconds?.[lastSpot] ?? 0);
+        expect(pitEntryInSeconds).toBeLessThan(car.raceTimeInSeconds);
+      }
+      const latest = Math.max(...Object.values(safetyCar.firstPitEntryLaps));
+      expect(safetyCar.joinsOnLap).toBe(latest + 1);
+      expect(safetyCar.lastLap).toBeGreaterThanOrEqual(safetyCar.joinsOnLap);
+    }
+  });
+
+  it("leaves a team's stops alone when its player has made the call", () => {
+    for (const { laps, called } of racesWithOne(eager)) {
+      const before = laps[called.lapsCompleted - 1] as RaceState;
+      const [leader] = running(called);
+      const driverId = leader?.entry.driverId ?? '';
+      const after = stepLap(before, eager, { safetyCarCall: { driverId } });
+      const stopsOf = (race: RaceState) => {
+        const car = race.cars.find(({ entry }) => entry.driverId === driverId);
+        return [...(car?.stopsMade ?? []), ...(car?.plannedStops ?? [])];
+      };
+
+      expect(after.safetyCar?.calledAtInSeconds).toBe(called.safetyCar?.calledAtInSeconds);
+      expect(stopsOf(after)).toEqual(stopsOf(before));
+      expect(stopsOf(called)).not.toEqual(stopsOf(before));
+    }
   });
 
   it('leaves the stops alone when no team gains enough', () => {

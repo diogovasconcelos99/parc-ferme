@@ -7,6 +7,7 @@
  */
 import {
   overtakingSpotsOf,
+  pitEntryAtOf,
   type CarState,
   type Entry,
   type RaceState,
@@ -242,7 +243,8 @@ const SHORTEST_SHARE = 0.001;
 /*
  * How far round a lap a car is `elapsedInSeconds` into it, from 0 to 1. The race has no times for a
  * car on the lap it breaks down on, so it is as far as the nearest car to it in the running order
- * that ran the whole lap without a stop was after as long, whatever the pace of that lap.
+ * that ran the whole lap was after as long, whatever the pace of that lap. A car that stopped on it
+ * counts as far as the race timed it on track, so a stop called for later never moves the place.
  */
 function shareReachedAt(
   laps: readonly RaceState[],
@@ -252,36 +254,44 @@ function shareReachedAt(
 ): number {
   const before = laps[lap - 1]?.cars ?? [];
   const after = laps[lap];
+  if (!after) return 1;
   const place = before.findIndex((car) => car.entry.driverId === entry.driverId);
-  const [nearest] = before
-    .flatMap((car, otherPlace) => {
-      const ranTo = after?.cars.find((other) => other.entry.driverId === car.entry.driverId);
-      const ranWholeLap = ranTo?.retiredOnLap === null;
-      if (!ranWholeLap || ranTo.stopsMade.some((stop) => stop.lap === lap)) return [];
-      return [{ ranTo, startInSeconds: car.raceTimeInSeconds, away: Math.abs(otherPlace - place) }];
-    })
+  const nearestFirst = before
+    .map((car, otherPlace) => ({ car, away: Math.abs(otherPlace - place) }))
     .sort((a, b) => a.away - b.away);
-  if (!after || !nearest) return 1;
-
-  const { ranTo, startInSeconds } = nearest;
-  const spotTimes = ranTo.lastLapSpotTimesInSeconds;
-  const spots = spotTimes ? overtakingSpotsOf(after.circuit.id) : [];
-  const points = [
-    ...spots.map(({ at }, index) => ({
-      share: at,
-      elapsed: (spotTimes?.[index] ?? 0) - startInSeconds,
-    })),
-    { share: 1, elapsed: ranTo.raceTimeInSeconds - startInSeconds },
-  ];
-  let from = { share: 0, elapsed: 0 };
-  for (const to of points) {
-    if (elapsedInSeconds <= to.elapsed && to.elapsed > from.elapsed) {
-      const along = (elapsedInSeconds - from.elapsed) / (to.elapsed - from.elapsed);
-      return Math.max(from.share + (to.share - from.share) * along, SHORTEST_SHARE);
+  for (const { car } of nearestFirst) {
+    const ranTo = after.cars.find((other) => other.entry.driverId === car.entry.driverId);
+    if (ranTo?.retiredOnLap !== null) continue;
+    let from = { share: 0, elapsed: 0 };
+    for (const to of placesTimedOnTrack(after, ranTo, car.raceTimeInSeconds)) {
+      if (elapsedInSeconds <= to.elapsed && to.elapsed > from.elapsed) {
+        const along = (elapsedInSeconds - from.elapsed) / (to.elapsed - from.elapsed);
+        return Math.max(from.share + (to.share - from.share) * along, SHORTEST_SHARE);
+      }
+      from = to;
     }
-    from = to;
   }
   return 1;
+}
+
+/* How long after it started a lap a car got to each place the race timed it at, before any stop. */
+function placesTimedOnTrack(
+  { circuit, lapsCompleted }: RaceState,
+  { lastLapSpotTimesInSeconds, lastLapPitEntryInSeconds, raceTimeInSeconds, stopsMade }: CarState,
+  startInSeconds: number,
+): { readonly share: number; readonly elapsed: number }[] {
+  const spots = lastLapSpotTimesInSeconds ? overtakingSpotsOf(circuit.id) : [];
+  const places = spots.map(({ at }, index) => ({
+    share: at,
+    seconds: lastLapSpotTimesInSeconds?.[index] ?? 0,
+  }));
+  if (lastLapPitEntryInSeconds !== undefined) {
+    places.push({ share: pitEntryAtOf(circuit.id), seconds: lastLapPitEntryInSeconds });
+  }
+  if (!stopsMade.some((stop) => stop.lap === lapsCompleted)) {
+    places.push({ share: 1, seconds: raceTimeInSeconds });
+  }
+  return places.map(({ share, seconds }) => ({ share, elapsed: seconds - startInSeconds }));
 }
 
 /**

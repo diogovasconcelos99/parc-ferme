@@ -382,7 +382,7 @@ describe('runBattleLap with the safety car called', () => {
   const called = (
     runs: readonly BattleRun[],
     calledAtInSeconds: number,
-    onPitEntry: (run: BattleRun, timeInSeconds: number) => void = () => undefined,
+    onPitEntry: (run: BattleRun, reachedInSeconds: number) => void = () => undefined,
   ) =>
     runBattleLap({
       runs,
@@ -390,7 +390,7 @@ describe('runBattleLap with the safety car called', () => {
       overtaking,
       battles: quiet,
       rollOf: () => 0.999,
-      safetyCar: { calledAtInSeconds, yellowLapMultiplier: 2, onPitEntry },
+      safetyCar: { calledAtInSeconds, yellowLapMultiplier: 2, pitEntryAt: 0.9, onPitEntry },
     });
   const muchQuicker = () => [runOf('a', 0, 0), runOf('b', 1, 0.5, 2)];
 
@@ -424,23 +424,29 @@ describe('runBattleLap with the safety car called', () => {
       errors: {
         errorOf: () => ({ spotIndex: 1, outcome: { retired: true, lostTimeInSeconds: 0 } }),
       },
-      safetyCar: { calledAtInSeconds: 30, yellowLapMultiplier: 2, onPitEntry: () => undefined },
+      safetyCar: {
+        calledAtInSeconds: 30,
+        yellowLapMultiplier: 2,
+        pitEntryAt: 0.9,
+        onPitEntry: () => undefined,
+      },
     });
 
     expect(lap.incidents).toEqual([]);
     expect(orderOf(lap)).toEqual(['a']);
   });
 
-  it('asks only the cars that reach the pit entry after the call, and pits those it sends in', () => {
-    const asked: string[] = [];
-    const lap = called([runOf('a', 0, 0), runOf('b', 1, 10)], 70, (run) => {
-      asked.push(run.car.entry.driverId);
-      Object.assign(run, { pitting: true, pitLossInSeconds: 12 });
+  it('tells when each car reaches the pit entry, and pits those it sends in', () => {
+    const reached: Record<string, number> = {};
+    const lap = called([runOf('a', 0, 0), runOf('b', 1, 10)], 85, (run, reachedInSeconds) => {
+      const { driverId } = run.car.entry;
+      reached[driverId] = reachedInSeconds;
+      if (driverId === 'b') Object.assign(run, { pitting: true, pitLossInSeconds: 12 });
     });
-    const withoutStop = called([runOf('a', 0, 0), runOf('b', 1, 10)], 70);
+    const withoutStop = called([runOf('a', 0, 0), runOf('b', 1, 10)], 85);
 
-    /* The last spot is 67.5 s into the lap, so only b gets there after 70 s. */
-    expect(asked).toEqual(['b']);
+    /* It is 81 s into the lap: a gets there before the call, and b slows for its last 6 s. */
+    expect(reached).toEqual({ a: 81, b: 97 });
     expect(lap.finishers[1]?.finishInSeconds).toBe(
       (withoutStop.finishers[1]?.finishInSeconds ?? 0) + 12,
     );

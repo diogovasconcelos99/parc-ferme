@@ -37,7 +37,7 @@ import { fightBacksOf, type FightBack } from './fightBacks';
 import { sectorCellsOf, type SectorCell, type SectorMark } from './sectorCells';
 import { raceAt, type CarTimeline, type RaceTimeline } from './raceTimeline';
 import { isSlowedLap, safetyCarAt, type SafetyCarPeriod } from './safetyCarPeriods';
-import { isTeamStop, withTeamStop } from './teamStops';
+import { isTeamsChoice, withTeamStop } from './teamStops';
 
 export interface LiveRaceRow {
   /** Null for a car that has broken down, or that took the flag against the pit rules. */
@@ -505,8 +505,9 @@ export interface PitCallView {
   readonly heading: string | null;
   readonly tyres: readonly PitTyreView[];
   /**
-   * "Boxing this lap for Hard.", "Your team is boxing this lap for Hard." for a stop of the team's
-   * own with the safety car out, or "Staying out next lap."; null when no call can be made.
+   * "Boxing this lap for Hard." or "Staying out next lap.", as "Your team is boxing this lap for
+   * Hard." or "Your team is staying out this lap." when the team has settled it itself with the
+   * safety car out; null when no call can be made.
    */
   readonly callLine: string | null;
   /** "On Soft, 14 laps old, before its cliff until lap 22." or that it is past its cliff. */
@@ -568,10 +569,13 @@ export function pitCallView(
   }
 
   const when = callLap === player.lapsCompleted + 1 ? 'this lap' : 'next lap';
-  const isTeamsIdea = isTeamStop(timeline, player.car, calls, {
+  const isTeamsIdea = isTeamsChoice(timeline, player.car, calls, {
     lap: callLap,
     raceTimeInSeconds,
   });
+  const doing = `${boxFor === null ? 'staying out' : 'boxing'} ${when}${
+    boxFor === null ? '' : ` for ${COMPOUND_NAMES[boxFor]}`
+  }.`;
   const compound = currentCompound(car);
   const cliffLap = lastLapBeforeCliff(car, player.lapsCompleted, circuit, world.balance.tyres);
   const age = `${car.tyreAge} ${car.tyreAge === 1 ? 'lap' : 'laps'} old`;
@@ -597,10 +601,9 @@ export function pitCallView(
     callLap,
     heading: `Box ${when} for`,
     tyres,
-    callLine:
-      boxFor === null
-        ? `Staying out ${when}.`
-        : `${isTeamsIdea ? 'Your team is boxing' : 'Boxing'} ${when} for ${COMPOUND_NAMES[boxFor]}.`,
+    callLine: isTeamsIdea
+      ? `Your team is ${doing}`
+      : doing.charAt(0).toUpperCase() + doing.slice(1),
     tyresLine,
     warningLine,
     ...cost,

@@ -42,7 +42,7 @@ describe('highestErrorChanceOf', () => {
 describe('errorOutcomeOf', () => {
   const chances = { timeLoss: 0.2, retirement: 0.1 };
   const outcomeOf = (roll: number, isPastCliff = false) =>
-    errorOutcomeOf({ outcome: roll, lostTime: 0.5 }, chances, isPastCliff, errors);
+    errorOutcomeOf({ outcome: roll, lostTime: 0.75 }, chances, isPastCliff, errors);
   const retired = { retired: true, lostTimeInSeconds: 0 };
   const delayed = { retired: false, lostTimeInSeconds: 12 };
 

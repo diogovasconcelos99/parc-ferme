@@ -57,7 +57,7 @@ describe('contactOutcomeOf', () => {
   });
 
   it('otherwise costs each car its own time', () => {
-    const rolls = rollsOf({ outcome: 0.9, attackerLostTime: 0, defenderLostTime: 0.5 });
+    const rolls = rollsOf({ outcome: 0.9, attackerLostTime: 0, defenderLostTime: 0.75 });
 
     expect(contactOutcomeOf(rolls, crashes)).toEqual({
       attacker: { retired: false, lostTimeInSeconds: 5 },

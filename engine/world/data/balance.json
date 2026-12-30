@@ -32,16 +32,16 @@
     "noContactPaceGapInSeconds": 0.9,
     "oneRetiresShare": 0.6,
     "bothRetireShare": 0.1,
-    "minimumLostTimeInSeconds": 5,
-    "maximumLostTimeInSeconds": 15
+    "minimumLostTimeInSeconds": 2,
+    "maximumLostTimeInSeconds": 10
   },
   "errors": {
     "timeLossChancePerRace": 0.07,
     "retirementChancePerRace": 0.014,
     "pastCliffTimeLossMultiplier": 3,
     "pastCliffRetirementMultiplier": 1.2,
-    "minimumLostTimeInSeconds": 3,
-    "maximumLostTimeInSeconds": 20
+    "minimumLostTimeInSeconds": 2,
+    "maximumLostTimeInSeconds": 10
   },
   "safetyCar": {
     "chanceAfterCrash": 0.5,

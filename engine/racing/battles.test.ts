@@ -364,7 +364,7 @@ describe('runBattleLap with crashes', () => {
           outcome,
           retiringCar: 0,
           attackerLostTime: 0,
-          defenderLostTime: 0.5,
+          defenderLostTime: 0.75,
         }),
       },
     });

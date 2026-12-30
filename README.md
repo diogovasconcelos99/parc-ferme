@@ -103,8 +103,8 @@ and gap to 10th, the winners' stops and how often the AI's undercuts work. That 
 Every AI car races a strategy picked around the circuit's fastest plans
 (`engine/racing/strategyOptions.ts`). The player plans their own after qualifying: Next race opens
 the strategy screen on the grid, with the team plan (the player's car's own AI strategy) filled in,
-every plan with its time behind the fastest, and the starting compound and up to three stops to
-edit. The weekend is worked out ahead from the career's state without saving anything
+the five fastest plans with their time behind the fastest, and the starting compound and up to
+three stops to edit. The weekend is worked out ahead from the career's state without saving anything
 (`upcomingRaceWeekend`), so the race then runs on the same grid, and the player's plan changes no
 other car's strategy or luck. Next race is offered only while the player has a seat. Sim race runs
 the next race at once, and Sim to season end every race left; both, and every race the player is

@@ -54,7 +54,7 @@ export interface RaceStrategyView {
   /** The plan the player's car races if the player changes nothing: its own AI strategy. */
   readonly teamStrategy: Strategy;
   readonly teamStrategySummary: string;
-  /** The fastest plan for each set of compounds, fastest first. */
+  /** The plans to choose from, fastest first. */
   readonly options: readonly StrategyOptionRow[];
 }
 

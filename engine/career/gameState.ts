@@ -10,13 +10,16 @@ import {
 } from '../market';
 import {
   aiStrategies,
+  carAndDriverPace,
   strategyOptions,
   strategyProblems,
+  tyreEstimates,
   type PlayerStrategy,
   type RaceCall,
   type RaceState,
   type Strategy,
   type StrategyOption,
+  type TyreEstimate,
 } from '../racing';
 import {
   createSeason,
@@ -100,6 +103,11 @@ export interface UpcomingRaceWeekend {
   /** Where the player's car starts: 0 is pole. */
   readonly playerGridSlot: number;
   /**
+   * What the player's car can expect of each compound, softest first, at its pace this season: the
+   * race itself then moves every car's pace a little.
+   */
+  readonly tyreEstimates: readonly TyreEstimate[];
+  /**
    * The strategy the player's car races when the player plans none: its own AI strategy, as an
    * AI team would pick it. The plan the player is offered first.
    */
@@ -122,14 +130,20 @@ export function upcomingRaceWeekend(state: GameState): UpcomingRaceWeekend | und
   }
   const { weekend } = prepareRaceWeekend(world, season, state.rng);
   const playerGridSlot = weekend.grid.findIndex((entry) => entry.driverId === playerDriverId);
+  const playerEntry = weekend.grid[playerGridSlot];
   const teamStrategy = aiStrategies({ ...weekend, balance: world.balance })[playerDriverId];
-  if (playerGridSlot < 0 || !teamStrategy) {
+  if (!playerEntry || !teamStrategy) {
     throw new RangeError('The player is entered but missing from the grid');
   }
   return {
     round: season.results.length + 1,
     weekend,
     playerGridSlot,
+    tyreEstimates: tyreEstimates(
+      carAndDriverPace(world.balance.weights, season, playerEntry, 'race'),
+      weekend.circuit,
+      world.balance.tyres,
+    ),
     teamStrategy,
     options: strategyOptions(weekend.circuit, world.balance),
   };

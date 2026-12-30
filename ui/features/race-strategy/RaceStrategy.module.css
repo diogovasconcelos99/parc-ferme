@@ -22,12 +22,35 @@
   font-weight: var(--font-weight-strong);
 }
 
-/* The plan, the suggestions and the grid side by side. */
+/* The plan, the tyres over the suggestions, and the grid side by side, a third of the width each. */
 .columns {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-template-rows: minmax(0, 1fr);
   gap: var(--space-4);
+}
+
+/* The tyres keep their height, and the suggestions take what is left. */
+.tyresAndPlans {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  min-height: 0;
+}
+
+.tyresAndPlans > :first-child {
+  flex: none;
+}
+
+.tyresAndPlans > :last-child {
+  flex: 1;
+}
+
+.tyre {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .panel {

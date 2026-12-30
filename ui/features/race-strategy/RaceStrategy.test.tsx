@@ -25,6 +25,10 @@ const view: RaceStrategyView = {
   laps: 70,
   stopCostInSeconds: 18.75,
   tyreStress: 1,
+  tyres: [
+    { compound: 'soft', newTyreLap: '1:36.872', lossPerLap: '+0.120 s', cliffAfter: '22 laps' },
+    { compound: 'hard', newTyreLap: '1:37.872', lossPerLap: '+0.035 s', cliffAfter: 'None' },
+  ],
   driverName: 'Bea',
   gridPosition: 2,
   grid: [
@@ -157,6 +161,19 @@ describe('RaceStrategy', () => {
     expect(suggestion().getAttribute('aria-pressed')).toBe('true');
     pickTyre('Starting tyre', 'Hard');
     expect(suggestion().getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('shows what to expect of each tyre', () => {
+    renderScreen();
+    const tyres = within(screen.getByRole('region', { name: 'Tyres' }));
+    const cellsOf = (tyre: string) =>
+      within(tyres.getByRole('row', { name: new RegExp(`^${tyre}`) }))
+        .getAllByRole('cell')
+        .slice(1)
+        .map((cell) => cell.textContent);
+
+    expect(cellsOf('Soft')).toEqual(['1:36.872', '+0.120 s', '22 laps']);
+    expect(cellsOf('Hard')).toEqual(['1:37.872', '+0.035 s', 'None']);
   });
 
   it('shows the whole grid and marks the player in it', () => {

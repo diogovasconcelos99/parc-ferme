@@ -4,12 +4,15 @@ import { ageDrivers, retireDrivers } from '../driver';
 import { bestCarOffer, runMarket, SIT_OUT, type Market, type PlayerMarket } from '../market';
 import {
   aiStrategies,
+  carAndDriverPace,
   strategyOptions,
   strategyProblems,
+  tyreEstimates,
   type RaceResult,
   type RaceState,
   type Strategy,
   type StrategyOption,
+  type TyreEstimate,
 } from '../racing';
 import type { RaceWeekend, Season } from '../season';
 import {
@@ -65,7 +68,15 @@ vi.mock('../season/season', async (importOriginal) => ({
   lastSeasonsRaced: vi.fn(),
 }));
 
+vi.mock('../racing/pace', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../racing/pace')>()),
+  carAndDriverPace: vi.fn(),
+}));
 vi.mock('../racing/strategyOptions');
+vi.mock('../racing/tyres', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../racing/tyres')>()),
+  tyreEstimates: vi.fn(),
+}));
 vi.mock('../racing/raceState', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../racing/raceState')>()),
   strategyProblems: vi.fn(),
@@ -322,12 +333,17 @@ describe('upcomingRaceWeekend', () => {
   const grid = [...world.entries].reverse().map(({ driverId, teamId }) => ({ driverId, teamId }));
   const weekend: RaceWeekend = { seed: 99, circuit: north, grid, qualifyingFailures: [] };
   const options: StrategyOption[] = [{ strategy: playerPlan, timeBehindFastestInSeconds: 0 }];
+  const estimates: TyreEstimate[] = [
+    { compound: 'soft', newTyreLapInSeconds: 91, wearInSecondsPerLap: 0.1, lapsBeforeCliff: 20 },
+  ];
   const teamPlan: Strategy = { startingCompound: 'medium', stops: [{ lap: 30, compound: 'hard' }] };
 
   beforeEach(() => {
     vi.mocked(prepareRaceWeekend).mockReturnValue({ weekend, rng: rngAt(41) });
     vi.mocked(aiStrategies).mockReturnValue({ [PLAYER]: teamPlan });
     vi.mocked(strategyOptions).mockReturnValue(options);
+    vi.mocked(carAndDriverPace).mockReturnValue(87.5);
+    vi.mocked(tyreEstimates).mockReturnValue(estimates);
   });
 
   it("works out the next weekend's grid, the player's slot, their car's own plan and the options", () => {
@@ -338,12 +354,27 @@ describe('upcomingRaceWeekend', () => {
       round: 2,
       weekend,
       playerGridSlot: grid.findIndex((entry) => entry.driverId === PLAYER),
+      tyreEstimates: estimates,
       teamStrategy: teamPlan,
       options,
     });
     expect(prepareRaceWeekend).toHaveBeenCalledExactlyOnceWith(world, season, rngAt(40));
     expect(aiStrategies).toHaveBeenCalledExactlyOnceWith({ ...weekend, balance: world.balance });
     expect(strategyOptions).toHaveBeenCalledExactlyOnceWith(north, world.balance);
+  });
+
+  it("estimates the tyres at the race pace of the player's own car", () => {
+    const season = seasonOf(2026, 1);
+
+    upcomingRaceWeekend(stateWith(careerIn(season), rngAt(40)));
+
+    expect(carAndDriverPace).toHaveBeenCalledExactlyOnceWith(
+      world.balance.weights,
+      season,
+      grid.find((entry) => entry.driverId === PLAYER),
+      'race',
+    );
+    expect(tyreEstimates).toHaveBeenCalledExactlyOnceWith(87.5, north, world.balance.tyres);
   });
 
   it('is undefined when the player is not racing or the season is complete', () => {

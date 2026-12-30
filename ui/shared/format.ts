@@ -67,6 +67,14 @@ export function lapTime(seconds: number): string {
 }
 
 /**
+ * The lap time a tyre loses with every lap, to the thousandth, as the hardest compounds lose only
+ * hundredths: "+0.035 s".
+ */
+export function lossPerLap(seconds: number): string {
+  return `+${seconds.toFixed(3)} s`;
+}
+
+/**
  * A gap in a race, behind the leader or the car ahead, to the thousandth: "+12.345 s" under a
  * minute, "+1:02.345" from a minute on, the way race timing writes them. A minus sign ("-1.400 s")
  * means the car was ahead there.

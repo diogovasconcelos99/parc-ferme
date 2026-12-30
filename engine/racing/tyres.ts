@@ -4,7 +4,7 @@
  */
 import { integerPower, MAX_RATING } from '../shared';
 import type { TyreBalance } from './balance';
-import type { CarState, Circuit, TyreCompound } from './schema';
+import { tyreCompoundSchema, type CarState, type Circuit, type TyreCompound } from './schema';
 
 /** The tyre stress the compound values are written for: its wear multiplier is 1. */
 const REFERENCE_TYRE_STRESS = 3;
@@ -104,6 +104,50 @@ export function stopCostInSeconds(
  */
 const CLIFF_ROUNDING_LEEWAY = 1e-9;
 
+/* How many laps a new set starts before its cliff: every lap after them is past it. */
+function lapsBeforeCliff(
+  compound: TyreCompound,
+  circuitWearMultiplier: number,
+  tyres: Pick<TyreBalance, 'compounds'>,
+): number {
+  /* The highest tyre age at the start of a lap that keeps the whole lap before the cliff. */
+  const lastAgeBeforeCliff = Math.floor(
+    tyres.compounds[compound].cliffLap / circuitWearMultiplier + CLIFF_ROUNDING_LEEWAY,
+  );
+  /* Its first lap starts at a tyre age of 0. */
+  return lastAgeBeforeCliff + 1;
+}
+
+/** What a car can expect of a new set of one compound at a circuit. */
+export interface TyreEstimate {
+  readonly compound: TyreCompound;
+  /** The set's first lap, in seconds. */
+  readonly newTyreLapInSeconds: number;
+  /** What each lap after it adds until the cliff, in seconds. */
+  readonly wearInSecondsPerLap: number;
+  /** The laps the set runs before its cliff. It can be more than the race has. */
+  readonly lapsBeforeCliff: number;
+}
+
+/**
+ * What a car of this race pace can expect of each compound at a circuit, softest first, by the
+ * tyre model alone: no traffic, no noise and no out-lap on cold tyres.
+ */
+export function tyreEstimates(
+  pace: number,
+  circuit: Pick<Circuit, 'tyreStress' | 'referenceLapInSeconds'>,
+  tyres: TyreBalance,
+): TyreEstimate[] {
+  const lapValues = circuitLapValues(circuit, tyres);
+  const { circuitWearMultiplier } = lapValues;
+  return tyreCompoundSchema.options.map((compound) => ({
+    compound,
+    newTyreLapInSeconds: lapTime({ pace, compound, tyreAge: 0, ...lapValues, noise: 0 }, tyres),
+    wearInSecondsPerLap: tyres.compounds[compound].wearInSecondsPerLap * circuitWearMultiplier,
+    lapsBeforeCliff: lapsBeforeCliff(compound, circuitWearMultiplier, tyres),
+  }));
+}
+
 /** The compound a car is on: its latest stop's, or the one it started on. */
 export function currentCompound(
   car: Pick<CarState, 'startingCompound' | 'stopsMade'>,
@@ -126,12 +170,8 @@ export function lastLapBeforeCliff(
 ): number | null {
   const compound = currentCompound(car);
   if (compound === null || car.retiredOnLap !== null) return null;
-  const { cliffLap } = tyres.compounds[compound];
-  /* The highest tyre age at the start of a lap that keeps the whole lap before the cliff. */
-  const lastAgeBeforeCliff = Math.floor(
-    cliffLap / wearMultiplier(circuit.tyreStress, tyres) + CLIFF_ROUNDING_LEEWAY,
-  );
   /* The laps run before the set went on: its first lap is the one after. */
   const lapsBeforeTheSet = lapsCompleted - car.tyreAge;
-  return lapsBeforeTheSet + lastAgeBeforeCliff + 1;
+  const circuitWearMultiplier = wearMultiplier(circuit.tyreStress, tyres);
+  return lapsBeforeTheSet + lapsBeforeCliff(compound, circuitWearMultiplier, tyres);
 }

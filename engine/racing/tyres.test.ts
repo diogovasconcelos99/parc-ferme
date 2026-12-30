@@ -9,6 +9,7 @@ import {
   stopCostInSeconds,
   wearMultiplier,
   circuitLapValues,
+  tyreEstimates,
   type LapInput,
 } from './tyres';
 
@@ -187,6 +188,47 @@ describe('lastLapBeforeCliff', () => {
     expect(
       lastLapBeforeCliff({ ...onSofts(3), retiredOnLap: 4 }, 3, cliffCircuit, cliffTyres),
     ).toBeNull();
+  });
+});
+
+describe('tyreEstimates', () => {
+  const circuit = { tyreStress: 3, referenceLapInSeconds: 75 };
+
+  it("gives each compound's first lap at the car's pace, its wear and its cliff, softest first", () => {
+    /* 10 points short of the top pace cost 1 s a lap. */
+    const [soft, medium, hard, ...others] = tyreEstimates(MAX_RATING - 10, circuit, tyres);
+
+    expect(others).toEqual([]);
+    expect([soft, medium, hard].map((estimate) => estimate?.compound)).toEqual([
+      'soft',
+      'medium',
+      'hard',
+    ]);
+    expect(soft?.newTyreLapInSeconds).toBeCloseTo(76);
+    expect(medium?.newTyreLapInSeconds).toBeCloseTo(76.5);
+    expect(hard?.newTyreLapInSeconds).toBeCloseTo(77);
+    expect([soft, medium, hard].map((estimate) => estimate?.wearInSecondsPerLap)).toEqual([
+      0.1, 0.05, 0.02,
+    ]);
+    expect([soft, medium, hard].map((estimate) => estimate?.lapsBeforeCliff)).toEqual([11, 21, 41]);
+  });
+
+  it('wears faster and reaches the cliff sooner at a circuit harder on tyres', () => {
+    const [soft] = tyreEstimates(MAX_RATING, { ...circuit, tyreStress: 4 }, tyres);
+
+    expect(soft?.newTyreLapInSeconds).toBeCloseTo(75);
+    expect(soft?.wearInSecondsPerLap).toBeCloseTo(0.2);
+    expect(soft?.lapsBeforeCliff).toBe(6);
+  });
+
+  it('matches the lap times of a stint: the same step every lap, until the laps before the cliff', () => {
+    const [soft] = tyreEstimates(MAX_RATING, { tyreStress: 3 }, tyres);
+    if (!soft) throw new Error('No estimate for softs');
+    const steps = lapToLap(stint(soft.lapsBeforeCliff + 1));
+
+    expect(soft.newTyreLapInSeconds).toBe(lap());
+    for (const step of steps.slice(0, -1)) expect(step).toBeCloseTo(soft.wearInSecondsPerLap);
+    expect(steps.at(-1)).toBeGreaterThan(soft.wearInSecondsPerLap + 0.5);
   });
 });
 

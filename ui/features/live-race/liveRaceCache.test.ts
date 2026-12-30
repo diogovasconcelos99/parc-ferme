@@ -1,18 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  firstLapChangedBy,
   playRace,
   playerRaceOf,
   raceAtStart,
   raceWithPlayerStops,
   stopsAfterCall,
+  withCall,
   type GameState,
   type PlayerRace,
+  type RaceCall,
   type RaceState,
   type Strategy,
 } from '../../../engine';
 import { fakeCareer } from '../../testing/fakeCareer';
 import { fakeRaceLaps } from '../../testing/fakeRaceLaps';
-import { liveRaceOf } from './liveRaceCache';
+import { liveRaceOf, planAfterCall } from './liveRaceCache';
 import { raceTimelineOf } from './raceTimeline';
 
 vi.mock('../../../engine');
@@ -39,6 +42,7 @@ const grid = fakeRaceLaps[0] as RaceState;
 const stopsAfterTheCall = [{ lap: 2, compound: 'medium' }] as const;
 
 beforeEach(() => {
+  vi.mocked(firstLapChangedBy).mockReturnValue(2);
   vi.mocked(raceAtStart).mockReturnValue(grid);
   vi.mocked(playerRaceOf).mockReturnValue(playerRaceAfter(0));
   vi.mocked(playRace).mockImplementation((from) => lapsFrom(from.race.lapsCompleted));
@@ -75,7 +79,7 @@ describe('liveRaceOf', () => {
     const game = fakeGame();
     liveRaceOf(game, plan, []);
     vi.mocked(playRace).mockClear();
-    const calls = [{ lap: 2, boxFor: 'medium' }] as const;
+    const calls = [{ lap: 2, boxFor: 'medium', safetyCarCalledOnLap: null }] as const;
 
     const timeline = liveRaceOf(game, plan, calls);
 
@@ -90,7 +94,7 @@ describe('liveRaceOf', () => {
 
   it('shows the lap before a call with the stops the call leaves', () => {
     const game = fakeGame();
-    const call = { lap: 2, boxFor: 'medium' } as const;
+    const call = { lap: 2, boxFor: 'medium', safetyCarCalledOnLap: null } as const;
 
     liveRaceOf(game, plan, [call]);
 
@@ -103,5 +107,93 @@ describe('liveRaceOf', () => {
       ...playerRaceAfter(1),
       playerStops: stopsAfterTheCall,
     });
+  });
+
+  it('shows a call for the lap after next as soon as it is made, past the pit entry', () => {
+    const boxingFirst = { ...playerRaceAfter(0), playerStops: [{ lap: 1, compound: 'hard' }] };
+    vi.mocked(playerRaceOf).mockReturnValue(boxingFirst as PlayerRace);
+
+    liveRaceOf(fakeGame(), plan, [{ lap: 2, boxFor: 'medium', safetyCarCalledOnLap: null }]);
+
+    expect(raceWithPlayerStops).toHaveBeenCalledWith({
+      ...playerRaceAfter(0),
+      playerStops: [{ lap: 1, compound: 'hard' }, ...stopsAfterTheCall],
+    });
+  });
+
+  it('works a call about the safety car out from the lap that was called on', () => {
+    const game = fakeGame();
+    liveRaceOf(game, plan, []);
+    vi.mocked(playRace).mockClear();
+    vi.mocked(firstLapChangedBy).mockReturnValue(1);
+
+    liveRaceOf(game, plan, [{ lap: 2, boxFor: null, safetyCarCalledOnLap: 1 }]);
+
+    expect(vi.mocked(playRace).mock.lastCall?.[0]).toEqual(playerRaceAfter(0));
+  });
+});
+
+describe('planAfterCall', () => {
+  const call: RaceCall = { lap: 2, boxFor: 'medium', safetyCarCalledOnLap: 1 };
+  const callsWithIt: readonly RaceCall[] = [call];
+  /* The race with the call, as the engine would leave it after lap 2. */
+  const withTheCall = (lapsCompleted: number) => ({
+    ...playerRaceAfter(lapsCompleted),
+    playerStops: [{ lap: 3, compound: 'hard' as const }],
+    race: {
+      lapsCompleted,
+      cars: [
+        {
+          entry: { driverId: 'ana' },
+          startingCompound: 'soft',
+          stopsMade: lapsCompleted < 2 ? [] : [{ lap: 2, compound: 'medium' }],
+        },
+      ],
+    },
+  });
+
+  beforeEach(() => {
+    vi.mocked(firstLapChangedBy).mockReturnValue(1);
+    vi.mocked(withCall).mockReturnValue(callsWithIt);
+  });
+
+  it('is the stops made by the end of its lap, then the ones still planned', () => {
+    const game = fakeGame();
+    liveRaceOf(game, plan, []);
+    vi.mocked(playRace).mockReturnValue([withTheCall(2)] as unknown as PlayerRace[]);
+
+    expect(planAfterCall(game, plan, [], call)).toEqual({
+      startingCompound: 'soft',
+      stops: [
+        { lap: 2, compound: 'medium' },
+        { lap: 3, compound: 'hard' },
+      ],
+    });
+    expect(withCall).toHaveBeenCalledExactlyOnceWith([], call);
+    expect(playRace).toHaveBeenLastCalledWith(
+      playerRaceAfter(0),
+      game.career?.world.balance,
+      callsWithIt,
+    );
+  });
+
+  it('is worked out once, leaving the race on screen as it is', () => {
+    const game = fakeGame();
+    const shown = liveRaceOf(game, plan, []);
+    vi.mocked(playRace)
+      .mockReturnValue([withTheCall(2)] as unknown as PlayerRace[])
+      .mockClear();
+
+    const first = planAfterCall(game, plan, [], call);
+
+    expect(planAfterCall(game, plan, [], { ...call })).toBe(first);
+    expect(playRace).toHaveBeenCalledOnce();
+    expect(liveRaceOf(game, plan, [])).toBe(shown);
+  });
+
+  it('refuses a call for a lap the race does not have', () => {
+    vi.mocked(firstLapChangedBy).mockReturnValue(99);
+
+    expect(() => planAfterCall(fakeGame(), plan, [], { ...call, lap: 99 })).toThrow(RangeError);
   });
 });

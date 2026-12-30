@@ -5,7 +5,7 @@ import { fakeCircuitOutline } from '../../testing/fakeCircuitOutline';
 import { rowCells } from '../../testing/tables';
 import { LiveRace } from './LiveRace';
 import type { LiveRaceView, PitCallView } from './liveRaceView';
-import { callLapAt, playerPitEntriesInSeconds } from './pitCalls';
+import { nextCallAt, playerPitEntriesInSeconds, safetyCarChoicesInSeconds } from './pitCalls';
 import type { RaceTimeline } from './raceTimeline';
 
 vi.mock('./pitCalls');
@@ -62,6 +62,8 @@ const pitCallAt = (_raceTimeInSeconds: number, callLap: number | null): PitCallV
   isStopCheaper: false,
 });
 
+const noPlans = () => [];
+
 const button = (name: string) => screen.getByRole('button', { name });
 const afterMilliseconds = (milliseconds: number) =>
   act(() => {
@@ -69,7 +71,8 @@ const afterMilliseconds = (milliseconds: number) =>
   });
 
 beforeEach(() => {
-  vi.mocked(callLapAt).mockReturnValue(null);
+  vi.mocked(nextCallAt).mockReturnValue(null);
+  vi.mocked(safetyCarChoicesInSeconds).mockReturnValue([]);
   vi.mocked(playerPitEntriesInSeconds).mockReturnValue([]);
   vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
 });
@@ -88,6 +91,7 @@ describe('LiveRace', () => {
         playerDriverId="ana"
         viewAt={viewAt}
         pitCallAt={pitCallAt}
+        safetyCarPlansFor={noPlans}
         onCall={vi.fn()}
         onFinish={onFinish}
       />,
@@ -112,6 +116,7 @@ describe('LiveRace', () => {
         playerDriverId="ana"
         viewAt={viewAt}
         pitCallAt={pitCallAt}
+        safetyCarPlansFor={noPlans}
         onCall={vi.fn()}
         onFinish={vi.fn()}
       />,
@@ -141,6 +146,7 @@ describe('LiveRace', () => {
         playerDriverId="ana"
         viewAt={viewAt}
         pitCallAt={pitCallAt}
+        safetyCarPlansFor={noPlans}
         onCall={vi.fn()}
         onFinish={onFinish}
       />,
@@ -167,6 +173,7 @@ describe('LiveRace', () => {
         playerDriverId="ana"
         viewAt={withSafetyCar}
         pitCallAt={pitCallAt}
+        safetyCarPlansFor={noPlans}
         onCall={vi.fn()}
         onFinish={vi.fn()}
       />,
@@ -216,6 +223,7 @@ describe('LiveRace', () => {
         playerDriverId="ana"
         viewAt={running}
         pitCallAt={pitCallAt}
+        safetyCarPlansFor={noPlans}
         onCall={vi.fn()}
         onFinish={vi.fn()}
       />,
@@ -268,6 +276,7 @@ describe('LiveRace', () => {
         playerDriverId="ana"
         viewAt={disqualifiedAt}
         pitCallAt={(...at) => ({ ...pitCallAt(...at), stopCost: null })}
+        safetyCarPlansFor={noPlans}
         onCall={vi.fn()}
         onFinish={vi.fn()}
       />,
@@ -319,6 +328,7 @@ describe('LiveRace', () => {
           rows: [row('Bea', 1, 2), row('Ana', 2, 0), row('Carl', 3, -2), row('Dan', null, null)],
         })}
         pitCallAt={pitCallAt}
+        safetyCarPlansFor={noPlans}
         onCall={vi.fn()}
         onFinish={vi.fn()}
       />,
@@ -377,6 +387,7 @@ describe('LiveRace', () => {
         playerDriverId="ana"
         viewAt={manyStopsAt}
         pitCallAt={pitCallAt}
+        safetyCarPlansFor={noPlans}
         onCall={vi.fn()}
         onFinish={vi.fn()}
       />,
@@ -428,6 +439,7 @@ describe('LiveRace', () => {
           ],
         })}
         pitCallAt={pitCallAt}
+        safetyCarPlansFor={noPlans}
         onCall={vi.fn()}
         onFinish={vi.fn()}
       />,
@@ -449,6 +461,7 @@ describe('LiveRace', () => {
         playerDriverId="ana"
         viewAt={viewAt}
         pitCallAt={pitCallAt}
+        safetyCarPlansFor={noPlans}
         onCall={vi.fn()}
         onFinish={vi.fn()}
       />,
@@ -466,6 +479,7 @@ describe('LiveRace', () => {
         playerDriverId="ana"
         viewAt={viewAt}
         pitCallAt={pitCallAt}
+        safetyCarPlansFor={noPlans}
         onCall={vi.fn()}
         onFinish={vi.fn()}
       />,
@@ -489,6 +503,7 @@ describe('LiveRace', () => {
         playerDriverId="ana"
         viewAt={viewAt}
         pitCallAt={pitCallAt}
+        safetyCarPlansFor={noPlans}
         onCall={vi.fn()}
         busy
         onFinish={vi.fn()}
@@ -500,7 +515,7 @@ describe('LiveRace', () => {
 
   it('shows a button per compound once a call can be made, the one the car boxes for pressed', () => {
     const onCall = vi.fn();
-    vi.mocked(callLapAt).mockReturnValue(7);
+    vi.mocked(nextCallAt).mockReturnValue({ lap: 7, safetyCarCalledOnLap: null });
     render(
       <LiveRace
         timeline={timeline}
@@ -508,6 +523,7 @@ describe('LiveRace', () => {
         playerDriverId="ana"
         viewAt={viewAt}
         pitCallAt={pitCallAt}
+        safetyCarPlansFor={noPlans}
         onCall={onCall}
         onFinish={vi.fn()}
       />,
@@ -518,15 +534,119 @@ describe('LiveRace', () => {
     expect(screen.getByText('Boxing this lap for Hard.')).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toBe('The plan races on fewer than 2 compounds.');
 
-    /* Picking the compound already boxed for changes nothing: cancelling has its own button. */
+    /* Picking the compound already boxed for changes nothing: staying out has its own button. */
     fireEvent.click(button('Boxing for Hard'));
-    fireEvent.click(button('Cancel stop'));
+    fireEvent.click(button('Stay out'));
     fireEvent.click(button('Box for Soft'));
-    expect(onCall.mock.calls).toEqual([[{ lap: 7, boxFor: null }], [{ lap: 7, boxFor: 'soft' }]]);
+    expect(onCall.mock.calls).toEqual([
+      [{ lap: 7, boxFor: null, safetyCarCalledOnLap: null }],
+      [{ lap: 7, boxFor: 'soft', safetyCarCalledOnLap: null }],
+    ]);
+  });
+
+  it('ticks Stay out while the car boxes for nothing, and then it changes nothing', () => {
+    const onCall = vi.fn();
+    vi.mocked(nextCallAt).mockReturnValue({ lap: 7, safetyCarCalledOnLap: null });
+    const stayingOut = (...at: Parameters<typeof pitCallAt>): PitCallView => ({
+      ...pitCallAt(...at),
+      tyres: pitCallAt(...at).tyres.map((tyre) => ({ ...tyre, selected: false })),
+    });
+    render(
+      <LiveRace
+        timeline={timeline}
+        outline={fakeCircuitOutline}
+        playerDriverId="ana"
+        viewAt={viewAt}
+        pitCallAt={stayingOut}
+        safetyCarPlansFor={noPlans}
+        onCall={onCall}
+        onFinish={vi.fn()}
+      />,
+    );
+
+    expect(button('Stay out').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(button('Stay out'));
+    expect(onCall).not.toHaveBeenCalled();
+  });
+
+  describe('when the safety car comes out', () => {
+    const plansFor = vi.fn(() => [
+      {
+        label: 'Box for Hard',
+        stints: [{ compound: 'hard' as const, laps: 2 }],
+        note: 'Rejoin P9 or better',
+        selected: true,
+      },
+      {
+        label: 'Stay out',
+        stints: [{ compound: 'soft' as const, laps: 2 }],
+        note: 'No more stops',
+        selected: false,
+      },
+    ]);
+    const onCall = vi.fn();
+    /* Called at 10 s, with the player's car at the pit entry at 15 s. */
+    const renderRace = () => {
+      vi.mocked(safetyCarChoicesInSeconds).mockReturnValue([10]);
+      vi.mocked(playerPitEntriesInSeconds).mockReturnValue([15]);
+      vi.mocked(nextCallAt).mockImplementation((_timeline, _paths, _driverId, seconds) => ({
+        lap: seconds < 15 ? 7 : 8,
+        safetyCarCalledOnLap: seconds >= 10 && seconds < 15 ? 7 : null,
+      }));
+      render(
+        <LiveRace
+          timeline={timeline}
+          outline={fakeCircuitOutline}
+          playerDriverId="ana"
+          viewAt={(raceTimeInSeconds, started) => ({
+            ...viewAt(raceTimeInSeconds, started),
+            playerStints: [{ compound: 'soft', laps: 2 }],
+            planLine: 'No more stops planned.',
+          })}
+          pitCallAt={pitCallAt}
+          safetyCarPlansFor={plansFor}
+          onCall={onCall}
+          onFinish={vi.fn()}
+        />,
+      );
+      fireEvent.click(button('32x'));
+      fireEvent.click(button('Play'));
+      afterMilliseconds(500);
+    };
+    const plans = () => screen.queryByRole('list', { name: 'Safety car plans' });
+
+    it('slows down to 1x without stopping, and shows both plans in the pit wall', () => {
+      renderRace();
+
+      expect(button('1x').getAttribute('aria-pressed')).toBe('true');
+      expect(button('Pause')).toBeTruthy();
+      expect(screen.getByText('At 10 s')).toBeTruthy();
+      expect(plans()?.textContent).toContain('Rejoin P9 or better');
+      expect(screen.queryByText('No more stops planned.')).toBeNull();
+      expect(plansFor).toHaveBeenLastCalledWith({ lap: 7, safetyCarCalledOnLap: 7 }, 'hard');
+    });
+
+    it('makes the call about the safety car', () => {
+      renderRace();
+
+      fireEvent.click(button('Stay out'));
+
+      expect(onCall).toHaveBeenLastCalledWith({ lap: 7, boxFor: null, safetyCarCalledOnLap: 7 });
+    });
+
+    it('goes back to the plan at the pit entry, at the speed the player has picked', () => {
+      renderRace();
+      fireEvent.click(button('4x'));
+      afterMilliseconds(1_500);
+
+      expect(plans()).toBeNull();
+      expect(screen.getByText('No more stops planned.')).toBeTruthy();
+      expect(button('4x').getAttribute('aria-pressed')).toBe('true');
+    });
   });
 
   it("shows a pit warning in place of the tyres' line", () => {
-    vi.mocked(callLapAt).mockReturnValue(7);
+    vi.mocked(nextCallAt).mockReturnValue({ lap: 7, safetyCarCalledOnLap: null });
     render(
       <LiveRace
         timeline={timeline}
@@ -534,6 +654,7 @@ describe('LiveRace', () => {
         playerDriverId="ana"
         viewAt={viewAt}
         pitCallAt={pitCallAt}
+        safetyCarPlansFor={noPlans}
         onCall={vi.fn()}
         onFinish={vi.fn()}
       />,
@@ -551,6 +672,7 @@ describe('LiveRace', () => {
         playerDriverId="ana"
         viewAt={viewAt}
         pitCallAt={pitCallAt}
+        safetyCarPlansFor={noPlans}
         onCall={vi.fn()}
         onFinish={vi.fn()}
       />,
@@ -568,6 +690,7 @@ describe('LiveRace', () => {
         playerDriverId="ana"
         viewAt={viewAt}
         pitCallAt={pitCallAt}
+        safetyCarPlansFor={noPlans}
         onCall={vi.fn()}
         onFinish={vi.fn()}
       />,

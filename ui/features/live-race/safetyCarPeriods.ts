@@ -25,13 +25,13 @@ export function safetyCarPeriodsOf(
 ): readonly SafetyCarPeriod[] {
   const laps = raceStates.length - 1;
   return (raceStates.at(-1)?.safetyCars ?? []).map((safetyCar) => {
-    const { calledOnLap, calledAtInSeconds, lastLap } = safetyCar;
+    const { joinsOnLap, calledAtInSeconds, lastLap } = safetyCar;
     const startOf = (lap: number) =>
       Math.max(lapEndInSeconds(raceStates, lap - 1) ?? finishInSeconds, calledAtInSeconds);
     const staysToFlag = lastLap >= laps;
     return {
       ...safetyCar,
-      queueStartsAtInSeconds: startOf(calledOnLap + 2),
+      queueStartsAtInSeconds: startOf(joinsOnLap),
       lastLapStartsAtInSeconds: startOf(lastLap),
       endsAtInSeconds: staysToFlag ? finishInSeconds : startOf(lastLap + 1),
       staysToFlag,

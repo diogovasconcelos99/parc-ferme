@@ -35,6 +35,8 @@ const period = (staysToFlag: boolean): SafetyCarPeriod => ({
   calledOnLap: 2,
   calledAtInSeconds: 150,
   lastLap: 4,
+  firstPitEntryLaps: {},
+  joinsOnLap: 4,
   queueStartsAtInSeconds: 345,
   lastLapStartsAtInSeconds: 345,
   endsAtInSeconds: 525,

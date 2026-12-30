@@ -125,13 +125,15 @@ move on every frame.
 
 With the safety car out, the header over the table says so, and when it goes in at the end of the lap.
 The track has yellow edges, and an SC marker waits at the end of the pit lane, leads the queue and goes
-back in. The pit wall shows what a stop costs meanwhile and the stop the player's team is making, which
-the player can still cancel. Laps and sectors it slowed count towards no best.
+back in. The race slows down to 1x as it is called, and until the player's car next reaches the pit entry
+the pit wall shows the plans boxing and staying out leave side by side, with what a stop costs meanwhile
+and the team's choice ticked, for the player to change or let be. The speed is then the player's to raise.
+Laps and sectors it slowed count towards no best.
 
 Above the table, a tyre circle for each compound (S, M, H) makes a **pit call** for the player's
 car: selecting one boxes for that compound, on the lap the car is on until it reaches the pit entry
 on the map and on the next lap after. On a lap the plan stops, the planned compound is already
-selected, and unselecting it stays out. After a call that changes the plan, the team re-plans the
+selected, and **Stay out**, ticked on every other lap, calls it off. After a call that changes the plan, the team re-plans the
 laps left on the best plan in the tyre model (`replanStops`). After staying out, it plans no stop
 before the tyres' cliff, or for `LAPS_TO_WAIT_PAST_CLIFF` laps on tyres already past it, so the
 player isn't asked again every lap; the pit rules still come first. The panel shows the tyres' age and

@@ -71,7 +71,7 @@ describe('navigate', () => {
       const plan: Strategy = { startingCompound: 'soft', stops: [{ lap: 20, compound: 'hard' }] };
       const state = after([
         { kind: 'start-race', plan },
-        { kind: 'pit-call', call: { lap: 16, boxFor: 'hard' } },
+        { kind: 'pit-call', call: { lap: 16, boxFor: 'hard', safetyCarCalledOnLap: null } },
         { kind: 'race-run' },
       ]);
 
@@ -82,16 +82,30 @@ describe('navigate', () => {
       const plan: Strategy = { startingCompound: 'soft', stops: [{ lap: 20, compound: 'hard' }] };
       const playing = after([
         { kind: 'start-race', plan },
-        { kind: 'pit-call', call: { lap: 20, boxFor: null } },
-        { kind: 'pit-call', call: { lap: 16, boxFor: 'medium' } },
-        { kind: 'pit-call', call: { lap: 20, boxFor: 'hard' } },
+        { kind: 'pit-call', call: { lap: 20, boxFor: null, safetyCarCalledOnLap: null } },
+        { kind: 'pit-call', call: { lap: 16, boxFor: 'medium', safetyCarCalledOnLap: null } },
+        { kind: 'pit-call', call: { lap: 20, boxFor: 'hard', safetyCarCalledOnLap: null } },
       ]);
 
       expect(playing.liveCalls).toEqual([
-        { lap: 16, boxFor: 'medium' },
-        { lap: 20, boxFor: 'hard' },
+        { lap: 16, boxFor: 'medium', safetyCarCalledOnLap: null },
+        { lap: 20, boxFor: 'hard', safetyCarCalledOnLap: null },
       ]);
       expect(after([{ kind: 'start-race', plan }], playing).liveCalls).toEqual([]);
+    });
+
+    it('keeps a call about the safety car beside the usual one made for the lap before it', () => {
+      const plan: Strategy = { startingCompound: 'soft', stops: [{ lap: 20, compound: 'hard' }] };
+      const usual = { lap: 16, boxFor: 'medium', safetyCarCalledOnLap: null } as const;
+      const aboutSafetyCar = { lap: 16, boxFor: null, safetyCarCalledOnLap: 16 } as const;
+
+      expect(
+        after([
+          { kind: 'start-race', plan },
+          { kind: 'pit-call', call: usual },
+          { kind: 'pit-call', call: aboutSafetyCar },
+        ]).liveCalls,
+      ).toEqual([usual, aboutSafetyCar]);
     });
 
     it('opens a round of the season on view', () => {

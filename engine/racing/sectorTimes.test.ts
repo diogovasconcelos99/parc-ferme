@@ -98,7 +98,13 @@ describe('lapTimingPointsOf', () => {
     const stopped = { ...car('ann', 0, 110), stopsMade: [{ lap: 1, compound: 'hard' as const }] };
     const outLap = {
       ...race(2, [{ ...stopped, raceTimeInSeconds: 230 }]),
-      safetyCar: { calledOnLap: 1, calledAtInSeconds: 60, lastLap: 3 },
+      safetyCar: {
+        calledOnLap: 1,
+        calledAtInSeconds: 60,
+        lastLap: 3,
+        firstPitEntryLaps: {},
+        joinsOnLap: 2,
+      },
     };
 
     const times = lapTimingPointsOf(race(1, [stopped]), outLap, SECTOR_ENDS, balance)['ann'];

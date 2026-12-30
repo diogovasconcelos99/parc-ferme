@@ -45,6 +45,7 @@ describe('latestMoment', () => {
 describe('useRaceClock', () => {
   /* A race whose screen changes at 5 s and 10 s on its clock, and ends at 10 s. */
   const moments = [5, 10];
+  const NEVER: readonly number[] = [];
   const afterMilliseconds = (milliseconds: number) =>
     act(() => {
       vi.advanceTimersByTime(milliseconds);
@@ -59,7 +60,7 @@ describe('useRaceClock', () => {
   });
 
   it('tells what subscribes to the precise time on every frame, between moments too', () => {
-    const { result } = renderHook(() => useRaceClock(moments, 10));
+    const { result } = renderHook(() => useRaceClock(moments, 10, NEVER));
     const onMove = vi.fn();
     result.current.preciseTime.subscribe(onMove);
 
@@ -72,7 +73,7 @@ describe('useRaceClock', () => {
   });
 
   it('keeps the shown time on moments, and the precise time to the frame', () => {
-    const { result } = renderHook(() => useRaceClock(moments, 10));
+    const { result } = renderHook(() => useRaceClock(moments, 10, NEVER));
 
     act(() => result.current.play());
     afterMilliseconds(6_000);
@@ -82,7 +83,7 @@ describe('useRaceClock', () => {
   });
 
   it('stops telling once unsubscribed, and keeps the same precise time across draws', () => {
-    const { result, rerender } = renderHook(() => useRaceClock(moments, 10));
+    const { result, rerender } = renderHook(() => useRaceClock(moments, 10, NEVER));
     const { preciseTime } = result.current;
     const onMove = vi.fn();
     const unsubscribe = preciseTime.subscribe(onMove);
@@ -97,7 +98,7 @@ describe('useRaceClock', () => {
   });
 
   it('draws a reader of the precise time again as the clock moves', () => {
-    const clock = renderHook(() => useRaceClock(moments, 10));
+    const clock = renderHook(() => useRaceClock(moments, 10, NEVER));
     const reader = renderHook(() => usePreciseRaceTime(clock.result.current.preciseTime));
     expect(reader.result.current).toBe(0);
 
@@ -108,7 +109,7 @@ describe('useRaceClock', () => {
   });
 
   it('jumps to the finish and stops there, saying it skipped', () => {
-    const { result } = renderHook(() => useRaceClock(moments, 10));
+    const { result } = renderHook(() => useRaceClock(moments, 10, NEVER));
     const onMove = vi.fn();
     result.current.preciseTime.subscribe(onMove);
 
@@ -120,5 +121,48 @@ describe('useRaceClock', () => {
     expect(result.current.playing).toBe(false);
     expect(result.current.started).toBe(true);
     expect(onMove).toHaveBeenLastCalledWith(true);
+  });
+
+  describe('with a moment to slow down at', () => {
+    const slowDowns = [4];
+    const playingAt = (speed: 1 | 32) => {
+      const { result } = renderHook(() => useRaceClock([4, 100], 100, slowDowns));
+      act(() => result.current.chooseSpeed(speed));
+      act(() => result.current.play());
+      return result;
+    };
+
+    it('goes on from that very moment at 1x, however fast it was going', () => {
+      const result = playingAt(32);
+      const times: number[] = [];
+      const { preciseTime } = result.current;
+      preciseTime.subscribe(() => times.push(preciseTime.raceTimeInSeconds()));
+
+      afterMilliseconds(1_000);
+
+      expect(times).toContain(4);
+      expect(result.current).toMatchObject({ speed: 1, playing: true, shownTimeInSeconds: 4 });
+      expect(preciseTime.raceTimeInSeconds()).toBeLessThan(5);
+    });
+
+    it('leaves the speed to the player from then on', () => {
+      const result = playingAt(32);
+      afterMilliseconds(1_000);
+
+      act(() => result.current.chooseSpeed(16));
+      afterMilliseconds(1_000);
+
+      expect(result.current.speed).toBe(16);
+      expect(result.current.preciseTime.raceTimeInSeconds()).toBeGreaterThan(15);
+    });
+
+    it('plays through it unchanged at 1x', () => {
+      const result = playingAt(1);
+
+      afterMilliseconds(6_000);
+
+      expect(result.current.speed).toBe(1);
+      expect(result.current.preciseTime.raceTimeInSeconds()).toBeCloseTo(6, 1);
+    });
   });
 });

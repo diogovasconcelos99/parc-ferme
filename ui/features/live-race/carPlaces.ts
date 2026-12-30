@@ -181,7 +181,17 @@ function lapRunOf(timeline: RaceTimeline, paths: CircuitPaths, car: CarTimeline,
     return pitLaneOut + alongTrack - trackFrom;
   };
 
-  const shares = withRacePoints(timingPointsOfLap(timeline, car, lap), timeline, car, lap);
+  /* The race's own time there, on the laps it settles what a stop behind the safety car costs. */
+  const racePitEntryInSeconds = car.lapStates[lap]?.lastLapPitEntryInSeconds;
+  const shares = withRacePoints(
+    timingPointsOfLap(timeline, car, lap),
+    timeline,
+    car,
+    lap,
+    racePitEntryInSeconds === undefined
+      ? []
+      : [{ share: paths.pitEntryAlongTrack / paths.track.length, seconds: racePitEntryInSeconds }],
+  );
   let knots: Knot[] = shares.map(({ seconds, share }) => ({
     seconds,
     distance: distanceAt(share * paths.track.length),
@@ -201,7 +211,8 @@ function lapRunOf(timeline: RaceTimeline, paths: CircuitPaths, car: CarTimeline,
     const distancePerSecond = (beforePit + skippedTrack) / lapWithoutStopInSeconds;
     knots = knots.filter((knot) => knot.distance < beforePit);
     const last = knots.at(-1) as Knot;
-    const reachesPit = last.seconds + (beforePit - last.distance) / distancePerSecond;
+    const reachesPit =
+      racePitEntryInSeconds ?? last.seconds + (beforePit - last.distance) / distancePerSecond;
     knots.push({ seconds: Math.min(reachesPit, lapEndInSeconds), distance: beforePit });
     /* Where it stops: it stands here until the lap ends. */
     const reachesStop = reachesPit + pitLength / distancePerSecond;
@@ -226,14 +237,15 @@ function timeLossesOn({ timeLosses }: RaceTimeline, { entry }: CarTimeline, lap:
 }
 
 /*
- * A car's timing points on a lap with those of its passes and of the time it lost added. A timing
- * point between the approach to a pass and the pass, or out of step with any of them, makes way.
+ * A car's timing points on a lap with those of its passes, of the time it lost and any other the race
+ * has added. A timing point between the approach to a pass and the pass, or out of step with any of them, makes way.
  */
 function withRacePoints(
   timingPoints: readonly { readonly seconds: number; readonly share: number }[],
   timeline: RaceTimeline,
   car: CarTimeline,
   lap: number,
+  otherPoints: readonly { readonly seconds: number; readonly share: number }[],
 ) {
   const { passes } = timeline;
   const { entry } = car;
@@ -244,6 +256,7 @@ function withRacePoints(
       { share, seconds: toInSeconds },
     ],
   );
+  racePoints.push(...otherPoints);
   const windows: { from: number; to: number }[] = [];
   for (const pass of passes) {
     const isAttacker = pass.attackerDriverId === entry.driverId;

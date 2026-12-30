@@ -115,6 +115,11 @@ const carStateSchema = z
      */
     lastLapSpotTimesInSeconds: z.array(z.number().min(0)).readonly().optional(),
     /**
+     * The car's race time at the pit entry on the last lap, in seconds. Only from the lap the safety
+     * car is called on until cars queue behind it, while it settles what a stop costs.
+     */
+    lastLapPitEntryInSeconds: z.number().min(0).optional(),
+    /**
      * The slower car that passed this one and that it is fighting to get back past, with the laps
      * still to come on which it does. Only in a race with battles.
      */
@@ -177,6 +182,13 @@ const safetyCarSchema = z
     ...safetyCarLapsShape,
     /** The race time from which every car slows, in seconds. */
     calledAtInSeconds: z.number().min(0),
+    /**
+     * By driver id, the lap on which each car first reaches the pit entry after the call: the one
+     * its team weighs a stop on. A car that retires on the lap of the call has none.
+     */
+    firstPitEntryLaps: z.record(id, z.number().int().min(1)).readonly(),
+    /** The lap the leader first drives behind it: every car has had its first pit entry by then. */
+    joinsOnLap: z.number().int().min(2),
   })
   .readonly();
 

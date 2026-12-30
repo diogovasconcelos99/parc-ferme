@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fakeSafetyCarRaceLaps } from '../../testing/fakeSafetyCarRaceLaps';
 import { raceTimelineOf } from './raceTimeline';
-import { isTeamStop, withTeamStop } from './teamStops';
+import { isTeamsChoice, withTeamStop } from './teamStops';
 
 const timeline = raceTimelineOf(fakeSafetyCarRaceLaps);
 const [ana, bea] = timeline.cars;
@@ -36,23 +36,58 @@ describe('withTeamStop', () => {
     );
   });
 
-  it('leaves a car whose team keeps it out as it was', () => {
-    expect(withTeamStop(timeline, { car: ana, lapsCompleted: 1 }, 150)).toBe(ana.lapStates[1]);
+  it('takes out a stop planned for the lap that the player has called off', () => {
+    const stayingOut = {
+      ...bea,
+      lapStates: bea.lapStates.map((state, lap) => ({
+        ...state,
+        stopsMade: [],
+        plannedStops: [{ lap: lap < 2 ? 2 : 5, compound: 'hard' as const }],
+      })),
+    };
+
+    expect(
+      withTeamStop(timeline, { car: stayingOut, lapsCompleted: 1 }, 150)?.plannedStops,
+    ).toEqual([{ lap: 5, compound: 'hard' }]);
+  });
+
+  it('leaves a car whose team keeps it out with its plan', () => {
+    expect(withTeamStop(timeline, { car: ana, lapsCompleted: 1 }, 150)).toEqual(ana.lapStates[1]);
     expect(stopsAt(2, 240)).toEqual([]);
   });
 });
 
-describe('isTeamStop', () => {
-  const isTeams = (lap: number, calls: Parameters<typeof isTeamStop>[2] = []) =>
-    isTeamStop(timeline, bea, calls, { lap, raceTimeInSeconds: 160 });
+describe('isTeamsChoice', () => {
+  const isTeams = (
+    lap: number,
+    {
+      calls = [],
+      car = bea,
+    }: { calls?: Parameters<typeof isTeamsChoice>[2]; car?: typeof bea } = {},
+  ) => isTeamsChoice(timeline, car, calls, { lap, raceTimeInSeconds: 160 });
 
-  it('is one neither planned before the safety car came out nor called by the player', () => {
+  it('is a stop, or none, on the lap the team weighs one on', () => {
     expect(isTeams(2)).toBe(true);
-    expect(isTeams(5)).toBe(false);
-    expect(isTeams(2, [{ lap: 2, boxFor: 'medium' }])).toBe(false);
+    expect(isTeams(3, { car: ana })).toBe(true);
+    expect(isTeams(3)).toBe(false);
+  });
+
+  it('is none the player has made a call for, or had planned before', () => {
+    const planned = {
+      ...bea,
+      lapStates: bea.lapStates.map((state) => ({
+        ...state,
+        plannedStops: [{ lap: 2, compound: 'hard' as const }],
+      })),
+    };
+
+    expect(isTeams(2, { calls: [{ lap: 2, boxFor: 'medium', safetyCarCalledOnLap: 2 }] })).toBe(
+      false,
+    );
+    expect(isTeams(2, { car: planned })).toBe(false);
   });
 
   it('is none without a safety car', () => {
-    expect(isTeamStop(timeline, bea, [], { lap: 2, raceTimeInSeconds: 140 })).toBe(false);
+    expect(isTeamsChoice(timeline, bea, [], { lap: 2, raceTimeInSeconds: 140 })).toBe(false);
   });
 });

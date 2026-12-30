@@ -1,0 +1,30 @@
+/* Two rows, no taller than the pit call beside them, so the pit wall keeps its height. */
+.plans {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The same columns in both rows, so the two bars line up lap by lap. */
+.plans li {
+  display: grid;
+  grid-template-columns: 6.75rem minmax(0, 1fr) 9.25rem;
+  align-items: center;
+  gap: var(--space-3);
+  white-space: nowrap;
+}
+
+.plans li:not([aria-current]) {
+  opacity: 0.6;
+}
+
+.plans [aria-current] .label {
+  font-weight: var(--font-weight-bold);
+}
+
+.note {
+  color: var(--color-text-debug);
+  font-size: var(--font-size-detail);
+}

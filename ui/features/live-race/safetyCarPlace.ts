@@ -25,7 +25,7 @@ export function safetyCarPlaceAt(
   const waitsAt = lineAlongPitLane + (pitLane.length - lineAlongPitLane) * WAITING_SHARE;
   if (raceTimeInSeconds < period.queueStartsAtInSeconds) return pointAtDistance(pitLane, waitsAt);
 
-  const firstLap = period.calledOnLap + 2;
+  const firstLap = period.joinsOnLap;
   let lap = firstLap;
   /* Before the call when a car more than a lap down brings it out: it then joins on the track. */
   let lapStartInSeconds = leaderLapStartInSeconds(cars, lap);

@@ -1,7 +1,8 @@
 /**
  * A short race built by hand with a safety car, round East. Two cars, six laps; a raced lap takes
  * 100 s, one at the yellow flag pace 130 s and one behind the safety car 180 s. It is called half
- * way round lap 2 and stays out for laps 2 to 4. Bea planned to stop on lap 5, but her team boxes
+ * way round lap 2 and stays out for laps 2 to 4. Ana counts as past the pit entry by then, so she
+ * first gets there on lap 3 and it joins on lap 4. Bea planned to stop on lap 5, but her team boxes
  * her on lap 2 instead, which costs her 13 s.
  *
  * | after lap | Ana | Bea                |                       |
@@ -18,7 +19,13 @@ import type { RaceState } from '../../engine';
 import { car, raceRoundEast } from './fakeRaceState';
 
 const state = raceRoundEast(6);
-const safetyCar = { calledOnLap: 2, calledAtInSeconds: 150, lastLap: 4 };
+const safetyCar = {
+  calledOnLap: 2,
+  calledAtInSeconds: 150,
+  lastLap: 4,
+  firstPitEntryLaps: { ana: 3, bea: 2 },
+  joinsOnLap: 4,
+};
 const plannedStop = { lap: 5, compound: 'hard' } as const;
 const teamStop = { lap: 2, compound: 'hard' } as const;
 

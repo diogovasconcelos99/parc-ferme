@@ -2,30 +2,60 @@
  * Which lap a pit call made now is for. The engine works a lap out before it is shown, so a call
  * for the lap the player's car is on works that lap out again with it, which only makes sense
  * until the car reaches the pit entry: until then a call is for this lap, after it for the next.
+ * With the safety car out, the first call takes the place of what the player's team would do.
  */
+import type { RaceCall } from '../../../engine';
 import { pitEntryAtInSeconds } from './carPlaces';
 import type { CircuitPaths } from './circuitPaths';
 import { raceAt, type RaceTimeline } from './raceTimeline';
+import { safetyCarAt } from './safetyCarPeriods';
+
+/** What a call made now is for: all of it but the player's choice. */
+export type CallSlot = Pick<RaceCall, 'lap' | 'safetyCarCalledOnLap'>;
 
 /**
- * The lap a call made at `raceTimeInSeconds` is for: the lap the player's car is on until it
- * reaches the pit entry, the next one after. Null once the car has broken down or taken the flag,
- * or when that lap is the last, where no stop can be made.
+ * What a call made at `raceTimeInSeconds` is for: the lap the player's car is on until it
+ * reaches the pit entry, the next one after. From the moment the safety car is called until the car
+ * next reaches the pit entry, it is about the safety car, on the very lap its team weighs a stop on.
+ * Null once the car has broken down or taken the flag, or when that lap is the last, where no stop
+ * can be made.
  */
-export function callLapAt(
+export function nextCallAt(
   timeline: RaceTimeline,
   paths: CircuitPaths,
   playerDriverId: string,
   raceTimeInSeconds: number,
-): number | null {
+): CallSlot | null {
   const player = raceAt(timeline, raceTimeInSeconds).running.find(
     ({ car }) => car.entry.driverId === playerDriverId,
   );
   if (!player) return null;
   const lap = player.lapsCompleted + 1;
   const entryInSeconds = pitEntryAtInSeconds(timeline, paths, player.car, lap);
-  const callLap = entryInSeconds !== null && raceTimeInSeconds >= entryInSeconds ? lap + 1 : lap;
-  return callLap < timeline.laps ? callLap : null;
+  const nextLapToBox =
+    entryInSeconds !== null && raceTimeInSeconds >= entryInSeconds ? lap + 1 : lap;
+  const safetyCar = safetyCarAt(timeline.safetyCarPeriods, raceTimeInSeconds);
+  const teamsLap = safetyCar?.firstPitEntryLaps[playerDriverId] ?? 0;
+  const callLap = Math.max(nextLapToBox, teamsLap);
+  if (callLap >= timeline.laps) return null;
+  return {
+    lap: callLap,
+    safetyCarCalledOnLap: safetyCar && callLap === teamsLap ? safetyCar.calledOnLap : null,
+  };
+}
+
+/**
+ * When the safety car comes out with a choice for the player to make about it, in seconds, in order:
+ * none for one called once their car is out of the race, or with no lap left to stop on.
+ */
+export function safetyCarChoicesInSeconds(
+  timeline: RaceTimeline,
+  paths: CircuitPaths,
+  playerDriverId: string,
+): number[] {
+  return timeline.safetyCarPeriods
+    .map(({ calledAtInSeconds }) => calledAtInSeconds)
+    .filter((seconds) => nextCallAt(timeline, paths, playerDriverId, seconds) !== null);
 }
 
 /**

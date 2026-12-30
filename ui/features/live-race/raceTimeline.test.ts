@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { overtakingSpotsOf } from '../../../engine';
+import { overtakingSpotsOf, pitEntryAtOf } from '../../../engine';
 import { fakeCircuitRaceLaps, fakeCrashRaceLaps } from '../../testing/fakeCircuitRaceLaps';
 import { fakeRaceLaps } from '../../testing/fakeRaceLaps';
 import { fakeSafetyCarRaceLaps } from '../../testing/fakeSafetyCarRaceLaps';
@@ -129,6 +129,26 @@ describe('a car that retires', () => {
       lastLapEndsAtInSeconds: 154,
       stopped: { share: 0.2 },
     });
+  });
+
+  it('breaks down where a car that then stopped was after as long, up to the pit entry', () => {
+    vi.mocked(overtakingSpotsOf).mockReturnValue([{ at: 0.4, strength: 1 }]);
+    vi.mocked(pitEntryAtOf).mockReturnValue(0.9);
+    /* Bea, next to him, got to the spot 40 s into lap 2 and to the pit entry 115 s into it. */
+    const besideBea = (seconds: number) =>
+      carlIn(
+        failingAfter(seconds).map((state) => ({
+          ...state,
+          cars: state.cars.map((car) =>
+            car.entry.driverId === 'bea' && state.lapsCompleted === 2
+              ? { ...car, lastLapSpotTimesInSeconds: [142], lastLapPitEntryInSeconds: 217 }
+              : car,
+          ),
+        })),
+      )?.stopped?.share;
+
+    expect(besideBea(20)).toBeCloseTo(0.2);
+    expect(besideBea(70)).toBeCloseTo(0.4 + 0.5 * (30 / 75));
   });
 
   it('crashes out where and when the race has it, and is cleared away a lap later', () => {

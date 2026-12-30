@@ -1,10 +1,11 @@
 /**
  * The safety car: which incidents bring it out and for how long, and what cars do while it is out.
  *
- * It is called the moment an incident happens. For the rest of that lap and the whole of the next
- * one, every car keeps to the yellow flag pace, so the gaps hold. The cars then queue up behind the
- * safety car, which is slower still, until racing starts again on the lap after its last. Nobody
- * passes, errs or has contact meanwhile, though cars still break down, and stops cost less.
+ * It is called the moment an incident happens. From then on every car keeps to the yellow flag pace,
+ * so the gaps hold, and each team weighs a stop as its car next reaches the pit entry. The safety
+ * car joins on the lap after the leader does so, and the cars queue up behind it, slower still, until
+ * racing starts again on the lap after its last. Nobody passes, errs or has contact meanwhile, though
+ * cars still break down, and stops cost less.
  */
 import type { SafetyCarBalance, TyreBalance } from './balance';
 import type { CarState, RaceState, SafetyCar } from './schema';
@@ -23,6 +24,9 @@ export interface SafetyCarRolls {
   readonly laps: readonly [number, number];
 }
 
+/** A safety car as it is called, before the lap it is called on has settled when it joins. */
+export type SafetyCarCalled = Pick<SafetyCar, 'calledOnLap' | 'calledAtInSeconds' | 'lastLap'>;
+
 /**
  * The safety car a lap's incidents bring out, or undefined when none does. The one roll is shared
  * out between them in the order they happened, so each keeps its own chance. The laps it stays out
@@ -34,7 +38,7 @@ export function safetyCarBroughtOut(
   rolls: SafetyCarRolls,
   { lap, raceLaps }: { readonly lap: number; readonly raceLaps: number },
   { shortestStayInLaps, longestStayInLaps }: SafetyCarBalance,
-): SafetyCar | undefined {
+): SafetyCarCalled | undefined {
   if (lap >= raceLaps) return undefined;
   const inOrder = [...causes].sort((a, b) => a.happenedAtInSeconds - b.happenedAtInSeconds);
   let chanceOfNone = 1;
@@ -53,6 +57,55 @@ export function safetyCarBroughtOut(
   };
 }
 
+/** A car at the end of the lap the safety car was called on. */
+export interface CarAfterCall {
+  readonly driverId: string;
+  /** When it reached the pit entry on that lap, in seconds. */
+  readonly pitEntryInSeconds: number;
+  /** When it ended that lap, in seconds. */
+  readonly finishInSeconds: number;
+}
+
+/**
+ * A safety car once the lap it is called on has been run: the lap each car first reaches the pit
+ * entry on after the call, and the one it joins on, right after the last of them. It stays out long
+ * enough to lead the queue for a lap, unless the race ends first.
+ *
+ * A car that had passed the pit entry gets there again on the next lap, or on a later one when it
+ * was so far ahead of the incident that it had passed that one too.
+ */
+export function safetyCarAfterCall(
+  called: SafetyCarCalled,
+  cars: readonly CarAfterCall[],
+  {
+    pitEntryAt,
+    referenceLapInSeconds,
+    raceLaps,
+  }: {
+    readonly pitEntryAt: number;
+    readonly referenceLapInSeconds: number;
+    readonly raceLaps: number;
+  },
+): SafetyCar {
+  const { calledOnLap, calledAtInSeconds } = called;
+  const firstPitEntryLaps: Record<string, number> = {};
+  let joinsOnLap = calledOnLap + 1;
+  for (const { driverId, pitEntryInSeconds, finishInSeconds } of cars) {
+    let lap = calledOnLap;
+    let reachedInSeconds = pitEntryInSeconds;
+    let lapStartInSeconds = finishInSeconds;
+    while (reachedInSeconds <= calledAtInSeconds) {
+      lap += 1;
+      reachedInSeconds = lapStartInSeconds + referenceLapInSeconds * pitEntryAt;
+      lapStartInSeconds += referenceLapInSeconds;
+    }
+    firstPitEntryLaps[driverId] = lap;
+    joinsOnLap = Math.max(joinsOnLap, lap + 1);
+  }
+  const lastLap = Math.min(Math.max(called.lastLap, joinsOnLap), raceLaps);
+  return { ...called, lastLap, firstPitEntryLaps, joinsOnLap };
+}
+
 /** When a car ends a stretch it would end at `finishInSeconds`, slowed from `slowFromInSeconds` on. */
 export function slowedFinishInSeconds(
   {
@@ -69,7 +122,7 @@ export function slowedFinishInSeconds(
 
 /** Whether the safety car slowed a car on any part of the lap it ended at `endedAtInSeconds`. */
 export function isSlowedBySafetyCar(
-  { calledOnLap, calledAtInSeconds, lastLap }: SafetyCar,
+  { calledOnLap, calledAtInSeconds, lastLap }: SafetyCarCalled,
   { lap, endedAtInSeconds }: { readonly lap: number; readonly endedAtInSeconds: number },
 ): boolean {
   return lap >= calledOnLap && lap <= lastLap && endedAtInSeconds > calledAtInSeconds;
@@ -87,17 +140,23 @@ export interface SafetyCarRun {
  * The cars on a lap after the one the safety car was called on, in their order at the end of it,
  * with their finish times set. `runs` come in running order. Only a stop changes the order.
  *
- * On the first such lap the gaps hold. From the second the leader is behind the safety car, and
- * every other car keeps to the yellow flag pace until it catches the queue.
+ * The gaps hold until the lap it joins on. From then the leader is behind the safety car, and every
+ * other car keeps to the yellow flag pace until it catches the queue.
  */
 export function settleSafetyCarLap<Run extends SafetyCarRun>(
   runs: readonly Run[],
-  { lap, safetyCar }: { readonly lap: number; readonly safetyCar: SafetyCar },
+  {
+    lap,
+    safetyCar,
+  }: {
+    readonly lap: number;
+    readonly safetyCar: Pick<SafetyCar, 'calledAtInSeconds' | 'joinsOnLap'>;
+  },
   referenceLapInSeconds: number,
   balance: SafetyCarBalance,
 ): Run[] {
   const { yellowLapMultiplier, queueLapMultiplier, queueGapInSeconds } = balance;
-  const isQueueing = lap > safetyCar.calledOnLap + 1;
+  const isQueueing = lap >= safetyCar.joinsOnLap;
   let aheadInSeconds = -Infinity;
   for (const [place, run] of runs.entries()) {
     const { startInSeconds } = run;
@@ -156,18 +215,21 @@ export function safetyCarStopCostInSeconds(
 
 /**
  * What a stop on the last lap run cost a car in the pit lane, in seconds: less when the safety car
- * was out as the car reached the pit entry, which comes after the last overtaking spot.
+ * was out as the car reached the pit entry.
  */
 export function lastLapPitLossInSeconds(
-  { circuit, lapsCompleted, safetyCar }: Pick<RaceState, 'circuit' | 'lapsCompleted' | 'safetyCar'>,
-  car: Pick<CarState, 'lastLapSpotTimesInSeconds'>,
+  {
+    circuit,
+    safetyCar,
+  }: {
+    readonly circuit: RaceState['circuit'];
+    readonly safetyCar?: Pick<SafetyCar, 'calledAtInSeconds'> | undefined;
+  },
+  { lastLapPitEntryInSeconds = Infinity }: Pick<CarState, 'lastLapPitEntryInSeconds'>,
   balance: SafetyCarBalance,
 ): number {
-  const reachedPitEntryInSeconds = car.lastLapSpotTimesInSeconds?.at(-1) ?? 0;
   const wasSafetyCarOut =
-    safetyCar !== undefined &&
-    (lapsCompleted > safetyCar.calledOnLap ||
-      reachedPitEntryInSeconds > safetyCar.calledAtInSeconds);
+    safetyCar !== undefined && lastLapPitEntryInSeconds > safetyCar.calledAtInSeconds;
   return wasSafetyCarOut ? safetyCarPitLossInSeconds(circuit, balance) : circuit.pitLossInSeconds;
 }
 

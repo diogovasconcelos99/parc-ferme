@@ -41,7 +41,13 @@ const raceOf = (...cars: CarState[]): RaceState => ({
 
 describe('safetyCarStopsOf', () => {
   it('counts the cars that stopped from the call to the end of the last lap', () => {
-    const safetyCar = { calledOnLap: 1, calledAtInSeconds: 50, lastLap: 2 };
+    const safetyCar = {
+      calledOnLap: 1,
+      calledAtInSeconds: 50,
+      lastLap: 2,
+      firstPitEntryLaps: {},
+      joinsOnLap: 2,
+    };
     const after = (lapsCompleted: number, ...cars: CarState[]): RaceState => ({
       ...raceOf(...cars),
       lapsCompleted,

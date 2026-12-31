@@ -39,6 +39,9 @@ export interface BattleRun extends TrafficRun {
   readonly pitLossInSeconds: number;
 }
 
+/* The least of a stretch a car takes to catch the one ahead. */
+const EARLIEST_CATCH_SHARE = 0.001;
+
 /* A lap without contact costs no car any time. */
 const NO_LOST_TIMES: ReadonlyMap<number, number> = new Map();
 
@@ -191,6 +194,8 @@ export function runBattleLap<Run extends BattleRun>({
   const { passAnywhereAdvantageInSeconds = Infinity } = battles;
   const totalStrength = spots.reduce((sum, spot) => sum + spot.strength, 0);
   const moves: OvertakingMove[] = [];
+  /* The passes made anywhere on the stretch being run, by their place in `moves`. */
+  let caught: { index: number; attacker: Stretch<Run>; defender: Stretch<Run> }[] = [];
   /* Most pairs of cars are further apart than this, or too slow even with the strongest tow. */
   const outOfReachInSeconds = outOfReachGapInSeconds(overtaking);
   let order = runs.map((run): Stretch<Run> => ({
@@ -363,6 +368,7 @@ export function runBattleLap<Run extends BattleRun>({
       attacker.cleanAirFinishInSeconds <
       defender.finishInSeconds + (attacker.run.followingGapInSeconds ?? followingGapInSeconds);
     if (!catches) return false;
+    caught.push({ index: moves.length, attacker, defender });
     moves.push({
       at,
       attackerDriverId: attacker.car.entry.driverId,
@@ -371,6 +377,34 @@ export function runBattleLap<Run extends BattleRun>({
     });
     recordPass(attacker, defender);
     return true;
+  };
+
+  /*
+   * Moves the passes made anywhere on a stretch from its end to where the cars met, each at an even
+   * speed over the stretch. `queue` is the order the stretch started in. A car with another still
+   * between it and the one it passed, such as one that errs at the spot, passes at the end.
+   */
+  const placeCaught = (queue: readonly Stretch<Run>[], from: number, to: number) => {
+    if (caught.length === 0) return;
+    const current = [...queue];
+    const startOf = ({ run, startInSeconds }: Stretch<Run>) =>
+      startInSeconds + (from === 0 ? run.outLapLossInSeconds : 0);
+    for (const { index, attacker, defender } of caught) {
+      const move = moves[index];
+      const place = current.indexOf(defender);
+      if (!move || current[place + 1] !== attacker) continue;
+      current.splice(place, 2, attacker, defender);
+      const gapAtStart = startOf(attacker) - startOf(defender);
+      const gapAtEnd = defender.finishInSeconds - attacker.finishInSeconds;
+      /* A car on cold tyres may lose its place at once. */
+      const along = Math.max(gapAtStart / (gapAtStart + gapAtEnd), EARLIEST_CATCH_SHARE);
+      moves[index] = {
+        ...move,
+        at: from + (to - from) * along,
+        timeInSeconds: startOf(attacker) + (attacker.finishInSeconds - startOf(attacker)) * along,
+      };
+    }
+    caught = [];
   };
 
   /* Puts a delayed car back where its time now places it, holding nobody up on the way. */
@@ -458,7 +492,9 @@ export function runBattleLap<Run extends BattleRun>({
       if (passed) recordPass(attacker, defender);
       return passed;
     };
-    order = settleTraffic(order, followingGapInSeconds, getsPast, isOutOfQueue);
+    const queue = order;
+    order = settleTraffic(queue, followingGapInSeconds, getsPast, isOutOfQueue);
+    placeCaught(queue, from, spot.at);
     for (const stretch of hitOnThisStretch) {
       if (stretch.isCrashedOut) {
         crashed.push(stretch);
@@ -505,6 +541,7 @@ export function runBattleLap<Run extends BattleRun>({
     (attacker, defender) =>
       !isMeetingNeutralised(attacker, defender) && breezesPast(attacker, defender, 1),
   );
+  placeCaught(stayingOut, from, 1);
   const finishers: Run[] = [];
   for (const { run, finishInSeconds } of onTrack) {
     run.finishInSeconds = finishInSeconds;

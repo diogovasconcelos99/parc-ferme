@@ -9,7 +9,7 @@ import { overtakingSpotsOf } from './overtakingSpots';
 import { lapNoiseDeviationInSeconds } from './raceNoise';
 import { firstSectorDraw, SECTOR_DRAWS_PER_CAR_LAP } from './raceState';
 import { lastLapPitLossInSeconds } from './safetyCar';
-import type { CarDamage, CarState, Incident, RaceState } from './schema';
+import type { CarDamage, CarState, Incident, OvertakingMove, RaceState } from './schema';
 import { circuitLapValues } from './tyres';
 
 /** The timing points in each of a lap's three sectors, its end included. */
@@ -93,7 +93,8 @@ interface SpotSplit extends LapSplit {
  * cars swap once if they swap at the line, and never otherwise.
  *
  * A lap raced as battles has a time for each car at every overtaking spot, and cars are at an even
- * speed between those instead. Each timing point then has the order of the last spot before it, so
+ * speed between those instead. Each timing point then has the order of the last spot before it, with
+ * the passes made since by cars quick enough to pass anywhere, so
  * cars swap only where the race says they passed. Time lost to contact or an error is lost at its
  * spot, so it shows only from there. Throws when `after` is not one lap on from `before`.
  */
@@ -118,6 +119,11 @@ export function lapTimingPointsOf(
   const timeLosses = lapTimeLossesOf(after);
   /* A whole lap at the safety car's pace: new tyres lose nothing on it. */
   const isBehindSafetyCar = after.safetyCar !== undefined && lap > after.safetyCar.calledOnLap;
+
+  /* The passes made where a car caught another, away from the spots. */
+  const passesBetweenSpots = (after.lastLapMoves ?? []).filter(
+    (move) => move.passed && move.timeInSeconds !== undefined,
+  );
 
   const splits = after.cars
     .filter((car) => car.retiredOnLap === null)
@@ -162,7 +168,7 @@ export function lapTimingPointsOf(
       };
     });
 
-  if (hasSpotTimes) keepSpotOrder(splits, shares);
+  if (hasSpotTimes) keepSpotOrder(splits, shares, passesBetweenSpots);
   else keepEvenPaceOrder(splits.filter((split) => !split.isInLap));
   return Object.fromEntries(splits.map((split) => [split.driverId, split.timesInSeconds]));
 }
@@ -185,12 +191,12 @@ export function lapPassesOf(state: RaceState): readonly TimedPass[] {
   };
   return lastLapMoves
     .filter((move) => move.passed)
-    .map(({ at, attackerDriverId, defenderDriverId }) => ({
+    .map(({ at, timeInSeconds, attackerDriverId, defenderDriverId }) => ({
       share: at,
       attackerDriverId,
       defenderDriverId,
-      attackerTimeInSeconds: timeAt(attackerDriverId, at),
-      defenderTimeInSeconds: timeAt(defenderDriverId, at),
+      attackerTimeInSeconds: timeInSeconds ?? timeAt(attackerDriverId, at),
+      defenderTimeInSeconds: timeInSeconds ?? timeAt(defenderDriverId, at),
     }));
 }
 
@@ -371,10 +377,15 @@ function variationThrough(sectorEnds: SectorEnds, variationInSeconds: readonly n
 
 /*
  * Delays cars, in place, so that each timing point before the line has the order of the last time
- * the race has before it, without letting a car reach a point after the race has it further on.
+ * the race has before it, and of the passes made between the two, without letting a car reach a
+ * point after the race has it further on.
  * Past the last spot, cars going into the pits race no one.
  */
-function keepSpotOrder(splits: readonly SpotSplit[], shares: readonly number[]): void {
+function keepSpotOrder(
+  splits: readonly SpotSplit[],
+  shares: readonly number[],
+  passesBetweenSpots: readonly OvertakingMove[],
+): void {
   for (const [point, share] of shares.entries()) {
     if (share === 1) continue;
     const nextIndex = splits[0]?.raceKnots.findIndex((knot) => knot.share >= share) ?? 0;
@@ -383,11 +394,30 @@ function keepSpotOrder(splits: readonly SpotSplit[], shares: readonly number[]):
     const inOrder = splits
       .filter((split) => !(isPastLastSpot && split.isInLap))
       .sort((a, b) => orderTime(a) - orderTime(b));
+    const lastSpotAt = splits[0]?.raceKnots[nextIndex - 1]?.share ?? 0;
+    for (const { at, attackerDriverId, defenderDriverId } of passesBetweenSpots) {
+      if (at <= lastSpotAt || at > share) continue;
+      const attackerIndex = inOrder.findIndex(({ driverId }) => driverId === attackerDriverId);
+      const defenderIndex = inOrder.findIndex(({ driverId }) => driverId === defenderDriverId);
+      if (defenderIndex < 0 || attackerIndex < defenderIndex) continue;
+      inOrder.splice(defenderIndex, 0, ...inOrder.splice(attackerIndex, 1));
+    }
+    /* When a car is here at an even speed between the race's own times. */
+    const evenTime = ({ raceKnots }: SpotSplit) => {
+      const from = raceKnots[nextIndex - 1] as Knot;
+      const to = raceKnots[nextIndex] as Knot;
+      const along = (share - from.share) / (to.share - from.share);
+      return from.seconds + (to.reachedInSeconds - from.seconds) * along;
+    };
     /* The closest each car is shown behind the one ahead of it. */
     const gaps = inOrder.map((split, index) => {
       const ahead = inOrder[index - 1];
       if (!ahead) return 0;
-      return Math.min(orderTime(split) - orderTime(ahead), CLOSEST_GAP_IN_SECONDS);
+      const gapAtLastSpot = orderTime(split) - orderTime(ahead);
+      /* Below 0 for a car passed since: they are as far apart as they have got. */
+      const gap =
+        gapAtLastSpot < 0 ? Math.max(evenTime(split) - evenTime(ahead), 0) : gapAtLastSpot;
+      return Math.min(gap, CLOSEST_GAP_IN_SECONDS);
     });
     /*
      * The latest each car can be here: before the race has it get further on, and ahead of every car

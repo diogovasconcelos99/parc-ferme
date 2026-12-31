@@ -131,9 +131,13 @@ describe('runBattleLap', () => {
       expect(battle(runs()).moves[0]).toMatchObject({ at: 0.75 });
       const lap = battle(runs(), { battles: { ...anywhere, fightLossInSeconds: 1 } });
 
-      expect(lap.moves).toEqual([
-        { at: 0.25, attackerDriverId: 'bob', defenderDriverId: 'ann', passed: true },
+      expect(lap.moves).toMatchObject([
+        { attackerDriverId: 'bob', defenderDriverId: 'ann', passed: true },
       ]);
+      /* bob makes up its 1.4 s, and ann then ends the stretch held up 0.3 s behind it. */
+      const [move] = lap.moves;
+      expect(move?.at).toBeCloseTo(0.25 * (1.4 / 1.7));
+      expect(move?.timeInSeconds).toBeCloseTo(1.4 + 84 * 0.25 * (1.4 / 1.7));
       expect(lap.finishers[0]?.finishInSeconds).toBeCloseTo(1.4 + 84);
     });
 
@@ -142,8 +146,22 @@ describe('runBattleLap', () => {
       const lap = battle([runOf('ann', 0, 0), runOf('bob', 1, 2.7, 3)], { battles: anywhere });
 
       expect(orderOf(lap)).toEqual(['bob', 'ann']);
-      expect(lap.moves).toEqual([
-        { at: 1, attackerDriverId: 'bob', defenderDriverId: 'ann', passed: true },
+      expect(lap.moves).toMatchObject([
+        { attackerDriverId: 'bob', defenderDriverId: 'ann', passed: true },
+      ]);
+      expect(lap.moves[0]?.at).toBeGreaterThan(0.75);
+      expect(lap.moves[0]?.at).toBeLessThan(1);
+    });
+
+    it('has each car of a queue pass a slow car as it catches it, one after the other', () => {
+      const lap = battle([runOf('ann', 0, 0), runOf('bob', 1, 0.3, 20), runOf('cat', 2, 0.9, 20)], {
+        battles: anywhere,
+      });
+
+      expect(orderOf(lap)).toEqual(['bob', 'cat', 'ann']);
+      expect(lap.moves.map((move) => move.at)).toEqual([
+        expect.closeTo(0.3 / 20),
+        expect.closeTo(0.9 / 20),
       ]);
     });
 

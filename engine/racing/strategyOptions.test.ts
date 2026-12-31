@@ -404,7 +404,7 @@ describe('replanStops', () => {
       expect(stopsWith({ frontWingInSecondsPerLap: 6 })).toEqual([]);
     });
 
-    it('stops no more for permanent damage, which no stop helps', () => {
+    it('stops no more for floor damage, which no stop helps', () => {
       expect(stopsWith({ permanentInSecondsPerLap: 20 })).toEqual([]);
     });
   });
@@ -588,7 +588,7 @@ describe('stopOnLapPlanner', () => {
       expect(stop?.stopsForRepair).toEqual([{ lap: 5, compound: 'soft' }]);
     });
 
-    it('is the same as without damage for permanent damage, which no stop helps', () => {
+    it('is the same as without damage for floor damage, which no stop helps', () => {
       const stop = stopWith({ permanentInSecondsPerLap: 0.5 });
 
       expect(stop?.gainInSeconds).toBeCloseTo(undamagedGainInSeconds);

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { TeamColourBar } from '../../shared/components/TeamColourBar';
-import { lapTime } from '../../shared/format';
+import { decimal, lapTime } from '../../shared/format';
 import type { FastestLap } from './fastestLaps';
 import type { RaceIncident } from './incidents';
 import type { LiveRaceRow, StopCosts } from './liveRaceView';
@@ -192,9 +192,9 @@ function IncidentToast({
   readonly incident: RaceIncident;
   readonly rows: readonly ToastRow[];
 }) {
-  const toastCars = cars.flatMap(({ driverId, retired, damage }) => {
+  const toastCars = cars.flatMap(({ driverId, ...harm }) => {
     const row = rows.find((candidate) => candidate.driverId === driverId);
-    return row ? { row, retired, damage } : [];
+    return row ? { row, ...harm } : [];
   });
   return (
     <Toast
@@ -203,8 +203,8 @@ function IncidentToast({
       lap={lap}
       hasPlayer={toastCars.some(({ row }) => row.isPlayer)}
     >
-      {toastCars.map(({ row, retired, damage }) => (
-        <ToastCar key={row.driverId} row={row} retired={retired} damage={damage} />
+      {toastCars.map(({ row, ...harm }) => (
+        <ToastCar key={row.driverId} row={row} {...harm} />
       ))}
     </Toast>
   );
@@ -239,20 +239,28 @@ function ToastCar({
   row: { driverName, driverCode, teamId },
   retired = false,
   damage = null,
+  lostTimeInSeconds = null,
 }: {
   readonly row: ToastRow;
   readonly retired?: boolean;
   /** What of the car is damaged, such as "front wing". */
   readonly damage?: string | null;
+  readonly lostTimeInSeconds?: number | null;
 }) {
   return (
-    <span>
+    <span className={styles.car}>
       <TeamColourBar teamId={teamId} />
       <abbr className={styles.code} title={driverName}>
         {driverCode}
       </abbr>
       {retired && <span className={styles.out}> out</span>}
       {damage !== null && <span className={styles.damage}> {damage}</span>}
+      {lostTimeInSeconds !== null && (
+        <>
+          {damage !== null && ','}{' '}
+          <span className={styles.lostTime}>lost {decimal(lostTimeInSeconds)} s</span>
+        </>
+      )}
     </span>
   );
 }

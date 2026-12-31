@@ -601,7 +601,7 @@ function printRaceOutcomes(world: World) {
       ['Cars carrying on from contact a race', outcomes.damagePerRace.carsCarryingOn.toFixed(2)],
       ['Cars damaged a race', outcomes.damagePerRace.carsDamaged.toFixed(2)],
       [
-        'Permanent / front wing / blown tyre among them',
+        'Floor / front wing / blown tyre among them',
         [
           outcomes.damagePerRace.permanent,
           outcomes.damagePerRace.frontWing,

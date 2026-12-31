@@ -114,9 +114,10 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
   Each may retire (a **crash**, unlike a **mechanical** failure) or lose time. The closer the two
   are on pace, the likelier it is. A career can turn it off. `[racing]`
 - **Damage**: what contact can leave a car that carries on with, which makes its laps slower. It is
-  **permanent**, a damaged **front wing**, which a stop can change for some extra time, or a **blown
-  tyre**, gone with the next set of tyres. The team changes a wing only when the laps left win that
-  time back, and boxes at once when that is the quicker plan. `[racing]`
+  a damaged **floor**, which lasts to the flag, a damaged **front wing**, which a stop can change
+  for some extra time, or a **blown tyre**, gone with the next set of tyres. The team changes a wing
+  only when the laps left win that time back, and boxes at once when that is the quicker plan.
+  `[racing]`
 - **At fault**: the driver blamed for a contact, either the one attacking or the one being passed. A
   contact that is nobody's fault is a **racing incident**. `[racing]`
 - **Penalty**: time a driver at fault for contact must give up, more when the other car is out of the

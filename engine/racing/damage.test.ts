@@ -91,7 +91,7 @@ describe('damageAfterStop', () => {
     blownTyreInSecondsPerLap: 20,
   });
 
-  it('puts the tyre and the wing right, and leaves permanent damage', () => {
+  it('puts the tyre and the wing right, and leaves floor damage', () => {
     expect(damageAfterStop(everything, 20, balance)).toEqual(
       damageOf({ permanentInSecondsPerLap: 0.3 }),
     );

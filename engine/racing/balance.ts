@@ -154,7 +154,7 @@ const damageBalanceSchema = z
     permanentChance: z.number().min(0).max(1),
     frontWingChance: z.number().min(0).max(1),
     blownTyreChance: z.number().min(0).max(1),
-    /** The least and the most permanent damage costs, in seconds a lap. */
+    /** The least and the most floor damage costs, in seconds a lap. */
     minimumPermanentLossInSecondsPerLap: z.number().min(0),
     maximumPermanentLossInSecondsPerLap: z.number().min(0),
     /** The least and the most a damaged front wing costs, in seconds a lap. */
@@ -173,7 +173,7 @@ const damageBalanceSchema = z
   .refine(
     ({ minimumPermanentLossInSecondsPerLap, maximumPermanentLossInSecondsPerLap }) =>
       minimumPermanentLossInSecondsPerLap <= maximumPermanentLossInSecondsPerLap,
-    'The least permanent damage cannot cost more than the most',
+    'The least floor damage cannot cost more than the most',
   )
   .refine(
     ({ minimumFrontWingLossInSecondsPerLap, maximumFrontWingLossInSecondsPerLap }) =>

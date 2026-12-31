@@ -2,10 +2,10 @@
  * Damage: what contact can leave a car that carries on with, how much slower it makes the car, and
  * what a stop puts right.
  *
- * There are three kinds. Permanent damage stays to the flag. A damaged front wing stays until a stop
- * changes it, which the team does only when the laps left win back the time it takes. A blown tyre
- * is gone with the next set of tyres. Damage costs nothing behind the safety car, where every car
- * keeps to its pace.
+ * There are three kinds. Floor damage is permanent: it stays to the flag. A damaged front wing stays
+ * until a stop changes it, which the team does only when the laps left win back the time it takes. A
+ * blown tyre is gone with the next set of tyres. Damage costs nothing behind the safety car, where
+ * every car keeps to its pace.
  */
 import type { DamageBalance } from './balance';
 import type { CarDamage } from './schema';

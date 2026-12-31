@@ -28,6 +28,7 @@ const shown = (driverId: string, retired: boolean, damage: string | null = null)
   driverId,
   retired,
   damage,
+  lostTimeInSeconds: retired ? null : 4,
 });
 
 beforeEach(() => {
@@ -90,6 +91,33 @@ describe('raceIncidentsOf', () => {
 
     expect(incidents[0]?.cars).toEqual([shown('ana', false, 'front wing'), shown('bea', false)]);
     expect(damageNameOf).toHaveBeenCalledExactlyOnceWith(damage);
+  });
+
+  it('says what an error or a contact cost each car, unless it is out or was only damaged', () => {
+    const damage = {
+      permanentInSecondsPerLap: 0.3,
+      frontWingInSecondsPerLap: 0,
+      blownTyreInSecondsPerLap: 0,
+    };
+    const onlyDamaged = { driverId: 'bea', retired: false, lostTimeInSeconds: 0, damage };
+    const incidents = raceIncidentsOf(
+      timelineOf([
+        [
+          { kind: 'wide-moment', timeInSeconds: 10, share: 0.5, harmedCars: [delayed('ana')] },
+          {
+            kind: 'contact',
+            timeInSeconds: 20,
+            share: 0.5,
+            harmedCars: [delayed('ana'), { ...delayed('bea'), lostTimeInSeconds: 6 }],
+          },
+          { kind: 'contact', timeInSeconds: 30, share: 0.5, harmedCars: [out('ana'), onlyDamaged] },
+        ],
+      ]),
+    );
+
+    expect(
+      incidents.map(({ cars }) => cars.map(({ lostTimeInSeconds }) => lostTimeInSeconds)),
+    ).toEqual([[4], [4, 6], [null, null]]);
   });
 
   it('leaves out a contact that harmed no one', () => {

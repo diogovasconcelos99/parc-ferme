@@ -25,12 +25,12 @@ const KINDS = [
 const TOAST_NAMES: Readonly<Record<keyof CarDamage, string>> = {
   frontWingInSecondsPerLap: 'front wing',
   blownTyreInSecondsPerLap: 'blown tyre',
-  permanentInSecondsPerLap: 'permanent damage',
+  permanentInSecondsPerLap: 'floor damage',
 };
 /* Under the pit wall's own label. */
 const PIT_WALL_NAMES: Readonly<Record<keyof CarDamage, string>> = {
   ...TOAST_NAMES,
-  permanentInSecondsPerLap: 'permanent',
+  permanentInSecondsPerLap: 'floor',
 };
 
 const namesIn = (names: Readonly<Record<keyof CarDamage, string>>, damage: CarDamage) =>
@@ -87,7 +87,7 @@ export function damageToAnswerAt(
 
 /**
  * What damage costs a car that stays out on `lap`, over the laps after it until its next stop puts it
- * right: "Est. loss 4.2 s by lap 19", or "by the flag" for a front wing no stop changes. Permanent
+ * right: "Est. loss 4.2 s by lap 19", or "by the flag" for a front wing no stop changes. Floor
  * damage is left out, as boxing would not save that.
  */
 export function stayingOutLossOf(
@@ -139,7 +139,7 @@ export function damageAt(
 export interface DamageFigure {
   /** "0.6 s", or "None". */
   readonly lossPerLap: string;
-  /** "front wing, permanent". Null without any damage. */
+  /** "front wing, floor". Null without any damage. */
   readonly kinds: string | null;
   /** A blown tyre costs far too much to stay out with; the others may be worth living with. */
   readonly severity: 'none' | 'damaged' | 'critical';

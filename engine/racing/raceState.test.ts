@@ -1454,7 +1454,7 @@ describe('damage', () => {
       ).toBeCloseTo(22.3);
     });
 
-    it('is put right by a stop, all but the permanent part, which takes longer for a new wing', () => {
+    it('is put right by a stop, all but the floor, which takes longer for a new wing', () => {
       const race = start({ a: oneStop(1) });
       const stopped = stepLap(withDamaged(race, everything), oneCompound);
 
@@ -1585,7 +1585,7 @@ describe('damage', () => {
       expect(stopLapsOf('a')).toEqual([3, 17]);
     });
 
-    it('keeps the plan for permanent damage, which no stop helps', () => {
+    it('keeps the plan for floor damage, which no stop helps', () => {
       const race = firstLap(touching({ permanentChance: 1 }));
 
       for (const car of race.cars) {

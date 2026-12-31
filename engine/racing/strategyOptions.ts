@@ -85,11 +85,28 @@ export interface TyresOn {
 }
 
 /*
- * Each circuit's options, by the balance they were worked out with, built on first use. Circuits
- * and balances are replaced, never changed in place, so the options cannot go stale, and an
- * object that is no longer used takes its entries with it.
+ * Works something out the first time a circuit and a balance are asked for, and gives that same
+ * value back every time after. Circuits and balances are replaced, never changed in place, so it
+ * cannot go stale, and an object that is no longer used takes its entries with it.
  */
-const optionsByCircuit = new WeakMap<Circuit, WeakMap<RaceBalance, readonly StrategyOption[]>>();
+function oncePerCircuit<Balance extends object, Value extends object>(
+  workOut: (circuit: Circuit, balance: Balance) => Value,
+): (circuit: Circuit, balance: Balance) => Value {
+  const byCircuit = new WeakMap<Circuit, WeakMap<Balance, Value>>();
+  return (circuit, balance) => {
+    let byBalance = byCircuit.get(circuit);
+    if (!byBalance) {
+      byBalance = new WeakMap();
+      byCircuit.set(circuit, byBalance);
+    }
+    let value = byBalance.get(balance);
+    if (!value) {
+      value = workOut(circuit, balance);
+      byBalance.set(balance, value);
+    }
+    return value;
+  };
+}
 
 /**
  * The `MOST_STRATEGY_OPTIONS` fastest plans, fastest first, or fewer when the pit rules or a short
@@ -104,19 +121,10 @@ const optionsByCircuit = new WeakMap<Circuit, WeakMap<RaceBalance, readonly Stra
  * The options depend only on the circuit and the balance, so they are worked out the first time
  * a circuit and balance are asked for, and that same list is given back every time after.
  */
-export function strategyOptions(circuit: Circuit, balance: RaceBalance): readonly StrategyOption[] {
-  let byBalance = optionsByCircuit.get(circuit);
-  if (!byBalance) {
-    byBalance = new WeakMap();
-    optionsByCircuit.set(circuit, byBalance);
-  }
-  let options = byBalance.get(balance);
-  if (!options) {
-    options = workOutStrategyOptions(circuit, balance);
-    byBalance.set(balance, options);
-  }
-  return options;
-}
+export const strategyOptions: (
+  circuit: Circuit,
+  balance: RaceBalance,
+) => readonly StrategyOption[] = oncePerCircuit(workOutStrategyOptions);
 
 /* The options `strategyOptions` gives, worked out from the tyre model. */
 function workOutStrategyOptions(circuit: Circuit, balance: RaceBalance): StrategyOption[] {
@@ -241,29 +249,29 @@ export function replanStops(
   const plansStoppingFrom = (firstStopLap: number) => {
     /* The laps the set on the car runs before its first stop, its in-lap included. */
     const firstStintLaps = Math.max(1, firstStopLap - fromLap + 1);
-    return laterCompoundSets()
-      .filter((later) => later.length === 0 || later.length + firstStintLaps <= lapsLeft)
-      .flatMap((later) => {
-        const compounds = new Set([...usedCompounds, tyresOn.compound, ...later]);
-        const meetsRules = compounds.size >= balance.pitRules.minimumDryCompounds;
-        const planWith = (firstStintLossInSecondsPerLap: number, extraInSeconds: number) => {
-          const { stints, timeInSeconds } = fastestStints(
-            [
-              { compound: tyresOn.compound, startingTyreAge: tyresOn.tyreAge },
-              ...later.map((compound) => ({ compound, startingTyreAge: 0 })),
-            ],
-            lapsLeft,
-            stopCostInSeconds(circuit, balance.tyres),
-            lapTimes,
-            { firstStintLaps, firstStintLossInSecondsPerLap },
-          );
-          return { stints, timeInSeconds: timeInSeconds + extraInSeconds, meetsRules };
-        };
-        const keepingWing = planWith(tyreLoss, wingLoss * lapsLeft);
-        if (wingLoss === 0 || later.length === 0) return [keepingWing];
-        const { frontWingChangeInSeconds } = balance.damage;
-        return [keepingWing, planWith(tyreLoss + wingLoss, frontWingChangeInSeconds)];
-      });
+    return LATER_COMPOUND_SETS.filter(
+      (later) => later.length === 0 || later.length + firstStintLaps <= lapsLeft,
+    ).flatMap((later) => {
+      const compounds = new Set([...usedCompounds, tyresOn.compound, ...later]);
+      const meetsRules = compounds.size >= balance.pitRules.minimumDryCompounds;
+      const planWith = (firstStintLossInSecondsPerLap: number, extraInSeconds: number) => {
+        const { stints, timeInSeconds } = fastestStints(
+          [
+            { compound: tyresOn.compound, startingTyreAge: tyresOn.tyreAge },
+            ...later.map((compound) => ({ compound, startingTyreAge: 0 })),
+          ],
+          lapsLeft,
+          stopCostInSeconds(circuit, balance.tyres),
+          lapTimes,
+          { firstStintLaps, firstStintLossInSecondsPerLap },
+        );
+        return { stints, timeInSeconds: timeInSeconds + extraInSeconds, meetsRules };
+      };
+      const keepingWing = planWith(tyreLoss, wingLoss * lapsLeft);
+      if (wingLoss === 0 || later.length === 0) return [keepingWing];
+      const { frontWingChangeInSeconds } = balance.damage;
+      return [keepingWing, planWith(tyreLoss + wingLoss, frontWingChangeInSeconds)];
+    });
   };
   let plans = plansStoppingFrom(earliestStopLap);
   const lastLapToStop = circuit.laps - 1;
@@ -344,6 +352,14 @@ export interface StopOnLap {
   readonly stopsForRepair: readonly PlannedStop[] | null;
 }
 
+/*
+ * The plans of `stopOnLapPlanner` for the laps after a stop, kept for every race at a circuit. An
+ * undamaged car on new tyres has only so many of them, unlike one on worn tyres or with damage.
+ */
+const plansOnNewTyresOf = oncePerCircuit<RaceBalance, Map<string, RepairPlan | null>>(
+  () => new Map(),
+);
+
 /** What a team weighs a stop on a lap on. */
 export interface StopOnLapInput {
   /** The set the car is on, at its age at the start of `lap`. */
@@ -368,7 +384,7 @@ export function stopOnLapPlanner(
 ): (input: StopOnLapInput) => StopOnLap | null {
   const lapTimes = lapTimesByTyreAge(circuit, balance.tyres);
   const stopCost = stopCostInSeconds(circuit, balance.tyres);
-  const compoundSetsToCome = laterCompoundSets();
+  const plansOnNewTyres = plansOnNewTyresOf(circuit, balance);
   const plansSoFar = new Map<string, RepairPlan | null>();
 
   /* The quickest plan that meets the rules for the laps after `lap`, with `mostStops` at most. */
@@ -383,11 +399,12 @@ export function stopOnLapPlanner(
     const wingLoss = damage?.frontWingInSecondsPerLap ?? 0;
     const tyreLoss = damage?.blownTyreInSecondsPerLap ?? 0;
     const key = [lap, compound, tyreAge, mostStops, wingLoss, tyreLoss, ...used].join(' ');
-    const planned = plansSoFar.get(key);
+    const plans = tyreAge === 0 && damage === null ? plansOnNewTyres : plansSoFar;
+    const planned = plans.get(key);
     if (planned !== undefined) return planned;
     const lapsLeft = circuit.laps - lap;
     let quickest: RepairPlan | null = null;
-    for (const later of compoundSetsToCome) {
+    for (const later of LATER_COMPOUND_SETS) {
       if (later.length > mostStops || later.length + 1 > lapsLeft) continue;
       if (new Set([...used, ...later]).size < balance.pitRules.minimumDryCompounds) continue;
       const sets = [
@@ -398,7 +415,7 @@ export function stopOnLapPlanner(
         fastestStints(sets, lapsLeft, stopCost, lapTimes, { firstStintLossInSecondsPerLap });
       /* The damaged wing stays on to the flag. */
       const keeping = planWith(tyreLoss);
-      const plans: RepairPlan[] = [
+      const choices: RepairPlan[] = [
         {
           stints: keeping.stints,
           timeInSeconds: keeping.timeInSeconds + wingLoss * lapsLeft,
@@ -408,17 +425,17 @@ export function stopOnLapPlanner(
       if (wingLoss > 0 && later.length > 0) {
         /* A new one at the first stop. */
         const changing = planWith(tyreLoss + wingLoss);
-        plans.push({
+        choices.push({
           stints: changing.stints,
           timeInSeconds: changing.timeInSeconds + balance.damage.frontWingChangeInSeconds,
           isRepairing: true,
         });
       }
-      for (const plan of plans) {
+      for (const plan of choices) {
         if (!quickest || plan.timeInSeconds < quickest.timeInSeconds) quickest = plan;
       }
     }
-    plansSoFar.set(key, quickest);
+    plans.set(key, quickest);
     return quickest;
   };
 
@@ -505,9 +522,10 @@ const stopCounts = () => Array.from({ length: MOST_STOPS }, (_, index) => index 
  * Every set of new compounds a car can stop for, up to `MOST_STOPS` of them: no stop first, then
  * one stop, then two, each group softest first.
  */
-function laterCompoundSets(): TyreCompound[][] {
-  return [[], ...stopCounts().flatMap(compoundSetsOfSize)];
-}
+const LATER_COMPOUND_SETS: readonly (readonly TyreCompound[])[] = [
+  [],
+  ...stopCounts().flatMap(compoundSetsOfSize),
+];
 
 /*
  * Every set of compounds a one-stop or a two-stop plan can use, with at least `minimumDryCompounds`
@@ -525,8 +543,11 @@ type LapTimesByTyreAge = Readonly<Record<TyreCompound, readonly number[]>>;
 /*
  * Each compound's lap times for every tyre age a race can reach, for a car with the top pace and no
  * noise. Every car's pace adds the same time to all of its laps, so these rank plans for any car.
+ * Teams ask for them after every contact that damages a car, so they are worked out only once.
  */
-function lapTimesByTyreAge(circuit: Circuit, tyres: TyreBalance): LapTimesByTyreAge {
+const lapTimesByTyreAge = oncePerCircuit(workOutLapTimesByTyreAge);
+
+function workOutLapTimesByTyreAge(circuit: Circuit, tyres: TyreBalance): LapTimesByTyreAge {
   const lapValues = circuitLapValues(circuit, tyres);
   const stint = (compound: TyreCompound) =>
     Array.from({ length: circuit.laps }, (_, tyreAge) =>
@@ -574,8 +595,8 @@ function fastestStints(
   });
   let timeInSeconds =
     (sets.length - 1) * costPerStopInSeconds + startingLaps(0) * firstStintLossInSecondsPerLap;
-  for (const [index, { compound, startingTyreAge }] of sets.entries()) {
-    for (let lap = 0; lap < startingLaps(index); lap++) {
+  for (const { compound, startingTyreAge, laps: lapsAtFirst } of stints) {
+    for (let lap = 0; lap < lapsAtFirst; lap++) {
       timeInSeconds += lapInSeconds(compound, startingTyreAge + lap);
     }
   }

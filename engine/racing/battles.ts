@@ -188,6 +188,7 @@ export function runBattleLap<Run extends BattleRun>({
   readonly safetyCar?: SafetyCarCall<Run> | undefined;
 }): BattleLap<Run> {
   const { followingGapInSeconds, gapThresholdInSeconds, halfPassChanceGapInSeconds } = overtaking;
+  const { passAnywhereAdvantageInSeconds = Infinity } = battles;
   const totalStrength = spots.reduce((sum, spot) => sum + spot.strength, 0);
   const moves: OvertakingMove[] = [];
   /* Most pairs of cars are further apart than this, or too slow even with the strongest tow. */
@@ -218,9 +219,13 @@ export function runBattleLap<Run extends BattleRun>({
   const crashed: Stretch<Run>[] = [];
   const isNeutralised = (timeInSeconds: number) =>
     safetyCar !== undefined && timeInSeconds > safetyCar.calledAtInSeconds;
-  /* When a car would get past the one ahead: as it catches it, at the latest where the other ends up. */
-  const meetingTimeOf = (attacker: Stretch<Run>, defender: Stretch<Run>) =>
-    Math.min(attacker.cleanAirFinishInSeconds, defender.finishInSeconds);
+  /*
+   * Whether the call comes before a car would get past the one ahead: as it catches it, at the latest
+   * where the other ends up.
+   */
+  const isMeetingNeutralised = (attacker: Stretch<Run>, defender: Stretch<Run>) =>
+    safetyCar !== undefined &&
+    isNeutralised(Math.min(attacker.cleanAirFinishInSeconds, defender.finishInSeconds));
   const isOutOfQueue = (stretch: Stretch<Run>) =>
     stretch.isCrashedOut || stretch.delayInSeconds > 0;
 
@@ -350,13 +355,14 @@ export function runBattleLap<Run extends BattleRun>({
    * neither car time and cannot be denied.
    */
   const breezesPast = (attacker: Stretch<Run>, defender: Stretch<Run>, at: number) => {
-    const { passAnywhereAdvantageInSeconds = Infinity } = battles;
     const advantageInSeconds =
       defender.lapWithoutNoiseInSeconds - attacker.lapWithoutNoiseInSeconds;
+    /* Few cars are that much quicker, so nearly every pair ends here. */
+    if (advantageInSeconds < passAnywhereAdvantageInSeconds) return false;
     const catches =
       attacker.cleanAirFinishInSeconds <
       defender.finishInSeconds + (attacker.run.followingGapInSeconds ?? followingGapInSeconds);
-    if (advantageInSeconds < passAnywhereAdvantageInSeconds || !catches) return false;
+    if (!catches) return false;
     moves.push({
       at,
       attackerDriverId: attacker.car.entry.driverId,
@@ -397,7 +403,7 @@ export function runBattleLap<Run extends BattleRun>({
       hitOnThisStretch.push(stretch);
     }
     const getsPast = (attacker: Stretch<Run>, defender: Stretch<Run>) => {
-      if (isNeutralised(meetingTimeOf(attacker, defender))) return false;
+      if (isMeetingNeutralised(attacker, defender)) return false;
       if (breezesPast(attacker, defender, spot.at)) return true;
       const gapInSeconds = attacker.startInSeconds - defender.startInSeconds;
       if (gapInSeconds > outOfReachInSeconds) return false;
@@ -490,16 +496,30 @@ export function runBattleLap<Run extends BattleRun>({
    * unless they are quick enough to pass anywhere.
    */
   startStretch(from, 1);
+  const stayingOut: Stretch<Run>[] = [];
+  const pitting: Stretch<Run>[] = [];
+  for (const stretch of order) (stretch.run.pitting ? pitting : stayingOut).push(stretch);
   const onTrack = settleTraffic(
-    order.filter(({ run }) => !run.pitting),
+    stayingOut,
     followingGapInSeconds,
     (attacker, defender) =>
-      !isNeutralised(meetingTimeOf(attacker, defender)) && breezesPast(attacker, defender, 1),
+      !isMeetingNeutralised(attacker, defender) && breezesPast(attacker, defender, 1),
   );
-  const pitting = order.filter(({ run }) => run.pitting);
-  for (const { run, finishInSeconds } of onTrack) run.finishInSeconds = finishInSeconds;
+  const finishers: Run[] = [];
+  for (const { run, finishInSeconds } of onTrack) {
+    run.finishInSeconds = finishInSeconds;
+    finishers.push(run);
+  }
   for (const { run, finishInSeconds } of pitting) {
     run.finishInSeconds = finishInSeconds + run.pitLossInSeconds;
+    finishers.push(run);
+  }
+  const spotTimesInSeconds = new Map<number, readonly number[]>();
+  for (const stretch of order) {
+    spotTimesInSeconds.set(stretch.car.gridSlot, stretch.spotTimesInSeconds);
+  }
+  for (const stretch of crashed) {
+    spotTimesInSeconds.set(stretch.car.gridSlot, stretch.spotTimesInSeconds);
   }
   /*
    * A fight-back that started on an earlier lap has used up one of its laps. A stop ends it, but only
@@ -513,13 +533,8 @@ export function runBattleLap<Run extends BattleRun>({
   }
   return {
     fightBacks,
-    finishers: [...onTrack, ...pitting].map(({ run }) => run),
-    spotTimesInSeconds: new Map(
-      (crashed.length > 0 ? [...order, ...crashed] : order).map(({ car, spotTimesInSeconds }) => [
-        car.gridSlot,
-        spotTimesInSeconds,
-      ]),
-    ),
+    finishers,
+    spotTimesInSeconds,
     moves,
     incidents,
     crashed: crashed.map(({ run }) => run),

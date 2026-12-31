@@ -520,6 +520,29 @@ describe('stopOnLapPlanner', () => {
     expect(stop?.stops[0]?.compound).not.toBe('soft');
   });
 
+  it('gives a car the same stop whatever it has planned at the circuit before', () => {
+    const damages: (CarDamage | null)[] = [
+      { permanentInSecondsPerLap: 0, frontWingInSecondsPerLap: 5, blownTyreInSecondsPerLap: 0 },
+      { permanentInSecondsPerLap: 0, frontWingInSecondsPerLap: 0, blownTyreInSecondsPerLap: 27 },
+      null,
+    ];
+    const cars = (['soft', 'medium', 'hard'] as const).flatMap((compound) =>
+      [1, 4, 8].flatMap((lap) =>
+        damages.map((damage) => ({
+          tyresOn: { compound, tyreAge: lap - 1 },
+          lap,
+          usedCompounds: [compound],
+          damage,
+        })),
+      ),
+    );
+    const plannedInTurn = cars.map((car) => stopOnLapPlanner(circuit, balance)(car));
+    /* A copy of the circuit has no plans kept from the cars before. */
+    const plannedAlone = cars.map((car) => stopOnLapPlanner({ ...circuit }, balance)(car));
+
+    expect(plannedInTurn).toEqual(plannedAlone);
+  });
+
   describe('with a damaged car', () => {
     /*
      * On softs after lap 4 of 10, both compounds raced. Boxing leaves 6 fresh soft laps, 3.0 s.

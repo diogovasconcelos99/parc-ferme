@@ -1407,9 +1407,14 @@ function nextLapWithoutNoiseInSeconds(
   const compound = currentCompound(car);
   if (compound === null) throw new RangeError(`${car.entry.driverId} has no starting tyre`);
   const { racePace: pace, tyreAge, stopsMade } = car;
+  const { referenceLapInSeconds, circuitWearMultiplier } = lapValues;
   const isOutLap = tyreAge === 0 && stopsMade.length > 0;
   return (
-    lapTime({ pace, compound, tyreAge, ...lapValues, noise: 0 }, tyres) +
+    /* Named one by one: every car does this on every lap, and spreading the values is slower. */
+    lapTime(
+      { pace, compound, tyreAge, referenceLapInSeconds, circuitWearMultiplier, noise: 0 },
+      tyres,
+    ) +
     (isOutLap ? (tyres.outLapLossInSeconds ?? 0) : 0) +
     damageLossInSecondsPerLap(car.damage)
   );

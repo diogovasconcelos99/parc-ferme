@@ -41,6 +41,12 @@ describe('the live race of a race with battles', () => {
       expect(timingTimesInSeconds).toEqual([...timingTimesInSeconds].sort((a, b) => a - b));
     }
     expect(timeline.passes.length).toBeGreaterThan(0);
+    /* A car is short of the pass before it is passed, on a lap it stops on too. */
+    expect(
+      timeline.passes.filter(
+        (pass) => pass.defenderApproachInSeconds >= pass.defenderTimeInSeconds,
+      ),
+    ).toEqual([]);
     const behindAfterPassing = timeline.passes.filter((pass) => {
       const order = orderAt(pass.attackerTimeInSeconds);
       return order.indexOf(pass.attackerDriverId) > order.indexOf(pass.defenderDriverId);

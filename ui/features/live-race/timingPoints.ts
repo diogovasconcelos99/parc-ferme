@@ -127,9 +127,15 @@ function passesOf(
     const lap = index + 1;
     return lapPassesOf(after).map((pass): TimelinePass => {
       const approachShare = Math.max(pass.share - APPROACH_SHARE, 0);
-      const approachOf = (driverId: string) =>
-        timeAtShare(carsById.get(driverId), lap, approachShare, shares, timeLosses);
-      const defenderApproachInSeconds = approachOf(pass.defenderDriverId);
+      const approachOf = (driverId: string, passTimeInSeconds: number) =>
+        timeAtShare(carsById.get(driverId), lap, approachShare, shares, timeLosses, {
+          share: pass.share,
+          seconds: passTimeInSeconds,
+        });
+      const defenderApproachInSeconds = approachOf(
+        pass.defenderDriverId,
+        pass.defenderTimeInSeconds,
+      );
       return {
         ...pass,
         lap,
@@ -138,7 +144,7 @@ function passesOf(
         defenderApproachInSeconds,
         attackerApproachInSeconds: Math.min(
           Math.max(
-            approachOf(pass.attackerDriverId),
+            approachOf(pass.attackerDriverId, pass.attackerTimeInSeconds),
             defenderApproachInSeconds + APPROACH_GAP_IN_SECONDS,
           ),
           pass.attackerTimeInSeconds,
@@ -149,8 +155,9 @@ function passesOf(
 }
 
 /*
- * When a car is a share of the way round a lap, at an even speed between its timing points and the
- * places it loses time on the lap, where it stands still.
+ * When a car is a share of the way round a lap, short of a pass, at an even speed between its timing
+ * points, the pass and the places it loses time on the lap, where it stands still. The pass counts
+ * because the next timing point may be the line, which on an in-lap has the whole stop in its time.
  */
 function timeAtShare(
   car: CarTimeline | undefined,
@@ -158,6 +165,7 @@ function timeAtShare(
   share: number,
   shares: readonly number[],
   timeLosses: readonly TimelineTimeLoss[],
+  pass: { readonly share: number; readonly seconds: number },
 ): number {
   const first = (lap - 1) * shares.length;
   const next = shares.findIndex((point) => point >= share);
@@ -165,6 +173,10 @@ function timeAtShare(
   let toShare = shares[next] ?? 1;
   let fromTime = car?.timingTimesInSeconds[first + next] ?? 0;
   let toTime = car?.timingTimesInSeconds[first + next + 1] ?? fromTime;
+  if (pass.share < toShare) {
+    toShare = pass.share;
+    toTime = pass.seconds;
+  }
   for (const loss of timeLosses) {
     if (loss.lap !== lap || loss.driverId !== car?.entry.driverId) continue;
     if (loss.share >= share && loss.share < toShare) {

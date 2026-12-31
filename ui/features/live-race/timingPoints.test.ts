@@ -102,14 +102,48 @@ describe('withTimingPoints', () => {
     expect(withTimingPoints(timeline, [0.3, 0.65], balance)).toBe(timed);
   });
 
+  it('has a car passed just before its stop short of the pass at its pace, without the stop', () => {
+    /* Bea's in-lap, after its last timing point before the line. */
+    vi.mocked(lapPassesOf).mockImplementation(({ lapsCompleted }) =>
+      lapsCompleted === 2
+        ? [
+            {
+              share: 0.9,
+              attackerDriverId: 'ana',
+              defenderDriverId: 'bea',
+              attackerTimeInSeconds: 191.9,
+              defenderTimeInSeconds: 192,
+            },
+          ]
+        : [],
+    );
+    const [pass] = withTimingPoints(
+      raceTimelineOf(fakeCircuitRaceLaps),
+      [0.3, 0.65],
+      balance,
+    ).passes;
+    vi.mocked(lapPassesOf).mockReturnValue([]);
+
+    /* 0.87, between the point at 0.825 (184.5 s) and the pass at 0.9. */
+    expect(pass?.defenderApproachInSeconds).toBeCloseTo(189);
+    expect(pass?.attackerApproachInSeconds).toBeCloseTo(189.1);
+  });
+
   describe('on a lap where a car passes another and loses time', () => {
     afterEach(() => {
       vi.mocked(lapPassesOf).mockReturnValue([]);
       vi.mocked(lapTimeLossesOf).mockReturnValue([]);
     });
 
-    /* Ana's lap 2, from 100 s: past Carl at `passShare`, and losing time at 0.4 of the lap. */
-    const anaOnLapTwo = (passShare: number, fromInSeconds: number, toInSeconds: number) => {
+    /*
+     * Ana's lap 2, from 100 s: passed by Carl at `passShare`, and losing time at 0.4 of the lap. A
+     * car that loses time where it is passed is passed as it gets there.
+     */
+    const anaOnLapTwo = (
+      { passShare, passedAtInSeconds }: { passShare: number; passedAtInSeconds: number },
+      fromInSeconds: number,
+      toInSeconds: number,
+    ) => {
       vi.mocked(lapTimeLossesOf).mockImplementation(({ lapsCompleted }) =>
         lapsCompleted === 2 ? [{ driverId: 'ana', share: 0.4, fromInSeconds, toInSeconds }] : [],
       );
@@ -120,8 +154,8 @@ describe('withTimingPoints', () => {
                 share: passShare,
                 attackerDriverId: 'carl',
                 defenderDriverId: 'ana',
-                attackerTimeInSeconds: 160,
-                defenderTimeInSeconds: 160,
+                attackerTimeInSeconds: passedAtInSeconds,
+                defenderTimeInSeconds: passedAtInSeconds,
               },
             ]
           : [],
@@ -130,18 +164,23 @@ describe('withTimingPoints', () => {
     };
 
     it('keeps the time lost, with its lap', () => {
-      expect(anaOnLapTwo(0.4, 139, 146).timeLosses).toEqual([
+      expect(anaOnLapTwo({ passShare: 0.4, passedAtInSeconds: 139 }, 139, 146).timeLosses).toEqual([
         { driverId: 'ana', lap: 2, share: 0.4, fromInSeconds: 139, toInSeconds: 146 },
       ]);
     });
 
     it('has the car short of the pass at its pace on that side of where it stood still', () => {
       /* 0.37, between the point at 0.3 (130 s) and getting to 0.4 at 139 s. */
-      expect(anaOnLapTwo(0.4, 139, 146).passes[0]?.defenderApproachInSeconds).toBeCloseTo(136.3);
+      expect(
+        anaOnLapTwo({ passShare: 0.4, passedAtInSeconds: 139 }, 139, 146).passes[0]
+          ?.defenderApproachInSeconds,
+      ).toBeCloseTo(136.3);
       /* 0.44, between moving on from 0.4 at 144 s and the point at 0.475 (147.5 s). */
-      expect(anaOnLapTwo(0.47, 139, 144).passes[0]?.defenderApproachInSeconds).toBeCloseTo(
-        144 + 3.5 * (0.04 / 0.075),
-      );
+      const passedAtInSeconds = 144 + 3.5 * (0.07 / 0.075);
+      expect(
+        anaOnLapTwo({ passShare: 0.47, passedAtInSeconds }, 139, 144).passes[0]
+          ?.defenderApproachInSeconds,
+      ).toBeCloseTo(144 + 3.5 * (0.04 / 0.075));
     });
   });
 });

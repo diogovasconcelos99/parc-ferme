@@ -312,17 +312,6 @@ describe('liveRaceView', () => {
     expect(view(99).planLine).toBe('No more stops planned: the front wing stays as it is.');
   });
 
-  it('gives what a stop costs when raced and with the safety car out', () => {
-    const { circuits, balance } = career.world;
-    const east = circuits.find(({ id }) => id === 'east');
-
-    expect(view(150).stopCosts).toEqual({ racing: '21.3 s', behindSafetyCar: '13.0 s' });
-    expect(stopCostInSeconds).toHaveBeenCalledWith(east, balance.tyres);
-    expect(safetyCarStopCostInSeconds).toHaveBeenCalledWith(east, balance, {
-      isOutLapRaced: false,
-    });
-  });
-
   it('gives the fastest lap to whoever has set it, none on the grid', () => {
     const holders = (raceTimeInSeconds: number) =>
       view(raceTimeInSeconds)
@@ -544,6 +533,36 @@ describe('pitCallView', () => {
 
     /* Bea crosses the line at the end of lap 1 with none. */
     expect(vi.mocked(wingChangeInSeconds).mock.lastCall?.[0]).toBeNull();
+  });
+
+  it('gives what a stop costs when raced and with the safety car out', () => {
+    const withTwoCompounds = withRules(2);
+    const { circuits, balance } = withTwoCompounds.world;
+    const east = circuits.find(({ id }) => id === 'east');
+
+    expect(pitCallView(withTwoCompounds, timeline, 50, 1, []).stopCosts).toEqual({
+      racing: '21.3 s',
+      behindSafetyCar: '13.0 s',
+    });
+    expect(stopCostInSeconds).toHaveBeenCalledWith(east, balance.tyres);
+    expect(safetyCarStopCostInSeconds).toHaveBeenCalledWith(east, balance, {
+      isOutLapRaced: false,
+    });
+  });
+
+  it('has a new front wing in both of those, while the player is racing', () => {
+    vi.mocked(damageAt).mockReturnValue(bentWing);
+    vi.mocked(wingChangeInSeconds).mockReturnValue(7.5);
+
+    expect(pitCallView(withRules(2), timeline, 50, 1, []).stopCosts).toEqual({
+      racing: '28.8 s',
+      behindSafetyCar: '20.5 s',
+    });
+    /* Carl has broken down. */
+    expect(pitCallView(withRules(2, 'carl'), timeline, 200, null, []).stopCosts).toEqual({
+      racing: '21.3 s',
+      behindSafetyCar: '13.0 s',
+    });
   });
 
   it('gives what a stop costs while the player has one to make', () => {

@@ -96,8 +96,10 @@ races. New tyres are cold on the lap after a stop, so
 stopping early does not always pay. Tuning
 lives in `engine/world/data/balance.json` (`qualifyingNoise`, `raceNoise`, `overtaking`, `tyres`),
 and `npm run simulate -- --race-outcomes` counts the races' outcomes: wins from pole and the front
-row, places moved, cars not classified, overtakes, places taken back, cars held up, lead changes, the winner's margin
-and gap to 10th, the winners' stops and how often the AI's undercuts work. That report and
+row, places moved, cars not classified, contact and the damage it does, penalties and the results they change,
+driver errors, safety cars, overtakes, places taken back, cars held up, lead changes, the winner's margin
+and gap to 10th, the winners' stops and how often the AI's undercuts work, leaving out those that
+damage, a penalty or a safety car had a part in. That report and
 `--strategy-metrics` also check the figures against the tuning targets (`scripts/targets.ts`).
 
 Every AI car races a strategy picked around the circuit's fastest plans

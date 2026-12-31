@@ -584,6 +584,8 @@ function printCareers(seedWorld: World, runs: number) {
 
 function printRaceOutcomes(world: World) {
   const outcomes = raceOutcomes(world, seasons, seed);
+  const { penalties } = outcomes;
+  const { retiringContactPenaltyInSeconds } = world.balance.penalties;
   console.log(
     `\n${outcomes.races} races of ${seasons} seasons from seed ${seed}, raced with the race state`,
   );
@@ -613,6 +615,34 @@ function printRaceOutcomes(world: World) {
         outcomes.damagePerRace.unplannedStops.toFixed(2),
       ],
       ['New front wings a race', outcomes.damagePerRace.newFrontWings.toFixed(2)],
+      ['Penalties a race', penalties.perRace.toFixed(2)],
+      ['Penalties a season per driver', penalties.perDriverSeason.toFixed(2)],
+      [
+        `${retiringContactPenaltyInSeconds} s ones among them`,
+        penalties.shares === null ? NO_VALUE : percent(penalties.shares.forRetiringContact, 1),
+      ],
+      [
+        'Penalties served racing / with a safety car out',
+        penalties.shares === null
+          ? NO_VALUE
+          : [penalties.shares.servedRacing, penalties.shares.servedWithSafetyCar]
+              .map((share) => percent(share, 1))
+              .join(' / '),
+      ],
+      [
+        'Penalties added at the flag / never counted',
+        penalties.shares === null
+          ? NO_VALUE
+          : [penalties.shares.addedAtFlag, penalties.shares.neverCounted]
+              .map((share) => percent(share, 1))
+              .join(' / '),
+      ],
+      [
+        'Races where they change the order / podium / winner',
+        [penalties.orderChangeShare, penalties.podiumChangeShare, penalties.winnerChangeShare]
+          .map((share) => percent(share, 1))
+          .join(' / '),
+      ],
       ['Driver errors a race', outcomes.driverErrorsPerRace.toFixed(2)],
       ['Wide moments among them', outcomes.wideMomentsPerRace.toFixed(2)],
       ['Cars retired by driver errors a race', outcomes.errorRetirementsPerRace.toFixed(2)],

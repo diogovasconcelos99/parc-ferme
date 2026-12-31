@@ -4,6 +4,7 @@ import { lapTime } from '../../shared/format';
 import type { FastestLap } from './fastestLaps';
 import type { RaceIncident } from './incidents';
 import type { LiveRaceRow, StopCosts } from './liveRaceView';
+import type { PenaltyEvent } from './penalties';
 import { subscribeToEvents, type PreciseRaceTime } from './raceClock';
 import type { RaceEvent, SafetyCarEvent } from './raceEvents';
 import styles from './RaceToasts.module.css';
@@ -111,6 +112,7 @@ function RaceToast({
   }, [id, paused, onExpire]);
 
   if ('safetyCar' in event) return <SafetyCarToast event={event} stopCosts={stopCosts} />;
+  if ('penaltyInSeconds' in event) return <PenaltyToast penalty={event} rows={rows} />;
   return isFastestLap(event) ? (
     <FastestLapToast fastestLap={event} rows={rows} />
   ) : (
@@ -154,6 +156,31 @@ function FastestLapToast({
     >
       {row && <ToastCar row={row} />}
       <span className={styles.lapTime}>{lapTime(lapTimeInMilliseconds / 1000)}</span>
+    </Toast>
+  );
+}
+
+/* It names the other driver, as the contact may have been most of a lap ago. */
+function PenaltyToast({
+  penalty: { driverId, otherDriverId, penaltyInSeconds, lap },
+  rows,
+}: {
+  readonly penalty: PenaltyEvent;
+  readonly rows: readonly ToastRow[];
+}) {
+  const row = rows.find((candidate) => candidate.driverId === driverId);
+  const other = rows.find((candidate) => candidate.driverId === otherDriverId);
+  return (
+    <Toast
+      title={`${penaltyInSeconds} s penalty`}
+      titleClassName={styles.penalty}
+      lap={lap}
+      hasPlayer={row?.isPlayer ?? false}
+    >
+      {row && <ToastCar row={row} />}
+      <span className={styles.reason}>
+        {other ? `for contact with ${other.driverCode}` : 'for contact'}
+      </span>
     </Toast>
   );
 }

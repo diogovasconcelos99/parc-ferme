@@ -164,8 +164,8 @@ export function renderScreen({
           pitCallAt={(raceTimeInSeconds, callLap) =>
             pitCallView(career, timeline, raceTimeInSeconds, callLap, liveCalls)
           }
-          pitPlansFor={(callSlot, boxingFor) =>
-            pitPlansView(career, timeline, callSlot, boxingFor, (boxFor) =>
+          pitPlansFor={(callSlot, situation) =>
+            pitPlansView(career, timeline, callSlot, situation, (boxFor) =>
               planAfterCall(game, livePlan, liveCalls, { ...callSlot, boxFor }),
             )
           }

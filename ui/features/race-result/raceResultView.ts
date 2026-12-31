@@ -1,6 +1,7 @@
 import {
   compoundsUsed,
   driverStandings,
+  pendingPenaltyInSeconds,
   stintsOf,
   strategyOfCode,
   type Career,
@@ -48,6 +49,11 @@ interface ResultRow {
    * for a result without details.
    */
   readonly gapTitle: string | null;
+  /**
+   * The penalties not served by the flag, which the car's race time takes in, in seconds. 0 for none,
+   * and for a car that did not finish or was disqualified, whose result they do not change.
+   */
+  readonly penaltyInSeconds: number;
   /** Why the car retired; null for a car that did not, and for a result without details. */
   readonly retirementCause: RetirementCause | null;
 }
@@ -103,6 +109,20 @@ export function raceResultView(
   const disqualified = result.disqualified ?? [];
   const firstDisqualifiedIndex = result.classified.length + result.retired.length;
 
+  /* What a driver had still to serve at the flag, which was added to their race time. */
+  const penaltyAtFlagOf = (driverId: string) =>
+    pendingPenaltyInSeconds(details?.penalties ?? [], driverId);
+
+  /* The place a classified driver crossed the line in, among the classified ones. */
+  const placeOverTheLineOf = (classifiedDriverId: string) =>
+    result.classified
+      .map(({ driverId }, index) => ({
+        driverId,
+        gapInSeconds: (details?.gapsToLeaderInSeconds[index] ?? 0) - penaltyAtFlagOf(driverId),
+      }))
+      .sort((a, b) => a.gapInSeconds - b.gapInSeconds)
+      .findIndex(({ driverId }) => driverId === classifiedDriverId) + 1;
+
   /*
    * A car by its place in the result's lists (the classified cars, then the retired ones, then the
    * disqualified ones), the order the details follow. `position` is null for a car that has none.
@@ -145,6 +165,7 @@ export function raceResultView(
       gap: isDisqualified
         ? PIT_RULES_GAP
         : gapCell({ position, retiredOnLap, retirementCause, gapInSeconds, laps }),
+      penaltyInSeconds: position === null ? 0 : penaltyAtFlagOf(entry.driverId),
       retirementCause,
       gapTitle:
         isDisqualified && strategy
@@ -169,6 +190,7 @@ export function raceResultView(
     const retiredIndex = result.retired.findIndex((entry) => entry.driverId === playerDriverId);
     return raceStory({
       player,
+      placeOverTheLine: player.position === null ? null : placeOverTheLineOf(player.driverId),
       teammate: rows.find((car) => !car.isPlayer && car.teamId === player.teamId),
       retiredOnLap: retiredIndex < 0 ? undefined : details?.retiredOnLaps[retiredIndex],
       seasonPoints: standings.find((standing) => standing.id === playerDriverId)?.points ?? 0,

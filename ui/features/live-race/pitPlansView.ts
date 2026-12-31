@@ -20,6 +20,7 @@ import {
 } from '../../../engine';
 import { COMPOUND_NAMES } from '../../shared/compounds';
 import { damageAt, damageToAnswerAt, stayingOutLossOf } from './damage';
+import { penaltyAtStopOn } from './penalties';
 import type { CallSlot } from './pitCalls';
 import { raceAt, type RaceTimeline } from './raceTimeline';
 
@@ -31,7 +32,8 @@ export interface PitPlan {
   readonly stints: readonly Stint[];
   /**
    * What it leads to: "Rejoin P13 or better" for boxing, and for staying out "Next stop on lap 26" or
-   * "No more stops", or what the damage costs until then, "Est. loss 4.2 s by lap 26".
+   * "No more stops", what the damage costs until then, "Est. loss 4.2 s by lap 26", or the time added
+   * for want of a stop to serve it at, "5 s added at the flag".
    */
   readonly note: string;
   /** True for the one the car is doing. */
@@ -42,14 +44,18 @@ export interface PitPlan {
  * The plans boxing and staying out leave, for the call the player may make about the safety car, or
  * else about damage done on the lap.
  * `boxingFor` is the compound the car boxes for as things stand, or null when it stays out: boxing is
- * then for the compound its team would pick. `planAfter` gives the player's race on a choice. Empty
- * when the player's car is no longer running.
+ * then for the compound its team would pick. `raceTimeInSeconds` is the time now, for the penalties
+ * given by then, and `planAfter` gives the player's race on a choice. Empty when the player's car is no
+ * longer running.
  */
 export function pitPlansView(
   { world, season, playerDriverId }: Career,
   timeline: RaceTimeline,
   { lap, safetyCarCalledOnLap }: CallSlot,
-  boxingFor: TyreCompound | null,
+  {
+    boxingFor,
+    raceTimeInSeconds,
+  }: { readonly boxingFor: TyreCompound | null; readonly raceTimeInSeconds: number },
   planAfter: (boxFor: TyreCompound | null) => Strategy,
 ): readonly PitPlan[] {
   const { balance } = world;
@@ -63,6 +69,7 @@ export function pitPlansView(
   const tyresOn = atLapStart && currentCompound(atLapStart);
   if (!circuit || !(safetyCar ?? hit) || !car || !atLapStart || !tyresOn) return [];
   const damage = damageAt(timeline, { car, lapsCompleted: lap - 1 }, Infinity);
+  const penalty = penaltyAtStopOn(timeline, playerDriverId, { stopLap: lap, raceTimeInSeconds });
 
   const boxFor = boxingFor ?? teamsCompound() ?? tyresOn;
   const stayingOut = planAfter(null);
@@ -93,7 +100,9 @@ export function pitPlansView(
             )
           : nextStop
             ? `Next stop on lap ${nextStop.lap}`
-            : 'No more stops',
+            : penalty > 0
+              ? `${penalty} s added at the flag`
+              : 'No more stops',
       selected: boxingFor === null,
     },
   ];
@@ -104,15 +113,15 @@ export function pitPlansView(
    */
   function timeLostBoxing(): number {
     if (!circuit) return 0;
-    const wingChange = wingChangeInSeconds(damage, timeline.laps - lap, balance.damage);
+    const extra = wingChangeInSeconds(damage, timeline.laps - lap, balance.damage) + penalty;
     if (safetyCar) {
       const isOutLapRaced = lap === safetyCar.lastLap;
-      return safetyCarStopCostInSeconds(circuit, balance, { isOutLapRaced }) + wingChange;
+      return safetyCarStopCostInSeconds(circuit, balance, { isOutLapRaced }) + extra;
     }
     const lostOnLap = hit
       ? hit.lostTimeInSeconds + damageLossInSecondsPerLap(damage) * (1 - hit.share)
       : 0;
-    return stopCostInSeconds(circuit, balance.tyres) + wingChange + lostOnLap;
+    return stopCostInSeconds(circuit, balance.tyres) + extra + lostOnLap;
   }
 
   function teamsCompound(): TyreCompound | undefined {

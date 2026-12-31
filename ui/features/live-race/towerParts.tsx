@@ -3,6 +3,7 @@ import { TeamColourBar } from '../../shared/components/TeamColourBar';
 import { finishCell } from '../../shared/format';
 import { ChequeredFlagIcon } from './ChequeredFlagIcon';
 import type { LiveRaceRow } from './liveRaceView';
+import { penaltyMark } from './penalties';
 import styles from './Tower.module.css';
 
 /* The parts of a row that the compact and full towers share. */
@@ -43,6 +44,7 @@ export function PositionCell({
   );
 }
 
+/** Team, code and one mark: the penalty a car has still to serve comes before the fastest lap. */
 export function DriverCell({
   row,
   className,
@@ -56,7 +58,13 @@ export function DriverCell({
       <abbr className={styles.code} title={row.driverName}>
         {row.driverCode}
       </abbr>
-      {row.fastestLap && <StopwatchIcon />}
+      {row.penaltyInSeconds > 0 ? (
+        <span className={styles.penalty} title={`${row.penaltyInSeconds} s penalty still to serve`}>
+          {penaltyMark(row.penaltyInSeconds)}
+        </span>
+      ) : (
+        row.fastestLap && <StopwatchIcon />
+      )}
     </td>
   );
 }

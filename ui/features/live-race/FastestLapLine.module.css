@@ -17,7 +17,7 @@
   align-items: center;
   gap: var(--space-2);
   box-sizing: border-box;
-  max-width: 15.25rem;
+  max-width: 16.75rem;
   height: 2rem;
   padding-inline: var(--space-2);
   font-variant-numeric: tabular-nums;

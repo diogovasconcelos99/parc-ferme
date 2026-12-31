@@ -13,6 +13,7 @@ const row: LiveRaceRow = {
   driverName: 'Ana',
   driverCode: 'ANA',
   fastestLap: false,
+  penaltyInSeconds: 0,
   tookFlag: false,
   raceTime: null,
   teamId: 'alpha',

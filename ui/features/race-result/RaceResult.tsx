@@ -78,6 +78,11 @@ export function RaceResult({ race, onCalendar, onStandings, onDriver, onTeam }: 
                 {row.noQualifyingTime && (
                   <Marker title={NO_QUALIFYING_TIME_TITLE}>{NO_QUALIFYING_TIME_MARK}</Marker>
                 )}
+                {row.penaltyInSeconds > 0 && (
+                  <Marker title={`${row.penaltyInSeconds} s penalty added at the flag`}>
+                    {`+${row.penaltyInSeconds} s`}
+                  </Marker>
+                )}
               </td>
               <td>
                 <TeamLink teamId={row.teamId} name={row.teamName} onTeam={onTeam} />

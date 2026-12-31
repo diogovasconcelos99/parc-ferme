@@ -35,6 +35,7 @@ const race: RaceResultView = {
       ],
       gap: '58 laps',
       gapTitle: null,
+      penaltyInSeconds: 0,
       retirementCause: null,
     },
     {
@@ -55,6 +56,7 @@ const race: RaceResultView = {
       ],
       gap: '+12.3 s',
       gapTitle: null,
+      penaltyInSeconds: 0,
       retirementCause: null,
     },
     {
@@ -72,6 +74,7 @@ const race: RaceResultView = {
       stints: [{ compound: 'hard', laps: 11 }],
       gap: 'Mechanical · lap 12',
       gapTitle: null,
+      penaltyInSeconds: 0,
       retirementCause: null,
     },
     {
@@ -92,6 +95,7 @@ const race: RaceResultView = {
       ],
       gap: 'Pit rules',
       gapTitle: 'Disqualified: raced on 1 compound, fewer than the 2 the pit rules require.',
+      penaltyInSeconds: 0,
       retirementCause: null,
     },
   ],
@@ -172,6 +176,28 @@ describe('RaceResult', () => {
     expect(marks).toHaveLength(1);
     expect(marks[0]?.title).toBe('No time in qualifying: mechanical failure');
     expect(screen.getByRole('row', { name: /Bruno/ }).contains(marks[0] ?? null)).toBe(true);
+  });
+
+  it('marks a penalty added at the flag, explaining the mark', () => {
+    render(
+      <RaceResult
+        race={{
+          ...race,
+          rows: race.rows.map((row, index) =>
+            index === 0 ? { ...row, penaltyInSeconds: 10 } : row,
+          ),
+        }}
+        onCalendar={vi.fn()}
+        onStandings={vi.fn()}
+        onDriver={vi.fn()}
+        onTeam={vi.fn()}
+      />,
+    );
+
+    const marks = screen.getAllByText('+10 s');
+    expect(marks).toHaveLength(1);
+    expect(marks[0]?.title).toBe('10 s penalty added at the flag');
+    expect(screen.getByRole('row', { name: /Ana/ }).contains(marks[0] ?? null)).toBe(true);
   });
 
   it("gives the race's fastest lap over the result, and marks who set it", () => {

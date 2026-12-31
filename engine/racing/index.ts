@@ -21,6 +21,7 @@ export {
 } from './playerRace';
 export { endsFightBack, fightBackStartedByPass } from './battles';
 export { damageLossInSecondsPerLap, wingChangeInSeconds, withDamage } from './damage';
+export { pendingPenaltyInSeconds } from './penalties';
 export {
   isSlowedBySafetyCar,
   lastLapPitLossInSeconds,
@@ -50,6 +51,7 @@ export {
   type Entry,
   type Incident,
   type OvertakingMove,
+  type Penalty,
   type PlannedStop,
   type PointsSystem,
   type RaceResult,

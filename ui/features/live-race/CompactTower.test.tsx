@@ -13,6 +13,7 @@ const row = (driverCode: string, overrides: Partial<LiveRaceRow> = {}): LiveRace
   driverName: `Driver ${driverCode}`,
   driverCode,
   fastestLap: false,
+  penaltyInSeconds: 0,
   tookFlag: false,
   raceTime: null,
   teamId: 'alpha',
@@ -94,6 +95,18 @@ describe('CompactTower', () => {
       'WIN',
     );
     expect(rowCells('WIN')[2]).toBe('1:31:04.2');
+  });
+
+  it('marks the penalty a car has still to serve, in place of the fastest lap', () => {
+    tower('interval', [
+      row('LEA', { position: 1 }),
+      row('PEN', { fastestLap: true, penaltyInSeconds: 15 }),
+    ]);
+
+    expect(rowCells('PEN')[1]).toBe('PEN+15');
+    expect(rowCells('LEA')[1]).toBe('LEA');
+    expect(screen.getByTitle('15 s penalty still to serve')).toBeTruthy();
+    expect(screen.queryByRole('img', { name: 'Fastest lap' })).toBeNull();
   });
 
   it('says a car is in the box in place of its value, whatever the mode', () => {

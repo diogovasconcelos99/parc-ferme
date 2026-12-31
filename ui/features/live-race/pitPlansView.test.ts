@@ -18,11 +18,13 @@ import { stubById } from '../../testing/engineStubs';
 import { fakeCareer } from '../../testing/fakeCareer';
 import { fakeSafetyCarRaceLaps } from '../../testing/fakeSafetyCarRaceLaps';
 import { damageAt, damageToAnswerAt, stayingOutLossOf } from './damage';
+import { penaltyAtStopOn } from './penalties';
 import { raceTimelineOf } from './raceTimeline';
 import { pitPlansView } from './pitPlansView';
 
 vi.mock('../../../engine');
 vi.mock('./damage');
+vi.mock('./penalties');
 
 /* Called at 150 s, on lap 2 of 6, with Ana leading Bea by 2 s. */
 const timeline = raceTimelineOf(fakeSafetyCarRaceLaps);
@@ -53,7 +55,7 @@ const plansFor = (
     { ...career, playerDriverId } as Career,
     timeline,
     { lap, safetyCarCalledOnLap },
-    boxingFor,
+    { boxingFor, raceTimeInSeconds: 160 },
     planAfter,
   );
 
@@ -68,6 +70,7 @@ beforeEach(() => {
   vi.mocked(safetyCarStopCostInSeconds).mockReturnValue(13);
   vi.mocked(wingChangeInSeconds).mockReturnValue(0);
   vi.mocked(damageAt).mockReturnValue(null);
+  vi.mocked(penaltyAtStopOn).mockReturnValue(0);
   vi.mocked(damageToAnswerAt).mockReturnValue(undefined);
   plannerFor.mockReturnValue({ stops: [{ lap: 2, compound: 'medium' }], gainInSeconds: -3 });
   vi.mocked(stopOnLapPlanner).mockReturnValue(plannerFor);
@@ -116,6 +119,26 @@ describe('pitPlansView', () => {
 
   it('says when staying out leaves no stop to make', () => {
     expect(plansFor(null, { lap: 5 })[1]?.note).toBe('No more stops');
+  });
+
+  it('says a penalty is added at the flag when staying out leaves no stop to serve it at', () => {
+    vi.mocked(penaltyAtStopOn).mockReturnValue(5);
+
+    expect(plansFor(null, { lap: 5 })[1]?.note).toBe('5 s added at the flag');
+    expect(plansFor(null)[1]?.note).toBe('Next stop on lap 5');
+    expect(penaltyAtStopOn).toHaveBeenLastCalledWith(timeline, 'bea', {
+      stopLap: 2,
+      raceTimeInSeconds: 160,
+    });
+  });
+
+  it('counts a penalty to serve in where boxing leaves the car', () => {
+    vi.mocked(safetyCarStopCostInSeconds).mockReturnValue(1);
+    const anasNote = () => plansFor('hard', { playerDriverId: 'ana' })[0]?.note;
+
+    expect(anasNote()).toBe('Rejoin P1');
+    vi.mocked(penaltyAtStopOn).mockReturnValue(5);
+    expect(anasNote()).toBe('Rejoin P2 or better');
   });
 
   it('has none without a safety car or damage to answer', () => {

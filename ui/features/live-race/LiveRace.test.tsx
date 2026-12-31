@@ -39,12 +39,46 @@ const viewAt = (raceTimeInSeconds: number, started: boolean): LiveRaceView => ({
   laps: 2,
   planLine: null,
   damage: { lossPerLap: 'None', kinds: null, severity: 'none' },
+  placeWithPenalties: null,
   safetyCarLine: null,
   playerStints: null,
   disqualifiedLine: null,
+  penaltiesLine: null,
   rows: [],
   fastestLap: null,
   finished: raceTimeInSeconds >= 20,
+});
+
+/* The same, with the player's car, Ana, running fourth. */
+const running = (raceTimeInSeconds: number, started: boolean): LiveRaceView => ({
+  ...viewAt(raceTimeInSeconds, started),
+  rows: [
+    {
+      position: 4,
+      placesGained: 0,
+      disqualified: false,
+      driverId: 'ana',
+      driverName: 'Ana',
+      driverCode: 'ANA',
+      fastestLap: false,
+      penaltyInSeconds: 0,
+      tookFlag: false,
+      raceTime: null,
+      teamId: 'alpha',
+      teamName: 'Alpha',
+      isPlayer: true,
+      stints: [{ compound: 'soft' as const, laps: 4 }],
+      compound: 'soft',
+      tyreAge: 4,
+      sectors: NO_SECTORS,
+      lastLap: '1:30.000',
+      lastLapBest: null,
+      cleanAirLap: '1:29.500',
+      passChance: '-',
+      interval: '+0.4 s',
+      gap: '+3.0 s',
+    },
+  ],
 });
 
 /* A stand-in pit panel: Hard selected on lap 7, the lap a call is for whenever there is one. */
@@ -61,6 +95,7 @@ const pitCallAt = (_raceTimeInSeconds: number, callLap: number | null): PitCallV
   warningLine: 'The plan races on fewer than 2 compounds.',
   stopCost: '19.3 s',
   stopCostNote: null,
+  stopCostIncludes: null,
   isStopCheaper: false,
   stopCosts: { racing: '20.8 s', behindSafetyCar: '13.0 s' },
 });
@@ -190,35 +225,6 @@ describe('LiveRace', () => {
   });
 
   it("shows what a stop and any damage cost in the pit wall, beside the player's position", () => {
-    const running = (raceTimeInSeconds: number, started: boolean): LiveRaceView => ({
-      ...viewAt(raceTimeInSeconds, started),
-      rows: [
-        {
-          position: 4,
-          placesGained: 0,
-          disqualified: false,
-          driverId: 'ana',
-          driverName: 'Ana',
-          driverCode: 'ANA',
-          fastestLap: false,
-          tookFlag: false,
-          raceTime: null,
-          teamId: 'alpha',
-          teamName: 'Alpha',
-          isPlayer: true,
-          stints: [{ compound: 'soft' as const, laps: 4 }],
-          compound: 'soft',
-          tyreAge: 4,
-          sectors: NO_SECTORS,
-          lastLap: '1:30.000',
-          lastLapBest: null,
-          cleanAirLap: '1:29.500',
-          passChance: '-',
-          interval: '+0.4 s',
-          gap: '+3.0 s',
-        },
-      ],
-    });
     const raceWith = (damage: LiveRaceView['damage'], stopCostNote: string | null) => (
       <LiveRace
         timeline={timeline}
@@ -240,11 +246,57 @@ describe('LiveRace', () => {
     rerender(
       raceWith(
         { lossPerLap: '0.9 s', kinds: 'front wing, permanent', severity: 'damaged' },
-        'with a new wing',
+        'usually 21.3 s',
       ),
     );
-    expect(figure('Est. time lost per stop')).toBe('19.3 s with a new wing');
+    expect(figure('Est. time lost per stop')).toBe('19.3 s usually 21.3 s');
     expect(figure('Est. damage loss per lap')).toBe('0.9 s front wing, permanent');
+  });
+
+  it("has the player's place with penalties, and what a stop's cost takes in, under those figures", () => {
+    render(
+      <LiveRace
+        timeline={timeline}
+        outline={fakeCircuitOutline}
+        playerDriverId="ana"
+        viewAt={(...at) => ({
+          ...running(...at),
+          placeWithPenalties: { line: 'Est. P6 with penalties', change: 'worse' },
+        })}
+        pitCallAt={(...at) => ({ ...pitCallAt(...at), stopCostIncludes: 'incl. 5 s penalty' })}
+        pitPlansFor={noPlans}
+        onCall={vi.fn()}
+        onFinish={vi.fn()}
+      />,
+    );
+    const underFigure = (label: string) =>
+      screen.getByText(label).parentElement?.lastElementChild?.textContent;
+
+    expect(underFigure('Position')).toBe('Est. P6 with penalties');
+    expect(underFigure('Est. time lost per stop')).toBe('incl. 5 s penalty');
+    expect(underFigure('Gap ahead')).toBe('+0.4 s');
+  });
+
+  it('says what the penalties added at the flag do to their place, as a status', () => {
+    render(
+      <LiveRace
+        timeline={timeline}
+        outline={fakeCircuitOutline}
+        playerDriverId="ana"
+        viewAt={(...at) => ({
+          ...viewAt(...at),
+          penaltiesLine: 'P1 over the line, P4 with penalties added.',
+        })}
+        pitCallAt={pitCallAt}
+        pitPlansFor={noPlans}
+        onCall={vi.fn()}
+        onFinish={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('status').textContent).toBe(
+      'P1 over the line, P4 with penalties added.',
+    );
   });
 
   it('marks a disqualified car DSQ and tells the player why, as a status', () => {
@@ -261,6 +313,7 @@ describe('LiveRace', () => {
           driverName: 'Ana',
           driverCode: 'ANA',
           fastestLap: false,
+          penaltyInSeconds: 0,
           tookFlag: false,
           raceTime: null,
           teamId: 'alpha',
@@ -315,6 +368,7 @@ describe('LiveRace', () => {
       driverName,
       driverCode: driverName.toUpperCase(),
       fastestLap: false,
+      penaltyInSeconds: 0,
       tookFlag: false,
       raceTime: null,
       teamId: 'alpha',
@@ -375,6 +429,7 @@ describe('LiveRace', () => {
           driverName: 'Ana',
           driverCode: 'ANA',
           fastestLap: false,
+          penaltyInSeconds: 0,
           tookFlag: false,
           raceTime: null,
           teamId: 'alpha',
@@ -433,6 +488,7 @@ describe('LiveRace', () => {
               driverName: 'Ana',
               driverCode: 'ANA',
               fastestLap: false,
+              penaltyInSeconds: 0,
               tookFlag: false,
               raceTime: null,
               teamId: 'alpha',
@@ -636,7 +692,10 @@ describe('LiveRace', () => {
       expect(screen.getByText('At 10 s')).toBeTruthy();
       expect(plans()?.textContent).toContain('Rejoin P9 or better');
       expect(screen.queryByText('No more stops planned.')).toBeNull();
-      expect(plansFor).toHaveBeenLastCalledWith({ lap: 7, safetyCarCalledOnLap: 7 }, 'hard');
+      expect(plansFor).toHaveBeenLastCalledWith(
+        { lap: 7, safetyCarCalledOnLap: 7 },
+        { boxingFor: 'hard', raceTimeInSeconds: 10 },
+      );
     });
 
     it('makes the call about the safety car', () => {

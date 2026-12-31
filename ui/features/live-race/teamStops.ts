@@ -1,7 +1,7 @@
 /**
- * What the player's team does with their stops when contact damages the car or the safety car comes
- * out. The race settles it on the lap itself, so the car's state only shows it from the line; the
- * player is told as it happens, while they can still overrule it.
+ * What the player's team does with their stops when contact damages the car, the safety car comes out
+ * or it has a penalty to serve. For the first two the race settles it on the lap itself, so the car's
+ * state only shows it from the line; the player is told as it happens, while they can still overrule it.
  */
 import type { CarState, RaceCall } from '../../../engine';
 import { damageAt, damageToAnswerAt } from './damage';
@@ -50,7 +50,7 @@ function withDamageSinceLine(
       calledOnLap === lap && calledAtInSeconds > raceTimeInSeconds,
   );
   if (!afterLap || isSafetyCarComing) return { ...atLine, damage };
-  return { ...atLine, damage, plannedStops: stopsFrom(afterLap, lap) };
+  return { ...atLine, damage, plannedStops: stopsFrom(afterLap, lap, atLine) };
 }
 
 /*
@@ -69,12 +69,37 @@ function withSafetyCarStop(
   if (!afterLap || lap <= lapsCompleted) return carNow;
   /* The car may already be boxing on an earlier lap, before the one its team weighs a stop on. */
   const stopsBefore = carNow.plannedStops.filter((planned) => planned.lap < lap);
-  return { ...carNow, plannedStops: [...stopsBefore, ...stopsFrom(afterLap, lap)] };
+  const atLapStart = car.lapStates[lap - 1];
+  return { ...carNow, plannedStops: [...stopsBefore, ...stopsFrom(afterLap, lap, atLapStart)] };
 }
 
-/* The stop a car made on a lap, if any, and the ones it still planned after it. */
-function stopsFrom({ stopsMade, plannedStops }: CarState, lap: number): CarState['plannedStops'] {
-  return [...stopsMade.filter((made) => made.lap === lap), ...plannedStops];
+/*
+ * The stop a car made on a lap, if any, and the ones it still planned after it. A penalty is only
+ * given as the lap ends, so a stop brought forward to serve one is still where it was planned.
+ */
+function stopsFrom(
+  { stopsMade, plannedStops, stopForPenalty }: CarState,
+  lap: number,
+  atLapStart: CarState | undefined,
+): CarState['plannedStops'] {
+  const [next, ...laterStops] = plannedStops;
+  const isBroughtForward =
+    stopForPenalty !== undefined && stopForPenalty !== atLapStart?.stopForPenalty;
+  const stopsLeft =
+    next && isBroughtForward
+      ? [{ ...next, lap: stopForPenalty.plannedForLap }, ...laterStops]
+      : plannedStops;
+  return [...stopsMade.filter((made) => made.lap === lap), ...stopsLeft];
+}
+
+/**
+ * The lap the player's next stop was planned for before their team brought it forward to serve a
+ * penalty. Null when it did not, or the plan has changed since.
+ */
+export function lapBeforePenalty({ plannedStops, stopForPenalty }: CarState): number | null {
+  return stopForPenalty !== undefined && plannedStops[0]?.lap === stopForPenalty.lap
+    ? stopForPenalty.plannedForLap
+    : null;
 }
 
 /**

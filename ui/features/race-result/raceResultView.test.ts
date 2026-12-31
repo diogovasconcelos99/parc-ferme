@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   compoundsUsed,
   driverStandings,
+  pendingPenaltyInSeconds,
   stintsOf,
   strategyOfCode,
   type Strategy,
@@ -25,6 +26,7 @@ vi.mock('../../shared/names');
 
 beforeEach(() => {
   vi.mocked(namesOf).mockReturnValue(fakeNames);
+  vi.mocked(pendingPenaltyInSeconds).mockReturnValue(0);
   vi.mocked(driverStandings).mockReturnValue([
     { id: 'bea', position: 3, points: 12, finishes: [] },
   ]);
@@ -57,6 +59,7 @@ describe('raceResultView', () => {
           retirementCause: null,
           gap: '-',
           gapTitle: null,
+          penaltyInSeconds: 0,
         },
         {
           position: 2,
@@ -74,6 +77,7 @@ describe('raceResultView', () => {
           retirementCause: null,
           gap: '-',
           gapTitle: null,
+          penaltyInSeconds: 0,
         },
         {
           position: null,
@@ -91,6 +95,7 @@ describe('raceResultView', () => {
           retirementCause: null,
           gap: '-',
           gapTitle: null,
+          penaltyInSeconds: 0,
         },
         {
           position: null,
@@ -108,6 +113,7 @@ describe('raceResultView', () => {
           retirementCause: null,
           gap: '-',
           gapTitle: null,
+          penaltyInSeconds: 0,
         },
       ],
       story: {
@@ -174,6 +180,42 @@ describe('raceResultView', () => {
       lapTime: '1:22.096',
       lap: 33,
     });
+  });
+
+  it('has the penalties added at the flag for classified cars, and where the player was before', () => {
+    const penalties = ['bea', 'dan'].map((driverId) => ({
+      driverId,
+      givenOnLap: 3,
+      sizeInSeconds: 5,
+      servedOnLap: null,
+    }));
+    const race = {
+      ...fakeRace('north', [carl, ana, bea, dan], [carl, ana, bea], [dan]),
+      details: {
+        strategyCodes: ['S', 'S', 'S', 'S'],
+        retiredOnLaps: [4],
+        retirementCauses: ['mechanical' as const],
+        gapsToLeaderInSeconds: [0, 1, 4],
+        fastestLap: null,
+        safetyCars: [],
+        penalties,
+      },
+    };
+    vi.mocked(pendingPenaltyInSeconds).mockImplementation((_penalties, driverId) =>
+      ['bea', 'dan'].includes(driverId) ? 5 : 0,
+    );
+
+    const view = raceResultView({ ...career, season: fakeSeason(2027, [race]) }, 1);
+
+    expect(view?.rows.map((row) => [row.driverId, row.penaltyInSeconds])).toEqual([
+      ['carl', 0],
+      ['ana', 0],
+      ['bea', 5],
+      ['dan', 0],
+    ]);
+    expect(pendingPenaltyInSeconds).toHaveBeenCalledWith(penalties, 'bea');
+    /* Bea crossed the line a second before Carl. */
+    expect(view?.story?.result).toEqual({ value: 'P3', detail: 'P1 before the 5 s penalty' });
   });
 
   it("counts the player's season points up to that round only", () => {

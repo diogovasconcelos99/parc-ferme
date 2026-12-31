@@ -197,6 +197,12 @@ car is out itself, there is none.
   model. It never adds one, and keeps its plan when the safety car came out on the same lap. A
   penalty also counts in what a stop with the safety car out gains.
 
+The live race says so in a toast as a penalty is given, and marks the driver's row with the time still
+to serve, "+5", until they have stopped. The pit wall has the place the player would have with every
+penalty added, counts theirs in what a stop costs, and says which lap the next stop was planned for
+before it was brought forward. The tower keeps the order on the road to the end; the race result adds
+what was not served, and marks who it was added to.
+
 ### Driver errors
 
 A driver can also make a mistake alone, at a spot, with no other car involved. It has nothing to do

@@ -1,12 +1,18 @@
-import { expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import { fastestLapsOf } from './fastestLaps';
 import { raceIncidentsOf } from './incidents';
+import { penaltyEventsOf } from './penalties';
 import { raceEventsOf, SOON_BEATEN_IN_SECONDS } from './raceEvents';
 import type { RaceTimeline } from './raceTimeline';
 import type { SafetyCarPeriod } from './safetyCarPeriods';
 
 vi.mock('./fastestLaps');
 vi.mock('./incidents');
+vi.mock('./penalties');
+
+beforeEach(() => {
+  vi.mocked(penaltyEventsOf).mockReturnValue([]);
+});
 
 const fastestLap = (lap: number, timeInSeconds: number) => ({
   id: `fastest ${lap}`,
@@ -75,4 +81,25 @@ it('tells the safety car right after what brought it out, then the green flag', 
   ]);
   /* Out to the flag, there is no racing to go back to. */
   expect(eventsOf(true)).toHaveLength(2);
+});
+
+it('tells a penalty as it is given, on top of a fastest lap set at the same line', () => {
+  vi.mocked(raceIncidentsOf).mockReturnValue([
+    { id: 'contact', title: 'Contact', lap: 2, timeInSeconds: 120, cars: [] },
+  ]);
+  vi.mocked(fastestLapsOf).mockReturnValue([fastestLap(2, 180)]);
+  vi.mocked(penaltyEventsOf).mockReturnValue([
+    {
+      id: 'penalty',
+      driverId: 'ana',
+      otherDriverId: 'bea',
+      penaltyInSeconds: 5,
+      lap: 2,
+      timeInSeconds: 180,
+    },
+  ]);
+
+  expect(
+    raceEventsOf({ safetyCarPeriods: [] } as unknown as RaceTimeline).map(({ id }) => id),
+  ).toEqual(['contact', 'fastest 2', 'penalty']);
 });

@@ -144,6 +144,15 @@ const carStateSchema = z
      */
     lastLapExtraStopInSeconds: z.number().min(0).optional(),
     /**
+     * The car's next stop, when its team brought it forward to serve a penalty: the lap it is now on
+     * and the one it was planned for before. Until the car next stops. Kept for showing: the race
+     * never reads it.
+     */
+    stopForPenalty: z
+      .strictObject({ lap: z.number().int().min(1), plannedForLap: z.number().int().min(1) })
+      .readonly()
+      .optional(),
+    /**
      * The slower car that passed this one and that it is fighting to get back past, with the laps
      * still to come on which it does. Only in a race with battles.
      */

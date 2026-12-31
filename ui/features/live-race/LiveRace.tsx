@@ -31,6 +31,12 @@ import type { PitPlan } from './pitPlansView';
 import { PitPlans } from './PitPlans';
 import { Button } from '../../shared/components/Button';
 
+const PLACE_CHANGE_STYLES = {
+  worse: styles.worsePlace,
+  same: undefined,
+  better: styles.betterPlace,
+};
+
 const DAMAGE_STYLES = {
   none: styles.noDamage,
   damaged: styles.damaged,
@@ -48,9 +54,13 @@ interface LiveRaceProps {
   readonly pitCallAt: (raceTimeInSeconds: number, callLap: number | null) => PitCallView;
   /**
    * What boxing and staying out each leave the player with, for a call about the safety car or
-   * damage, with the compound their car boxes for as things stand, or null when it stays out.
+   * damage, at a time on the race clock, with the compound their car boxes for as things stand, or
+   * null when it stays out.
    */
-  readonly pitPlansFor: (callSlot: CallSlot, boxingFor: TyreCompound | null) => readonly PitPlan[];
+  readonly pitPlansFor: (
+    callSlot: CallSlot,
+    situation: { readonly boxingFor: TyreCompound | null; readonly raceTimeInSeconds: number },
+  ) => readonly PitPlan[];
   /** Makes a pit call: the race is worked out again from the lap it is for. */
   readonly onCall: (call: RaceCall) => void;
   /** Buttons that change the game are disabled while true. */
@@ -72,8 +82,10 @@ interface LiveRaceProps {
  * with the plans boxing and staying out leave side by side and the team's choice ticked, for the
  * player to change or let be. Sim to flag jumps to the end of the race, still on this screen. The
  * race's fastest lap stays over the tower. Crashes, driver errors, breakdowns, new fastest laps not
- * about to be beaten and the safety car pop up as toasts over the map as they happen, and the
- * tower's header says when the safety car is out and when it goes in. The player leaves only through Race
+ * about to be beaten, penalties and the safety car pop up as toasts over the map as they happen, and
+ * the tower's header says when the safety car is out and when it goes in. A penalty still to be served
+ * is marked in the tower, and the pit wall has the place it would leave the player in and counts it in
+ * what a stop costs. The player leaves only through Race
  * result, at the flag, which records the race with the calls made, so how it was watched never
  * changes how it ends.
  */
@@ -130,7 +142,10 @@ export function LiveRace({
       damageToAnswerAt(timeline, playerDriverId, callSlot.lap, clock.shownTimeInSeconds) !==
         undefined);
   const pitPlans = isChoiceDue
-    ? pitPlansFor(callSlot, pitCall.tyres.find((tyre) => tyre.selected)?.compound ?? null)
+    ? pitPlansFor(callSlot, {
+        boxingFor: pitCall.tyres.find((tyre) => tyre.selected)?.compound ?? null,
+        raceTimeInSeconds: clock.shownTimeInSeconds,
+      })
     : [];
   const [fullTiming, setFullTiming] = useState(false);
   const [debug, setDebug] = useState(false);
@@ -241,7 +256,16 @@ export function LiveRace({
           <div className={`${styles.pitWallLayout} ${isChoiceDue ? styles.awaitingChoice : ''}`}>
             {player && (
               <dl className={styles.figures}>
-                <Figure label="Position" valueClassName={styles.positionValue}>
+                <Figure
+                  label="Position"
+                  valueClassName={styles.positionValue}
+                  detail={view.placeWithPenalties?.line}
+                  detailClassName={
+                    view.placeWithPenalties
+                      ? PLACE_CHANGE_STYLES[view.placeWithPenalties.change]
+                      : undefined
+                  }
+                >
                   {player.position === null ? finishCell(player) : `P${player.position}`}
                 </Figure>
                 <Figure label="Gap ahead" valueClassName={styles.gapValue}>
@@ -254,6 +278,7 @@ export function LiveRace({
                 <Figure
                   label="Est. time lost per stop"
                   valueClassName={`${styles.stopValue} ${pitCall.isStopCheaper ? styles.cheaperStop : ''}`}
+                  detail={pitCall.stopCostIncludes}
                 >
                   {pitCall.stopCost ?? NO_VALUE}
                   {pitCall.stopCostNote !== null && (
@@ -313,6 +338,11 @@ export function LiveRace({
                   {view.disqualifiedLine}
                 </p>
               )}
+              {view.penaltiesLine !== null && (
+                <p role="status">
+                  <strong>{view.penaltiesLine}</strong>
+                </p>
+              )}
             </div>
           </div>
         </section>
@@ -334,17 +364,23 @@ function Tyre({ row: { compound, tyreAge } }: { readonly row: LiveRaceRow }) {
 function Figure({
   label,
   valueClassName,
+  detail,
+  detailClassName,
   children,
 }: {
   readonly label: string;
   /** Holds room for the widest value, so that a change of value moves nothing beside it. */
   readonly valueClassName?: string | undefined;
+  /** A line under the value, whose room is held when there is none. */
+  readonly detail?: string | null | undefined;
+  readonly detailClassName?: string | undefined;
   readonly children: ReactNode;
 }) {
   return (
     <div>
       <dt>{label}</dt>
       <dd className={valueClassName}>{children}</dd>
+      {detail && <dd className={`${styles.figureDetail} ${detailClassName ?? ''}`}>{detail}</dd>}
     </div>
   );
 }

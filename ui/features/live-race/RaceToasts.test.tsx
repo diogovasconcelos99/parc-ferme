@@ -173,6 +173,34 @@ describe('RaceToasts', () => {
     expect(shownTexts()).toEqual([]);
   });
 
+  it('says how big a penalty is, whose it is and who the contact was with, if it can tell', () => {
+    const { preciseTime, moveTo } = fakeClock();
+    const penaltyAt = (timeInSeconds: number, otherDriverId: string | null) => ({
+      id: `penalty ${timeInSeconds}`,
+      driverId: 'ana',
+      otherDriverId,
+      penaltyInSeconds: 5,
+      lap: 7,
+      timeInSeconds,
+    });
+    render(
+      <RaceToasts
+        events={[penaltyAt(10, 'bea'), penaltyAt(11, null)]}
+        preciseTime={preciseTime}
+        paused={false}
+        rows={rows}
+        stopCosts={stopCosts}
+      />,
+    );
+
+    moveTo(11);
+
+    expect(shownTexts()).toEqual([
+      '5 s penalty Lap 7ANAfor contact',
+      '5 s penalty Lap 7ANAfor contact with BEA',
+    ]);
+  });
+
   it("gives a new fastest lap's driver, time and lap", () => {
     const { preciseTime, moveTo } = fakeClock();
     const fastestLap = {

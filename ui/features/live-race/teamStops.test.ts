@@ -3,7 +3,7 @@ import type { CarState } from '../../../engine';
 import { fakeSafetyCarRaceLaps } from '../../testing/fakeSafetyCarRaceLaps';
 import { damageAt, damageToAnswerAt } from './damage';
 import { raceTimelineOf } from './raceTimeline';
-import { isTeamsChoice, playerCarAt } from './teamStops';
+import { isTeamsChoice, lapBeforePenalty, playerCarAt } from './teamStops';
 
 vi.mock('./damage');
 
@@ -110,6 +110,27 @@ describe('playerCarAt', () => {
       });
     });
 
+    it('keeps a stop brought forward for a penalty where it was, until the penalty is given', () => {
+      const stopForPenalty = { lap: 3, plannedForLap: 5 };
+      const { car, lapsCompleted } = beaHitOnLap1({
+        plannedStops: [{ lap: 3, compound: 'medium' }],
+        stopForPenalty,
+      });
+
+      const beaOnLap1 = playerCarAt(timeline, { car, lapsCompleted }, 50);
+      expect(beaOnLap1?.plannedStops).toEqual([later]);
+      expect(beaOnLap1?.stopForPenalty).toBeUndefined();
+      /* Over the line the penalty is given, and the stop stays brought forward from then on. */
+      const lapStates = car.lapStates.map((state, lap) =>
+        lap === 2
+          ? { ...state, stopsMade: [], plannedStops: [{ ...later, lap: 3 }], stopForPenalty }
+          : state,
+      );
+      expect(
+        playerCarAt(timeline, { car: { ...car, lapStates }, lapsCompleted: 1 }, 120)?.plannedStops,
+      ).toEqual([{ ...later, lap: 3 }]);
+    });
+
     it('has only the damage on a lap the car does not complete', () => {
       const { car, lapsCompleted } = beaHitOnLap1({});
       const retiring = { ...car, lapStates: car.lapStates.slice(0, 1) };
@@ -119,6 +140,22 @@ describe('playerCarAt', () => {
         damage: bentWing,
       });
     });
+  });
+});
+
+describe('lapBeforePenalty', () => {
+  const lapOf = (changes: Partial<CarState>) => {
+    const [grid] = bea.lapStates;
+    if (!grid) throw new Error('The fake race has a grid');
+    return lapBeforePenalty({ ...grid, plannedStops: [{ lap: 3, compound: 'hard' }], ...changes });
+  };
+
+  it('is the lap the next stop was brought forward from, while that is still the plan', () => {
+    const stopForPenalty = { lap: 3, plannedForLap: 5 };
+
+    expect(lapOf({ stopForPenalty })).toBe(5);
+    expect(lapOf({})).toBeNull();
+    expect(lapOf({ stopForPenalty, plannedStops: [{ lap: 4, compound: 'hard' }] })).toBeNull();
   });
 });
 

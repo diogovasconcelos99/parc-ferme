@@ -132,6 +132,13 @@ the pit wall shows the plans boxing and staying out leave side by side, with wha
 and the team's choice ticked, for the player to change or let be. The speed is then the player's to raise.
 Laps and sectors it slowed count towards no best.
 
+A driver given a penalty has it told in a toast and marked in the table, "+5", until they have served it
+at a stop. For the player, the pit wall counts it in what a stop costs, and says when the team has brought
+the next stop forward for it. Under their position it gives the place they would have with every penalty
+added, their own or another driver's: "Est. P6 with penalties". None of it shows before the penalty is
+given. The table keeps the order on the road to the end; the pit wall then says where the penalties not
+served leave the player, as the race result has it.
+
 Contact that damages the player's car leaves the same choice when boxing on that lap would put any of
 it right. With the safety car out on the same lap there is one choice, about both. Staying out then says what the damage costs
 until the next stop.

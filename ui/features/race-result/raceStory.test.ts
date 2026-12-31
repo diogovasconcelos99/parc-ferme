@@ -12,12 +12,20 @@ const car = (changes: Partial<Car> = {}): Car => ({
   stints: [],
   gap: '+4.0 s',
   gapTitle: null,
+  penaltyInSeconds: 0,
   retirementCause: null,
   ...changes,
 });
 
-const story = (player: Car, teammate?: Car, retiredOnLap?: number) =>
-  raceStory({ player, teammate, retiredOnLap, seasonPoints: 10, seasonLabel: 'this season' });
+const story = (player: Car, teammate?: Car, retiredOnLap?: number, placeOverTheLine = 5) =>
+  raceStory({
+    player,
+    placeOverTheLine,
+    teammate,
+    retiredOnLap,
+    seasonPoints: 10,
+    seasonLabel: 'this season',
+  });
 
 describe('raceStory', () => {
   it.each([
@@ -45,6 +53,14 @@ describe('raceStory', () => {
 
     expect(erred.headline).toBe('You crashed out on lap 40');
     expect(erred.result).toEqual({ value: 'DNF', detail: 'Driver error' });
+  });
+
+  it('says where a car was before a penalty that cost it places, and its gap for one that did not', () => {
+    const resultFrom = (placeOverTheLine: number) =>
+      story(car({ penaltyInSeconds: 10 }), undefined, undefined, placeOverTheLine).result;
+
+    expect(resultFrom(1)).toEqual({ value: 'P5', detail: 'P1 before the 10 s penalty' });
+    expect(resultFrom(5)).toEqual({ value: 'P5', detail: '+4.0 s behind the winner' });
   });
 
   it('says a winner won', () => {

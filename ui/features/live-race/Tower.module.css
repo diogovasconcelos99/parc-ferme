@@ -58,6 +58,19 @@
   vertical-align: middle;
 }
 
+/* Filled, so that it never reads as part of the gap beside it. As wide as "+15" needs. */
+.penalty {
+  display: inline-block;
+  padding: 0.125rem 0.1875rem;
+  border-radius: var(--radius-small);
+  background: var(--color-warning);
+  color: var(--color-background);
+  font-size: 0.6875rem;
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+  vertical-align: middle;
+}
+
 /* Held empty until the flag, so that nothing moves when the flags come out. */
 .table .flagCell {
   width: 0.75rem;

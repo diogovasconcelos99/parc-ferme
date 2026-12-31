@@ -188,6 +188,12 @@
   white-space: nowrap;
 }
 
+/* Room for the line under a value, held while there is none, so nothing moves as it comes and goes. */
+.figures > div {
+  position: relative;
+  padding-bottom: calc(1.45 * var(--font-size-detail));
+}
+
 .figures dt {
   color: var(--color-text-debug);
   font-size: var(--font-size-detail);
@@ -216,7 +222,7 @@
   min-width: calc(1.25rem + 3ch);
 }
 
-/* "28.8 s with a new wing" and "0.9 s front wing, permanent". */
+/* "24.5 s usually 31.8 s" and "0.9 s front wing, permanent". */
 .figures .stopValue {
   min-width: 10.5rem;
 }
@@ -240,6 +246,24 @@
 
 .figures .criticalDamage {
   color: var(--color-negative);
+}
+
+/* Out of the columns, as it can be wider than the value: the one under the position runs on. */
+.figures .figureDetail {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 0;
+  color: var(--color-text-debug);
+  font-size: var(--font-size-detail);
+  font-weight: normal;
+}
+
+.figures .worsePlace {
+  color: var(--color-warning);
+}
+
+.figures .betterPlace {
+  color: var(--color-positive);
 }
 
 /* What a figure is made up of, in small print beside it. */

@@ -27,17 +27,21 @@ interface StoryCar {
   readonly stints: readonly Stint[];
   readonly gap: string;
   readonly gapTitle: string | null;
+  readonly penaltyInSeconds: number;
   readonly retirementCause: RetirementCause | null;
 }
 
 export function raceStory({
   player,
+  placeOverTheLine,
   teammate,
   retiredOnLap,
   seasonPoints,
   seasonLabel,
 }: {
   readonly player: StoryCar;
+  /** Where the player crossed the line, before any penalty was added. Null when not classified. */
+  readonly placeOverTheLine: number | null;
   readonly teammate: StoryCar | undefined;
   /** The lap the player's car retired on, where the result kept it. */
   readonly retiredOnLap: number | undefined;
@@ -48,7 +52,7 @@ export function raceStory({
 }): RaceStory {
   return {
     headline: headlineOf(player, retiredOnLap),
-    result: resultOf(player),
+    result: resultOf(player, placeOverTheLine),
     points: { value: String(player.points), detail: `${seasonPoints} ${seasonLabel}` },
     teammate: teammate ? teammateFact(player, teammate) : null,
     stints: player.stints,
@@ -70,12 +74,19 @@ function headlineOf(car: StoryCar, retiredOnLap: number | undefined): string {
   return `${finished}, ${direction} ${Math.abs(gained)} ${places} from ${ordinal(car.grid)} on the grid`;
 }
 
-function resultOf(car: StoryCar): StoryFact {
+function resultOf(car: StoryCar, placeOverTheLine: number | null): StoryFact {
   if (car.disqualified) return { value: 'DSQ', detail: car.gapTitle ?? 'Against the pit rules' };
   if (car.position === null) {
     return { value: 'DNF', detail: RETIREMENT_CAUSE_TITLES[car.retirementCause ?? 'mechanical'] };
   }
   const value = `P${car.position}`;
+  /* The places a penalty cost say more than the gap, which the table has. */
+  if (car.penaltyInSeconds > 0 && placeOverTheLine !== null && placeOverTheLine < car.position) {
+    return {
+      value,
+      detail: `P${placeOverTheLine} before the ${car.penaltyInSeconds} s penalty`,
+    };
+  }
   if (car.position === 1) return { value, detail: 'Won the race' };
   return { value, detail: car.gap === NO_VALUE ? '' : `${car.gap} behind the winner` };
 }

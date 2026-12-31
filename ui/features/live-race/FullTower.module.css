@@ -29,9 +29,9 @@
   width: 2rem;
 }
 
-/* The team bar, the code and the stopwatch. */
+/* The team bar, the code and a penalty's mark or the stopwatch. */
 .table .driver {
-  width: 5rem;
+  width: 5.25rem;
 }
 
 /* "▼ 21". */

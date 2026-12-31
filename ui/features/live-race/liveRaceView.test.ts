@@ -24,12 +24,14 @@ import {
 import { damageAt, damageFigureOf } from './damage';
 import { liveRaceView, pitCallView } from './liveRaceView';
 import { fightBacksOf } from './fightBacks';
+import { penaltyAtStopOn, pendingPenaltyAt, placeWithPenalties } from './penalties';
 import { raceTimelineOf } from './raceTimeline';
 
 vi.mock('../../../engine');
 vi.mock('../../shared/names');
 vi.mock('./damage');
 vi.mock('./fightBacks');
+vi.mock('./penalties');
 /* These only read what they are given, so the real functions stand in for the mocks. */
 const engine = await vi.importActual<typeof import('../../../engine')>('../../../engine');
 
@@ -44,6 +46,9 @@ beforeEach(() => {
   vi.mocked(wingChangeInSeconds).mockReturnValue(0);
   /* No car has more damage than it last crossed the line with, which is none. */
   vi.mocked(damageAt).mockReturnValue(null);
+  vi.mocked(pendingPenaltyAt).mockReturnValue(0);
+  vi.mocked(penaltyAtStopOn).mockReturnValue(0);
+  vi.mocked(placeWithPenalties).mockReturnValue(null);
   vi.mocked(safetyCarStopCostInSeconds).mockReturnValue(13);
   vi.mocked(isSlowedBySafetyCar).mockImplementation(engine.isSlowedBySafetyCar);
   /* A stand-in that says what it was given: the stops made and the laps completed. */
@@ -312,6 +317,106 @@ describe('liveRaceView', () => {
     expect(view(99).planLine).toBe('No more stops planned: the front wing stays as it is.');
   });
 
+  describe('with penalties', () => {
+    const owing = (penaltyInSeconds: number, driverId = 'bea') =>
+      vi
+        .mocked(pendingPenaltyAt)
+        .mockImplementation((_timeline, penalised) =>
+          penalised === driverId ? penaltyInSeconds : 0,
+        );
+
+    it('has what each running car has to serve at that moment, and none for one that is out', () => {
+      vi.mocked(pendingPenaltyAt).mockReturnValue(5);
+
+      expect(view(200).rows.map((row) => [row.driverId, row.penaltyInSeconds])).toEqual([
+        ['bea', 5],
+        ['ana', 5],
+        ['carl', 0],
+      ]);
+      expect(pendingPenaltyAt).toHaveBeenCalledWith(timeline, 'bea', 200);
+    });
+
+    it('says the next stop serves it, and the lap that was planned for before', () => {
+      owing(5);
+      const broughtForward = {
+        ...timeline,
+        cars: timeline.cars.map((timed) =>
+          timed.entry.driverId === 'bea'
+            ? {
+                ...timed,
+                lapStates: timed.lapStates.map((state) => ({
+                  ...state,
+                  stopForPenalty: { lap: 1, plannedForLap: 2 },
+                })),
+              }
+            : timed,
+        ),
+      };
+
+      expect(view(0).planLine).toBe('Next stop: box on lap 1 for Hard, to serve the 5 s penalty.');
+      expect(liveRaceView(career, broughtForward, 0, true).planLine).toBe(
+        'Next stop: box on lap 1 (was 2) for Hard, to serve the 5 s penalty.',
+      );
+    });
+
+    it('says what becomes of a damaged front wing too', () => {
+      owing(5);
+      vi.mocked(damageAt).mockReturnValue(bentWing);
+      vi.mocked(wingChangeInSeconds).mockReturnValueOnce(7.5);
+
+      expect(view(0).planLine).toBe(
+        'Next stop: box on lap 1 for Hard, with a new wing and the 5 s penalty.',
+      );
+      expect(view(0).planLine).toBe(
+        'Next stop: box on lap 1 for Hard, with the 5 s penalty but no new wing.',
+      );
+      expect(view(99).planLine).toBe(
+        'No more stops planned: the front wing stays as it is, 5 s added at the flag.',
+      );
+    });
+
+    it('says it is added at the flag with no stop left to serve it at', () => {
+      owing(15);
+
+      expect(view(99).planLine).toBe('No more stops planned: 15 s added at the flag.');
+    });
+
+    it("has the player's place with every penalty added, their own or another driver's", () => {
+      /* Bea is second on the grid. */
+      const placeOnTheGrid = (place: number, penalised: string) => {
+        owing(5, penalised);
+        vi.mocked(placeWithPenalties).mockReturnValue(place);
+        return view(0).placeWithPenalties;
+      };
+
+      expect(placeOnTheGrid(3, 'bea')).toEqual({ line: 'Est. P3 with penalties', change: 'worse' });
+      expect(placeOnTheGrid(2, 'bea')).toEqual({ line: 'Est. P2 with penalties', change: 'same' });
+      expect(placeOnTheGrid(1, 'ana')).toEqual({
+        line: 'Est. P1 with penalties',
+        change: 'better',
+      });
+      expect(placeOnTheGrid(2, 'ana')).toBeNull();
+    });
+
+    it('keeps the order on the road to the end, and then says where penalties leave the player', () => {
+      owing(5);
+      vi.mocked(placeWithPenalties).mockReturnValue(2);
+
+      expect(view(199).penaltiesLine).toBeNull();
+      expect(view(200)).toMatchObject({
+        rows: [
+          { driverId: 'bea', position: 1, penaltyInSeconds: 5 },
+          { driverId: 'ana', position: 2 },
+          { driverId: 'carl' },
+        ],
+        placeWithPenalties: null,
+        penaltiesLine: 'P1 over the line, P2 with penalties added.',
+      });
+      vi.mocked(placeWithPenalties).mockReturnValue(1);
+      expect(view(200).penaltiesLine).toBeNull();
+    });
+  });
+
   it('gives the fastest lap to whoever has set it, none on the grid', () => {
     const holders = (raceTimeInSeconds: number) =>
       view(raceTimeInSeconds)
@@ -521,10 +626,51 @@ describe('pitCallView', () => {
 
     expect(pitCallView(withRules(2), timeline, 50, 1, [])).toMatchObject({
       stopCost: '28.8 s',
-      stopCostNote: 'with a new wing',
+      stopCostNote: null,
+      stopCostIncludes: 'incl. new wing',
       isStopCheaper: false,
     });
     expect(vi.mocked(wingChangeInSeconds).mock.lastCall?.slice(0, 2)).toEqual([bentWing, 1]);
+  });
+
+  it('adds a penalty to what a stop costs, on top of a new front wing', () => {
+    vi.mocked(damageAt).mockReturnValue(bentWing);
+    vi.mocked(penaltyAtStopOn).mockReturnValue(5);
+
+    expect(pitCallView(withRules(2), timeline, 50, 1, [])).toMatchObject({
+      stopCost: '26.3 s',
+      stopCostIncludes: 'incl. 5 s penalty',
+      stopCosts: { racing: '26.3 s', behindSafetyCar: '18.0 s' },
+    });
+    expect(penaltyAtStopOn).toHaveBeenCalledWith(timeline, 'bea', {
+      stopLap: 1,
+      raceTimeInSeconds: 50,
+    });
+    vi.mocked(wingChangeInSeconds).mockReturnValue(7.5);
+    expect(pitCallView(withRules(2), timeline, 50, 1, [])).toMatchObject({
+      stopCost: '33.8 s',
+      stopCostIncludes: 'incl. new wing + 5 s penalty',
+    });
+  });
+
+  it("says a stop brought forward to serve a penalty is the team's, unless the player called it", () => {
+    const broughtForward = {
+      ...timeline,
+      cars: timeline.cars.map((timed) => ({
+        ...timed,
+        lapStates: timed.lapStates.map((state) => ({
+          ...state,
+          stopForPenalty: { lap: 1, plannedForLap: 2 },
+        })),
+      })),
+    };
+    const callLine = (calls: RaceCall[]) =>
+      pitCallView(withRules(2), broughtForward, 50, 1, calls).callLine;
+
+    expect(callLine([])).toBe('Your team is boxing this lap for Hard.');
+    expect(callLine([{ lap: 1, boxFor: 'hard', safetyCarCalledOnLap: null }])).toBe(
+      'Boxing this lap for Hard.',
+    );
   });
 
   it('leaves out a front wing the stop on this lap changes from what one on the next lap costs', () => {
@@ -570,7 +716,8 @@ describe('pitCallView', () => {
       pitCallView(withRules(2, playerDriverId), timeline, raceTimeInSeconds, null, []).stopCost;
 
     expect([costAt(0), costAt(150)]).toEqual(['21.3 s', '21.3 s']);
-    /* At the flag there is none left to make, nor once Carl has broken down. */
+    /* Bea takes the flag at 198 s, before Ana: there is none left to make, nor once Carl has broken down. */
+    expect(costAt(198)).toBeNull();
     expect(costAt(10_000)).toBeNull();
     expect(costAt(200, 'carl')).toBeNull();
   });
@@ -662,12 +809,24 @@ describe('with the safety car out', () => {
     expect(costOn(520, 5)).toEqual(['21.3 s', null, false]);
   });
 
+  it('has a penalty and a new front wing in what a stop costs and what it usually does', () => {
+    vi.mocked(wingChangeInSeconds).mockReturnValue(7.5);
+    vi.mocked(penaltyAtStopOn).mockReturnValue(5);
+
+    expect(pitCallDuring(150, 2)).toMatchObject({
+      stopCost: '25.5 s',
+      stopCostNote: 'usually 33.8 s',
+      stopCostIncludes: 'incl. new wing + 5 s penalty',
+    });
+  });
+
   it('has a new front wing in what a stop costs and what it usually does', () => {
     vi.mocked(wingChangeInSeconds).mockReturnValue(7.5);
 
     expect(pitCallDuring(150, 2)).toMatchObject({
       stopCost: '20.5 s',
       stopCostNote: 'usually 28.8 s',
+      stopCostIncludes: 'incl. new wing',
       isStopCheaper: true,
     });
   });

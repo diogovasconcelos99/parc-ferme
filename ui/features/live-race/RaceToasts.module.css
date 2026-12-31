@@ -47,6 +47,7 @@
 }
 
 .timeLoss,
+.penalty,
 .safetyCar {
   color: var(--color-warning);
 }
@@ -84,6 +85,12 @@
 }
 
 .out {
+  color: var(--color-text-debug);
+}
+
+/* Close to the driver it is about, not a car of its own. */
+.reason {
+  margin-inline-start: calc(-1 * var(--space-2));
   color: var(--color-text-debug);
 }
 

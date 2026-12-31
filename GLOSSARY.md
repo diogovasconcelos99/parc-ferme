@@ -125,6 +125,10 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
   safety car out too. Any not **served** by the flag are added to its race time there. Until then they
   are **pending**, and change nothing on track. The team brings the next stop forward when that costs
   little, but never adds one. `[racing]`
+- **Place with penalties**: where a driver would be if every pending penalty, theirs and everyone
+  else's, were added now. The pit wall gives it as an estimate, "Est. P6 with penalties", until every
+  car is home. The live race keeps the order over the line to the end, so it can differ from the
+  classification. `[live-race]`
 - **Driver error**: a driver's own mistake at an overtaking spot, with no other car involved: it
   is a **wide moment**, which costs a little time, a **spin**, which costs more, or it retires the
   car. Likelier on tyres past their cliff, mostly the kinds that only cost time. A wide moment is

@@ -37,9 +37,10 @@ import { driverCodesOf } from './driverCodes';
 import { fastestLapsOf, lapTimesInMilliseconds, type FastestLap } from './fastestLaps';
 import { fightBacksOf, type FightBack } from './fightBacks';
 import { sectorCellsOf, type SectorCell, type SectorMark } from './sectorCells';
+import { penaltyAtStopOn, pendingPenaltyAt, placeWithPenalties } from './penalties';
 import { raceAt, type CarTimeline, type RaceTimeline } from './raceTimeline';
 import { isSlowedLap, safetyCarAt, type SafetyCarPeriod } from './safetyCarPeriods';
-import { isTeamsChoice, playerCarAt } from './teamStops';
+import { isTeamsChoice, lapBeforePenalty, playerCarAt } from './teamStops';
 
 export interface LiveRaceRow {
   /** Null for a car that has broken down, or that took the flag against the pit rules. */
@@ -54,6 +55,11 @@ export interface LiveRaceRow {
   readonly driverCode: string;
   /** True for the car that has set the fastest lap of the race so far. */
   readonly fastestLap: boolean;
+  /**
+   * The time it has to give up for penalties, still to be served or added at the flag, in seconds. 0
+   * for none, and for a car that is out or disqualified.
+   */
+  readonly penaltyInSeconds: number;
   /** True once a car has run every lap. */
   readonly tookFlag: boolean;
   /** The winner's time for the whole race, "1:31:04.2", once they take the flag. Null otherwise. */
@@ -106,9 +112,12 @@ export interface LiveRaceRow {
   readonly gap: string;
 }
 
-/** What a stop is expected to cost the player over the race, "19.3 s", a new front wing included. */
+/**
+ * What a stop is expected to cost the player over the race, "19.3 s", with a new front wing and any
+ * penalty to serve.
+ */
 export interface StopCosts {
-  /** The same figure the strategy screen gives, but for the wing. */
+  /** The same figure the strategy screen gives, but for those two. */
   readonly racing: string;
   readonly behindSafetyCar: string;
 }
@@ -124,6 +133,14 @@ export interface FastestLapView {
   readonly lapTime: string;
   /** The lap it was set on. */
   readonly lap: number;
+}
+
+/** Where the penalties still to be served would leave the player. */
+export interface PlaceWithPenalties {
+  /** "Est. P6 with penalties". */
+  readonly line: string;
+  /** How that compares with their place on the road. */
+  readonly change: 'worse' | 'same' | 'better';
 }
 
 export interface LiveRaceView {
@@ -153,12 +170,17 @@ export interface LiveRaceView {
    * left, and what becomes of a damaged front wing. Null once their car has broken down.
    */
   readonly planLine: string | null;
+  /**
+   * The place the player would have with every penalty still to be served added, their own or another
+   * driver's. Null when they have none and no one else's changes it, and once every car is home.
+   */
+  readonly placeWithPenalties: PlaceWithPenalties | null;
   /** What damage costs the player's car. Null once it has broken down. */
   readonly damage: DamageFigure | null;
   /**
    * Running cars in race order, then the cars that broke down, the latest first. At the flag, the
    * cars that took it against the pit rules come last, disqualified, and the cars behind them
-   * move up.
+   * move up. Penalties never change it: only the result adds what was not served.
    */
   readonly rows: readonly LiveRaceRow[];
   /** Null before a lap is complete. The laps of cars that have since retired count. */
@@ -168,6 +190,11 @@ export interface LiveRaceView {
    * "Disqualified: raced on 1 compound, fewer than the 2 the pit rules require." Null otherwise.
    */
   readonly disqualifiedLine: string | null;
+  /**
+   * What the penalties added at the flag do to the player's place, once every car is home: "P1 over
+   * the line, P4 with penalties added." Null when they leave it as it is.
+   */
+  readonly penaltiesLine: string | null;
   /** True once every car has taken the flag or broken down. */
   readonly finished: boolean;
 }
@@ -227,6 +254,7 @@ export function liveRaceView(
       position: index + 1,
       placesGained: (car.lapStates[lapsCompleted]?.gridSlot ?? index) - index,
       disqualified: false,
+      penaltyInSeconds: pendingPenaltyAt(timeline, car.entry.driverId, raceTimeInSeconds),
       stints: stintsSoFar(car.lapStates[lapsCompleted], lapsCompleted),
       ...tyreSetOf(car.lapStates[lapsCompleted]),
       sectors: sectorsOf(car.entry.driverId),
@@ -253,6 +281,7 @@ export function liveRaceView(
     position: null,
     placesGained: null,
     disqualified: false,
+    penaltyInSeconds: 0,
     stints: stintsSoFar(car.lapStates.at(-1), car.lapStates.length - 1),
     ...tyreSetOf(car.lapStates.at(-1)),
     sectors: sectorsOf(car.entry.driverId),
@@ -270,6 +299,7 @@ export function liveRaceView(
     position: null,
     placesGained: null,
     disqualified: true,
+    penaltyInSeconds: 0,
     stints: stintsSoFar(car.lapStates[lapsCompleted], lapsCompleted),
     ...tyreSetOf(car.lapStates[lapsCompleted]),
     sectors: sectorsOf(car.entry.driverId),
@@ -283,6 +313,13 @@ export function liveRaceView(
 
   const player = running.find(({ car }) => car.entry.driverId === playerDriverId);
   const playerCar = player && playerCarAt(timeline, player, raceTimeInSeconds);
+  const playerRow = runningRows.find((row) => row.isPlayer);
+  const penalisedPlace = placeWithPenalties(
+    timeline,
+    classified,
+    playerDriverId,
+    raceTimeInSeconds,
+  );
   return {
     year: season.year,
     circuitName: names.circuit(circuitId),
@@ -296,7 +333,17 @@ export function liveRaceView(
       laps: timeline.laps,
     }),
     safetyCarLine: safetyCar && !finished ? safetyCarLineOf(safetyCar, raceTimeInSeconds) : null,
-    planLine: player ? planLineOf(playerCar, timeline.laps, world.balance.damage) : null,
+    planLine: player
+      ? planLineOf(playerCar, {
+          laps: timeline.laps,
+          penaltyInSeconds: playerRow?.penaltyInSeconds ?? 0,
+          balance: world.balance.damage,
+        })
+      : null,
+    placeWithPenalties:
+      playerRow && penalisedPlace !== null && !finished
+        ? placeWithPenaltiesOf(playerRow, penalisedPlace)
+        : null,
     damage: playerCar ? damageFigureOf(playerCar.damage) : null,
     lap: finished
       ? timeline.laps
@@ -310,6 +357,10 @@ export function liveRaceView(
     disqualifiedLine: disqualifiedLineOf(
       disqualified.find(({ car }) => car.entry.driverId === playerDriverId),
     ),
+    penaltiesLine:
+      playerRow && penalisedPlace !== null && finished && penalisedPlace !== playerRow.position
+        ? `P${playerRow.position} over the line, P${penalisedPlace} with penalties added.`
+        : null,
     finished,
   };
 
@@ -477,24 +528,56 @@ function stopCost(seconds: number): string {
   return `${seconds.toFixed(1)} s`;
 }
 
-/* The player's next planned stop, from their car as it is now. */
+/* Where the player would be with every penalty added: nothing to say when that changes nothing. */
+function placeWithPenaltiesOf(
+  { position, penaltyInSeconds }: { readonly position: number; readonly penaltyInSeconds: number },
+  place: number,
+): PlaceWithPenalties | null {
+  if (penaltyInSeconds === 0 && place === position) return null;
+  return {
+    line: `Est. P${place} with penalties`,
+    change: place > position ? 'worse' : place < position ? 'better' : 'same',
+  };
+}
+
+/* The player's next planned stop, from their car as it is now, and any time they have to serve. */
 function planLineOf(
   car: CarState | undefined,
-  laps: number,
-  balance: Career['world']['balance']['damage'],
+  {
+    laps,
+    penaltyInSeconds,
+    balance,
+  }: {
+    readonly laps: number;
+    readonly penaltyInSeconds: number;
+    readonly balance: Career['world']['balance']['damage'];
+  },
 ): string {
   const next = car?.plannedStops[0];
   const damage = car?.damage ?? null;
   const isWingDamaged = (damage?.frontWingInSecondsPerLap ?? 0) > 0;
+  const hasPenalty = penaltyInSeconds > 0;
   if (!next) {
-    return isWingDamaged
-      ? 'No more stops planned: the front wing stays as it is.'
-      : 'No more stops planned.';
+    const whatHappens = [
+      ...(isWingDamaged ? ['the front wing stays as it is'] : []),
+      ...(hasPenalty ? [`${penaltyInSeconds} s added at the flag`] : []),
+    ].join(', ');
+    return whatHappens === '' ? 'No more stops planned.' : `No more stops planned: ${whatHappens}.`;
   }
-  const stop = `Next stop: box on lap ${next.lap} for ${COMPOUND_NAMES[next.compound]}`;
-  if (!isWingDamaged) return `${stop}.`;
-  const isWingChanged = wingChangeInSeconds(damage, laps - next.lap, balance) > 0;
-  return `${stop}, ${isWingChanged ? 'with' : 'without'} a new front wing.`;
+  const lapBefore = car ? lapBeforePenalty(car) : null;
+  const lap = lapBefore === null ? `${next.lap}` : `${next.lap} (was ${lapBefore})`;
+  const stop = `Next stop: box on lap ${lap} for ${COMPOUND_NAMES[next.compound]}`;
+  const isWingChanged = isWingDamaged && wingChangeInSeconds(damage, laps - next.lap, balance) > 0;
+  if (!hasPenalty) {
+    if (!isWingDamaged) return `${stop}.`;
+    return `${stop}, ${isWingChanged ? 'with' : 'without'} a new front wing.`;
+  }
+  /* "New wing" for short beside a penalty, so the line stays one line. */
+  const penalty = `the ${penaltyInSeconds} s penalty`;
+  if (!isWingDamaged) return `${stop}, to serve ${penalty}.`;
+  return isWingChanged
+    ? `${stop}, with a new wing and ${penalty}.`
+    : `${stop}, with ${penalty} but no new wing.`;
 }
 
 /** A tyre button on the player's pit panel. */
@@ -518,7 +601,7 @@ export interface PitCallView {
   /**
    * "Boxing this lap for Hard." or "Staying out next lap.", as "Your team is boxing this lap for
    * Hard." or "Your team is staying out this lap." when the team has settled it itself, about the
-   * safety car or damage; null when no call can be made.
+   * safety car, damage or a penalty; null when no call can be made.
    */
   readonly callLine: string | null;
   /**
@@ -530,11 +613,13 @@ export interface PitCallView {
   readonly warningLine: string | null;
   /**
    * What a stop called for now is expected to cost over the race, "19.3 s". Null with none left to
-   * make: at the flag, or once the car has retired.
+   * make: once the car has taken the flag, or retired.
    */
   readonly stopCost: string | null;
-  /** What makes that differ from usual: "with a new wing", "usually 19.3 s", or null. */
+  /** What it usually costs, "usually 19.3 s", while the safety car makes it less. Null otherwise. */
   readonly stopCostNote: string | null;
+  /** What that takes in besides the stop itself: "incl. new wing + 5 s penalty". Null for nothing. */
+  readonly stopCostIncludes: string | null;
   /** True when the safety car makes that less than usual. */
   readonly isStopCheaper: boolean;
   /** The same stop when raced and with the safety car out, whichever it is now, for the toasts. */
@@ -564,6 +649,9 @@ export function pitCallView(
   );
   const car = player && playerCarAt(timeline, player, raceTimeInSeconds);
   const wingChange = wingChangeAtStopInSeconds();
+  const penalty = penaltyAtNextStopInSeconds();
+  /* What a stop takes on top of a normal one, whether the safety car is out or not. */
+  const extra = wingChange + penalty;
   const cost = { stopCosts: stopCostsOf(), ...stopCostOf() };
   const boxFor =
     callLap === null
@@ -588,10 +676,14 @@ export function pitCallView(
   }
 
   const when = callLap === player.lapsCompleted + 1 ? 'this lap' : 'next lap';
-  const isTeamsIdea = isTeamsChoice(timeline, player.car, calls, {
-    lap: callLap,
-    raceTimeInSeconds,
-  });
+  const isBoxingForPenalty =
+    boxFor !== null &&
+    lapBeforePenalty(car) !== null &&
+    car.stopForPenalty?.lap === callLap &&
+    !calls.some((call) => call.lap === callLap);
+  const isTeamsIdea =
+    isBoxingForPenalty ||
+    isTeamsChoice(timeline, player.car, calls, { lap: callLap, raceTimeInSeconds });
   const doing = `${boxFor === null ? 'staying out' : 'boxing'} ${when}${
     boxFor === null ? '' : ` for ${COMPOUND_NAMES[boxFor]}`
   }.`;
@@ -642,38 +734,52 @@ export function pitCallView(
     return wingChangeInSeconds(damage, timeline.laps - stopLap, world.balance.damage);
   }
 
+  /* How much longer it takes for the penalties the car has to serve. */
+  function penaltyAtNextStopInSeconds(): number {
+    if (!player) return 0;
+    const stopLap = callLap ?? player.lapsCompleted + 1;
+    return penaltyAtStopOn(timeline, playerDriverId, { stopLap, raceTimeInSeconds });
+  }
+
   function stopCostsOf(): StopCosts {
     if (!circuit) return { racing: NO_VALUE, behindSafetyCar: NO_VALUE };
     const behindSafetyCar = safetyCarStopCostInSeconds(circuit, world.balance, {
       isOutLapRaced: false,
     });
     return {
-      racing: stopCost(stopCostInSeconds(circuit, world.balance.tyres) + wingChange),
-      behindSafetyCar: stopCost(behindSafetyCar + wingChange),
+      racing: stopCost(stopCostInSeconds(circuit, world.balance.tyres) + extra),
+      behindSafetyCar: stopCost(behindSafetyCar + extra),
     };
   }
 
-  function stopCostOf(): Pick<PitCallView, 'stopCost' | 'stopCostNote' | 'isStopCheaper'> {
-    if (!player || !car || !circuit || raceTimeInSeconds >= timeline.finishInSeconds) {
-      return { stopCost: null, stopCostNote: null, isStopCheaper: false };
+  function stopCostOf(): Pick<
+    PitCallView,
+    'stopCost' | 'stopCostNote' | 'stopCostIncludes' | 'isStopCheaper'
+  > {
+    if (!player || !car || !circuit || player.lapsCompleted >= timeline.laps) {
+      return { stopCost: null, stopCostNote: null, stopCostIncludes: null, isStopCheaper: false };
     }
+    const included = [
+      ...(wingChange > 0 ? ['new wing'] : []),
+      ...(penalty > 0 ? [`${penalty} s penalty`] : []),
+    ].join(' + ');
+    const stopCostIncludes = included === '' ? null : `incl. ${included}`;
     const safetyCar = safetyCarAt(timeline.safetyCarPeriods, raceTimeInSeconds);
     /* A car past the pit entry on the safety car's last lap can only stop once racing is back on. */
     const isStopCheaper =
       safetyCar !== undefined && callLap !== null && callLap <= safetyCar.lastLap;
-    const usual = stopCostInSeconds(circuit, world.balance.tyres) + wingChange;
+    const usual = stopCostInSeconds(circuit, world.balance.tyres) + extra;
     if (!isStopCheaper) {
-      const stopCostNote = wingChange > 0 ? 'with a new wing' : null;
-      return { stopCost: stopCost(usual), stopCostNote, isStopCheaper };
+      return { stopCost: stopCost(usual), stopCostNote: null, stopCostIncludes, isStopCheaper };
     }
     const cheaper =
       safetyCarStopCostInSeconds(circuit, world.balance, {
         isOutLapRaced: callLap === safetyCar.lastLap,
-      }) + wingChange;
+      }) + extra;
     return {
       stopCost: stopCost(cheaper),
-      /* A new front wing is in both, and there is no room to say so too. */
       stopCostNote: `usually ${stopCost(usual)}`,
+      stopCostIncludes,
       isStopCheaper,
     };
   }

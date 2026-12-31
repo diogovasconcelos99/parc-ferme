@@ -1874,6 +1874,34 @@ describe('penalties', () => {
       expect(penalised.size).toBeLessThan(race.cars.length);
     });
 
+    it('note the lap a stop was brought forward from until the car next stops', () => {
+      const raceBalance = blaming({ earlierStopWindowInSeconds: 2 });
+      const race = firstLap(raceBalance);
+      const driverId = race.penalties[0]?.driverId ?? '';
+      const stopForPenalty = { lap: 16, plannedForLap: 20 };
+
+      expect(carOf(race, driverId).stopForPenalty).toEqual(stopForPenalty);
+      expect(
+        race.cars.filter(
+          (car) => car.stopForPenalty && nextStopOf(race, car.entry.driverId) !== 16,
+        ),
+      ).toEqual([]);
+      const noMoreContact = {
+        ...raceBalance,
+        crashes: { ...raceBalance.crashes, contactChanceAtEqualPace: 0 },
+      };
+      const beforeStop = stepLaps(race, 14, noMoreContact);
+      expect(carOf(beforeStop, driverId).stopForPenalty).toEqual(stopForPenalty);
+      expect(carOf(stepLap(beforeStop, noMoreContact), driverId).stopForPenalty).toBeUndefined();
+    });
+
+    it('note nothing when no earlier stop costs little enough', () => {
+      const race = firstLap(blaming({ earlierStopWindowInSeconds: 0 }));
+
+      expect(race.penalties.length).toBeGreaterThan(0);
+      expect(race.cars.filter((car) => car.stopForPenalty)).toEqual([]);
+    });
+
     it('leave the plan alone for a team that already has one to serve', () => {
       const raceBalance = blaming();
       const pending = gridOf(4).map(({ driverId }) => ({ ...penalty, driverId }));

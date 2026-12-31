@@ -882,6 +882,7 @@ function completeLap(
       if (extraInSeconds > 0) car.lastLapExtraStopInSeconds = extraInSeconds;
       car.damage = damageAfterStop(car.damage, circuit.laps - lap, balance.damage);
       race.penalties = penaltiesAfterStop(race.penalties, car.entry.driverId, lap);
+      if (car.stopForPenalty !== undefined) car.stopForPenalty = undefined;
     } else {
       car.plannedStops = run.plannedStops;
       car.tyreAge += 1;
@@ -920,7 +921,7 @@ function givePenalties(
     const compound = currentCompound(carAtFault);
     if (race.safetyCar || !isFirstToServe || compound === null) continue;
     const { tyreAge, plannedStops } = carAtFault;
-    carAtFault.plannedStops = stopsWithNextBroughtForward(
+    const earlierStops = stopsWithNextBroughtForward(
       {
         tyresOn: { compound, tyreAge },
         fromLap: lap + 1,
@@ -930,6 +931,11 @@ function givePenalties(
       circuit,
       balance,
     );
+    const [stop] = plannedStops;
+    const [earlierStop] = earlierStops;
+    if (!stop || !earlierStop || earlierStop.lap === stop.lap) continue;
+    carAtFault.plannedStops = earlierStops;
+    carAtFault.stopForPenalty = { lap: earlierStop.lap, plannedForLap: stop.lap };
   }
 }
 

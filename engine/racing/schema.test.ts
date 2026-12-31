@@ -19,6 +19,7 @@ const details: RaceDetails = {
   gapsToLeaderInSeconds: [0, 4.5],
   fastestLap: null,
   safetyCars: [],
+  penalties: [],
 };
 
 describe('race result schema', () => {

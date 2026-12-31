@@ -258,8 +258,8 @@ export function safetyCarStopCostInSeconds(
 
 /**
  * What a stop on the last lap run cost a car in the pit lane, in seconds: less when the safety car
- * was out as the car reached the pit entry, and more for a new front wing, which takes as long
- * either way.
+ * was out as the car reached the pit entry, and more for a new front wing or a penalty, which take as
+ * long either way.
  */
 export function lastLapPitLossInSeconds(
   {
@@ -271,8 +271,8 @@ export function lastLapPitLossInSeconds(
   },
   {
     lastLapPitEntryInSeconds = Infinity,
-    lastLapWingChangeInSeconds = 0,
-  }: Pick<CarState, 'lastLapPitEntryInSeconds' | 'lastLapWingChangeInSeconds'>,
+    lastLapExtraStopInSeconds = 0,
+  }: Pick<CarState, 'lastLapPitEntryInSeconds' | 'lastLapExtraStopInSeconds'>,
   balance: SafetyCarBalance,
 ): number {
   const wasSafetyCarOut =
@@ -280,7 +280,7 @@ export function lastLapPitLossInSeconds(
   const pitLossInSeconds = wasSafetyCarOut
     ? safetyCarPitLossInSeconds(circuit, balance)
     : circuit.pitLossInSeconds;
-  return pitLossInSeconds + lastLapWingChangeInSeconds;
+  return pitLossInSeconds + lastLapExtraStopInSeconds;
 }
 
 /**

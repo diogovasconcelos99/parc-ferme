@@ -182,6 +182,30 @@ const damageBalanceSchema = z
   )
   .readonly();
 
+/** Who is blamed for contact, and the time penalties that follow (see penalties.ts). */
+const penaltyBalanceSchema = z
+  .strictObject({
+    /** The share of contacts that are the attacking driver's fault. 0 means none. */
+    attackerAtFaultShare: z.number().min(0).max(1),
+    /** The share that are the other driver's fault. The rest are racing incidents. */
+    defenderAtFaultShare: z.number().min(0).max(1),
+    /** The penalty for contact the other car carries on from, in seconds. */
+    contactPenaltyInSeconds: z.number().min(0),
+    /** The penalty for contact that puts the other car out of the race, in seconds. */
+    retiringContactPenaltyInSeconds: z.number().min(0),
+    /**
+     * How much time over the race, by the tyre model, a team gives up to serve a penalty sooner, by
+     * bringing its next stop forward, in seconds. 0 moves it only when that costs nothing.
+     */
+    earlierStopWindowInSeconds: z.number().min(0),
+  })
+  .refine(
+    ({ attackerAtFaultShare, defenderAtFaultShare }) =>
+      attackerAtFaultShare + defenderAtFaultShare <= 1 + 1e-9,
+    "The shares of contacts that are a driver's fault cannot add up to more than 1",
+  )
+  .readonly();
+
 /** The least and the most time a kind of driver error costs, in seconds (see lostTime.ts). */
 const lostTimeRangeSchema = z
   .strictObject({
@@ -379,6 +403,7 @@ export const raceBalanceSchema = z.strictObject({
   overtaking: overtakingBalanceSchema,
   crashes: crashBalanceSchema,
   damage: damageBalanceSchema,
+  penalties: penaltyBalanceSchema,
   errors: errorBalanceSchema,
   safetyCar: safetyCarBalanceSchema,
   tyres: tyreBalanceSchema,
@@ -391,6 +416,7 @@ export type TyreBalance = z.infer<typeof tyreBalanceSchema>;
 export type OvertakingBalance = z.infer<typeof overtakingBalanceSchema>;
 export type CrashBalance = z.infer<typeof crashBalanceSchema>;
 export type DamageBalance = z.infer<typeof damageBalanceSchema>;
+export type PenaltyBalance = z.infer<typeof penaltyBalanceSchema>;
 export type ErrorBalance = z.infer<typeof errorBalanceSchema>;
 export type SafetyCarBalance = z.infer<typeof safetyCarBalanceSchema>;
 export type BattleBalance = z.infer<typeof battleBalanceSchema>;

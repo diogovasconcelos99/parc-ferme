@@ -143,6 +143,7 @@ describe('raceResultView', () => {
         gapsToLeaderInSeconds: [0],
         fastestLap: null,
         safetyCars: stays.map(([calledOnLap = 0, lastLap = 0]) => ({ calledOnLap, lastLap })),
+        penalties: [],
       },
     };
 
@@ -161,6 +162,7 @@ describe('raceResultView', () => {
         gapsToLeaderInSeconds: [0, 1],
         fastestLap: { driverId: 'bea', lap: 33, lapTimeInSeconds: 82.096 },
         safetyCars: [],
+        penalties: [],
       },
     };
     const withFastestLap = { ...career, season: fakeSeason(2027, [race]) };
@@ -234,6 +236,7 @@ describe('raceResultView', () => {
         gapsToLeaderInSeconds: [0, 62.349],
         fastestLap: null,
         safetyCars: [],
+        penalties: [],
       },
     };
     const rowsOf = () =>
@@ -283,6 +286,7 @@ describe('raceResultView', () => {
           gapsToLeaderInSeconds: [0],
           fastestLap: null,
           safetyCars: [],
+          penalties: [],
         },
       };
       const world = {

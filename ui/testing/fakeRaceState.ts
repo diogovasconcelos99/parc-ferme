@@ -41,6 +41,7 @@ export const raceRoundEast =
     lapsCompleted,
     cars,
     safetyCars: [],
+    penalties: [],
     fastestLap: null,
     crashesEnabled: true,
   });

@@ -42,6 +42,7 @@ const raceOf = (...cars: CarState[]): RaceState => ({
   lapsCompleted: 0,
   crashesEnabled: true,
   safetyCars: [],
+  penalties: [],
   fastestLap: null,
   cars,
 });

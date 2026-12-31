@@ -36,6 +36,13 @@ export const fakeBalance: Balance = {
     frontWingChangeInSeconds: 7.5,
     blownTyreLapMultiplier: 1.3,
   },
+  penalties: {
+    attackerAtFaultShare: 0,
+    defenderAtFaultShare: 0,
+    contactPenaltyInSeconds: 5,
+    retiringContactPenaltyInSeconds: 10,
+    earlierStopWindowInSeconds: 2,
+  },
   errors: {
     wideMomentChancePerRace: 0,
     spinChancePerRace: 0,

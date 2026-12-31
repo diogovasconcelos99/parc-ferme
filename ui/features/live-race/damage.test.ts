@@ -40,10 +40,10 @@ beforeEach(() => {
 });
 
 describe('damageNameOf', () => {
-  it('names each kind of damage, and says when it is permanent', () => {
+  it('names each kind of damage', () => {
     expect(damageNameOf(bentWing)).toBe('front wing');
     expect(damageNameOf(blownTyre)).toBe('blown tyre');
-    expect(damageNameOf(damageOf({ permanentInSecondsPerLap: 0.3 }))).toBe('permanent damage');
+    expect(damageNameOf(damageOf({ permanentInSecondsPerLap: 0.3 }))).toBe('floor damage');
   });
 });
 
@@ -59,7 +59,7 @@ describe('damageFigureOf', () => {
 
   it('lists every kind a car has, and a blown tyre as critical', () => {
     expect(damageFigureOf(everything)).toMatchObject({
-      kinds: 'front wing, blown tyre, permanent',
+      kinds: 'front wing, blown tyre, floor',
       severity: 'critical',
     });
   });
@@ -169,7 +169,7 @@ describe('stayingOutLossOf', () => {
     expect(lossOf(bentWing, 19)).toBe('Est. loss 6.0 s by the flag');
   });
 
-  it('leaves out permanent damage, which boxing would not save', () => {
+  it('leaves out floor damage, which boxing would not save', () => {
     expect(lossOf({ ...blownTyre, permanentInSecondsPerLap: 0.5 }, 13)).toBe(
       'Est. loss 24.5 s by lap 13',
     );

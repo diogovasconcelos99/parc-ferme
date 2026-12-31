@@ -70,7 +70,7 @@ export const retirementCauseSchema = z.enum(['mechanical', 'crash', 'error']);
  */
 const carDamageSchema = z
   .strictObject({
-    /** Stays to the flag. */
+    /** Floor damage: stays to the flag. */
     permanentInSecondsPerLap: z.number().min(0),
     /** Until a stop changes the wing. */
     frontWingInSecondsPerLap: z.number().min(0),

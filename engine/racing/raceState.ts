@@ -1180,7 +1180,7 @@ interface DamagePlans {
 
 /*
  * What a team can do about damage from a contact on the lap being run. Null when there is nothing to
- * weigh: no stop helps permanent damage, and a car already stopping on the lap keeps its plan.
+ * weigh: no stop helps floor damage, and a car already stopping on the lap keeps its plan.
  */
 function damagePlansOf(
   { circuit }: Pick<WorkingRace, 'circuit'>,

@@ -222,7 +222,7 @@
   min-width: calc(1.25rem + 3ch);
 }
 
-/* "24.5 s usually 31.8 s" and "0.9 s front wing, permanent". */
+/* "24.5 s usually 31.8 s" and "0.9 s front wing, floor". */
 .figures .stopValue {
   min-width: 10.5rem;
 }

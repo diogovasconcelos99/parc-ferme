@@ -245,12 +245,12 @@ describe('LiveRace', () => {
 
     rerender(
       raceWith(
-        { lossPerLap: '0.9 s', kinds: 'front wing, permanent', severity: 'damaged' },
+        { lossPerLap: '0.9 s', kinds: 'front wing, floor', severity: 'damaged' },
         'usually 21.3 s',
       ),
     );
     expect(figure('Est. time lost per stop')).toBe('19.3 s usually 21.3 s');
-    expect(figure('Est. damage loss per lap')).toBe('0.9 s front wing, permanent');
+    expect(figure('Est. damage loss per lap')).toBe('0.9 s front wing, floor');
   });
 
   it("has the player's place with penalties, and what a stop's cost takes in, under those figures", () => {

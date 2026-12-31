@@ -154,7 +154,7 @@ has its own chance, whether the other one retires or not, and in the other 25% i
 
 | Damage     | Chance | Costs, per lap                     | Put right by                          |
 | ---------- | ------ | ---------------------------------- | ------------------------------------- |
-| Permanent  | 20%    | 0.2 to 0.5 s                       | nothing                               |
+| Floor      | 20%    | 0.2 to 0.5 s                       | nothing                               |
 | Front wing | 50%    | 0.2 to 1 s                         | a stop 7.5 s longer than a normal one |
 | Blown tyre | 5%     | 30% of the circuit's reference lap | any stop                              |
 
@@ -170,9 +170,10 @@ much slower than. Behind the safety car it costs nothing.
   blown tyre, and no sooner than 5 laps later with a damaged wing.
 - **With the safety car out**, damage counts in what a stop gains. The wing takes as long to change.
 
-The live race says which part was damaged in the toast for the contact, and the pit wall has what the
-damage costs the player's car on every lap, what a stop costs with a new wing and whether the next one
-changes it. All of it shows from the moment of the contact.
+The live race says in the toast for the contact which part was damaged and how much time each car
+lost there and then, and the pit wall has what the damage costs the player's car on every lap, what a
+stop costs with a new wing and whether the next one changes it. All of it shows from the moment of
+the contact.
 
 ### Penalties
 
@@ -224,7 +225,7 @@ with a move: every driver has the same chance, in traffic or in clean air.
 
 A wide moment costs 0.5 to 5 s and a spin 2 to 10 s. As in contact, the more time it is, the less
 likely, so they cost 2 s and 4.7 s on average. The car holds nobody up. A spin ends any fight-back it
-was on, but a wide moment does not.
+was on, but a wide moment does not. The live race says in the toast for it how much time it cost.
 
 A race has about 4.3 wide moments and one spin, and one retirement from an error every three or four
 races. Turning crashes off for a career turns these off too.

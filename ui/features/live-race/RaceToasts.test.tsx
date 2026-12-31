@@ -29,7 +29,7 @@ const incidentAt = (timeInSeconds: number, overrides: Partial<RaceIncident> = {}
   title: `At ${timeInSeconds} s`,
   lap: 7,
   timeInSeconds,
-  cars: [{ driverId: 'ana', retired: false, damage: null }],
+  cars: [{ driverId: 'ana', retired: false, damage: null, lostTimeInSeconds: null }],
   ...overrides,
 });
 const rows = ['ana', 'bea'].map((driverId) => ({
@@ -63,8 +63,8 @@ describe('RaceToasts', () => {
     const crash = incidentAt(10, {
       title: 'Crash',
       cars: [
-        { driverId: 'ana', retired: true, damage: null },
-        { driverId: 'bea', retired: true, damage: null },
+        { driverId: 'ana', retired: true, damage: null, lostTimeInSeconds: null },
+        { driverId: 'bea', retired: true, damage: null, lostTimeInSeconds: null },
       ],
     });
     render(
@@ -83,13 +83,13 @@ describe('RaceToasts', () => {
     expect(shownTexts()).toEqual(['Crash Lap 7ANA outBEA out']);
   });
 
-  it('says what is damaged on each car that carries on, and nothing for one that only lost time', () => {
+  it('says what is damaged on each car that carries on and how much time it lost, to the tenth', () => {
     const { preciseTime, moveTo } = fakeClock();
     const contact = incidentAt(10, {
       title: 'Contact',
       cars: [
-        { driverId: 'ana', retired: false, damage: 'front wing' },
-        { driverId: 'bea', retired: false, damage: null },
+        { driverId: 'ana', retired: false, damage: 'front wing', lostTimeInSeconds: 5.24 },
+        { driverId: 'bea', retired: false, damage: null, lostTimeInSeconds: 3.08 },
       ],
     });
     render(
@@ -104,7 +104,31 @@ describe('RaceToasts', () => {
 
     moveTo(10);
 
-    expect(shownTexts()).toEqual(['Contact Lap 7ANA front wingBEA']);
+    expect(shownTexts()).toEqual(['Contact Lap 7ANA front wing, lost 5.2 sBEA lost 3.1 s']);
+  });
+
+  it('says only what is damaged on a car that lost no time', () => {
+    const { preciseTime, moveTo } = fakeClock();
+    const crash = incidentAt(10, {
+      title: 'Crash',
+      cars: [
+        { driverId: 'ana', retired: true, damage: null, lostTimeInSeconds: null },
+        { driverId: 'bea', retired: false, damage: 'front wing', lostTimeInSeconds: null },
+      ],
+    });
+    render(
+      <RaceToasts
+        events={[crash]}
+        preciseTime={preciseTime}
+        paused={false}
+        rows={rows}
+        stopCosts={stopCosts}
+      />,
+    );
+
+    moveTo(10);
+
+    expect(shownTexts()).toEqual(['Crash Lap 7ANA outBEA front wing']);
   });
 
   it('takes a toast down after its time on screen, which stands still while paused', () => {

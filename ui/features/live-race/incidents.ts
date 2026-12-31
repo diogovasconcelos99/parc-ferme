@@ -12,6 +12,8 @@ export interface IncidentCar {
   readonly retired: boolean;
   /** What it damaged on a car that carries on, such as "front wing", or null. */
   readonly damage: string | null;
+  /** What it cost the car there and then, or null for one that is out or was only damaged. */
+  readonly lostTimeInSeconds: number | null;
 }
 
 export interface RaceIncident {
@@ -48,10 +50,11 @@ export function raceIncidentsOf(timeline: RaceTimeline): readonly RaceIncident[]
             : TIME_LOSS_TITLES[kind],
           lap: state.lapsCompleted,
           timeInSeconds,
-          cars: harmedCars.map(({ driverId, retired, damage }) => ({
+          cars: harmedCars.map(({ driverId, retired, damage, lostTimeInSeconds }) => ({
             driverId,
             retired,
             damage: damage ? damageNameOf(damage) : null,
+            lostTimeInSeconds: lostTimeInSeconds > 0 ? lostTimeInSeconds : null,
           })),
         }),
       ),
@@ -64,7 +67,14 @@ export function raceIncidentsOf(timeline: RaceTimeline): readonly RaceIncident[]
           title: RETIREMENT_CAUSE_TITLES.mechanical,
           lap: car.retiredOnLap,
           timeInSeconds: car.retiresAtInSeconds,
-          cars: [{ driverId: car.entry.driverId, retired: true, damage: null }],
+          cars: [
+            {
+              driverId: car.entry.driverId,
+              retired: true,
+              damage: null,
+              lostTimeInSeconds: null,
+            },
+          ],
         })
       : [],
   );

@@ -79,13 +79,26 @@
   gap: var(--space-1) var(--space-4);
 }
 
+/* Too long for one line, it goes on under the driver's code, past the team's colour. */
+.car {
+  padding-inline-start: 1rem;
+  text-indent: -1rem;
+  white-space: normal;
+}
+
 .code {
   font-weight: var(--font-weight-bold);
   text-decoration: none;
 }
 
-.out {
+.out,
+.lostTime {
   color: var(--color-text-debug);
+}
+
+.lostTime {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* Close to the driver it is about, not a car of its own. */

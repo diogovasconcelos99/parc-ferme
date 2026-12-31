@@ -65,7 +65,7 @@ describe('retakesOf', () => {
 });
 
 describe('contactsOf', () => {
-  it('lists the cars each contact retired or cost time, with its lap', () => {
+  it('lists the cars each contact retired, cost time or damaged, with its lap', () => {
     const lap = {
       lapsCompleted: 3,
       lastLapIncidents: [
@@ -83,12 +83,20 @@ describe('contactsOf', () => {
             { driverId: 'dee', retired: false, lostTimeInSeconds: 9 },
           ],
         },
+        {
+          at: 0.9,
+          cars: [
+            { driverId: 'eve', retired: true, lostTimeInSeconds: 0 },
+            { driverId: 'fay', retired: false, lostTimeInSeconds: 0, damage: {} },
+          ],
+        },
       ],
     } as unknown as RaceState;
 
     expect(contactsOf([lap])).toEqual([
       { lap: 3, harmedDriverIds: ['ann'] },
       { lap: 3, harmedDriverIds: ['cal', 'dee'] },
+      { lap: 3, harmedDriverIds: ['eve', 'fay'] },
     ]);
   });
 });

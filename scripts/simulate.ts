@@ -596,6 +596,23 @@ function printRaceOutcomes(world: World) {
       ['Starters not classified', percent(outcomes.notClassifiedShare, 1)],
       ['Contacts a race', outcomes.contactsPerRace.toFixed(2)],
       ['Cars retired by contact a race', outcomes.crashRetirementsPerRace.toFixed(2)],
+      ['Cars carrying on from contact a race', outcomes.damagePerRace.carsCarryingOn.toFixed(2)],
+      ['Cars damaged a race', outcomes.damagePerRace.carsDamaged.toFixed(2)],
+      [
+        'Permanent / front wing / blown tyre among them',
+        [
+          outcomes.damagePerRace.permanent,
+          outcomes.damagePerRace.frontWing,
+          outcomes.damagePerRace.blownTyre,
+        ]
+          .map((cars) => cars.toFixed(2))
+          .join(' / '),
+      ],
+      [
+        'Unplanned stops on the lap of the hit a race',
+        outcomes.damagePerRace.unplannedStops.toFixed(2),
+      ],
+      ['New front wings a race', outcomes.damagePerRace.newFrontWings.toFixed(2)],
       ['Driver errors a race', outcomes.driverErrorsPerRace.toFixed(2)],
       ['Wide moments among them', outcomes.wideMomentsPerRace.toFixed(2)],
       ['Cars retired by driver errors a race', outcomes.errorRetirementsPerRace.toFixed(2)],

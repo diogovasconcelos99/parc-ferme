@@ -1,8 +1,8 @@
 /**
  * How the races of simulated seasons play out: wins from pole and from the front row, places moved
- * from the grid, cars not classified, contact, driver errors, overtakes, traffic, gaps and the AI's undercuts.
+ * from the grid, cars not classified, contact, damage, driver errors, overtakes, traffic, gaps and the AI's undercuts.
  *
- * What a result does not keep (contacts, driver errors, overtakes, cars held up, lead changes and undercuts) needs the laps,
+ * What a result does not keep (contacts, damage, driver errors, overtakes, cars held up, lead changes and undercuts) needs the laps,
  * so each race is run again, lap by lap, and must end in the very result the season recorded.
  */
 import { isDeepStrictEqual } from 'node:util';
@@ -19,6 +19,7 @@ import {
   type RaceState,
 } from '../engine/racing';
 import { CLOSE_GAP_IN_SECONDS } from './callPolicies';
+import { damageOnLastLapOf, damageOutcomesOf, type DamageOutcomes } from './damageOutcomes';
 import { seasonRaces, type SeasonRace } from './seasonRaces';
 import { contactsOf, passesOf, RETAKE_PACE_BANDS, retakesOf } from './retakes';
 import { median } from './stats';
@@ -38,6 +39,8 @@ export interface RaceOutcomes {
   readonly contactsPerRace: number;
   /** Cars contact retired, a race. */
   readonly crashRetirementsPerRace: number;
+  /** Damage from contact and the stops it led to, each a race (see damageOutcomes.ts). */
+  readonly damagePerRace: DamageOutcomes;
   /** Drivers' own errors, a race: those that only cost time and those that retired the car. */
   readonly driverErrorsPerRace: number;
   /** Those of them that were wide moments, a race. */
@@ -107,6 +110,15 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
   let notClassified = 0;
   let contacts = 0;
   let crashRetirements = 0;
+  const damage = {
+    carsCarryingOn: 0,
+    carsDamaged: 0,
+    permanent: 0,
+    frontWing: 0,
+    blownTyre: 0,
+    unplannedStops: 0,
+    newFrontWings: 0,
+  };
   let driverErrors = 0;
   let wideMoments = 0;
   let errorRetirements = 0;
@@ -152,6 +164,14 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
       safetyCarStops.cars += cars;
       safetyCarStops.stopped += stopped;
     }
+    const raceDamage = damageOutcomesOf(laps);
+    damage.carsCarryingOn += raceDamage.carsCarryingOn;
+    damage.carsDamaged += raceDamage.carsDamaged;
+    damage.permanent += raceDamage.permanent;
+    damage.frontWing += raceDamage.frontWing;
+    damage.blownTyre += raceDamage.blownTyre;
+    damage.unplannedStops += raceDamage.unplannedStops;
+    damage.newFrontWings += raceDamage.newFrontWings;
     const passes = passesOf(laps, raceInput.balance);
     const raceContacts = contactsOf(laps);
     /* Retakes leave out what any incident cut short, but only contact counts as contact. */
@@ -208,6 +228,15 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
     notClassifiedShare: notClassified / starters,
     contactsPerRace: contacts / races,
     crashRetirementsPerRace: crashRetirements / races,
+    damagePerRace: {
+      carsCarryingOn: damage.carsCarryingOn / races,
+      carsDamaged: damage.carsDamaged / races,
+      permanent: damage.permanent / races,
+      frontWing: damage.frontWing / races,
+      blownTyre: damage.blownTyre / races,
+      unplannedStops: damage.unplannedStops / races,
+      newFrontWings: damage.newFrontWings / races,
+    },
     driverErrorsPerRace: driverErrors / races,
     wideMomentsPerRace: wideMoments / races,
     errorRetirementsPerRace: errorRetirements / races,
@@ -303,7 +332,8 @@ export interface Undercut {
  * policy to aim at and with as many stops made, stays out and stops on a later lap. Left out when
  * either car breaks down before both have stopped, and for stops with the safety car out, which
  * follow it rather than a rival. Also left out when the safety car comes out between the two stops,
- * as the cheaper second stop decides it. `laps[i]` is the race after i laps.
+ * as the cheaper second stop decides it, and when the car stopping first was damaged on that very
+ * lap, as the damage may be why it stops. `laps[i]` is the race after i laps.
  */
 export function undercutsOf(laps: readonly RaceState[]): Undercut[] {
   return laps.slice(1).flatMap((after, index) => {
@@ -320,6 +350,7 @@ export function undercutsOf(laps: readonly RaceState[]): Undercut[] {
       const gapInSeconds = car.raceTimeInSeconds - target.raceTimeInSeconds;
       const stops = car.stopsMade.length;
       if (gapInSeconds > CLOSE_GAP_IN_SECONDS || target.stopsMade.length !== stops) return [];
+      if (damageOnLastLapOf(after, driverId).length > 0) return [];
       if (stopsIn(after, driverId) === stops || stopsIn(after, targetDriverId) !== stops) return [];
       const targetStopLap = laps.findIndex((race) => stopsIn(race, targetDriverId) > stops);
       if (targetStopLap < 0) return [];

@@ -127,20 +127,20 @@ fight-back do not change it.
 
 | Pace gap, per lap | Chance of contact per move |
 | ----------------- | -------------------------- |
-| none              | 4%                         |
-| 0.10 s            | 3.2%                       |
-| 0.25 s            | 2.1%                       |
-| 0.50 s            | 0.8%                       |
-| 0.70 s            | 0.2%                       |
+| none              | 10%                        |
+| 0.10 s            | 7.9%                       |
+| 0.25 s            | 5.2%                       |
+| 0.50 s            | 2%                         |
+| 0.70 s            | 0.5%                       |
 | 0.90 s or more    | none                       |
 
 A contact does one of three things:
 
 | Outcome                                       | Share |
 | --------------------------------------------- | ----- |
-| One of the two cars retires, either as likely | 60%   |
-| Both retire                                   | 10%   |
-| Both carry on, each losing 2 to 10 s          | 30%   |
+| One of the two cars retires, either as likely | 20%   |
+| Both retire                                   | 5%    |
+| Both carry on, each losing 2 to 10 s          | 75%   |
 
 The more time it is, the less likely, so a car loses 4.7 s on average.
 
@@ -149,18 +149,18 @@ on. The player can turn crashes off for a career, and change that between races.
 
 ### Damage
 
-A car that carries on from contact may be damaged, which makes it slower on every lap after. Every
-chance is 0 for now, so this is not on yet.
+A car that carries on from contact may be damaged, which makes it slower on every lap after. Each car
+has its own chance, whether the other one retires or not, and in the other 25% it has no damage.
 
-| Damage     | Costs, per lap                     | Put right by                          |
-| ---------- | ---------------------------------- | ------------------------------------- |
-| Permanent  | 0.2 to 0.5 s                       | nothing                               |
-| Front wing | 0.2 to 1 s                         | a stop 7.5 s longer than a normal one |
-| Blown tyre | 30% of the circuit's reference lap | any stop                              |
+| Damage     | Chance | Costs, per lap                     | Put right by                          |
+| ---------- | ------ | ---------------------------------- | ------------------------------------- |
+| Permanent  | 20%    | 0.2 to 0.5 s                       | nothing                               |
+| Front wing | 50%    | 0.2 to 1 s                         | a stop 7.5 s longer than a normal one |
+| Blown tyre | 5%     | 30% of the circuit's reference lap | any stop                              |
 
-Different kinds add up, and of two of the same kind the worse one counts. It counts as pace, so a
-damaged car is easier to pass and less likely to touch a car it is now much slower than. Behind the
-safety car it costs nothing.
+A race has about two damaged cars. Different kinds add up, and of two of the same kind the worse one
+counts. It counts as pace, so a damaged car is easier to pass and less likely to touch a car it is now
+much slower than. Behind the safety car it costs nothing.
 
 - **At a stop**, the team changes a damaged wing only when the laps left win back more than the 7.5 s.
 - **On the lap of the contact**, the team weighs boxing at once against staying out, by the tyre
@@ -227,11 +227,11 @@ The balance values are `evenPassChanceDeltaInSeconds` (0.6), `certainPassAdvanta
 (1.5), `halfPassChanceGapInSeconds` (1), `followingGapInSeconds` (0.35), and under `battles`:
 `towInSeconds` (0.27), `dirtyAirInSecondsPerLap` (0.2), `fightLossInSeconds` (0.1),
 `deniedMovesPerPass` (1), `passAnywhereAdvantageInSeconds` (2.5) and `fightBack` (0.55 s, 3 laps).
-Contact has its own under `crashes`: `contactChanceAtEqualPace` (0.04), `noContactPaceGapInSeconds`
-(0.9), `oneRetiresShare` (0.6), `bothRetireShare` (0.1) and 2 to 10 s of lost time. Damage has its own
-under `damage`: `permanentChance`, `frontWingChance` and `blownTyreChance` (all 0), the range of loss
-of the first two, `frontWingChangeInSeconds` (7.5) and `blownTyreLapMultiplier` (1.3). Driver errors
-have theirs under `errors`: `wideMomentChancePerRace` (0.2), `spinChancePerRace` (0.05),
+Contact has its own under `crashes`: `contactChanceAtEqualPace` (0.1), `noContactPaceGapInSeconds`
+(0.9), `oneRetiresShare` (0.2), `bothRetireShare` (0.05) and 2 to 10 s of lost time. Damage has its
+own under `damage`: `permanentChance` (0.2), `frontWingChance` (0.5), `blownTyreChance` (0.05), the
+range of loss of the first two, `frontWingChangeInSeconds` (7.5) and `blownTyreLapMultiplier` (1.3).
+Driver errors have theirs under `errors`: `wideMomentChancePerRace` (0.2), `spinChancePerRace` (0.05),
 `retirementChancePerRace` (0.014), `pastCliffTimeLossMultiplier` (2.5), `pastCliffRetirementMultiplier`
 (1.2), `wideMomentLostTime` (0.5 to 5 s) and `spinLostTime` (2 to 10 s).
 

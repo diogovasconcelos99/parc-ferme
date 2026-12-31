@@ -234,7 +234,7 @@ export function LiveRace({
             preciseTime={clock.preciseTime}
             paused={!clock.playing && !view.finished}
             rows={view.rows}
-            stopCosts={view.stopCosts}
+            stopCosts={pitCall.stopCosts}
           />
         </div>
         <section className={styles.pitWall} aria-label="Pit wall">

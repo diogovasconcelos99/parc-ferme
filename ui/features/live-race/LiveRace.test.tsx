@@ -40,7 +40,6 @@ const viewAt = (raceTimeInSeconds: number, started: boolean): LiveRaceView => ({
   planLine: null,
   damage: { lossPerLap: 'None', kinds: null, severity: 'none' },
   safetyCarLine: null,
-  stopCosts: { racing: '20.8 s', behindSafetyCar: '13.0 s' },
   playerStints: null,
   disqualifiedLine: null,
   rows: [],
@@ -63,6 +62,7 @@ const pitCallAt = (_raceTimeInSeconds: number, callLap: number | null): PitCallV
   stopCost: '19.3 s',
   stopCostNote: null,
   isStopCheaper: false,
+  stopCosts: { racing: '20.8 s', behindSafetyCar: '13.0 s' },
 });
 
 const noPlans = () => [];

@@ -106,8 +106,9 @@ export interface LiveRaceRow {
   readonly gap: string;
 }
 
+/** What a stop is expected to cost the player over the race, "19.3 s", a new front wing included. */
 export interface StopCosts {
-  /** The same figure the strategy screen gives. */
+  /** The same figure the strategy screen gives, but for the wing. */
   readonly racing: string;
   readonly behindSafetyCar: string;
 }
@@ -154,8 +155,6 @@ export interface LiveRaceView {
   readonly planLine: string | null;
   /** What damage costs the player's car. Null once it has broken down. */
   readonly damage: DamageFigure | null;
-  /** What a stop is expected to cost over the race, "19.3 s", when raced and with the safety car out. */
-  readonly stopCosts: StopCosts;
   /**
    * Running cars in race order, then the cars that broke down, the latest first. At the flag, the
    * cars that took it against the pit rules come last, disqualified, and the cars behind them
@@ -299,12 +298,6 @@ export function liveRaceView(
     safetyCarLine: safetyCar && !finished ? safetyCarLineOf(safetyCar, raceTimeInSeconds) : null,
     planLine: player ? planLineOf(playerCar, timeline.laps, world.balance.damage) : null,
     damage: playerCar ? damageFigureOf(playerCar.damage) : null,
-    stopCosts: {
-      racing: circuit ? stopCost(stopCostInSeconds(circuit, world.balance.tyres)) : NO_VALUE,
-      behindSafetyCar: circuit
-        ? stopCost(safetyCarStopCostInSeconds(circuit, world.balance, { isOutLapRaced: false }))
-        : NO_VALUE,
-    },
     lap: finished
       ? timeline.laps
       : started
@@ -544,6 +537,8 @@ export interface PitCallView {
   readonly stopCostNote: string | null;
   /** True when the safety car makes that less than usual. */
   readonly isStopCheaper: boolean;
+  /** The same stop when raced and with the safety car out, whichever it is now, for the toasts. */
+  readonly stopCosts: StopCosts;
 }
 
 const PIT_COMPOUNDS: readonly TyreCompound[] = ['soft', 'medium', 'hard'];
@@ -568,7 +563,8 @@ export function pitCallView(
     ({ car }) => car.entry.driverId === playerDriverId,
   );
   const car = player && playerCarAt(timeline, player, raceTimeInSeconds);
-  const cost = stopCostOf();
+  const wingChange = wingChangeAtStopInSeconds();
+  const cost = { stopCosts: stopCostsOf(), ...stopCostOf() };
   const boxFor =
     callLap === null
       ? null
@@ -635,6 +631,28 @@ export function pitCallView(
     ...cost,
   };
 
+  /* How much longer a stop called for now takes for a new front wing. */
+  function wingChangeAtStopInSeconds(): number {
+    if (!player || !car) return 0;
+    const thisLap = player.lapsCompleted + 1;
+    const stopLap = callLap ?? thisLap;
+    /* A stop on this lap may put the damage right before the next one. */
+    const damage =
+      stopLap > thisLap ? (player.car.lapStates[stopLap - 1]?.damage ?? null) : car.damage;
+    return wingChangeInSeconds(damage, timeline.laps - stopLap, world.balance.damage);
+  }
+
+  function stopCostsOf(): StopCosts {
+    if (!circuit) return { racing: NO_VALUE, behindSafetyCar: NO_VALUE };
+    const behindSafetyCar = safetyCarStopCostInSeconds(circuit, world.balance, {
+      isOutLapRaced: false,
+    });
+    return {
+      racing: stopCost(stopCostInSeconds(circuit, world.balance.tyres) + wingChange),
+      behindSafetyCar: stopCost(behindSafetyCar + wingChange),
+    };
+  }
+
   function stopCostOf(): Pick<PitCallView, 'stopCost' | 'stopCostNote' | 'isStopCheaper'> {
     if (!player || !car || !circuit || raceTimeInSeconds >= timeline.finishInSeconds) {
       return { stopCost: null, stopCostNote: null, isStopCheaper: false };
@@ -643,12 +661,6 @@ export function pitCallView(
     /* A car past the pit entry on the safety car's last lap can only stop once racing is back on. */
     const isStopCheaper =
       safetyCar !== undefined && callLap !== null && callLap <= safetyCar.lastLap;
-    const thisLap = player.lapsCompleted + 1;
-    const stopLap = callLap ?? thisLap;
-    /* A stop on this lap may put the damage right before the next one. */
-    const damage =
-      stopLap > thisLap ? (player.car.lapStates[stopLap - 1]?.damage ?? null) : car.damage;
-    const wingChange = wingChangeInSeconds(damage, timeline.laps - stopLap, world.balance.damage);
     const usual = stopCostInSeconds(circuit, world.balance.tyres) + wingChange;
     if (!isStopCheaper) {
       const stopCostNote = wingChange > 0 ? 'with a new wing' : null;

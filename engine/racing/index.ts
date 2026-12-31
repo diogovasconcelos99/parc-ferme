@@ -28,7 +28,6 @@ export {
 } from './safetyCar';
 export {
   breaksPitRules,
-  compoundsUsed,
   createRace,
   followingGapOf,
   isRaceFinished,
@@ -82,6 +81,7 @@ export {
 export { stintsOf, type Stint } from './stints';
 export { strategyOfCode } from './strategyCode';
 export {
+  compoundsUsed,
   lastLapBeforeCliff,
   stopCostInSeconds,
   currentCompound,

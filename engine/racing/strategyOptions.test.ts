@@ -379,38 +379,64 @@ describe('replanStops', () => {
     );
   });
 
+  describe('with a damaged car', () => {
+    /* Fresh mediums from lap 6 of 10, both compounds raced: undamaged, the team stops no more. */
+    const stopsWith = (damage: Partial<CarDamage>, earliestStopLap?: number) =>
+      replanStops({ compound: 'medium', tyreAge: 0 }, 6, ['soft', 'medium'], circuit, balance, {
+        ...(earliestStopLap !== undefined && { earliestStopLap }),
+        damage: {
+          permanentInSecondsPerLap: 0,
+          frontWingInSecondsPerLap: 0,
+          blownTyreInSecondsPerLap: 0,
+          ...damage,
+        },
+      }).map(({ lap }) => lap);
+
+    it('stops at once for a blown tyre, or as soon as it may', () => {
+      expect(stopsWith({ blownTyreInSecondsPerLap: 27 })).toEqual([6]);
+      expect(stopsWith({ blownTyreInSecondsPerLap: 27 }, 8)).toEqual([8]);
+    });
+
+    it('stops for a front wing only when that wins back the stop and the change', () => {
+      /* Four laps without it, against a 20 s stop and 7.5 s for the wing. */
+      expect(stopsWith({ frontWingInSecondsPerLap: 8 })).toEqual([6]);
+      expect(stopsWith({ frontWingInSecondsPerLap: 6 })).toEqual([]);
+    });
+
+    it('stops no more for permanent damage, which no stop helps', () => {
+      expect(stopsWith({ permanentInSecondsPerLap: 20 })).toEqual([]);
+    });
+  });
+
   describe('waiting until a lap before the first stop', () => {
     const softsFourLapsOld = { compound: 'soft', tyreAge: 4 } as const;
 
     it('plans no stop before it, even where stopping sooner would be quicker', () => {
       /* From lap 5 the quickest plan stops at once (above): asked to wait, it stops on lap 7. */
-      expect(replanStops(softsFourLapsOld, 5, ['soft'], circuit, balance, 7)).toEqual([
-        { lap: 7, compound: 'medium' },
-      ]);
+      expect(
+        replanStops(softsFourLapsOld, 5, ['soft'], circuit, balance, { earliestStopLap: 7 }),
+      ).toEqual([{ lap: 7, compound: 'medium' }]);
     });
 
     it('keeps the quickest plan when that already stops on the lap or after it', () => {
-      expect(replanStops({ compound: 'soft', tyreAge: 0 }, 1, [], circuit, balance, 4)).toEqual(
-        replanStops({ compound: 'soft', tyreAge: 0 }, 1, [], circuit, balance),
-      );
+      expect(
+        replanStops({ compound: 'soft', tyreAge: 0 }, 1, [], circuit, balance, {
+          earliestStopLap: 4,
+        }),
+      ).toEqual(replanStops({ compound: 'soft', tyreAge: 0 }, 1, [], circuit, balance));
     });
 
     it('puts the pit rules first, stopping on the last lap it can when the wait is too long', () => {
-      expect(replanStops(softsFourLapsOld, 5, ['soft'], circuit, balance, 12)).toEqual([
-        { lap: 9, compound: 'medium' },
-      ]);
+      expect(
+        replanStops(softsFourLapsOld, 5, ['soft'], circuit, balance, { earliestStopLap: 12 }),
+      ).toEqual([{ lap: 9, compound: 'medium' }]);
     });
 
     it('plans no stop at all when the rules are met and the wait runs past the flag', () => {
       expect(
-        replanStops(
-          { compound: 'medium', tyreAge: 0 },
-          6,
-          ['soft', 'medium'],
-          circuit,
-          balance,
-          12,
-        ),
+        replanStops({ compound: 'medium', tyreAge: 0 }, 6, ['soft', 'medium'], circuit, balance, {
+          earliestStopLap: 12,
+        }),
       ).toEqual([]);
     });
   });

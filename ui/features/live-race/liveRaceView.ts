@@ -524,8 +524,8 @@ export interface PitCallView {
   readonly tyres: readonly PitTyreView[];
   /**
    * "Boxing this lap for Hard." or "Staying out next lap.", as "Your team is boxing this lap for
-   * Hard." or "Your team is staying out this lap." when the team has settled it itself with the
-   * safety car out; null when no call can be made.
+   * Hard." or "Your team is staying out this lap." when the team has settled it itself, about the
+   * safety car or damage; null when no call can be made.
    */
   readonly callLine: string | null;
   /**
@@ -643,8 +643,12 @@ export function pitCallView(
     /* A car past the pit entry on the safety car's last lap can only stop once racing is back on. */
     const isStopCheaper =
       safetyCar !== undefined && callLap !== null && callLap <= safetyCar.lastLap;
-    const lapsAfterStop = timeline.laps - (callLap ?? player.lapsCompleted + 1);
-    const wingChange = wingChangeInSeconds(car.damage, lapsAfterStop, world.balance.damage);
+    const thisLap = player.lapsCompleted + 1;
+    const stopLap = callLap ?? thisLap;
+    /* A stop on this lap may put the damage right before the next one. */
+    const damage =
+      stopLap > thisLap ? (player.car.lapStates[stopLap - 1]?.damage ?? null) : car.damage;
+    const wingChange = wingChangeInSeconds(damage, timeline.laps - stopLap, world.balance.damage);
     const usual = stopCostInSeconds(circuit, world.balance.tyres) + wingChange;
     if (!isStopCheaper) {
       const stopCostNote = wingChange > 0 ? 'with a new wing' : null;
@@ -654,10 +658,10 @@ export function pitCallView(
       safetyCarStopCostInSeconds(circuit, world.balance, {
         isOutLapRaced: callLap === safetyCar.lastLap,
       }) + wingChange;
-    const usually = `usually ${stopCost(usual)}`;
     return {
       stopCost: stopCost(cheaper),
-      stopCostNote: wingChange > 0 ? `new wing, ${usually}` : usually,
+      /* A new front wing is in both, and there is no room to say so too. */
+      stopCostNote: `usually ${stopCost(usual)}`,
       isStopCheaper,
     };
   }

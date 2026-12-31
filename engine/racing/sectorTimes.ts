@@ -35,6 +35,8 @@ export interface TimedPass {
 export interface TimedIncident {
   readonly kind: Incident['kind'];
   readonly timeInSeconds: number;
+  /** Where it happened, as a share of the lap. */
+  readonly share: number;
   /** The cars it retired, delayed or damaged: an unharmed car carries on as it was. */
   readonly harmedCars: readonly {
     readonly driverId: string;
@@ -210,6 +212,7 @@ export function lapIncidentsOf({
       kind,
       /* A delayed car's time there already holds what the incident cost it. */
       timeInSeconds: spotTime - firstCar.lostTimeInSeconds,
+      share: at,
       harmedCars: involved.filter(
         ({ retired, lostTimeInSeconds, damage }) => retired || lostTimeInSeconds > 0 || damage,
       ),

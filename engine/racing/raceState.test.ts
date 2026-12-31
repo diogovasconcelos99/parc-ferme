@@ -9,7 +9,6 @@ import { lapNoiseDeviationInSeconds, noisyFollowingGapInSeconds } from './raceNo
 import {
   applyRaceAction,
   breaksPitRules,
-  compoundsUsed,
   createRace,
   isRaceFinished,
   lapsToFlag,
@@ -21,6 +20,7 @@ import {
   strategyProblems,
   type RaceSetup,
 } from './raceState';
+import { LAPS_TO_WAIT_AFTER_STAYING_OUT } from './stayingOut';
 import {
   raceResultSchema,
   type CarDamage,
@@ -1263,21 +1263,6 @@ describe('breaksPitRules', () => {
   });
 });
 
-describe('compoundsUsed', () => {
-  it('lists the starting compound and each stop’s, once each', () => {
-    expect(
-      compoundsUsed({
-        startingCompound: 'soft',
-        stopsMade: [
-          { lap: 10, compound: 'medium' },
-          { lap: 20, compound: 'soft' },
-        ],
-      }),
-    ).toEqual(['soft', 'medium']);
-    expect(compoundsUsed({ startingCompound: null, stopsMade: [] })).toEqual([]);
-  });
-});
-
 describe('held-up gaps', () => {
   it('holds a car up by the noisy following gap of its own lap', () => {
     vi.mocked(noisyFollowingGapInSeconds).mockReturnValue(0.42);
@@ -1479,7 +1464,10 @@ describe('damage', () => {
     });
     const firstLap = (
       raceBalance: RaceBalance,
-      options: { crashesEnabled?: boolean; calledDriverId?: string } = {},
+      options: {
+        crashesEnabled?: boolean;
+        calledDriverId?: string | undefined;
+      } = {},
     ) => {
       const { crashesEnabled, calledDriverId } = options;
       const setup = setupOf({
@@ -1506,10 +1494,53 @@ describe('damage', () => {
 
       expect(carOf(race, 'a')).toMatchObject({
         stopsMade: [],
-        plannedStops: oneStop(15).stops,
         damage: { ...noDamage, blownTyreInSecondsPerLap: expect.closeTo(27) as number },
       });
       expect(carOf(race, 'b').stopsMade).toHaveLength(1);
+    });
+
+    it('has a player who stays out on a blown tyre box on the next lap', () => {
+      const race = firstLap(touching({ blownTyreChance: 1 }), { calledDriverId: 'a' });
+
+      expect(carOf(race, 'a').plannedStops[0]?.lap).toBe(2);
+    });
+
+    it('waits a few laps for a front wing the player would not box for', () => {
+      const wingFallingOff = touching({
+        frontWingChance: 1,
+        minimumFrontWingLossInSecondsPerLap: 9,
+        maximumFrontWingLossInSecondsPerLap: 9,
+      });
+      const race = firstLap(wingFallingOff, { calledDriverId: 'a' });
+
+      expect(carOf(race, 'b').stopsMade).toHaveLength(1);
+      expect(carOf(race, 'a').plannedStops[0]?.lap).toBe(1 + LAPS_TO_WAIT_AFTER_STAYING_OUT);
+    });
+
+    it("gives a player who stays out as their team would the team's own plan", () => {
+      const bentWing = touching({
+        frontWingChance: 1,
+        minimumFrontWingLossInSecondsPerLap: 1.6,
+        maximumFrontWingLossInSecondsPerLap: 1.6,
+      });
+      /* On tyres that wear, the team fits the wing two laps later rather than at once. */
+      const wearing = (compound: 'soft' | 'medium' | 'hard') => ({
+        ...bentWing.tyres.compounds[compound],
+        wearInSecondsPerLap: 0.2,
+      });
+      const compounds = {
+        soft: wearing('soft'),
+        medium: wearing('medium'),
+        hard: wearing('hard'),
+      };
+      const onWearingTyres = { ...bentWing, tyres: { ...bentWing.tyres, compounds } };
+      const stopLapsOf = (calledDriverId?: string) => {
+        const race = firstLap(onWearingTyres, { calledDriverId });
+        return carOf(race, 'a').plannedStops.map(({ lap }) => lap);
+      };
+
+      expect(stopLapsOf()).toEqual([3, 17]);
+      expect(stopLapsOf('a')).toEqual([3, 17]);
     });
 
     it('keeps the plan for permanent damage, which no stop helps', () => {
@@ -1533,11 +1564,11 @@ describe('damage', () => {
         errors: { ...balance.errors, retirementChancePerRace: 0.3 },
         safetyCar: { ...balance.safetyCar, chanceAfterCrash: 1 },
       };
-      const races = () =>
+      const races = (racedOn = raceBalance) =>
         Array.from({ length: 20 }, (_, seed) => {
           const paces = Array.from({ length: 10 }, (_slot, slot) => 85 - slot / 4);
-          const setup = setupOf({ paces, balance: raceBalance, circuit: albertPark, seed });
-          return lapsToFlag(createRace(setup), raceBalance);
+          const setup = setupOf({ paces, balance: racedOn, circuit: albertPark, seed });
+          return lapsToFlag(createRace(setup), racedOn);
         });
 
       it('plays out the same lap by lap or straight to the flag', () => {
@@ -1556,13 +1587,70 @@ describe('damage', () => {
         expect(hasBoth.length).toBeGreaterThan(0);
       });
 
-      it('damages no car that a call earlier on the lap kept from contact', () => {
-        const callLaps = races().flatMap((laps) =>
-          laps.flatMap((after, lap) => {
-            const before = laps[lap - 1];
+      const lapsWithCall = (laps = races()) =>
+        laps.flatMap((race) =>
+          race.flatMap((after, lap) => {
+            const before = race[lap - 1];
             return before && after.safetyCar?.calledOnLap === lap ? [{ before, after }] : [];
           }),
         );
+      /* The cars damaged on those laps that run on, reach the pit entry after the call and may stop. */
+      const carsWithChoice = (laps = lapsWithCall()) =>
+        laps.flatMap(({ before, after }) => {
+          const lap = after.lapsCompleted;
+          const calledAt = after.safetyCar?.calledAtInSeconds ?? Infinity;
+          if (lap + LAPS_TO_WAIT_AFTER_STAYING_OUT >= albertPark.laps) return [];
+          return (after.lastLapIncidents ?? []).flatMap(({ cars }) =>
+            cars.flatMap(({ driverId, damage }) => {
+              const { retiredOnLap, lastLapPitEntryInSeconds = 0 } = carOf(after, driverId);
+              return damage && retiredOnLap === null && lastLapPitEntryInSeconds > calledAt
+                ? [{ driverId, damage, lap, before, after }]
+                : [];
+            }),
+          );
+        });
+
+      it('counts damage from the lap it is called on for a player who stays out', () => {
+        /* A front wing worth a stop of its own. */
+        const wing = {
+          minimumFrontWingLossInSecondsPerLap: 9,
+          maximumFrontWingLossInSecondsPerLap: 9,
+        };
+        const racedOn = { ...raceBalance, damage: { ...raceBalance.damage, ...wing } };
+        const waits = { blownTyre: [] as number[], frontWing: [] as number[] };
+        for (const choice of carsWithChoice(lapsWithCall(races(racedOn)))) {
+          const { driverId, lap, before, after } = choice;
+          if (!carOf(after, driverId).stopsMade.some((stop) => stop.lap === lap)) continue;
+          const race = stepLap(before, racedOn, {
+            safetyCarCall: { driverId, stopsFromPitEntry: carOf(before, driverId).plannedStops },
+          });
+          const { stopsMade, plannedStops, damage } = carOf(race, driverId);
+          expect(stopsMade).toEqual(carOf(before, driverId).stopsMade);
+          const wait = (plannedStops[0]?.lap ?? Infinity) - lap;
+          if (damage?.blownTyreInSecondsPerLap) waits.blownTyre.push(wait);
+          else if (damage?.frontWingInSecondsPerLap) waits.frontWing.push(wait);
+        }
+
+        expect(new Set(waits.blownTyre)).toEqual(new Set([1]));
+        /* Later still, or never, when a stop then would not win its time back. */
+        expect(Math.min(...waits.frontWing)).toBe(LAPS_TO_WAIT_AFTER_STAYING_OUT);
+      });
+
+      it('has a team that stays out plan to put the damage right later', () => {
+        const never = { leastGainToBoxInSeconds: 1000, mostGainToBoxInSeconds: 1000 };
+        const cautious = { ...raceBalance, safetyCar: { ...raceBalance.safetyCar, ...never } };
+        const blownTyres = carsWithChoice(lapsWithCall(races(cautious))).filter(
+          ({ damage }) => damage.blownTyreInSecondsPerLap > 0,
+        );
+
+        expect(blownTyres.length).toBeGreaterThan(3);
+        for (const { driverId, lap, after } of blownTyres) {
+          expect(carOf(after, driverId).plannedStops[0]?.lap).toBe(lap + 1);
+        }
+      });
+
+      it('damages no car that a call earlier on the lap kept from contact', () => {
+        const callLaps = lapsWithCall();
         expect(callLaps.length).toBeGreaterThan(5);
         for (const { before, after } of callLaps) {
           const touched = (after.lastLapIncidents ?? [])

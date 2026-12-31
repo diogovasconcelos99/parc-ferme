@@ -15,10 +15,11 @@
  * made about the safety car itself takes the place of that choice.
  */
 import type { RaceBalance } from './balance';
-import { compoundsUsed, isRaceFinished, stepLap } from './raceState';
+import { isRaceFinished, stepLap } from './raceState';
 import type { PlannedStop, RaceState, TyreCompound } from './schema';
+import { stopsAfterStayingOut } from './stayingOut';
 import { replanStops } from './strategyOptions';
-import { currentCompound, lastLapBeforeCliff } from './tyres';
+import { compoundsUsed, currentCompound } from './tyres';
 
 /** The race with the player's car, and its stops still to come held beside it. */
 export interface PlayerRace {
@@ -91,19 +92,11 @@ export function raceWithPlayerStops({ race, playerDriverId, playerStops }: Playe
 }
 
 /**
- * How many laps the team waits, after the player stays out on tyres already past their cliff,
- * before it plans the next stop: one lap after another would ask the player again on every lap.
- */
-export const LAPS_TO_WAIT_PAST_CLIFF = 5;
-
-/**
  * The player's stops after a call for the race's next lap. A call that keeps to the plan (boxing
  * for the compound planned on that lap, or staying out on a lap with no stop) changes nothing.
  * Boxing on another lap or for another compound makes that lap a stop for it, and staying out on
  * a planned lap drops that stop; either way the team re-plans every lap after it (`replanStops`).
- * After staying out, the team plans no stop before the tyres' cliff (`lastLapBeforeCliff`), or,
- * for tyres already past it, before `LAPS_TO_WAIT_PAST_CLIFF` laps have gone by: the pit rules
- * still come first. A car that has broken down takes no calls. Throws for a call that is not for
+ * After staying out, the team waits before it plans the next stop (`stopsAfterStayingOut`). A car that has broken down takes no calls. Throws for a call that is not for
  * the next lap, or that boxes on the last lap, where no stop can be made.
  */
 export function stopsAfterCall(
@@ -133,12 +126,8 @@ export function stopsAfterCall(
     const tyresOn = { compound: call.boxFor, tyreAge: 0 };
     return [stop, ...replanStops(tyresOn, nextLap, [...used, call.boxFor], race.circuit, balance)];
   }
-  if (nextLap > race.circuit.laps) return [];
-  const tyresOn = { compound, tyreAge: car.tyreAge + 1 };
-  const cliffLap = lastLapBeforeCliff(car, race.lapsCompleted, race.circuit, balance.tyres);
-  const earliestStopLap =
-    cliffLap !== null && cliffLap >= nextLap ? cliffLap : call.lap + LAPS_TO_WAIT_PAST_CLIFF;
-  return replanStops(tyresOn, nextLap, used, race.circuit, balance, earliestStopLap);
+  const { circuit } = race;
+  return stopsAfterStayingOut({ circuit, lap: call.lap, car, damage: car.damage }, balance);
 }
 
 /**

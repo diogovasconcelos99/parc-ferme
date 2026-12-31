@@ -155,6 +155,16 @@ export function currentCompound(
   return car.stopsMade.at(-1)?.compound ?? car.startingCompound;
 }
 
+/** The compounds a car has raced on so far, the one it is on included, each once. */
+export function compoundsUsed(
+  car: Pick<CarState, 'startingCompound' | 'stopsMade'>,
+): TyreCompound[] {
+  const compounds = new Set<TyreCompound>();
+  if (car.startingCompound !== null) compounds.add(car.startingCompound);
+  for (const stop of car.stopsMade) compounds.add(stop.compound);
+  return [...compounds];
+}
+
 /**
  * The last lap the set a car is on starts before its cliff (in worn laps, the compound's
  * `cliffLap`), after `lapsCompleted` laps of the race: from the lap after it, the set is past its

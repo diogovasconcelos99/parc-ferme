@@ -4,8 +4,8 @@ import { fakeCircuitRaceLaps } from '../../testing/fakeCircuitRaceLaps';
 import { fakeSafetyCarRaceLaps } from '../../testing/fakeSafetyCarRaceLaps';
 import { pitEntryAtInSeconds } from './carPlaces';
 import { circuitPathsOf } from './circuitPaths';
-import { nextCallAt, playerPitEntriesInSeconds, safetyCarChoicesInSeconds } from './pitCalls';
-import { raceTimelineOf } from './raceTimeline';
+import { nextCallAt, playerPitEntriesInSeconds, pitChoicesInSeconds } from './pitCalls';
+import { raceTimelineOf, type TimelineDamage } from './raceTimeline';
 
 /*
  * The fake lap of 3200, with the pit lane leaving it at 2900 and rejoining it at 300: on a lap of
@@ -69,7 +69,7 @@ describe('nextCallAt', () => {
   });
 });
 
-describe('safetyCarChoicesInSeconds', () => {
+describe('pitChoicesInSeconds', () => {
   it('has the moment the safety car is called, for a car still racing with a lap to stop on', () => {
     const raced = raceTimelineOf(fakeSafetyCarRaceLaps);
     const calledLate = raceTimelineOf(
@@ -86,9 +86,32 @@ describe('safetyCarChoicesInSeconds', () => {
       })),
     );
 
-    expect(safetyCarChoicesInSeconds(raced, paths, 'bea')).toEqual([150]);
-    expect(safetyCarChoicesInSeconds(raced, paths, 'nobody')).toEqual([]);
-    expect(safetyCarChoicesInSeconds(calledLate, paths, 'bea')).toEqual([]);
+    expect(pitChoicesInSeconds(raced, paths, 'bea')).toEqual([150]);
+    expect(pitChoicesInSeconds(raced, paths, 'nobody')).toEqual([]);
+    expect(pitChoicesInSeconds(calledLate, paths, 'bea')).toEqual([]);
+  });
+
+  it("has the moment the player's car is damaged too, when boxing would help", () => {
+    const hitAt = (timeInSeconds: number, overrides: Partial<TimelineDamage> = {}) => ({
+      driverId: 'bea',
+      lap: 1,
+      timeInSeconds,
+      share: 0.4,
+      damage: {
+        permanentInSecondsPerLap: 0,
+        frontWingInSecondsPerLap: 0,
+        blownTyreInSecondsPerLap: 24.5,
+      },
+      lostTimeInSeconds: 0,
+      isWorthBoxingFor: true,
+      ...overrides,
+    });
+    const raced = {
+      ...raceTimelineOf(fakeSafetyCarRaceLaps),
+      damages: [hitAt(20, { isWorthBoxingFor: false }), hitAt(30, { driverId: 'ana' }), hitAt(40)],
+    };
+
+    expect(pitChoicesInSeconds(raced, paths, 'bea')).toEqual([40, 150]);
   });
 });
 

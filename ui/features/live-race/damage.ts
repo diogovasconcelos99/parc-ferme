@@ -5,11 +5,15 @@
 import {
   damageLossInSecondsPerLap,
   lapIncidentsOf,
+  wingChangeInSeconds,
   withDamage,
   type CarDamage,
+  type Career,
   type RaceState,
 } from '../../../engine';
 import type { CarTimeline, RaceTimeline, TimelineDamage } from './raceTimeline';
+
+type DamageBalance = Career['world']['balance']['damage'];
 
 const KINDS = [
   'frontWingInSecondsPerLap',
@@ -40,14 +44,73 @@ export function damageNameOf(damage: CarDamage): string {
 }
 
 /** Every time a car was damaged in a race, lap by lap in the order it happened. */
-export function damagesOf(raceStates: readonly RaceState[]): readonly TimelineDamage[] {
-  return raceStates.flatMap((state) =>
-    lapIncidentsOf(state).flatMap(({ timeInSeconds, harmedCars }) =>
-      harmedCars.flatMap(({ driverId, damage }) =>
-        damage ? [{ driverId, damage, timeInSeconds, lap: state.lapsCompleted }] : [],
-      ),
-    ),
+export function damagesOf(
+  raceStates: readonly RaceState[],
+  balance: DamageBalance,
+): readonly TimelineDamage[] {
+  return raceStates.flatMap((state) => {
+    const { lapsCompleted: lap, circuit } = state;
+    return lapIncidentsOf(state).flatMap(({ timeInSeconds, share, harmedCars }) =>
+      harmedCars.flatMap(({ driverId, damage, lostTimeInSeconds }) => {
+        if (!damage) return [];
+        /* No stop can be made on the last lap. */
+        const isWorthBoxingFor =
+          lap < circuit.laps &&
+          (damage.blownTyreInSecondsPerLap > 0 ||
+            wingChangeInSeconds(damage, circuit.laps - lap, balance) > 0);
+        return [
+          { driverId, lap, timeInSeconds, share, damage, lostTimeInSeconds, isWorthBoxingFor },
+        ];
+      }),
+    );
+  });
+}
+
+/**
+ * The damage the player has a choice to make about on a lap: done to their car on it by
+ * `raceTimeInSeconds`, and worth boxing for at once. The last, when there are more.
+ */
+export function damageToAnswerAt(
+  { damages }: Pick<RaceTimeline, 'damages'>,
+  driverId: string,
+  lap: number,
+  raceTimeInSeconds: number,
+): TimelineDamage | undefined {
+  return damages.findLast(
+    (damage) =>
+      damage.driverId === driverId &&
+      damage.lap === lap &&
+      damage.isWorthBoxingFor &&
+      damage.timeInSeconds <= raceTimeInSeconds,
   );
+}
+
+/**
+ * What damage costs a car that stays out on `lap`, over the laps after it until its next stop puts it
+ * right: "Est. loss 4.2 s by lap 19", or "by the flag" for a front wing no stop changes. Permanent
+ * damage is left out, as boxing would not save that.
+ */
+export function stayingOutLossOf(
+  damage: CarDamage,
+  { lap, nextStopLap, laps }: StayingOutLaps,
+  balance: DamageBalance,
+): string {
+  const { frontWingInSecondsPerLap: wingLoss, blownTyreInSecondsPerLap: tyreLoss } = damage;
+  const lastLapOnTyres = nextStopLap ?? laps;
+  const isWingChanged =
+    nextStopLap !== null && wingChangeInSeconds(damage, laps - nextStopLap, balance) > 0;
+  const lastLapWithWing = isWingChanged ? nextStopLap : laps;
+  const seconds = tyreLoss * (lastLapOnTyres - lap) + wingLoss * (lastLapWithWing - lap);
+  const until = wingLoss > 0 ? lastLapWithWing : lastLapOnTyres;
+  return `Est. loss ${seconds.toFixed(1)} s by ${until === laps ? 'the flag' : `lap ${until}`}`;
+}
+
+interface StayingOutLaps {
+  readonly lap: number;
+  /** The lap of the car's next stop, or null when it plans no more. */
+  readonly nextStopLap: number | null;
+  /** The race's laps. */
+  readonly laps: number;
 }
 
 /**

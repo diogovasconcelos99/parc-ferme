@@ -338,6 +338,7 @@ describe('a lap with contact', () => {
       {
         kind: 'contact',
         timeInSeconds: 38,
+        share: 0.4,
         harmedCars: [
           { driverId: 'ann', retired: false, lostTimeInSeconds: 8 },
           { driverId: 'bob', retired: true, lostTimeInSeconds: 0 },
@@ -346,11 +347,13 @@ describe('a lap with contact', () => {
       {
         kind: 'contact',
         timeInSeconds: 37,
+        share: 0.4,
         harmedCars: [{ driverId: 'bob', retired: true, lostTimeInSeconds: 0 }],
       },
       {
         kind: 'error',
         timeInSeconds: 43,
+        share: 0.4,
         harmedCars: [{ driverId: 'ann', retired: false, lostTimeInSeconds: 3 }],
       },
     ]);

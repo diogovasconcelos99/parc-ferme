@@ -538,6 +538,14 @@ describe('pitCallView', () => {
     expect(vi.mocked(wingChangeInSeconds).mock.lastCall?.slice(0, 2)).toEqual([bentWing, 1]);
   });
 
+  it('leaves out a front wing the stop on this lap changes from what one on the next lap costs', () => {
+    vi.mocked(damageAt).mockReturnValue(bentWing);
+    pitCallView(withRules(2), timeline, 95, 2, []);
+
+    /* Bea crosses the line at the end of lap 1 with none. */
+    expect(vi.mocked(wingChangeInSeconds).mock.lastCall?.[0]).toBeNull();
+  });
+
   it('gives what a stop costs while the player has one to make', () => {
     const costAt = (raceTimeInSeconds: number, playerDriverId = 'bea') =>
       pitCallView(withRules(2, playerDriverId), timeline, raceTimeInSeconds, null, []).stopCost;
@@ -640,7 +648,7 @@ describe('with the safety car out', () => {
 
     expect(pitCallDuring(150, 2)).toMatchObject({
       stopCost: '20.5 s',
-      stopCostNote: 'new wing, usually 28.8 s',
+      stopCostNote: 'usually 28.8 s',
       isStopCheaper: true,
     });
   });

@@ -39,11 +39,21 @@ describe('raceIncidentsOf', () => {
     const incidents = raceIncidentsOf(
       timelineOf([
         [
-          { kind: 'error', timeInSeconds: 10, harmedCars: [delayed('ana')] },
-          { kind: 'error', timeInSeconds: 20, harmedCars: [out('bea')] },
-          { kind: 'contact', timeInSeconds: 30, harmedCars: [delayed('ana'), delayed('carl')] },
-          { kind: 'contact', timeInSeconds: 40, harmedCars: [out('ana'), delayed('carl')] },
-          { kind: 'wide-moment', timeInSeconds: 50, harmedCars: [delayed('bea')] },
+          { kind: 'error', timeInSeconds: 10, share: 0.5, harmedCars: [delayed('ana')] },
+          { kind: 'error', timeInSeconds: 20, share: 0.5, harmedCars: [out('bea')] },
+          {
+            kind: 'contact',
+            timeInSeconds: 30,
+            share: 0.5,
+            harmedCars: [delayed('ana'), delayed('carl')],
+          },
+          {
+            kind: 'contact',
+            timeInSeconds: 40,
+            share: 0.5,
+            harmedCars: [out('ana'), delayed('carl')],
+          },
+          { kind: 'wide-moment', timeInSeconds: 50, share: 0.5, harmedCars: [delayed('bea')] },
         ],
       ]),
     );
@@ -71,6 +81,7 @@ describe('raceIncidentsOf', () => {
           {
             kind: 'contact',
             timeInSeconds: 10,
+            share: 0.5,
             harmedCars: [{ ...delayed('ana'), damage }, delayed('bea')],
           },
         ],
@@ -82,7 +93,9 @@ describe('raceIncidentsOf', () => {
   });
 
   it('leaves out a contact that harmed no one', () => {
-    const timeline = timelineOf([[{ kind: 'contact', timeInSeconds: 10, harmedCars: [] }]]);
+    const timeline = timelineOf([
+      [{ kind: 'contact', timeInSeconds: 10, share: 0.5, harmedCars: [] }],
+    ]);
 
     expect(raceIncidentsOf(timeline)).toEqual([]);
   });
@@ -90,7 +103,7 @@ describe('raceIncidentsOf', () => {
   it('has mechanical failures among them, in the order they happen, and no retirement twice', () => {
     const incidents = raceIncidentsOf(
       timelineOf(
-        [[], [{ kind: 'contact', timeInSeconds: 150, harmedCars: [out('ana')] }]],
+        [[], [{ kind: 'contact', timeInSeconds: 150, share: 0.5, harmedCars: [out('ana')] }]],
         [
           {
             entry: { driverId: 'bea', teamId: 'beta' },

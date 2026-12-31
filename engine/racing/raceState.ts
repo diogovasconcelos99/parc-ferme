@@ -61,9 +61,9 @@ import {
   type RaceState,
   type SafetyCar,
   type Strategy,
-  type TyreCompound,
 } from './schema';
 import { strategyCode } from './strategyCode';
+import { stopsAfterStayingOut } from './stayingOut';
 import { stopOnLapPlanner } from './strategyOptions';
 import {
   gapShareOf,
@@ -74,6 +74,7 @@ import {
 } from './traffic';
 import {
   circuitLapValues,
+  compoundsUsed,
   currentCompound,
   isPastCliff,
   lapTime,
@@ -578,16 +579,6 @@ export function breaksPitRules(
   return car.retiredOnLap === null && compoundsUsed(car).length < minimumDryCompounds;
 }
 
-/** The compounds a car has raced on so far, the one it is on included, each once. */
-export function compoundsUsed(
-  car: Pick<CarState, 'startingCompound' | 'stopsMade'>,
-): TyreCompound[] {
-  const compounds = new Set<TyreCompound>();
-  if (car.startingCompound !== null) compounds.add(car.startingCompound);
-  for (const stop of car.stopsMade) compounds.add(stop.compound);
-  return [...compounds];
-}
-
 /* A car's starting compound and the stops it made, as a strategy code. */
 function racedStrategyCode({ entry, startingCompound, stopsMade }: CarState): string {
   if (startingCompound === null) throw new RangeError(`${entry.driverId} has no starting tyre`);
@@ -949,6 +940,11 @@ function safetyCarCallOf(
   { calledDriverId, safetyCarCall }: LapOptions,
 ): SafetyCarCall<LapRun> {
   const stopsOf = teamStopsOnLap(race, calledOnLap, balance);
+  /* When a car that stays out puts damage done earlier on the lap right, if it does. */
+  const repairStopsOf = ({ car, damage }: LapRun) =>
+    damage && damage !== car.damage
+      ? (damagePlansOf(race, calledOnLap, car, damage, balance)?.stayingOut ?? null)
+      : null;
   return {
     calledAtInSeconds,
     yellowLapMultiplier: balance.safetyCar.yellowLapMultiplier,
@@ -958,12 +954,23 @@ function safetyCarCallOf(
       const { driverId } = car.entry;
       car.lastLapPitEntryInSeconds = reachedInSeconds;
       if (reachedInSeconds <= calledAtInSeconds) return;
-      /* In place of what the team did about damage from the same lap, not yet knowing of the call. */
-      run.plannedStops = car.plannedStops;
       if (driverId === safetyCarCall?.driverId) {
-        run.plannedStops = safetyCarCall.stopsFromPitEntry ?? run.plannedStops;
+        run.plannedStops = safetyCarCall.stopsFromPitEntry ?? car.plannedStops;
+        if (!isStoppingOn(run, calledOnLap)) {
+          run.plannedStops = stopsOfPlayerStayingOut(
+            race,
+            calledOnLap,
+            run,
+            {
+              stayingOut: repairStopsOf(run),
+              wouldBox: run.damage !== car.damage && stopsOf(car, run.damage) !== null,
+            },
+            balance,
+          );
+        }
       } else if (driverId !== calledDriverId) {
-        run.plannedStops = stopsOf(car, run.damage) ?? run.plannedStops;
+        /* In place of what the team did about damage from the same lap, not knowing of the call. */
+        run.plannedStops = stopsOf(car, run.damage) ?? repairStopsOf(run) ?? car.plannedStops;
       }
       run.pitting = isStoppingOn(run, calledOnLap);
       run.pitLossInSeconds = run.pitting
@@ -1065,18 +1072,27 @@ function teamStopsOnLap(
   };
 }
 
+/* What a team weighs about damage from a contact, on the lap it happened. */
+interface DamagePlans {
+  /** The car's stops when it boxes on the lap. */
+  readonly boxing: readonly PlannedStop[];
+  /** Its stops when it stays out, to put the damage right later. Null to keep its plan. */
+  readonly stayingOut: readonly PlannedStop[] | null;
+  /** Whether boxing is the quicker of the two on a raced lap, by the tyre model. */
+  readonly isBoxingQuicker: boolean;
+}
+
 /*
- * What a team does about damage from a contact on a lap raced to the pit entry: the car's stops when
- * it boxes on the lap or plans a later stop to put it right, or null to keep its plan. It boxes
- * whenever that is the quicker of the two. Permanent damage changes nothing: no stop helps.
+ * What a team can do about damage from a contact on the lap being run. Null when there is nothing to
+ * weigh: no stop helps permanent damage, and a car already stopping on the lap keeps its plan.
  */
-function stopsForDamage(
+function damagePlansOf(
   { circuit }: Pick<WorkingRace, 'circuit'>,
   lap: number,
   car: WorkingCar,
   damage: CarDamage,
   balance: RaceBalance,
-): readonly PlannedStop[] | null {
+): DamagePlans | null {
   const compound = currentCompound(car);
   if (compound === null || isStoppingOn(car, lap)) return null;
   if (damage.frontWingInSecondsPerLap === 0 && damage.blownTyreInSecondsPerLap === 0) return null;
@@ -1093,7 +1109,26 @@ function stopsForDamage(
   const costInSeconds =
     stopCostInSeconds(circuit, balance.tyres) +
     wingChangeInSeconds(damage, circuit.laps - lap, balance.damage);
-  return stop.gainInSeconds > costInSeconds ? stop.stops : stop.stopsForRepair;
+  return {
+    boxing: stop.stops,
+    stayingOut: stop.stopsForRepair,
+    isBoxingQuicker: stop.gainInSeconds > costInSeconds,
+  };
+}
+
+/*
+ * The stops of a car whose player has it stay out on the lap of a contact, with the damage counted. A
+ * team that would have boxed waits a while before its next stop (`stopsAfterStayingOut`).
+ */
+function stopsOfPlayerStayingOut(
+  { circuit }: Pick<WorkingRace, 'circuit'>,
+  lap: number,
+  { car, damage, plannedStops }: Pick<LapRun, 'car' | 'damage' | 'plannedStops'>,
+  { stayingOut, wouldBox }: Pick<DamagePlans, 'stayingOut'> & { readonly wouldBox: boolean },
+  balance: RaceBalance,
+): readonly PlannedStop[] {
+  if (wouldBox) return stopsAfterStayingOut({ circuit, lap, car, damage }, balance);
+  return stayingOut ?? plannedStops;
 }
 
 function isStoppingOn({ plannedStops }: Pick<CarState, 'plannedStops'>, lap: number): boolean {
@@ -1205,10 +1240,18 @@ function crashesOnLap(
       );
     },
     onDamageToPitEntry: (run, damage) => {
-      const { car } = run;
-      const isTeamsChoice = car.entry.driverId !== calledDriverId;
-      const stops = isTeamsChoice ? stopsForDamage(race, lap, car, damage, balance) : null;
-      changeLap(run, { plannedStops: stops ?? run.plannedStops, damage }, race, lap, balance);
+      const plans = damagePlansOf(race, lap, run.car, damage, balance);
+      let { plannedStops } = run;
+      if (plans) {
+        const { boxing, stayingOut, isBoxingQuicker } = plans;
+        const answer = { stayingOut, wouldBox: isBoxingQuicker };
+        if (run.car.entry.driverId === calledDriverId) {
+          plannedStops = stopsOfPlayerStayingOut(race, lap, { ...run, damage }, answer, balance);
+        } else {
+          plannedStops = isBoxingQuicker ? boxing : (stayingOut ?? plannedStops);
+        }
+      }
+      changeLap(run, { plannedStops, damage }, race, lap, balance);
     },
   };
 }

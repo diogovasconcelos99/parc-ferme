@@ -6,5 +6,5 @@
 export { LiveRace } from './LiveRace';
 export { liveRaceOf, planAfterCall } from './liveRaceCache';
 export { liveRaceView, pitCallView } from './liveRaceView';
-export { safetyCarPlansView } from './safetyCarPlansView';
+export { pitPlansView } from './pitPlansView';
 export { withTimingPoints } from './timingPoints';

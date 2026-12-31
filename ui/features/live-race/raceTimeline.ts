@@ -91,8 +91,14 @@ export interface TimelineDamage {
   /** The lap it happened on. */
   readonly lap: number;
   readonly timeInSeconds: number;
+  /** Where on the lap, from 0 to 1. */
+  readonly share: number;
   /** What that contact did, without any the car had before. */
   readonly damage: CarDamage;
+  /** The time the car lost in the contact itself. */
+  readonly lostTimeInSeconds: number;
+  /** Whether boxing on that very lap would put any of it right, which leaves the player a choice. */
+  readonly isWorthBoxingFor: boolean;
 }
 
 export interface RaceTimeline {

@@ -4,6 +4,7 @@ import { fakeBalance } from '../testing/fakeWorld';
 import type { TyreBalance } from './balance';
 import type { CarState } from './schema';
 import {
+  compoundsUsed,
   lapTime,
   lastLapBeforeCliff,
   stopCostInSeconds,
@@ -240,5 +241,20 @@ describe('circuitLapValues', () => {
 
   it("falls back to the balance's one for a circuit without one", () => {
     expect(circuitLapValues({ tyreStress: 3 }, tyres).referenceLapInSeconds).toBe(90);
+  });
+});
+
+describe('compoundsUsed', () => {
+  it('lists the starting compound and each stop’s, once each', () => {
+    expect(
+      compoundsUsed({
+        startingCompound: 'soft',
+        stopsMade: [
+          { lap: 10, compound: 'medium' },
+          { lap: 20, compound: 'soft' },
+        ],
+      }),
+    ).toEqual(['soft', 'medium']);
+    expect(compoundsUsed({ startingCompound: null, stopsMade: [] })).toEqual([]);
   });
 });

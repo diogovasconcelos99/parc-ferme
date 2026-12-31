@@ -4,7 +4,7 @@
  * player is told as it happens, while they can still overrule it.
  */
 import type { CarState, RaceCall } from '../../../engine';
-import { damageAt } from './damage';
+import { damageAt, damageToAnswerAt } from './damage';
 import type { CarTimeline, RaceTimeline } from './raceTimeline';
 import { safetyCarAt } from './safetyCarPeriods';
 
@@ -78,18 +78,23 @@ function stopsFrom({ stopsMade, plannedStops }: CarState, lap: number): CarState
 }
 
 /**
- * Whether what the car does on `lap` is the team's own answer to the safety car: neither planned
- * before it came out nor called for by the player.
+ * Whether what the car does on `lap` is the team's own answer to the safety car, or to damage done on
+ * that lap: neither planned before it nor called for by the player.
  */
 export function isTeamsChoice(
-  { safetyCarPeriods }: Pick<RaceTimeline, 'safetyCarPeriods'>,
+  timeline: Damages,
   car: CarTimeline,
   calls: readonly RaceCall[],
   { lap, raceTimeInSeconds }: { readonly lap: number; readonly raceTimeInSeconds: number },
 ): boolean {
-  const safetyCar = safetyCarAt(safetyCarPeriods, raceTimeInSeconds);
-  if (safetyCar?.firstPitEntryLaps[car.entry.driverId] !== lap) return false;
   if (calls.some((call) => call.lap === lap)) return false;
-  const plannedBefore = car.lapStates[safetyCar.calledOnLap - 1]?.plannedStops ?? [];
+  const { driverId } = car.entry;
+  const safetyCar = safetyCarAt(timeline.safetyCarPeriods, raceTimeInSeconds);
+  const isAboutSafetyCar = safetyCar?.firstPitEntryLaps[driverId] === lap;
+  if (!isAboutSafetyCar && !damageToAnswerAt(timeline, driverId, lap, raceTimeInSeconds)) {
+    return false;
+  }
+  const lapItHappenedOn = isAboutSafetyCar ? safetyCar.calledOnLap : lap;
+  const plannedBefore = car.lapStates[lapItHappenedOn - 1]?.plannedStops ?? [];
   return !plannedBefore.some((stop) => stop.lap === lap);
 }

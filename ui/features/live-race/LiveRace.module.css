@@ -172,7 +172,7 @@
   background: var(--color-row-stripe);
 }
 
-/* The safety car leaves the player a choice: an outline, which takes no room. */
+/* The safety car or damage leaves the player a choice: an outline, which takes no room. */
 .awaitingChoice {
   box-shadow: inset 0 0 0 2px var(--color-warning);
 }

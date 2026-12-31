@@ -193,6 +193,59 @@ describe('a lap with battles', () => {
   });
 });
 
+describe('a lap with a car slow enough to pass anywhere', () => {
+  /*
+   * Ann is far slower. Bob and Cat, right behind her, are each past her as they catch her, long
+   * before the spot at 0.4.
+   */
+  const pass = (attackerDriverId: string, at: number) => ({
+    at,
+    timeInSeconds: at * 110,
+    attackerDriverId,
+    defenderDriverId: 'ann',
+    passed: true,
+  });
+  const before = race(0, [car('ann', 0, 0), car('bob', 1, 0.35), car('cat', 2, 0.7)]);
+  const after: RaceState = {
+    ...race(1, [
+      { ...car('bob', 1, 90.35), lastLapSpotTimesInSeconds: [36.35] },
+      { ...car('cat', 2, 90.7), lastLapSpotTimesInSeconds: [36.7] },
+      { ...car('ann', 0, 110), lastLapSpotTimesInSeconds: [44] },
+    ]),
+    lastLapMoves: [pass('bob', 0.0175), pass('cat', 0.035)],
+  };
+
+  it('lets the cars behind go at their own pace from where they catch it', () => {
+    vi.mocked(lapNoiseDeviationInSeconds).mockReturnValue(0);
+
+    const times = lapTimingPointsOf(before, after, SECTOR_ENDS, balance);
+
+    /* The points at 0.15 and 0.3, before the spot. */
+    expect(times['ann']?.slice(0, 2)).toEqual([expect.closeTo(16.5), expect.closeTo(33)]);
+    expect(times['bob']?.slice(0, 2)).toEqual([expect.closeTo(13.85), expect.closeTo(27.35)]);
+    expect(times['cat']?.slice(0, 2)).toEqual([expect.closeTo(14.2), expect.closeTo(27.7)]);
+  });
+
+  it('keeps a car behind it at the points before it catches it', () => {
+    const late = { ...after, lastLapMoves: [pass('bob', 0.0175), pass('cat', 0.2)] };
+
+    const times = lapTimingPointsOf(before, late, SECTOR_ENDS, balance);
+
+    expect(times['cat']?.[0]).toBeGreaterThan(times['ann']?.[0] ?? 0);
+    expect(times['cat']?.[1]).toBeLessThan(times['ann']?.[1] ?? 0);
+  });
+
+  it('times the pass where the car caught the other', () => {
+    expect(lapPassesOf(after)[0]).toEqual({
+      share: 0.0175,
+      attackerDriverId: 'bob',
+      defenderDriverId: 'ann',
+      attackerTimeInSeconds: 0.0175 * 110,
+      defenderTimeInSeconds: 0.0175 * 110,
+    });
+  });
+});
+
 describe('a lap with contact', () => {
   const crashedCar = (driverId: string): CarState => ({
     ...car(driverId, 1, 0),

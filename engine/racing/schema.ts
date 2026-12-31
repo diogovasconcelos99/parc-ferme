@@ -170,10 +170,12 @@ const carStateSchema = z
 const overtakingMoveSchema = z
   .strictObject({
     /**
-     * How far round the lap it was settled, from 0 to 1: at a spot, or 1 for a car that passed
-     * between the last spot and the line.
+     * How far round the lap it happened, from 0 to 1: at a spot, or, for a car quick enough to pass
+     * anywhere, where it caught the other.
      */
     at: z.number().gt(0).max(1),
+    /** When it happened, in seconds, for a pass where the car caught the other. */
+    timeInSeconds: z.number().optional(),
     attackerDriverId: id,
     defenderDriverId: id,
     passed: z.boolean(),

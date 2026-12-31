@@ -63,8 +63,18 @@ describe('the live race of a race with battles', () => {
           ),
       ),
     ).toEqual([]);
-    /* And a car not passing anyone on the way is still behind just before it gets there. */
+    /*
+     * And a car not passing anyone on the way is still behind just before it gets there. One that
+     * lost time earlier on the lap may be back past a car before the order ever showed it behind.
+     */
     const aheadTooSoon = timeline.passes.filter((pass) => {
+      const lostTimeBefore = timeline.timeLosses.some(
+        (loss) =>
+          loss.lap === pass.lap &&
+          loss.driverId === pass.attackerDriverId &&
+          loss.share < pass.share,
+      );
+      if (lostTimeBefore) return false;
       const order = orderAt(pass.attackerTimeInSeconds - 0.05);
       return order.indexOf(pass.attackerDriverId) < order.indexOf(pass.defenderDriverId);
     });

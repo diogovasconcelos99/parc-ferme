@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { fastestLapsOf } from './fastestLaps';
 import { raceIncidentsOf } from './incidents';
-import { raceEventsOf } from './raceEvents';
+import { raceEventsOf, SOON_BEATEN_IN_SECONDS } from './raceEvents';
 import type { RaceTimeline } from './raceTimeline';
 import type { SafetyCarPeriod } from './safetyCarPeriods';
 
@@ -29,6 +29,23 @@ it('tells incidents and fastest laps in the order they happen, but no fastest la
   expect(
     raceEventsOf({ safetyCarPeriods: [] } as unknown as RaceTimeline).map(({ id }) => id),
   ).toEqual(['fastest 2', 'spin', 'fastest 3']);
+});
+
+it('tells only the last of the fastest laps that each soon beat the one before', () => {
+  vi.mocked(raceIncidentsOf).mockReturnValue([]);
+  const last = 142 + SOON_BEATEN_IN_SECONDS;
+  vi.mocked(fastestLapsOf).mockReturnValue([
+    fastestLap(2, 140),
+    fastestLap(2, 142),
+    fastestLap(2, last),
+    fastestLap(3, last + SOON_BEATEN_IN_SECONDS + 0.001),
+  ]);
+
+  expect(
+    raceEventsOf({ safetyCarPeriods: [] } as unknown as RaceTimeline).map(
+      ({ timeInSeconds }) => timeInSeconds,
+    ),
+  ).toEqual([last, last + SOON_BEATEN_IN_SECONDS + 0.001]);
 });
 
 const period = (staysToFlag: boolean): SafetyCarPeriod => ({

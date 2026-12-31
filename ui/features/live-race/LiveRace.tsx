@@ -73,8 +73,8 @@ interface LiveRaceProps {
  * next reaches the pit entry the pit wall is outlined, with the plans boxing and staying out leave
  * side by side and the team's choice ticked, for the player to change or let be. Sim to flag jumps to the end of the race, still on this
  * screen. The race's fastest lap stays over the tower. Crashes, driver errors, breakdowns, new
- * fastest laps and the safety car pop up as toasts over the map as they happen, and the tower's
- * header says when the safety car is out and when it goes in. The player leaves only through Race
+ * fastest laps not about to be beaten and the safety car pop up as toasts over the map as they
+ * happen, and the tower's header says when the safety car is out and when it goes in. The player leaves only through Race
  * result, at the flag, which records the race with the calls made, so how it was watched never
  * changes how it ends.
  */

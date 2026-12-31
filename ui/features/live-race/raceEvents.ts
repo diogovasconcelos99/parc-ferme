@@ -21,11 +21,20 @@ export type RaceEvent = RaceIncident | FastestLap | SafetyCarEvent;
 const FIRST_LAP_TOLD = 2;
 
 /**
- * The race's incidents, its new fastest laps and its safety cars, in the order they happen on
- * screen: the safety car just after the incident that brings it out.
+ * A fastest lap beaten within this many race seconds is not told, only the one that beats it: cars
+ * close together on the road can each beat the last as they cross the line.
+ */
+export const SOON_BEATEN_IN_SECONDS = 10;
+
+/**
+ * The race's incidents, its new fastest laps that are not soon beaten and its safety cars, in the
+ * order they happen on screen: the safety car just after the incident that brings it out.
  */
 export function raceEventsOf(timeline: RaceTimeline): readonly RaceEvent[] {
-  const fastestLaps = fastestLapsOf(timeline).filter(({ lap }) => lap >= FIRST_LAP_TOLD);
+  const fastestLaps = fastestLapsOf(timeline).filter(({ lap, timeInSeconds }, index, all) => {
+    const beatenAtInSeconds = all[index + 1]?.timeInSeconds ?? Infinity;
+    return lap >= FIRST_LAP_TOLD && beatenAtInSeconds - timeInSeconds > SOON_BEATEN_IN_SECONDS;
+  });
   /* The sort is stable, so what comes last here is on top of what happens at the same time. */
   return [...raceIncidentsOf(timeline), ...fastestLaps, ...safetyCarEventsOf(timeline)].sort(
     (a, b) => a.timeInSeconds - b.timeInSeconds,

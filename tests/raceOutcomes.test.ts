@@ -111,6 +111,27 @@ describe('undercutsOf', () => {
     expect(undercutsOf(lapsWith([safetyCarCalledOn(3)]))).toEqual([]);
     expect(undercutsOf(lapsWith([safetyCarCalledOn(4)]))).toHaveLength(1);
   });
+
+  it('leaves out one by a car damaged on the lap it stops, but not one on a damaged car', () => {
+    const lapsWithDamageTo = (driverId: string) => {
+      const [first, second, ...others] = lapsWith([]);
+      if (!first || !second) throw new Error('Two laps are needed');
+      const damage = {
+        permanentInSecondsPerLap: 0,
+        frontWingInSecondsPerLap: 0.5,
+        blownTyreInSecondsPerLap: 0,
+      };
+      const cars = [{ driverId, retired: false, lostTimeInSeconds: 3, damage }];
+      const hit: RaceState = {
+        ...second,
+        lastLapIncidents: [{ kind: 'contact', at: 0.5, cars }],
+      };
+      return [first, hit, ...others];
+    };
+
+    expect(undercutsOf(lapsWithDamageTo('b'))).toEqual([]);
+    expect(undercutsOf(lapsWithDamageTo('a'))).toHaveLength(1);
+  });
 });
 
 describe('onTrackPasses', () => {
@@ -171,6 +192,12 @@ describe('raceOutcomes', () => {
     expect(outcomes.notClassifiedShare).toBeLessThan(1);
     expect(outcomes.contactsPerRace).toBeGreaterThan(0);
     expect(outcomes.crashRetirementsPerRace).toBeGreaterThan(0);
+    const { carsCarryingOn, carsDamaged, permanent, frontWing, blownTyre } = outcomes.damagePerRace;
+    expect(carsDamaged).toBeGreaterThan(0);
+    expect(carsCarryingOn).toBeGreaterThan(carsDamaged);
+    expect(permanent + frontWing + blownTyre).toBeCloseTo(carsDamaged);
+    expect(outcomes.damagePerRace.unplannedStops).toBeGreaterThan(0);
+    expect(outcomes.damagePerRace.newFrontWings).toBeGreaterThan(0);
     expect(outcomes.errorRetirementsPerRace).toBeGreaterThan(0);
     expect(outcomes.driverErrorsPerRace).toBeGreaterThan(outcomes.errorRetirementsPerRace);
     expect(outcomes.averagePlacesMoved).toBeGreaterThan(0);

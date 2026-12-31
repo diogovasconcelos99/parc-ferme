@@ -33,7 +33,7 @@ export interface RacePass {
 /** A contact of a race, as the retakes need it. */
 export interface RaceContact {
   readonly lap: number;
-  /** The cars it retired or cost time: a car that came out of it unharmed is not one. */
+  /** The cars it retired, cost time or damaged: a car that came out of it unharmed is not one. */
   readonly harmedDriverIds: readonly string[];
 }
 
@@ -84,7 +84,7 @@ export function contactsOf(laps: readonly RaceState[]): RaceContact[] {
     lastLapIncidents.map(({ cars }) => ({
       lap: lapsCompleted,
       harmedDriverIds: cars
-        .filter((car) => car.retired || car.lostTimeInSeconds > 0)
+        .filter((car) => car.retired || car.lostTimeInSeconds > 0 || car.damage !== undefined)
         .map((car) => car.driverId),
     })),
   );

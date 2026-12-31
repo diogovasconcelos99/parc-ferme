@@ -28,17 +28,17 @@
     }
   },
   "crashes": {
-    "contactChanceAtEqualPace": 0.04,
+    "contactChanceAtEqualPace": 0.1,
     "noContactPaceGapInSeconds": 0.9,
-    "oneRetiresShare": 0.6,
-    "bothRetireShare": 0.1,
+    "oneRetiresShare": 0.2,
+    "bothRetireShare": 0.05,
     "minimumLostTimeInSeconds": 2,
     "maximumLostTimeInSeconds": 10
   },
   "damage": {
-    "permanentChance": 0,
-    "frontWingChance": 0,
-    "blownTyreChance": 0,
+    "permanentChance": 0.2,
+    "frontWingChance": 0.5,
+    "blownTyreChance": 0.05,
     "minimumPermanentLossInSecondsPerLap": 0.2,
     "maximumPermanentLossInSecondsPerLap": 0.5,
     "minimumFrontWingLossInSecondsPerLap": 0.2,

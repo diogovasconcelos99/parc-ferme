@@ -113,25 +113,71 @@ describe('undercutsOf', () => {
     expect(undercutsOf(lapsWith([safetyCarCalledOn(4)]))).toHaveLength(1);
   });
 
-  it('leaves out one by a car damaged on the lap it stops, but not one on a damaged car', () => {
-    const lapsWithDamageTo = (driverId: string) => {
-      const [first, second, ...others] = lapsWith([]);
-      if (!first || !second) throw new Error('Two laps are needed');
-      const damage = {
-        permanentInSecondsPerLap: 0,
-        frontWingInSecondsPerLap: 0.5,
-        blownTyreInSecondsPerLap: 0,
-      };
-      const cars = [{ driverId, retired: false, lostTimeInSeconds: 3, damage }];
-      const hit: RaceState = {
-        ...second,
-        lastLapIncidents: [{ kind: 'contact', at: 0.5, cars }],
-      };
-      return [first, hit, ...others];
-    };
+  /* The laps above with the race after `index` laps changed: 0 is the start. */
+  const lapsWithChangeTo = (index: number, change: (race: RaceState) => Partial<RaceState>) =>
+    lapsWith([]).map((race, lap) => (lap === index ? { ...race, ...change(race) } : race));
+  const damage = {
+    permanentInSecondsPerLap: 0.3,
+    frontWingInSecondsPerLap: 0,
+    blownTyreInSecondsPerLap: 0,
+  };
 
-    expect(undercutsOf(lapsWithDamageTo('b'))).toEqual([]);
-    expect(undercutsOf(lapsWithDamageTo('a'))).toHaveLength(1);
+  it('leaves out one where either car has damage before both have stopped', () => {
+    const damagedAfter = (index: number, driverId: string) =>
+      lapsWithChangeTo(index, ({ cars }) => ({
+        cars: cars.map((other) =>
+          other.entry.driverId === driverId ? { ...other, damage } : other,
+        ),
+      }));
+
+    expect(undercutsOf(damagedAfter(0, 'b'))).toEqual([]);
+    expect(undercutsOf(damagedAfter(2, 'b'))).toEqual([]);
+    expect(undercutsOf(damagedAfter(0, 'a'))).toEqual([]);
+    expect(undercutsOf(damagedAfter(3, 'a'))).toEqual([]);
+    expect(undercutsOf(damagedAfter(4, 'a'))).toHaveLength(1);
+  });
+
+  it('leaves out one where a stop puts damage right on the lap of the hit', () => {
+    const hitOnLap = (lap: number, driverId: string) =>
+      lapsWithChangeTo(lap, () => ({
+        lastLapIncidents: [
+          {
+            kind: 'contact',
+            at: 0.5,
+            cars: [{ driverId, retired: false, lostTimeInSeconds: 3, damage }],
+          },
+        ],
+      }));
+
+    expect(undercutsOf(hitOnLap(1, 'b'))).toEqual([]);
+    expect(undercutsOf(hitOnLap(3, 'a'))).toEqual([]);
+    expect(undercutsOf(hitOnLap(4, 'a'))).toHaveLength(1);
+  });
+
+  it('leaves out one where either car serves a penalty at its stop', () => {
+    /* A penalty pending from the end of one lap until it is served, if it ever is. */
+    const withPenalty = (driverId: string, givenOnLap: number, servedOnLap: number | null) =>
+      lapsWith([]).map((race, lap) => ({
+        ...race,
+        penalties:
+          lap < givenOnLap
+            ? []
+            : [
+                {
+                  driverId,
+                  givenOnLap,
+                  sizeInSeconds: 5,
+                  servedOnLap: servedOnLap !== null && lap >= servedOnLap ? servedOnLap : null,
+                },
+              ],
+      }));
+
+    expect(undercutsOf(withPenalty('b', 0, 1))).toEqual([]);
+    expect(undercutsOf(withPenalty('a', 0, 3))).toEqual([]);
+    expect(undercutsOf(withPenalty('a', 2, 3))).toEqual([]);
+    /* Given once the car has stopped, it changes nothing between the two. */
+    expect(undercutsOf(withPenalty('b', 1, null))).toHaveLength(1);
+    expect(undercutsOf(withPenalty('c', 0, 1))).toHaveLength(1);
   });
 });
 
@@ -199,6 +245,20 @@ describe('raceOutcomes', () => {
     expect(permanent + frontWing + blownTyre).toBeCloseTo(carsDamaged);
     expect(outcomes.damagePerRace.unplannedStops).toBeGreaterThan(0);
     expect(outcomes.damagePerRace.newFrontWings).toBeGreaterThan(0);
+    const { penalties } = outcomes;
+    expect(penalties.perRace).toBeGreaterThan(0);
+    expect(penalties.perDriverSeason).toBeCloseTo(
+      (penalties.perRace * world.circuits.length) / world.entries.length,
+    );
+    const {
+      servedRacing = 0,
+      servedWithSafetyCar = 0,
+      addedAtFlag = 0,
+      neverCounted = 0,
+    } = penalties.shares ?? {};
+    expect(servedRacing + servedWithSafetyCar + addedAtFlag + neverCounted).toBeCloseTo(1);
+    expect(penalties.orderChangeShare).toBeGreaterThanOrEqual(penalties.podiumChangeShare);
+    expect(penalties.podiumChangeShare).toBeGreaterThanOrEqual(penalties.winnerChangeShare);
     expect(outcomes.errorRetirementsPerRace).toBeGreaterThan(0);
     expect(outcomes.driverErrorsPerRace).toBeGreaterThan(outcomes.errorRetirementsPerRace);
     expect(outcomes.averagePlacesMoved).toBeGreaterThan(0);

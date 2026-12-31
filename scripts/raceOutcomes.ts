@@ -1,6 +1,7 @@
 /**
  * How the races of simulated seasons play out: wins from pole and from the front row, places moved
- * from the grid, cars not classified, contact, damage, driver errors, overtakes, traffic, gaps and the AI's undercuts.
+ * from the grid, cars not classified, contact, damage, penalties, driver errors, overtakes, traffic,
+ * gaps and the AI's undercuts.
  *
  * What a result does not keep (contacts, damage, driver errors, overtakes, cars held up, lead changes and undercuts) needs the laps,
  * so each race is run again, lap by lap, and must end in the very result the season recorded.
@@ -12,6 +13,7 @@ import {
   createRace,
   followingGapOf,
   isRaceFinished,
+  pendingPenaltyInSeconds,
   raceResultOf,
   stepLap,
   strategyOfCode,
@@ -20,6 +22,7 @@ import {
 } from '../engine/racing';
 import { CLOSE_GAP_IN_SECONDS } from './callPolicies';
 import { damageOnLastLapOf, damageOutcomesOf, type DamageOutcomes } from './damageOutcomes';
+import { penaltyOutcomesOf } from './penaltyOutcomes';
 import { seasonRaces, type SeasonRace } from './seasonRaces';
 import { contactsOf, passesOf, RETAKE_PACE_BANDS, retakesOf } from './retakes';
 import { median } from './stats';
@@ -41,6 +44,23 @@ export interface RaceOutcomes {
   readonly crashRetirementsPerRace: number;
   /** Damage from contact and the stops it led to, each a race (see damageOutcomes.ts). */
   readonly damagePerRace: DamageOutcomes;
+  /** Penalties for contact, and what they did to the results (see penaltyOutcomes.ts). */
+  readonly penalties: {
+    readonly perRace: number;
+    readonly perDriverSeason: number;
+    /** Shares of the penalties given: null when there were none. The last four add up to 1. */
+    readonly shares: {
+      readonly forRetiringContact: number;
+      readonly servedRacing: number;
+      readonly servedWithSafetyCar: number;
+      readonly addedAtFlag: number;
+      readonly neverCounted: number;
+    } | null;
+    /** Shares of the races in which those added at the flag changed the order, the podium or the winner. */
+    readonly orderChangeShare: number;
+    readonly podiumChangeShare: number;
+    readonly winnerChangeShare: number;
+  };
   /** Drivers' own errors, a race: those that only cost time and those that retired the car. */
   readonly driverErrorsPerRace: number;
   /** Those of them that were wide moments, a race. */
@@ -119,6 +139,17 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
     unplannedStops: 0,
     newFrontWings: 0,
   };
+  const penalties = {
+    given: 0,
+    forRetiringContact: 0,
+    servedRacing: 0,
+    servedWithSafetyCar: 0,
+    addedAtFlag: 0,
+    neverCounted: 0,
+    orderChanges: 0,
+    podiumChanges: 0,
+    winnerChanges: 0,
+  };
   let driverErrors = 0;
   let wideMoments = 0;
   let errorRetirements = 0;
@@ -172,6 +203,16 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
     damage.blownTyre += raceDamage.blownTyre;
     damage.unplannedStops += raceDamage.unplannedStops;
     damage.newFrontWings += raceDamage.newFrontWings;
+    const racePenalties = penaltyOutcomesOf(result, raceInput.balance.penalties);
+    penalties.given += racePenalties.given;
+    penalties.forRetiringContact += racePenalties.forRetiringContact;
+    penalties.servedRacing += racePenalties.servedRacing;
+    penalties.servedWithSafetyCar += racePenalties.servedWithSafetyCar;
+    penalties.addedAtFlag += racePenalties.addedAtFlag;
+    penalties.neverCounted += racePenalties.neverCounted;
+    if (racePenalties.changesOrder) penalties.orderChanges += 1;
+    if (racePenalties.changesPodium) penalties.podiumChanges += 1;
+    if (racePenalties.changesWinner) penalties.winnerChanges += 1;
     const passes = passesOf(laps, raceInput.balance);
     const raceContacts = contactsOf(laps);
     /* Retakes leave out what any incident cut short, but only contact counts as contact. */
@@ -236,6 +277,24 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
       blownTyre: damage.blownTyre / races,
       unplannedStops: damage.unplannedStops / races,
       newFrontWings: damage.newFrontWings / races,
+    },
+    penalties: {
+      perRace: penalties.given / races,
+      /* Penalties for each start, times the races in a season. */
+      perDriverSeason: (penalties.given / starters) * (races / seasons),
+      shares:
+        penalties.given === 0
+          ? null
+          : {
+              forRetiringContact: penalties.forRetiringContact / penalties.given,
+              servedRacing: penalties.servedRacing / penalties.given,
+              servedWithSafetyCar: penalties.servedWithSafetyCar / penalties.given,
+              addedAtFlag: penalties.addedAtFlag / penalties.given,
+              neverCounted: penalties.neverCounted / penalties.given,
+            },
+      orderChangeShare: penalties.orderChanges / races,
+      podiumChangeShare: penalties.podiumChanges / races,
+      winnerChangeShare: penalties.winnerChanges / races,
     },
     driverErrorsPerRace: driverErrors / races,
     wideMomentsPerRace: wideMoments / races,
@@ -332,8 +391,9 @@ export interface Undercut {
  * policy to aim at and with as many stops made, stays out and stops on a later lap. Left out when
  * either car breaks down before both have stopped, and for stops with the safety car out, which
  * follow it rather than a rival. Also left out when the safety car comes out between the two stops,
- * as the cheaper second stop decides it, and when the car stopping first was damaged on that very
- * lap, as the damage may be why it stops. `laps[i]` is the race after i laps.
+ * as the cheaper second stop decides it, when either car has damage before both have stopped, and
+ * when either serves a penalty at its stop: those change when a car stops, how long it takes or how
+ * quick the car is. `laps[i]` is the race after i laps.
  */
 export function undercutsOf(laps: readonly RaceState[]): Undercut[] {
   return laps.slice(1).flatMap((after, index) => {
@@ -350,7 +410,6 @@ export function undercutsOf(laps: readonly RaceState[]): Undercut[] {
       const gapInSeconds = car.raceTimeInSeconds - target.raceTimeInSeconds;
       const stops = car.stopsMade.length;
       if (gapInSeconds > CLOSE_GAP_IN_SECONDS || target.stopsMade.length !== stops) return [];
-      if (damageOnLastLapOf(after, driverId).length > 0) return [];
       if (stopsIn(after, driverId) === stops || stopsIn(after, targetDriverId) !== stops) return [];
       const targetStopLap = laps.findIndex((race) => stopsIn(race, targetDriverId) > stops);
       if (targetStopLap < 0) return [];
@@ -358,10 +417,31 @@ export function undercutsOf(laps: readonly RaceState[]): Undercut[] {
         .at(-1)
         ?.safetyCars.some(({ calledOnLap }) => calledOnLap > lap && calledOnLap <= targetStopLap);
       if (isInterrupted) return [];
+      const lapsToBothStops = laps.slice(index, targetStopLap + 1);
+      if (hasDamageIn(lapsToBothStops, driverId)) return [];
+      if (hasDamageIn(lapsToBothStops, targetDriverId)) return [];
+      if (servesPenaltyOn(laps, lap, driverId)) return [];
+      if (servesPenaltyOn(laps, targetStopLap, targetDriverId)) return [];
       const succeeded = aheadOnceBothStopped(laps, lap, driverId, targetDriverId);
       return succeeded === null ? [] : [{ gapInSeconds, succeeded }];
     });
   });
+}
+
+/*
+ * Whether a car has damage at any point from the first of these race states to the last, on
+ * consecutive laps. A stop can put damage right on the very lap of the hit, so the hits count too.
+ */
+function hasDamageIn([start, ...laps]: readonly RaceState[], driverId: string): boolean {
+  const isDamagedAfter = ({ cars }: RaceState) =>
+    cars.some((car) => car.entry.driverId === driverId && car.damage !== null);
+  if (start && isDamagedAfter(start)) return true;
+  return laps.some((race) => isDamagedAfter(race) || damageOnLastLapOf(race, driverId).length > 0);
+}
+
+/* Whether a car that stops on a lap has a penalty to serve there. `laps[i]` is the race after i laps. */
+function servesPenaltyOn(laps: readonly RaceState[], lap: number, driverId: string): boolean {
+  return pendingPenaltyInSeconds(laps[lap - 1]?.penalties ?? [], driverId) > 0;
 }
 
 /**

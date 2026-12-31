@@ -47,8 +47,8 @@
     "blownTyreLapMultiplier": 1.3
   },
   "penalties": {
-    "attackerAtFaultShare": 0,
-    "defenderAtFaultShare": 0,
+    "attackerAtFaultShare": 0.5,
+    "defenderAtFaultShare": 0.15,
     "contactPenaltyInSeconds": 5,
     "retiringContactPenaltyInSeconds": 10,
     "earlierStopWindowInSeconds": 2

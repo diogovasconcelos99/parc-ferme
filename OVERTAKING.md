@@ -176,9 +176,14 @@ changes it. All of it shows from the moment of the contact.
 
 ### Penalties
 
-Turned off for now: both shares below are 0 until the tuning.
-
 A contact can be the attacking driver's fault, the other driver's, or nobody's, a racing incident.
+
+| At fault                        | Share |
+| ------------------------------- | ----- |
+| The attacking driver            | 50%   |
+| The defending driver            | 15%   |
+| Nobody, it is a racing incident | 35%   |
+
 The driver at fault gets a time penalty as their car ends that lap, on the last lap too. When that
 car is out itself, there is none.
 
@@ -186,6 +191,9 @@ car is out itself, there is none.
 | ------------- | ------- |
 | Carries on    | 5 s     |
 | Is out        | 10 s    |
+
+That is about one penalty a season for each driver. About two in three are served at a stop, and those
+added at the flag change the order in one race out of seven, though rarely the podium.
 
 - **On track** a penalty still to be served changes nothing: gaps, passing and the safety car's queue
   never see it.
@@ -260,7 +268,7 @@ Contact has its own under `crashes`: `contactChanceAtEqualPace` (0.1), `noContac
 (0.9), `oneRetiresShare` (0.2), `bothRetireShare` (0.05) and 2 to 10 s of lost time. Damage has its
 own under `damage`: `permanentChance` (0.2), `frontWingChance` (0.5), `blownTyreChance` (0.05), the
 range of loss of the first two, `frontWingChangeInSeconds` (7.5) and `blownTyreLapMultiplier` (1.3).
-Penalties have theirs under `penalties`: `attackerAtFaultShare` (0) and `defenderAtFaultShare` (0), the
+Penalties have theirs under `penalties`: `attackerAtFaultShare` (0.5) and `defenderAtFaultShare` (0.15), the
 rest being racing incidents, `contactPenaltyInSeconds` (5), `retiringContactPenaltyInSeconds` (10) and
 `earlierStopWindowInSeconds` (2). Driver errors have theirs under `errors`: `wideMomentChancePerRace` (0.2), `spinChancePerRace` (0.05),
 `retirementChancePerRace` (0.014), `pastCliffTimeLossMultiplier` (2.5), `pastCliffRetirementMultiplier`

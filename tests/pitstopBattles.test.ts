@@ -15,10 +15,12 @@ const car = (
     stopsMade: Array.from({ length: stops }, (_, lap) => ({ lap, compound: 'hard' })),
     raceTimeInSeconds,
     retiredOnLap,
+    damage: null,
   }) as unknown as CarState;
 
 /* A race after a lap, its cars in running order. */
-const lap = (...cars: CarState[]) => ({ cars, safetyCars: [] }) as unknown as RaceState;
+const lap = (...cars: CarState[]) =>
+  ({ cars, safetyCars: [], penalties: [] }) as unknown as RaceState;
 
 const start = lap(car('rival', 0, 100), car('me', 0, 100.5));
 

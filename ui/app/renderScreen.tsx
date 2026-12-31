@@ -13,7 +13,7 @@ import {
   liveRaceView,
   pitCallView,
   planAfterCall,
-  safetyCarPlansView,
+  pitPlansView,
   withTimingPoints,
 } from '../features/live-race';
 import { History, historyView, Records, recordsView } from '../features/history';
@@ -164,8 +164,8 @@ export function renderScreen({
           pitCallAt={(raceTimeInSeconds, callLap) =>
             pitCallView(career, timeline, raceTimeInSeconds, callLap, liveCalls)
           }
-          safetyCarPlansFor={(callSlot, boxingFor) =>
-            safetyCarPlansView(career, timeline, callSlot, boxingFor, (boxFor) =>
+          pitPlansFor={(callSlot, boxingFor) =>
+            pitPlansView(career, timeline, callSlot, boxingFor, (boxFor) =>
               planAfterCall(game, livePlan, liveCalls, { ...callSlot, boxFor }),
             )
           }

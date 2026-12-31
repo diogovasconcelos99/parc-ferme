@@ -76,6 +76,7 @@ const withB = (afterTwo: Partial<CarState> = {}) => [
 const contactHarmingB = {
   kind: 'contact',
   timeInSeconds: 155,
+  share: 0.5,
   harmedCars: [{ driverId: 'b', retired: false, lostTimeInSeconds: 6 }],
 } as const;
 

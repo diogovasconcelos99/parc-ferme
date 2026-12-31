@@ -1,97 +1,130 @@
 /**
- * What the player has to choose between when the safety car comes out: boxing or staying out, each as
- * the race plan it leaves. The team's own choice, or the player's in place of it, is the one ticked.
+ * What the player has to choose between when the safety car comes out or contact damages their car:
+ * boxing or staying out, each as the race plan it leaves. The team's own choice, or the player's in place of it, is the one ticked.
  */
 import {
   byId,
   compoundsUsed,
   currentCompound,
+  damageLossInSecondsPerLap,
   nextCircuitIdOf,
   safetyCarStopCostInSeconds,
+  stopCostInSeconds,
   stopOnLapPlanner,
   stintsOf,
+  wingChangeInSeconds,
   type Career,
   type Stint,
   type Strategy,
   type TyreCompound,
 } from '../../../engine';
 import { COMPOUND_NAMES } from '../../shared/compounds';
+import { damageAt, damageToAnswerAt, stayingOutLossOf } from './damage';
 import type { CallSlot } from './pitCalls';
 import { raceAt, type RaceTimeline } from './raceTimeline';
 
 /** One of the two choices. */
-export interface SafetyCarPlan {
+export interface PitPlan {
   /** "Box for Medium" or "Stay out". */
   readonly label: string;
   /** The player's whole race on it: the stints so far and the ones it plans. */
   readonly stints: readonly Stint[];
-  /** What it leads to: "Rejoin P13 or better", "Next stop on lap 26" or "No more stops". */
+  /**
+   * What it leads to: "Rejoin P13 or better" for boxing, and for staying out "Next stop on lap 26" or
+   * "No more stops", or what the damage costs until then, "Est. loss 4.2 s by lap 26".
+   */
   readonly note: string;
   /** True for the one the car is doing. */
   readonly selected: boolean;
 }
 
 /**
- * The plans boxing and staying out leave, for the call the player may make about the safety car.
+ * The plans boxing and staying out leave, for the call the player may make about the safety car, or
+ * else about damage done on the lap.
  * `boxingFor` is the compound the car boxes for as things stand, or null when it stays out: boxing is
  * then for the compound its team would pick. `planAfter` gives the player's race on a choice. Empty
  * when the player's car is no longer running.
  */
-export function safetyCarPlansView(
+export function pitPlansView(
   { world, season, playerDriverId }: Career,
   timeline: RaceTimeline,
   { lap, safetyCarCalledOnLap }: CallSlot,
   boxingFor: TyreCompound | null,
   planAfter: (boxFor: TyreCompound | null) => Strategy,
-): readonly SafetyCarPlan[] {
+): readonly PitPlan[] {
   const { balance } = world;
   const circuit = byId(world.circuits, nextCircuitIdOf(season) ?? '');
   const safetyCar = timeline.safetyCarPeriods.find(
     ({ calledOnLap }) => calledOnLap === safetyCarCalledOnLap,
   );
-  const car = timeline.raceStates[lap - 1]?.cars.find(
-    ({ entry }) => entry.driverId === playerDriverId,
-  );
-  const tyresOn = car && currentCompound(car);
-  if (!circuit || !safetyCar || !car || !tyresOn) return [];
+  const hit = safetyCar ? undefined : damageToAnswerAt(timeline, playerDriverId, lap, Infinity);
+  const car = timeline.cars.find(({ entry }) => entry.driverId === playerDriverId);
+  const atLapStart = car?.lapStates[lap - 1];
+  const tyresOn = atLapStart && currentCompound(atLapStart);
+  if (!circuit || !(safetyCar ?? hit) || !car || !atLapStart || !tyresOn) return [];
+  const damage = damageAt(timeline, { car, lapsCompleted: lap - 1 }, Infinity);
 
   const boxFor = boxingFor ?? teamsCompound() ?? tyresOn;
-  const stopCostInSeconds = safetyCarStopCostInSeconds(circuit, balance, {
-    isOutLapRaced: lap === safetyCar.lastLap,
-  });
-  const placeAfterStop = placeAfterLosing(
-    timeline,
-    playerDriverId,
-    safetyCar.calledAtInSeconds,
-    stopCostInSeconds,
-  );
   const stayingOut = planAfter(null);
   const nextStop = stayingOut.stops.find((stop) => stop.lap > lap);
   return [
     {
       label: `Box for ${COMPOUND_NAMES[boxFor]}`,
       stints: stintsOf(planAfter(boxFor), timeline.laps),
-      note: rejoinNoteOf(placeAfterStop),
+      note: rejoinNoteOf(
+        placeAfterLosing(
+          timeline,
+          playerDriverId,
+          safetyCar?.calledAtInSeconds ?? hit?.timeInSeconds ?? 0,
+          timeLostBoxing(),
+        ),
+      ),
       selected: boxingFor !== null,
     },
     {
       label: 'Stay out',
       stints: stintsOf(stayingOut, timeline.laps),
-      note: nextStop ? `Next stop on lap ${nextStop.lap}` : 'No more stops',
+      note:
+        hit && damage
+          ? stayingOutLossOf(
+              damage,
+              { lap, nextStopLap: nextStop?.lap ?? null, laps: timeline.laps },
+              balance.damage,
+            )
+          : nextStop
+            ? `Next stop on lap ${nextStop.lap}`
+            : 'No more stops',
       selected: boxingFor === null,
     },
   ];
 
+  /*
+   * What boxing costs from the moment there was a choice to make. A damaged car has also lost time in
+   * the contact, and loses more on the rest of the lap.
+   */
+  function timeLostBoxing(): number {
+    if (!circuit) return 0;
+    const wingChange = wingChangeInSeconds(damage, timeline.laps - lap, balance.damage);
+    if (safetyCar) {
+      const isOutLapRaced = lap === safetyCar.lastLap;
+      return safetyCarStopCostInSeconds(circuit, balance, { isOutLapRaced }) + wingChange;
+    }
+    const lostOnLap = hit
+      ? hit.lostTimeInSeconds + damageLossInSecondsPerLap(damage) * (1 - hit.share)
+      : 0;
+    return stopCostInSeconds(circuit, balance.tyres) + wingChange + lostOnLap;
+  }
+
   function teamsCompound(): TyreCompound | undefined {
-    if (!circuit || !car || !tyresOn) return undefined;
+    if (!circuit || !atLapStart || !tyresOn) return undefined;
     const stop = stopOnLapPlanner(
       circuit,
       balance,
     )({
-      tyresOn: { compound: tyresOn, tyreAge: car.tyreAge },
+      tyresOn: { compound: tyresOn, tyreAge: atLapStart.tyreAge },
       lap,
-      usedCompounds: compoundsUsed(car),
-      damage: car.damage,
+      usedCompounds: compoundsUsed(atLapStart),
+      damage,
     });
     return stop?.stops[0]?.compound;
   }

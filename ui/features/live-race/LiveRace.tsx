@@ -15,19 +15,20 @@ import { PauseIcon, PlayIcon } from './PlaybackIcons';
 import { circuitPathsOf } from './circuitPaths';
 import { raceEventsOf } from './raceEvents';
 import { RaceToasts } from './RaceToasts';
+import { damageToAnswerAt } from './damage';
 import { PitCallButtons } from './PitCallButtons';
 import styles from './LiveRace.module.css';
 import type { LiveRaceRow, LiveRaceView, PitCallView } from './liveRaceView';
 import {
   nextCallAt,
   playerPitEntriesInSeconds,
-  safetyCarChoicesInSeconds,
+  pitChoicesInSeconds,
   type CallSlot,
 } from './pitCalls';
 import { PLAYBACK_SPEEDS, useRaceClock } from './raceClock';
 import type { RaceTimeline } from './raceTimeline';
-import type { SafetyCarPlan } from './safetyCarPlansView';
-import { SafetyCarPlans } from './SafetyCarPlans';
+import type { PitPlan } from './pitPlansView';
+import { PitPlans } from './PitPlans';
 import { Button } from '../../shared/components/Button';
 
 const DAMAGE_STYLES = {
@@ -46,13 +47,10 @@ interface LiveRaceProps {
   /** The player's pit panel at a time on the race clock, with the lap a call made then is for. */
   readonly pitCallAt: (raceTimeInSeconds: number, callLap: number | null) => PitCallView;
   /**
-   * What boxing and staying out each leave the player with, for a call about the safety car, with
-   * the compound their car boxes for as things stand, or null when it stays out.
+   * What boxing and staying out each leave the player with, for a call about the safety car or
+   * damage, with the compound their car boxes for as things stand, or null when it stays out.
    */
-  readonly safetyCarPlansFor: (
-    callSlot: CallSlot,
-    boxingFor: TyreCompound | null,
-  ) => readonly SafetyCarPlan[];
+  readonly pitPlansFor: (callSlot: CallSlot, boxingFor: TyreCompound | null) => readonly PitPlan[];
   /** Makes a pit call: the race is worked out again from the lap it is for. */
   readonly onCall: (call: RaceCall) => void;
   /** Buttons that change the game are disabled while true. */
@@ -69,12 +67,13 @@ interface LiveRaceProps {
  * on the grid, at 1x; the player can play, pause and pick a speed.
  * A button for each compound boxes the player's car for it, on the lap it is on until it reaches
  * the pit entry and on the next lap after, and Stay out keeps it on track: the one it is doing is
- * already ticked. When the safety car comes out the race slows down to 1x, and until the player's car
- * next reaches the pit entry the pit wall is outlined, with the plans boxing and staying out leave
- * side by side and the team's choice ticked, for the player to change or let be. Sim to flag jumps to the end of the race, still on this
- * screen. The race's fastest lap stays over the tower. Crashes, driver errors, breakdowns, new
- * fastest laps not about to be beaten and the safety car pop up as toasts over the map as they
- * happen, and the tower's header says when the safety car is out and when it goes in. The player leaves only through Race
+ * already ticked. When the safety car comes out, or contact does damage worth boxing for, the race
+ * slows down to 1x, and until the player's car next reaches the pit entry the pit wall is outlined,
+ * with the plans boxing and staying out leave side by side and the team's choice ticked, for the
+ * player to change or let be. Sim to flag jumps to the end of the race, still on this screen. The
+ * race's fastest lap stays over the tower. Crashes, driver errors, breakdowns, new fastest laps not
+ * about to be beaten and the safety car pop up as toasts over the map as they happen, and the
+ * tower's header says when the safety car is out and when it goes in. The player leaves only through Race
  * result, at the flag, which records the race with the calls made, so how it was watched never
  * changes how it ends.
  */
@@ -84,7 +83,7 @@ export function LiveRace({
   playerDriverId,
   viewAt,
   pitCallAt,
-  safetyCarPlansFor,
+  pitPlansFor,
   onCall,
   busy = false,
   onFinish,
@@ -107,7 +106,7 @@ export function LiveRace({
     [timeline, paths, playerDriverId, pitStays],
   );
   const slowDownsAtInSeconds = useMemo(
-    () => safetyCarChoicesInSeconds(timeline, paths, playerDriverId),
+    () => pitChoicesInSeconds(timeline, paths, playerDriverId),
     [timeline, paths, playerDriverId],
   );
   const clock = useRaceClock(momentsInSeconds, timeline.finishInSeconds, slowDownsAtInSeconds);
@@ -124,9 +123,14 @@ export function LiveRace({
   );
   const callSlot = nextCallAt(timeline, paths, playerDriverId, clock.shownTimeInSeconds);
   const pitCall = pitCallAt(clock.shownTimeInSeconds, callSlot?.lap ?? null);
-  const isAboutSafetyCar = callSlot !== null && callSlot.safetyCarCalledOnLap !== null;
-  const safetyCarPlans = isAboutSafetyCar
-    ? safetyCarPlansFor(callSlot, pitCall.tyres.find((tyre) => tyre.selected)?.compound ?? null)
+  /* The safety car is out, or the player's car has just been damaged. */
+  const isChoiceDue =
+    callSlot !== null &&
+    (callSlot.safetyCarCalledOnLap !== null ||
+      damageToAnswerAt(timeline, playerDriverId, callSlot.lap, clock.shownTimeInSeconds) !==
+        undefined);
+  const pitPlans = isChoiceDue
+    ? pitPlansFor(callSlot, pitCall.tyres.find((tyre) => tyre.selected)?.compound ?? null)
     : [];
   const [fullTiming, setFullTiming] = useState(false);
   const [debug, setDebug] = useState(false);
@@ -234,9 +238,7 @@ export function LiveRace({
           />
         </div>
         <section className={styles.pitWall} aria-label="Pit wall">
-          <div
-            className={`${styles.pitWallLayout} ${isAboutSafetyCar ? styles.awaitingChoice : ''}`}
-          >
+          <div className={`${styles.pitWallLayout} ${isChoiceDue ? styles.awaitingChoice : ''}`}>
             {player && (
               <dl className={styles.figures}>
                 <Figure label="Position" valueClassName={styles.positionValue}>
@@ -271,8 +273,8 @@ export function LiveRace({
             )}
             {view.playerStints && (
               <div className={styles.stints}>
-                {safetyCarPlans.length > 0 ? (
-                  <SafetyCarPlans plans={safetyCarPlans} />
+                {pitPlans.length > 0 ? (
+                  <PitPlans plans={pitPlans} />
                 ) : (
                   <>
                     <StintBar stints={view.playerStints} />

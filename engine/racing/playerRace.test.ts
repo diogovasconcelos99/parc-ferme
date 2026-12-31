@@ -5,7 +5,6 @@ import { fakeBalance } from '../testing/fakeWorld';
 import type { RaceBalance } from './balance';
 import {
   firstLapChangedBy,
-  LAPS_TO_WAIT_PAST_CLIFF,
   playRace,
   playerRaceOf,
   raceWithPlayerStops,
@@ -17,6 +16,7 @@ import {
 } from './playerRace';
 import { createRace, raceResultOf, runToFlag, stepLap } from './raceState';
 import type { CarState, Circuit, Entry, RaceState, Strategy, TyreCompound } from './schema';
+import { LAPS_TO_WAIT_AFTER_STAYING_OUT, stopsAfterStayingOut } from './stayingOut';
 import { replanStops } from './strategyOptions';
 import { lastLapBeforeCliff } from './tyres';
 
@@ -271,14 +271,9 @@ describe('stopsAfterCall', () => {
     );
 
     expect(stops).toEqual(
-      replanStops(
-        { compound: 'soft', tyreAge: car.tyreAge + 1 },
-        13,
-        ['soft'],
-        circuit,
-        balance,
-        cliffLap,
-      ),
+      replanStops({ compound: 'soft', tyreAge: car.tyreAge + 1 }, 13, ['soft'], circuit, balance, {
+        earliestStopLap: cliffLap,
+      }),
     );
     expect(stops[0]?.lap).toBeGreaterThanOrEqual(cliffLap);
   });
@@ -290,7 +285,7 @@ describe('stopsAfterCall', () => {
     const call = { lap: lapsCompleted + 1, boxFor: null, safetyCarCalledOnLap: null };
     const stops = stopsAfterCall(playerRace, call, balance);
 
-    expect(stops[0]?.lap).toBeGreaterThanOrEqual(call.lap + LAPS_TO_WAIT_PAST_CLIFF);
+    expect(stops[0]?.lap).toBeGreaterThanOrEqual(call.lap + LAPS_TO_WAIT_AFTER_STAYING_OUT);
     expect(stops).toEqual(
       replanStops(
         { compound: 'soft', tyreAge: car.tyreAge + 1 },
@@ -298,9 +293,29 @@ describe('stopsAfterCall', () => {
         ['soft'],
         circuit,
         balance,
-        call.lap + LAPS_TO_WAIT_PAST_CLIFF,
+        { earliestStopLap: call.lap + LAPS_TO_WAIT_AFTER_STAYING_OUT },
       ),
     );
+  });
+
+  it('counts the damage the car has when it stays out', () => {
+    const playerRace = playerRaceAt(11);
+    const damage = {
+      permanentInSecondsPerLap: 0,
+      frontWingInSecondsPerLap: 0,
+      blownTyreInSecondsPerLap: 20,
+    };
+    const cars = playerRace.race.cars.map((car) =>
+      car.entry.driverId === PLAYER ? { ...car, damage } : car,
+    );
+    const damaged = { ...playerRace, race: { ...playerRace.race, cars } };
+    const call = { lap: 12, boxFor: null, safetyCarCalledOnLap: null };
+    const stops = stopsAfterCall(damaged, call, balance);
+
+    expect(stops).toEqual(
+      stopsAfterStayingOut({ circuit, lap: 12, car: playerOf(damaged.race), damage }, balance),
+    );
+    expect(stops[0]?.lap).toBe(13);
   });
 
   it('asks again no sooner than the wait: staying out once moves the stop past the next lap', () => {

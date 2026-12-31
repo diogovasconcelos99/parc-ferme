@@ -10,6 +10,7 @@ import {
   lapTimingPointsOf,
   TIMING_POINTS_PER_SECTOR,
   timingPointShares,
+  type Career,
   type SectorEnds,
 } from '../../../engine';
 import { damagesOf } from './damage';
@@ -29,7 +30,8 @@ const APPROACH_SHARE = 0.03;
 /* The closest the car about to pass is shown behind the other there, in seconds. */
 const APPROACH_GAP_IN_SECONDS = 0.1;
 
-type TimingBalance = Parameters<typeof lapTimingPointsOf>[3];
+type TimingBalance = Parameters<typeof lapTimingPointsOf>[3] &
+  Pick<Career['world']['balance'], 'damage'>;
 type LapTimes = ReturnType<typeof lapTimingPointsOf>;
 
 /*
@@ -62,7 +64,7 @@ export function withTimingPoints(
     lapTimeLossesOf(state).map((loss) => ({ ...loss, lap: state.lapsCompleted })),
   );
   const passes = passesOf(timeline, cars, shares, timeLosses);
-  const damages = damagesOf(timeline.raceStates);
+  const damages = damagesOf(timeline.raceStates, balance.damage);
   const timed = {
     ...timeline,
     timingPointsPerLap: TIMING_POINTS_PER_LAP,

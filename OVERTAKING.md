@@ -164,8 +164,10 @@ safety car it costs nothing.
 
 - **At a stop**, the team changes a damaged wing only when the laps left win back more than the 7.5 s.
 - **On the lap of the contact**, the team weighs boxing at once against staying out, by the tyre
-  model, and takes the quicker. If a later stop is best, it plans that one instead. A player who has
-  already made a call for the lap keeps it.
+  model, and takes the quicker. If a later stop is best, it plans that one instead.
+- **The player can overrule the team** until the pit entry, when a stop on the lap would put any of the
+  damage right. Staying out when the team would box has it plan the next stop for the next lap with a
+  blown tyre, and no sooner than 5 laps later with a damaged wing.
 - **With the safety car out**, damage counts in what a stop gains. The wing takes as long to change.
 
 The live race says which part was damaged in the toast for the contact, and the pit wall has what the

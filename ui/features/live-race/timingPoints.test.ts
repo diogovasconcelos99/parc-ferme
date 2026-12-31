@@ -18,6 +18,7 @@ vi.mock('./damage', () => ({ damagesOf: vi.fn(() => []) }));
 const balance = {
   tyres: { referenceLapInSeconds: 0 },
   safetyCar: { pitLossShare: 0.65 },
+  damage: {},
 } as Parameters<typeof withTimingPoints>[2];
 const timeline = raceTimelineOf(fakeCircuitRaceLaps);
 const timed = withTimingPoints(timeline, [0.3, 0.65], balance);
@@ -75,7 +76,17 @@ describe('withTimingPoints', () => {
       frontWingInSecondsPerLap: 0,
       blownTyreInSecondsPerLap: 0,
     };
-    const damages = [{ driverId: 'ana', lap: 1, timeInSeconds: 33.3, damage }];
+    const damages = [
+      {
+        driverId: 'ana',
+        lap: 1,
+        timeInSeconds: 33.3,
+        share: 0.3,
+        damage,
+        lostTimeInSeconds: 0,
+        isWorthBoxingFor: false,
+      },
+    ];
     vi.mocked(damagesOf).mockReturnValueOnce(damages);
     const withDamages = withTimingPoints(
       raceTimelineOf([...fakeCircuitRaceLaps]),

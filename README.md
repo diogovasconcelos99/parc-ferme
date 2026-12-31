@@ -132,13 +132,18 @@ the pit wall shows the plans boxing and staying out leave side by side, with wha
 and the team's choice ticked, for the player to change or let be. The speed is then the player's to raise.
 Laps and sectors it slowed count towards no best.
 
+Contact that damages the player's car leaves the same choice when boxing on that lap would put any of
+it right. With the safety car out on the same lap there is one choice, about both. Staying out then says what the damage costs
+until the next stop.
+
 Above the table, a tyre circle for each compound (S, M, H) makes a **pit call** for the player's
 car: selecting one boxes for that compound, on the lap the car is on until it reaches the pit entry
 on the map and on the next lap after. On a lap the plan stops, the planned compound is already
 selected, and **Stay out**, ticked on every other lap, calls it off. After a call that changes the plan, the team re-plans the
 laps left on the best plan in the tyre model (`replanStops`). After staying out, it plans no stop
-before the tyres' cliff, or for `LAPS_TO_WAIT_PAST_CLIFF` laps on tyres already past it, so the
-player isn't asked again every lap; the pit rules still come first. The panel shows the tyres' age and
+before the tyres' cliff, or for `LAPS_TO_WAIT_AFTER_STAYING_OUT` laps on tyres already past it, so the
+player isn't asked again every lap; a damaged front wing brings that forward to those few laps, a blown
+tyre to the next lap, and the pit rules still come first. The panel shows the tyres' age and
 their cliff, and warns when the plan races on fewer compounds than the pit rules ask for, more
 strongly on the last lap a stop can be made: the player may still do it, and the car is then
 disqualified after the flag (`breaksPitRules`), marked DSQ in the table with the reason in the

@@ -201,6 +201,11 @@ export function aiStrategies({
   );
 }
 
+interface ReplanOptions {
+  readonly earliestStopLap?: number;
+  readonly damage?: CarDamage | null;
+}
+
 /**
  * The team's plan for the laps a car has left, from `fromLap` to the flag, on the set it is on:
  * the stops of the quickest plan in the tyre model with up to two more stops, each on new tyres,
@@ -208,6 +213,9 @@ export function aiStrategies({
  * has raced on so far. When no plan can meet the rules any more, the quickest plan at all. The
  * set runs `fromLap` at least, so a stop on `fromLap` is its in-lap. A car that has raced on one
  * compound only changes it at the next stop when the plan can (see `changeCompoundAtFirstStop`).
+ *
+ * It counts what `damage` costs the car until a stop puts it right, and changes a front wing at the
+ * first stop when that pays off.
  *
  * No stop comes before `earliestStopLap` (by default `fromLap`), so the team can wait out a stint
  * the player chose to extend. The pit rules come first: when waiting that long leaves no plan that
@@ -220,32 +228,41 @@ export function replanStops(
   usedCompounds: readonly TyreCompound[],
   circuit: Circuit,
   balance: RaceBalance,
-  earliestStopLap: number = fromLap,
+  { earliestStopLap = fromLap, damage = null }: ReplanOptions = {},
 ): PlannedStop[] {
   if (!Number.isInteger(fromLap) || fromLap < 1 || fromLap > circuit.laps) {
     throw new RangeError(`Lap ${fromLap} is not a lap of ${circuit.id}`);
   }
   const lapsLeft = circuit.laps - fromLap + 1;
   const lapTimes = lapTimesByTyreAge(circuit, balance.tyres);
+  const wingLoss = damage?.frontWingInSecondsPerLap ?? 0;
+  const tyreLoss = damage?.blownTyreInSecondsPerLap ?? 0;
   /* Every plan whose first stop is no earlier than `firstStopLap`, and whether it meets the rules. */
   const plansStoppingFrom = (firstStopLap: number) => {
     /* The laps the set on the car runs before its first stop, its in-lap included. */
     const firstStintLaps = Math.max(1, firstStopLap - fromLap + 1);
     return laterCompoundSets()
       .filter((later) => later.length === 0 || later.length + firstStintLaps <= lapsLeft)
-      .map((later) => {
+      .flatMap((later) => {
         const compounds = new Set([...usedCompounds, tyresOn.compound, ...later]);
-        const plan = fastestStints(
-          [
-            { compound: tyresOn.compound, startingTyreAge: tyresOn.tyreAge },
-            ...later.map((compound) => ({ compound, startingTyreAge: 0 })),
-          ],
-          lapsLeft,
-          stopCostInSeconds(circuit, balance.tyres),
-          lapTimes,
-          { firstStintLaps },
-        );
-        return { ...plan, meetsRules: compounds.size >= balance.pitRules.minimumDryCompounds };
+        const meetsRules = compounds.size >= balance.pitRules.minimumDryCompounds;
+        const planWith = (firstStintLossInSecondsPerLap: number, extraInSeconds: number) => {
+          const { stints, timeInSeconds } = fastestStints(
+            [
+              { compound: tyresOn.compound, startingTyreAge: tyresOn.tyreAge },
+              ...later.map((compound) => ({ compound, startingTyreAge: 0 })),
+            ],
+            lapsLeft,
+            stopCostInSeconds(circuit, balance.tyres),
+            lapTimes,
+            { firstStintLaps, firstStintLossInSecondsPerLap },
+          );
+          return { stints, timeInSeconds: timeInSeconds + extraInSeconds, meetsRules };
+        };
+        const keepingWing = planWith(tyreLoss, wingLoss * lapsLeft);
+        if (wingLoss === 0 || later.length === 0) return [keepingWing];
+        const { frontWingChangeInSeconds } = balance.damage;
+        return [keepingWing, planWith(tyreLoss + wingLoss, frontWingChangeInSeconds)];
       });
   };
   let plans = plansStoppingFrom(earliestStopLap);

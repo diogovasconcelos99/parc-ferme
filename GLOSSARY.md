@@ -84,7 +84,8 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
 - **Re-plan**: the team's new plan for the laps left after a pit call changes the plan: the best
   plan in the tyre model from the set the car is on, with up to two more stops. After the player
   stays out on a planned stop, it plans no stop before the tyres' cliff, or for a few laps on
-  tyres already past it, unless the pit rules need one sooner. `[racing]`
+  tyres already past it or with a damaged front wing, unless the pit rules need one sooner. A blown
+  tyre has it plan one for the next lap. `[racing]`
 - **Pit entry cutoff**: the moment the player's car reaches the pit entry on screen. A pit call
   made before it is for the lap the car is on; one made after it, for the next lap. `[live-race]`
 - **First pit entry**: the lap on which a car next reaches the pit entry once the safety car is

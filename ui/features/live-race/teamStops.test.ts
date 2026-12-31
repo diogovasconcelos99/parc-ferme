@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CarState } from '../../../engine';
 import { fakeSafetyCarRaceLaps } from '../../testing/fakeSafetyCarRaceLaps';
-import { damageAt } from './damage';
+import { damageAt, damageToAnswerAt } from './damage';
 import { raceTimelineOf } from './raceTimeline';
 import { isTeamsChoice, playerCarAt } from './teamStops';
 
@@ -13,6 +13,7 @@ if (!ana || !bea) throw new Error('The fake race has two cars');
 
 /* A car has the damage it last crossed the line with, unless a test does it more. */
 beforeEach(() => {
+  vi.mocked(damageToAnswerAt).mockReturnValue(undefined);
   vi.mocked(damageAt).mockImplementation(
     (_timeline, { car, lapsCompleted }) => car.lapStates[lapsCompleted]?.damage ?? null,
   );
@@ -149,6 +150,24 @@ describe('isTeamsChoice', () => {
       false,
     );
     expect(isTeams(2, { car: planned })).toBe(false);
+  });
+
+  it('is a stop, or none, on the lap contact damages the car', () => {
+    vi.mocked(damageToAnswerAt).mockReturnValue({} as ReturnType<typeof damageToAnswerAt>);
+    const isTeamsOnLap1 = (calls: Parameters<typeof isTeamsChoice>[2] = [], car = bea) =>
+      isTeamsChoice(timeline, car, calls, { lap: 1, raceTimeInSeconds: 50 });
+    const stoppingOnLap1 = {
+      ...bea,
+      lapStates: bea.lapStates.map((state) => ({
+        ...state,
+        plannedStops: [{ lap: 1, compound: 'hard' as const }],
+      })),
+    };
+
+    expect(isTeamsOnLap1()).toBe(true);
+    expect(damageToAnswerAt).toHaveBeenCalledWith(timeline, 'bea', 1, 50);
+    expect(isTeamsOnLap1([{ lap: 1, boxFor: 'medium', safetyCarCalledOnLap: null }])).toBe(false);
+    expect(isTeamsOnLap1([], stoppingOnLap1)).toBe(false);
   });
 
   it('is none without a safety car', () => {

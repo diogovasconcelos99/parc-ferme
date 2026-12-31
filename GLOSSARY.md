@@ -30,7 +30,9 @@ folder in brackets is the engine context that owns the term (see [ARCHITECTURE.m
 - **Qualifying failure** (**No time**): a car whose qualifying ended in a mechanical
   failure. It starts from the back and does not count in the teammate qualifying head-to-head.
   `[racing]`
-- **Classified**: the cars that finished a race, in finishing order. `[racing]`
+- **Classified**: the cars that finished a race, in finishing order: by race time, with any
+  **penalty** still to be served added. It can differ from the order they crossed the line in.
+  `[racing]`
 - **Retired from a race**: a car that did not finish (a DNF) and gets no position. Not to be
   confused with a driver retiring from the sport. `[racing]`
 - **Points system**: the points each finishing position scores. `[racing]`
@@ -115,6 +117,14 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
   **permanent**, a damaged **front wing**, which a stop can change for some extra time, or a **blown
   tyre**, gone with the next set of tyres. The team changes a wing only when the laps left win that
   time back, and boxes at once when that is the quicker plan. `[racing]`
+- **At fault**: the driver blamed for a contact, either the one attacking or the one being passed. A
+  contact that is nobody's fault is a **racing incident**. `[racing]`
+- **Penalty**: time a driver at fault for contact must give up, more when the other car is out of the
+  race. It is given as their car ends the lap of the contact, and none is when that car is out itself.
+  A car serves all of its penalties at once, at its next stop, which takes that much longer, with the
+  safety car out too. Any not **served** by the flag are added to its race time there. Until then they
+  are **pending**, and change nothing on track. The team brings the next stop forward when that costs
+  little, but never adds one. `[racing]`
 - **Driver error**: a driver's own mistake at an overtaking spot, with no other car involved: it
   is a **wide moment**, which costs a little time, a **spin**, which costs more, or it retires the
   car. Likelier on tyres past their cliff, mostly the kinds that only cost time. A wide moment is

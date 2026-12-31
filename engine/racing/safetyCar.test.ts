@@ -248,8 +248,8 @@ describe('lastLapPitLossInSeconds', () => {
     expect(lossOf()).toBe(12);
   });
 
-  it('is longer for a new front wing, by as much with the safety car out', () => {
-    const lastStop = { lastLapWingChangeInSeconds: 7 };
+  it('is longer for a new front wing or a penalty, by as much with the safety car out', () => {
+    const lastStop = { lastLapExtraStopInSeconds: 7 };
 
     expect(lastLapPitLossInSeconds({ circuit }, lastStop, balance)).toBe(27);
     expect(lastLapPitLossInSeconds({ circuit, safetyCar }, lastStop, balance)).toBe(19);

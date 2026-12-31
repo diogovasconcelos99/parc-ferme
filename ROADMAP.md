@@ -163,7 +163,7 @@ while the race runs; it does not rewrite the race model. No decision ever stops 
 - [x] Solo crashes and individual driver errors: a driver can spin, lose time or crash out on their own
 - [x] Safety car, with the player's calls and the AI's reaction to it, on top of the pit calls on any lap
 - [x] Damage from contact, which can force a stop
-- [ ] Penalties, for causing contact and other offences
+- [ ] Penalties for causing contact
 - [ ] Weather, with the calls and AI reactions it brings
 
 **Done when:** race events change results and the player has to react to them.
@@ -271,6 +271,7 @@ Not scheduled in any milestone.
 - [ ] Internationalization (i18n)
 - [ ] Audio and animations
 - [ ] Sprint races: a shorter race on selected weekends, with its own points
+- [ ] Penalties for other offences, such as speeding in the pit lane
 - [ ] Better AI strategy that thinks like a human: AI cars change their plans during the race, going for the undercut or overcut and covering a rival's stop
 
 ---

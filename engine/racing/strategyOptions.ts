@@ -283,6 +283,49 @@ export function replanStops(
   return [...strategyOfStints(stints, fromLap - 1).stops];
 }
 
+/** What a team has to go on when it brings a stop forward. */
+export interface EarlierStopInput {
+  /** The set the car is on, at its age at the start of `fromLap`. */
+  readonly tyresOn: TyresOn;
+  /** The first lap it can stop on. */
+  readonly fromLap: number;
+  /** Its stops still to come, in lap order. */
+  readonly plannedStops: readonly PlannedStop[];
+  /** The most time it gives up for an earlier stop, in seconds. */
+  readonly windowInSeconds: number;
+}
+
+/**
+ * A car's stops with the next one on the earliest lap that costs no more than `windowInSeconds` over
+ * the race, in the tyre model. The other stops, and every compound, stay as they are, so the plan
+ * keeps to the pit rules. It adds no stop: a car with none planned gets none.
+ */
+export function stopsWithNextBroughtForward(
+  { tyresOn, fromLap, plannedStops, windowInSeconds }: EarlierStopInput,
+  circuit: Circuit,
+  balance: RaceBalance,
+): readonly PlannedStop[] {
+  const [nextStop, ...laterStops] = plannedStops;
+  if (!nextStop) return plannedStops;
+  const lapValues = circuitLapValues(circuit, balance.tyres);
+  const lapInSeconds = (compound: TyreCompound, tyreAge: number) =>
+    lapTime({ pace: MAX_RATING, compound, tyreAge, ...lapValues, noise: 0 }, balance.tyres);
+  const nextStintLaps = (laterStops[0]?.lap ?? circuit.laps) - nextStop.lap;
+  let earliestLap = nextStop.lap;
+  let extraInSeconds = 0;
+  for (let lap = nextStop.lap - 1; lap >= fromLap; lap--) {
+    /* One lap earlier: the set on the car loses its last lap, and the next one gains a lap. */
+    const oldSetAge = tyresOn.tyreAge + (lap + 1 - fromLap);
+    const newSetAge = nextStintLaps + (nextStop.lap - lap - 1);
+    extraInSeconds +=
+      lapInSeconds(nextStop.compound, newSetAge) - lapInSeconds(tyresOn.compound, oldSetAge);
+    if (extraInSeconds <= windowInSeconds) earliestLap = lap;
+  }
+  return earliestLap === nextStop.lap
+    ? plannedStops
+    : [{ ...nextStop, lap: earliestLap }, ...laterStops];
+}
+
 /** A stop on a lap, against staying out on it. */
 export interface StopOnLap {
   /** The stop, then the ones the team plans after it. */

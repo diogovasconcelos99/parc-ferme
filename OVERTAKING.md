@@ -174,6 +174,29 @@ The live race says which part was damaged in the toast for the contact, and the 
 damage costs the player's car on every lap, what a stop costs with a new wing and whether the next one
 changes it. All of it shows from the moment of the contact.
 
+### Penalties
+
+Turned off for now: both shares below are 0 until the tuning.
+
+A contact can be the attacking driver's fault, the other driver's, or nobody's, a racing incident.
+The driver at fault gets a time penalty as their car ends that lap, on the last lap too. When that
+car is out itself, there is none.
+
+| The other car | Penalty |
+| ------------- | ------- |
+| Carries on    | 5 s     |
+| Is out        | 10 s    |
+
+- **On track** a penalty still to be served changes nothing: gaps, passing and the safety car's queue
+  never see it.
+- **At its next stop** the car serves all of its penalties at once, on top of the stop and any new wing. With the safety
+  car out the stop is cheaper but the penalty takes as long, though the queue then gives most of it back.
+- **At the flag** what is left is added to the car's race time, so the classification, gaps and points
+  can differ from the order over the line.
+- **The team** brings its next stop forward, to the earliest lap that costs at most 2 s in the tyre
+  model. It never adds one, and keeps its plan when the safety car came out on the same lap. A
+  penalty also counts in what a stop with the safety car out gains.
+
 ### Driver errors
 
 A driver can also make a mistake alone, at a spot, with no other car involved. It has nothing to do
@@ -219,7 +242,7 @@ spot, and dirty air, stops and retirements can change what happens.
 | Curve shapes, rules                | `engine/racing/`                 | every career        |
 
 The main files are `traffic.ts` (chances), `battles.ts` (a lap of battles),
-`contact.ts`, `damage.ts` and `errors.ts`. After a change,
+`contact.ts`, `damage.ts`, `penalties.ts` and `errors.ts`. After a change,
 check the results against the targets with `npm run simulate -- --race-outcomes` and
 `--strategy-metrics`.
 
@@ -231,7 +254,9 @@ Contact has its own under `crashes`: `contactChanceAtEqualPace` (0.1), `noContac
 (0.9), `oneRetiresShare` (0.2), `bothRetireShare` (0.05) and 2 to 10 s of lost time. Damage has its
 own under `damage`: `permanentChance` (0.2), `frontWingChance` (0.5), `blownTyreChance` (0.05), the
 range of loss of the first two, `frontWingChangeInSeconds` (7.5) and `blownTyreLapMultiplier` (1.3).
-Driver errors have theirs under `errors`: `wideMomentChancePerRace` (0.2), `spinChancePerRace` (0.05),
+Penalties have theirs under `penalties`: `attackerAtFaultShare` (0) and `defenderAtFaultShare` (0), the
+rest being racing incidents, `contactPenaltyInSeconds` (5), `retiringContactPenaltyInSeconds` (10) and
+`earlierStopWindowInSeconds` (2). Driver errors have theirs under `errors`: `wideMomentChancePerRace` (0.2), `spinChancePerRace` (0.05),
 `retirementChancePerRace` (0.014), `pastCliffTimeLossMultiplier` (2.5), `pastCliffRetirementMultiplier`
 (1.2), `wideMomentLostTime` (0.5 to 5 s) and `spinLostTime` (2 to 10 s).
 

@@ -9,6 +9,7 @@ import {
   replanStops,
   stopOnLapPlanner,
   strategyOptions,
+  stopsWithNextBroughtForward,
   strategyTimeBehindFastestInSeconds,
 } from './strategyOptions';
 
@@ -570,5 +571,56 @@ describe('stopOnLapPlanner', () => {
       expect(stop?.gainInSeconds).toBeCloseTo(undamagedGainInSeconds);
       expect(stop?.stopsForRepair).toBeNull();
     });
+  });
+});
+
+describe('stopsWithNextBroughtForward', () => {
+  const broughtForward = (
+    strategy: Strategy,
+    { windowInSeconds, fromLap = 1 }: { windowInSeconds: number; fromLap?: number },
+  ) =>
+    stopsWithNextBroughtForward(
+      {
+        tyresOn: { compound: strategy.startingCompound, tyreAge: fromLap - 1 },
+        fromLap,
+        plannedStops: strategy.stops,
+        windowInSeconds,
+      },
+      circuit,
+      balance,
+    );
+
+  it('moves the next stop to the earliest lap within the window, as whole plans are timed', () => {
+    const timeOf = (lap: number) =>
+      strategyTimeBehindFastestInSeconds(
+        { startingCompound: 'soft', stops: [{ lap, compound: 'hard' }] },
+        circuit,
+        balance,
+      );
+    for (const windowInSeconds of [0, 0.5, 1, 2, 4]) {
+      const [stop] = broughtForward(softThenHard, { windowInSeconds });
+      const lap = stop?.lap ?? NaN;
+
+      expect(stop?.compound).toBe('hard');
+      expect(timeOf(lap) - timeOf(6)).toBeLessThanOrEqual(windowInSeconds + 1e-9);
+      if (lap > 1) expect(timeOf(lap - 1) - timeOf(6)).toBeGreaterThan(windowInSeconds);
+    }
+    /* A hard lap in place of the sixth, fifth and fourth soft ones: 0.1 s, 0.3 s and 0.5 s. */
+    expect(broughtForward(softThenHard, { windowInSeconds: 1 })[0]?.lap).toBe(3);
+  });
+
+  it('never moves it to a lap already run', () => {
+    expect(broughtForward(softThenHard, { windowInSeconds: 100, fromLap: 5 })[0]?.lap).toBe(5);
+  });
+
+  it('leaves the later stops as they are, and adds none', () => {
+    const later = { lap: 8, compound: 'medium' } as const;
+    const twoStops = { ...softThenHard, stops: [...softThenHard.stops, later] };
+
+    expect(broughtForward(twoStops, { windowInSeconds: 1 })).toEqual([
+      { lap: 3, compound: 'hard' },
+      later,
+    ]);
+    expect(broughtForward({ ...softThenHard, stops: [] }, { windowInSeconds: 100 })).toEqual([]);
   });
 });

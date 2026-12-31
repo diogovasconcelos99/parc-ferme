@@ -138,8 +138,11 @@ const carStateSchema = z
     lastLapPitEntryInSeconds: z.number().min(0).optional(),
     /** The damage contact has left the car with, or null when it has none. */
     damage: carDamageSchema.nullable(),
-    /** How much longer the car's stop on the last lap took for a new front wing, in seconds. */
-    lastLapWingChangeInSeconds: z.number().min(0).optional(),
+    /**
+     * How much longer the car's stop on the last lap took than a normal one, for a new front wing and
+     * the penalties it served, in seconds. Only for a stop that did.
+     */
+    lastLapExtraStopInSeconds: z.number().min(0).optional(),
     /**
      * The slower car that passed this one and that it is fighting to get back past, with the laps
      * still to come on which it does. Only in a race with battles.
@@ -192,6 +195,21 @@ const incidentSchema = z
       .min(1)
       .max(2)
       .readonly(),
+  })
+  .readonly();
+
+/** Time a driver must give up for causing contact (see penalties.ts). */
+const penaltySchema = z
+  .strictObject({
+    driverId: id,
+    /** The lap of the contact: the penalty is given as the car at fault ends it. */
+    givenOnLap: z.number().int().min(1),
+    sizeInSeconds: z.number().min(0),
+    /**
+     * The in-lap of the stop it was served at. Null until then, and for good when the car makes no
+     * other stop: the time is then added at the flag.
+     */
+    servedOnLap: z.number().int().min(1).nullable(),
   })
   .readonly();
 
@@ -255,6 +273,11 @@ export const raceStateSchema = z
      */
     safetyCars: z.array(safetyCarSchema).readonly(),
     /**
+     * Every penalty of the race so far, in the order given. One still to be served is not in the
+     * car's race time, so it changes nothing on track.
+     */
+    penalties: z.array(penaltySchema).readonly(),
+    /**
      * The fastest lap so far, with the race time it was completed at, in seconds. Laps the safety
      * car slowed do not count. Null before a car completes one that does. Kept for the result: the
      * race never reads it.
@@ -314,7 +337,7 @@ const raceDetailsSchema = z
     retirementCauses: z.array(retirementCauseSchema).readonly(),
     /**
      * How far each classified car finished behind the winner, in `classified` order, in seconds to
-     * the thousandth: 0 for the winner.
+     * the thousandth: 0 for the winner. Penalties added at the flag are included.
      */
     gapsToLeaderInSeconds: z.array(z.number().min(0)).readonly(),
     /**
@@ -324,6 +347,8 @@ const raceDetailsSchema = z
     fastestLap: z.strictObject(fastestLapShape).readonly().nullable(),
     /** The laps each safety car was out, in order: empty for a race without one. */
     safetyCars: z.array(z.strictObject(safetyCarLapsShape).readonly()).readonly(),
+    /** Every penalty of the race, in the order given: empty for a race without one. */
+    penalties: z.array(penaltySchema).readonly(),
   })
   .readonly();
 
@@ -332,7 +357,10 @@ export const raceResultSchema = z
     circuitId: id,
     /** Every entry in starting order, from qualifying: index 0 started on pole. */
     grid: z.array(entrySchema).readonly(),
-    /** Finishers in finishing order: index 0 is the winner. */
+    /**
+     * Finishers in finishing order: index 0 is the winner. Penalties not served by the flag count, so
+     * this can differ from the order they crossed the line in.
+     */
     classified: z.array(entrySchema).readonly(),
     /** Cars that did not finish. They have no position. */
     retired: z.array(entrySchema).readonly(),
@@ -387,6 +415,7 @@ export type CarDamage = z.infer<typeof carDamageSchema>;
 export type CarState = z.infer<typeof carStateSchema>;
 export type RetirementCause = z.infer<typeof retirementCauseSchema>;
 export type Incident = z.infer<typeof incidentSchema>;
+export type Penalty = z.infer<typeof penaltySchema>;
 export type OvertakingMove = z.infer<typeof overtakingMoveSchema>;
 export type RaceState = z.infer<typeof raceStateSchema>;
 export type SafetyCar = z.infer<typeof safetyCarSchema>;

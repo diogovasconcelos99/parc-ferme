@@ -27,6 +27,7 @@ import {
   type CarState,
   type Circuit,
   type Entry,
+  type Penalty,
   type RaceState,
   type Strategy,
 } from './schema';
@@ -1128,6 +1129,46 @@ describe('raceResultOf', () => {
       gapsToLeaderInSeconds: [0, 12.346],
       fastestLap: { driverId: 'a', lap: 2, lapTimeInSeconds: 88.123 },
       safetyCars: [{ calledOnLap: 1, lastLap: 3 }],
+      penalties: [],
+    });
+  });
+
+  describe('with penalties', () => {
+    const penaltyOf = (driverId: string, penalty: Partial<Penalty> = {}): Penalty => ({
+      driverId,
+      givenOnLap: 2,
+      sizeInSeconds: 10,
+      servedOnLap: null,
+      ...penalty,
+    });
+    const resultWith = (...penalties: Penalty[]) =>
+      raceResultOf({ ...atTheFlag, penalties }, [], balance.pitRules);
+
+    it('adds those not served to the time at the flag, for the order and the gaps', () => {
+      const penalties = [penaltyOf('c'), penaltyOf('c', { sizeInSeconds: 5 })];
+      const result = resultWith(...penalties);
+
+      expect(result.classified).toEqual([a, c]);
+      expect(result.details).toMatchObject({
+        strategyCodes: ['S3H6S', 'S5M', 'S4H', 'S'],
+        gapsToLeaderInSeconds: [0, 2.654],
+        penalties,
+      });
+      expect(raceResultSchema.safeParse(result).success).toBe(true);
+    });
+
+    it('counts in the gap of a winner who keeps the win', () => {
+      const result = resultWith(penaltyOf('c'));
+
+      expect(result.classified).toEqual([c, a]);
+      expect(result.details?.gapsToLeaderInSeconds).toEqual([0, 2.346]);
+    });
+
+    it('adds nothing for one already served', () => {
+      const result = resultWith(penaltyOf('c', { sizeInSeconds: 20, servedOnLap: 5 }));
+
+      expect(result.classified).toEqual([c, a]);
+      expect(result.details?.gapsToLeaderInSeconds).toEqual([0, 12.346]);
     });
   });
 
@@ -1191,6 +1232,7 @@ describe('raceResultOf', () => {
         gapsToLeaderInSeconds: [0, 10.5],
         fastestLap: { driverId: 'a', lap: 2, lapTimeInSeconds: 88.123 },
         safetyCars: [{ calledOnLap: 1, lastLap: 3 }],
+        penalties: [],
       });
       expect(raceResultSchema.parse(result)).toEqual(result);
     });
@@ -1418,12 +1460,12 @@ describe('damage', () => {
 
       expect(carOf(stopped, 'a')).toMatchObject({
         damage: { ...noDamage, permanentInSecondsPerLap: 0.3 },
-        lastLapWingChangeInSeconds: 7.5,
+        lastLapExtraStopInSeconds: 7.5,
       });
       expect(cleanAirLapOf(withDamaged(race, everything)) - cleanAirLapOf(race)).toBeCloseTo(
         22.3 + 7.5,
       );
-      expect(carOf(stepLap(stopped, oneCompound), 'a').lastLapWingChangeInSeconds).toBeUndefined();
+      expect(carOf(stepLap(stopped, oneCompound), 'a').lastLapExtraStopInSeconds).toBeUndefined();
     });
 
     it('keeps a damaged wing on a stop too late to win the change back', () => {
@@ -1435,7 +1477,7 @@ describe('damage', () => {
 
       expect(stopped.stopsMade).toHaveLength(1);
       expect(stopped.damage).toEqual(bentWing);
-      expect(stopped.lastLapWingChangeInSeconds).toBeUndefined();
+      expect(stopped.lastLapExtraStopInSeconds).toBeUndefined();
     });
   });
 
@@ -1581,7 +1623,7 @@ describe('damage', () => {
         const hasBoth = races().filter((laps) =>
           laps.some(
             ({ safetyCar, cars }) =>
-              safetyCar !== undefined && cars.some((car) => car.lastLapWingChangeInSeconds),
+              safetyCar !== undefined && cars.some((car) => car.lastLapExtraStopInSeconds),
           ),
         );
         expect(hasBoth.length).toBeGreaterThan(0);
@@ -1664,6 +1706,215 @@ describe('damage', () => {
           );
         }
       });
+    });
+  });
+});
+
+describe('penalties', () => {
+  const penalty: Penalty = { driverId: 'a', givenOnLap: 1, sizeInSeconds: 5, servedOnLap: null };
+  const withPenalty = (race: RaceState): RaceState => ({ ...race, penalties: [penalty] });
+  const timeOf = (race: RaceState, driverId = 'a') => carOf(race, driverId).raceTimeInSeconds;
+
+  describe('to serve', () => {
+    const afterTwoLaps = () => stepLaps(createRace(setupOf({ strategies: { a: oneStop(4) } })), 2);
+
+    it('change nothing on track until a stop', () => {
+      const penalised = stepLap(withPenalty(afterTwoLaps()), oneCompound);
+
+      expect(penalised).toEqual({
+        ...stepLap(afterTwoLaps(), oneCompound),
+        penalties: [penalty],
+      });
+    });
+
+    it('make the next stop longer, once', () => {
+      const stopped = stepLaps(withPenalty(afterTwoLaps()), 2);
+
+      expect(timeOf(stopped) - timeOf(stepLaps(afterTwoLaps(), 2))).toBeCloseTo(5);
+      expect(carOf(stopped, 'a').lastLapExtraStopInSeconds).toBe(5);
+      expect(stopped.penalties).toEqual([{ ...penalty, servedOnLap: 4 }]);
+      expect(carOf(stepLap(stopped, oneCompound), 'a').lastLapExtraStopInSeconds).toBeUndefined();
+    });
+
+    it('are all served at one stop, however many there are', () => {
+      const penalties = [penalty, { ...penalty, givenOnLap: 2, sizeInSeconds: 10 }];
+      const stopped = stepLaps({ ...afterTwoLaps(), penalties }, 2);
+
+      expect(timeOf(stopped) - timeOf(stepLaps(afterTwoLaps(), 2))).toBeCloseTo(15);
+      expect(stopped.penalties.map(({ servedOnLap }) => servedOnLap)).toEqual([4, 4]);
+    });
+
+    it('come on top of a new front wing', () => {
+      const race = stepLap(afterTwoLaps(), oneCompound);
+      const damage: CarDamage = {
+        permanentInSecondsPerLap: 0,
+        frontWingInSecondsPerLap: 2,
+        blownTyreInSecondsPerLap: 0,
+      };
+      const damaged = {
+        ...race,
+        cars: race.cars.map((car) => (car.entry.driverId === 'a' ? { ...car, damage } : car)),
+      };
+      const stopped = stepLap(withPenalty(damaged), oneCompound);
+
+      expect(carOf(stopped, 'a')).toMatchObject({
+        damage: null,
+        lastLapExtraStopInSeconds: 7.5 + 5,
+      });
+    });
+  });
+
+  describe('to serve with the safety car out', () => {
+    /* The safety car as the third lap starts, on which car a first reaches the pit entry. */
+    const behindSafetyCar = (race: RaceState): RaceState => {
+      const safetyCar = {
+        calledOnLap: 2,
+        calledAtInSeconds: timeOf(race) - 1,
+        lastLap: 6,
+        firstPitEntryLaps: { a: 4 },
+        joinsOnLap: 5,
+      };
+      return { ...race, safetyCar, safetyCars: [safetyCar] };
+    };
+    const raceAlone = (strategy: Strategy) =>
+      behindSafetyCar(
+        stepLaps(createRace(setupOf({ paces: [80], strategies: { a: strategy } })), 2),
+      );
+
+    it('take as long as ever, though the stop itself is cheaper', () => {
+      const race = raceAlone(oneStop(3));
+      const penalised = stepLap(withPenalty(race), oneCompound);
+
+      expect(timeOf(penalised) - timeOf(stepLap(race, oneCompound))).toBeCloseTo(5);
+      expect(penalised.penalties[0]?.servedOnLap).toBe(3);
+    });
+
+    it('are one more reason for a team to box', () => {
+      const race = raceAlone(noStops);
+      /* On tyres that do not wear, a stop gains nothing but serving the penalty. */
+      const gainToBox = { leastGainToBoxInSeconds: 4, mostGainToBoxInSeconds: 4 };
+      const weighing = { ...oneCompound, safetyCar: { ...oneCompound.safetyCar, ...gainToBox } };
+      const stopsAfter = (from: RaceState) => carOf(stepLaps(from, 2, weighing), 'a').stopsMade;
+
+      expect(stopsAfter(race)).toEqual([]);
+      expect(stopsAfter(withPenalty(race))).toMatchObject([{ lap: 4 }]);
+    });
+  });
+
+  describe('from contact', () => {
+    const albertPark: Circuit = { ...circuit, laps: 30, id: 'albert-park' };
+    /* Every move is a contact, and the attacking driver's fault unless told otherwise. */
+    const blaming = (
+      penalties: Partial<RaceBalance['penalties']> = {},
+      crashes: Partial<RaceBalance['crashes']> = {},
+    ): RaceBalance => ({
+      ...oneCompound,
+      overtaking: {
+        ...oneCompound.overtaking,
+        evenPassChanceDeltaInSeconds: 0.5,
+        battles: {
+          towInSeconds: 0.5,
+          dirtyAirInSecondsPerLap: 0,
+          fightLossInSeconds: 0,
+          deniedMovesPerPass: 100,
+        },
+      },
+      crashes: {
+        ...oneCompound.crashes,
+        contactChanceAtEqualPace: 1,
+        oneRetiresShare: 0,
+        bothRetireShare: 0,
+        ...crashes,
+      },
+      penalties: { ...oneCompound.penalties, attackerAtFaultShare: 1, ...penalties },
+    });
+    const start = (raceBalance: RaceBalance, options: Partial<RaceSetup> = {}) => {
+      const paces = [80, 80, 80, 80];
+      const strategies = Object.fromEntries(
+        gridOf(paces.length).map(({ driverId }) => [driverId, oneStop(20)]),
+      );
+      const setup = setupOf({ paces, balance: raceBalance, circuit: albertPark, strategies });
+      return createRace({ ...setup, ...options });
+    };
+    const firstLap = (raceBalance: RaceBalance, options?: Partial<RaceSetup>) =>
+      stepLap(start(raceBalance, options), raceBalance);
+    const touchedIn = (race: RaceState, place: 0 | 1) =>
+      race.lastLapIncidents?.map(({ cars }) => cars[place]?.driverId) ?? [];
+    const nextStopOf = (race: RaceState, driverId: string) =>
+      carOf(race, driverId).plannedStops[0]?.lap;
+
+    it('go to the driver at fault at the end of the lap, and leave the lap as it was', () => {
+      const race = firstLap(blaming());
+      const blameless = firstLap(blaming({ attackerAtFaultShare: 0 }));
+
+      expect(race.penalties.length).toBeGreaterThan(0);
+      expect(race.penalties).toEqual(
+        touchedIn(race, 0).map((driverId) => ({ ...penalty, driverId })),
+      );
+      expect(race.cars.map((car) => [car.entry.driverId, car.raceTimeInSeconds])).toEqual(
+        blameless.cars.map((car) => [car.entry.driverId, car.raceTimeInSeconds]),
+      );
+      expect(blameless.penalties).toEqual([]);
+    });
+
+    it('can go to the driver being passed', () => {
+      const race = firstLap(blaming({ attackerAtFaultShare: 0, defenderAtFaultShare: 1 }));
+
+      expect(race.penalties.map(({ driverId }) => driverId)).toEqual(touchedIn(race, 1));
+    });
+
+    it('have the team bring its next stop forward, and no other team', () => {
+      const race = firstLap(blaming({ earlierStopWindowInSeconds: 2 }));
+      const penalised = new Set(race.penalties.map(({ driverId }) => driverId));
+
+      for (const { entry } of race.cars) {
+        /* Each lap on hards in place of mediums costs 0.5 s, so 2 s buys four laps. */
+        expect(nextStopOf(race, entry.driverId)).toBe(penalised.has(entry.driverId) ? 16 : 20);
+      }
+      expect(penalised.size).toBeLessThan(race.cars.length);
+    });
+
+    it('leave the plan alone for a team that already has one to serve', () => {
+      const raceBalance = blaming();
+      const pending = gridOf(4).map(({ driverId }) => ({ ...penalty, driverId }));
+      const race = stepLap({ ...start(raceBalance), penalties: pending }, raceBalance);
+
+      expect(race.penalties.length).toBeGreaterThan(pending.length);
+      expect(race.cars.map((car) => car.plannedStops[0]?.lap)).toEqual([20, 20, 20, 20]);
+    });
+
+    it('are bigger for putting a car out, and leave the plan alone once the safety car is out', () => {
+      const oneRetires = blaming({}, { oneRetiresShare: 1 });
+      const never = { leastGainToBoxInSeconds: 1000, mostGainToBoxInSeconds: 1000 };
+      const raceBalance = {
+        ...oneRetires,
+        safetyCar: { ...oneRetires.safetyCar, ...never, chanceAfterCrash: 1 },
+      };
+      const races = Array.from({ length: 20 }, (_, seed) => firstLap(raceBalance, { seed }));
+      const penalisedRaces = races.filter(({ penalties }) => penalties.length > 0);
+
+      expect(penalisedRaces.length).toBeGreaterThan(0);
+      for (const race of penalisedRaces) {
+        expect(race.safetyCar).toBeDefined();
+        for (const { driverId, sizeInSeconds } of race.penalties) {
+          expect(sizeInSeconds).toBe(10);
+          expect(carOf(race, driverId).retiredOnLap).toBeNull();
+          expect(nextStopOf(race, driverId)).toBe(20);
+        }
+      }
+    });
+
+    it('never come with crashes off', () => {
+      expect(firstLap(blaming(), { crashesEnabled: false }).penalties).toEqual([]);
+    });
+
+    it('play out the same lap by lap or straight to the flag', () => {
+      const raceBalance = blaming({}, { contactChanceAtEqualPace: 0.2 });
+      const race = start(raceBalance);
+      const atFlag = stepLapsToFlag(race, raceBalance);
+
+      expect(atFlag.penalties.some(({ servedOnLap }) => servedOnLap !== null)).toBe(true);
+      expect(runToFlag(race, raceBalance)).toEqual(atFlag);
     });
   });
 });

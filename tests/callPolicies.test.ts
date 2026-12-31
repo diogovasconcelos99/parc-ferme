@@ -65,6 +65,7 @@ const raceAfter = (
     lapsCompleted,
     crashesEnabled: true,
     safetyCars: [],
+    penalties: [],
     fastestLap: null,
     cars: cars.map((each) => ({ ...each, tyreAge: lapsCompleted })),
   };

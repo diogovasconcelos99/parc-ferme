@@ -197,6 +197,46 @@ describe('RaceToasts', () => {
     expect(shownTexts()).toEqual(['Fastest lap Lap 7BEA1:22.096']);
   });
 
+  it('takes down the fastest lap a new one beats, and nothing else, for its whole time up', () => {
+    const { preciseTime, moveTo } = fakeClock();
+    const fastestLapAt = (timeInSeconds: number, driverId: string) => ({
+      id: `fastest ${timeInSeconds}`,
+      driverId,
+      lap: 7,
+      lapTimeInMilliseconds: 90_000 - timeInSeconds,
+      timeInSeconds,
+    });
+    const events = [
+      fastestLapAt(10, 'ana'),
+      incidentAt(11),
+      incidentAt(12),
+      fastestLapAt(13, 'bea'),
+    ];
+    render(
+      <RaceToasts
+        events={events}
+        preciseTime={preciseTime}
+        paused={false}
+        rows={rows}
+        stopCosts={stopCosts}
+      />,
+    );
+    moveTo(12);
+    waitOnScreen(1000);
+
+    moveTo(13);
+
+    expect(shownTexts()).toEqual([
+      'Fastest lap Lap 7BEA1:29.987',
+      expect.stringContaining('At 12 s'),
+      expect.stringContaining('At 11 s'),
+    ]);
+    waitOnScreen(TOAST_DURATION_IN_MILLISECONDS - 1);
+    expect(shownTexts()).toEqual(['Fastest lap Lap 7BEA1:29.987']);
+    waitOnScreen(1);
+    expect(shownTexts()).toEqual([]);
+  });
+
   it('says what boxing costs as the safety car comes out, and again at the green flag', () => {
     const { preciseTime, moveTo } = fakeClock();
     const events = [

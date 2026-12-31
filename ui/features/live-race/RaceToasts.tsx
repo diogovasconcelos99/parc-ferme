@@ -17,8 +17,9 @@ type ToastRow = Pick<LiveRaceRow, 'driverId' | 'driverName' | 'driverCode' | 'te
 
 /**
  * A toast for each event as the clock reaches it, the newest on top, in the map's top right corner,
- * where a single toast is clear of the track on every circuit. Toasts stay up while the race is
- * paused, and skipping ahead takes them all down without showing what it skipped.
+ * where a single toast is clear of the track on every circuit. A new fastest lap takes down the
+ * toast of the one it beat. Toasts stay up while the race is paused, and skipping ahead takes them
+ * all down without showing what it skipped.
  */
 export function RaceToasts({
   events,
@@ -42,7 +43,7 @@ export function RaceToasts({
         preciseTime,
         events,
         (event) => event.timeInSeconds,
-        (event) => setShownEvents((shown) => [event, ...shown].slice(0, MOST_TOASTS)),
+        (event) => setShownEvents((shown) => withNewest(shown, event)),
       ),
     [preciseTime, events],
   );
@@ -74,6 +75,16 @@ export function RaceToasts({
   );
 }
 
+/* The toasts up once `event` has its own: a fastest lap leaves no other fastest lap up. */
+function withNewest(shown: readonly RaceEvent[], event: RaceEvent): readonly RaceEvent[] {
+  const kept = isFastestLap(event) ? shown.filter((other) => !isFastestLap(other)) : shown;
+  return [event, ...kept].slice(0, MOST_TOASTS);
+}
+
+function isFastestLap(event: RaceEvent): event is FastestLap {
+  return 'lapTimeInMilliseconds' in event;
+}
+
 function RaceToast({
   event,
   paused,
@@ -100,7 +111,7 @@ function RaceToast({
   }, [id, paused, onExpire]);
 
   if ('safetyCar' in event) return <SafetyCarToast event={event} stopCosts={stopCosts} />;
-  return 'lapTimeInMilliseconds' in event ? (
+  return isFastestLap(event) ? (
     <FastestLapToast fastestLap={event} rows={rows} />
   ) : (
     <IncidentToast incident={event} rows={rows} />

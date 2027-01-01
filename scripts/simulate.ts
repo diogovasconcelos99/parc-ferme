@@ -41,7 +41,7 @@ import {
   type StrategyGains,
 } from './strategyMetrics';
 import { renderTable, type Table } from './table';
-import { callTargetChecks, raceTargetChecks, targetsTable } from './targets';
+import { callTargetChecks, raceTargetChecks, targetsTable, wetRaceTargetChecks } from './targets';
 
 const { values } = parseArgs({
   options: {
@@ -603,8 +603,8 @@ function printRaceOutcomes(world: World) {
       cells: [measure, ...columns.map(({ rows }) => rows[index]?.[1] ?? NO_VALUE)],
     })),
   });
-  /* The targets are for dry races. */
   if (dry) printTable('Race targets, dry races', targetsTable(raceTargetChecks(dry)));
+  if (wet) printTable('Race targets, wet races', targetsTable(wetRaceTargetChecks(wet)));
 }
 
 /* The outcomes of dry or of wet races, each as its name and its value. */
@@ -633,6 +633,7 @@ function raceOutcomeRows(
     ['Cars disqualified a race', weather.disqualifiedPerRace.toFixed(2)],
     ['Won from pole', percent(outcomes.poleWinShare, 1)],
     ['Won from the front row', percent(outcomes.frontRowWinShare, 1)],
+    ['Won by the fastest car', percent(outcomes.fastestCarWinShare, 1)],
     ['Places moved per finisher', outcomes.averagePlacesMoved.toFixed(2)],
     ['Starters not classified', percent(outcomes.notClassifiedShare, 1)],
     ['Contacts a race', outcomes.contactsPerRace.toFixed(2)],

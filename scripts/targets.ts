@@ -1,7 +1,7 @@
 /**
  * What race and pit call results should look like, as ranges the reports check the simulation
- * against. They guide tuning: nothing in the engine reads them, and no test fails on a miss. The
- * race ones are for dry races.
+ * against. They guide tuning: nothing in the engine reads them, and no test fails on a miss. Dry
+ * and wet races have their own, and the pit call ones are for dry races.
  */
 import { decimal, NO_VALUE, percent } from '../ui/shared/format';
 import type { CallMetrics } from './callMetrics';
@@ -39,17 +39,33 @@ export const TARGETS = {
   undercutTitlesPer100Seasons: { max: 50 },
 } as const satisfies Record<string, TargetRange>;
 
+/**
+ * What wet races should look like: livelier than dry ones, without being a lottery. They have no
+ * target for undercuts or for places taken back, as stops follow the weather and places change
+ * hands because of tyres.
+ */
+export const WET_RACE_TARGETS = {
+  poleWinShare: { min: 0.3, max: 0.45 },
+  fastestCarWinShare: { min: 0.45 },
+  averagePlacesMoved: { min: 3, max: 4 },
+  overtakesPerRace: { min: 30, max: 60 },
+  safetyCarRaceShare: { min: 0.4, max: 0.55 },
+  errorRetirementsPerRace: { min: 0.4, max: 0.8 },
+  wrongTyresShare: { max: 0.07 },
+} as const satisfies Record<string, TargetRange>;
+
 /** The undercut policy the close-gap target is read from: pitting two laps early. */
 const CLOSE_UNDERCUT_LABEL = 'Undercut 2';
 
 const share = (value: number) => percent(value, 1);
-const places = (value: number) => value.toFixed(2);
+const twoDecimals = (value: number) => value.toFixed(2);
 
 export function meetsTarget(value: number | null, { min, max }: TargetRange): boolean {
   if (value === null) return false;
   return (min === undefined || value >= min) && (max === undefined || value <= max);
 }
 
+/** The checks for dry races. */
 export function raceTargetChecks(outcomes: RaceOutcomes): TargetCheck[] {
   const attempts = outcomes.undercuts.reduce((total, band) => total + band.attempts, 0);
   const successes = outcomes.undercuts.reduce(
@@ -73,7 +89,7 @@ export function raceTargetChecks(outcomes: RaceOutcomes): TargetCheck[] {
       label: 'Places moved per finisher',
       value: outcomes.averagePlacesMoved,
       range: TARGETS.averagePlacesMoved,
-      format: places,
+      format: twoDecimals,
     },
     {
       label: 'Overtakes a race, from lap 2',
@@ -91,6 +107,55 @@ export function raceTargetChecks(outcomes: RaceOutcomes): TargetCheck[] {
       label: 'AI undercut success, all gaps',
       value: attempts === 0 ? null : successes / attempts,
       range: TARGETS.aiUndercutSuccessShare,
+      format: share,
+    },
+  ];
+}
+
+/** The checks for wet races. */
+export function wetRaceTargetChecks(outcomes: RaceOutcomes): TargetCheck[] {
+  const { tooDryTyresShare, tooWetTyresShare } = outcomes.weather;
+  return [
+    {
+      label: 'Won from pole',
+      value: outcomes.poleWinShare,
+      range: WET_RACE_TARGETS.poleWinShare,
+      format: share,
+    },
+    {
+      label: 'Won by the fastest car',
+      value: outcomes.fastestCarWinShare,
+      range: WET_RACE_TARGETS.fastestCarWinShare,
+      format: share,
+    },
+    {
+      label: 'Places moved per finisher',
+      value: outcomes.averagePlacesMoved,
+      range: WET_RACE_TARGETS.averagePlacesMoved,
+      format: twoDecimals,
+    },
+    {
+      label: 'Overtakes a race, from lap 2',
+      value: outcomes.overtakesPerRace,
+      range: WET_RACE_TARGETS.overtakesPerRace,
+      format: decimal,
+    },
+    {
+      label: 'Races with a safety car',
+      value: outcomes.safetyCarRaceShare,
+      range: WET_RACE_TARGETS.safetyCarRaceShare,
+      format: share,
+    },
+    {
+      label: 'Cars retired by driver errors a race',
+      value: outcomes.errorRetirementsPerRace,
+      range: WET_RACE_TARGETS.errorRetirementsPerRace,
+      format: twoDecimals,
+    },
+    {
+      label: 'Car laps on tyres too dry or too wet for the track',
+      value: tooDryTyresShare + tooWetTyresShare,
+      range: WET_RACE_TARGETS.wrongTyresShare,
       format: share,
     },
   ];
@@ -119,13 +184,13 @@ export function callTargetChecks(metrics: CallMetrics, seasons: number): TargetC
       label: 'Best policy, places gained when it calls',
       value: policyGains.length === 0 ? null : Math.max(...policyGains),
       range: TARGETS.bestPolicyGainInPlaces,
-      format: places,
+      format: twoDecimals,
     },
     {
       label: 'Informed call, places gained',
       value: metrics.all.informedGainInPlaces,
       range: TARGETS.informedCallGainInPlaces,
-      format: places,
+      format: twoDecimals,
     },
     {
       label: 'Titles won by one undercut policy, per 100 seasons',

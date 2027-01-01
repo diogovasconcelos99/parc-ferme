@@ -134,6 +134,8 @@ export interface SafetyCarRun {
   readonly startInSeconds: number;
   /** The stop's pit loss if it pits on the lap, else 0. */
   readonly pitLossInSeconds: number;
+  /** How far behind the car ahead it queues on the lap. */
+  readonly queueGapInSeconds: number;
   finishInSeconds: number;
 }
 
@@ -156,8 +158,7 @@ export function settleSafetyCarLap<Run extends SafetyCarRun>(
   referenceLapInSeconds: number,
   balance: SafetyCarBalance,
 ): Run[] {
-  const { yellowLapMultiplier, queueLapMultiplier, catchUpLapMultiplier, queueGapInSeconds } =
-    balance;
+  const { yellowLapMultiplier, queueLapMultiplier, catchUpLapMultiplier } = balance;
   const isQueueing = lap >= safetyCar.joinsOnLap;
   let aheadInSeconds = -Infinity;
   for (const [place, run] of runs.entries()) {
@@ -169,7 +170,7 @@ export function settleSafetyCarLap<Run extends SafetyCarRun>(
       isQueueing ? queueingLapMultiplier : yellowLapMultiplier,
     );
     if (isQueueing) {
-      onTrackInSeconds = Math.max(onTrackInSeconds, aheadInSeconds + queueGapInSeconds);
+      onTrackInSeconds = Math.max(onTrackInSeconds, aheadInSeconds + run.queueGapInSeconds);
     }
     aheadInSeconds = onTrackInSeconds;
     run.finishInSeconds = onTrackInSeconds + run.pitLossInSeconds;
@@ -182,7 +183,7 @@ export function settleSafetyCarLap<Run extends SafetyCarRun>(
       if (!ahead) continue;
       run.finishInSeconds = Math.max(
         run.finishInSeconds,
-        ahead.finishInSeconds + queueGapInSeconds,
+        ahead.finishInSeconds + run.queueGapInSeconds,
       );
     }
   }
@@ -222,7 +223,9 @@ export function safetyCarUntilQueueCloses(
   const [first] = atEndOfLastLap;
   const last = atEndOfLastLap.at(-1);
   if (!first || !last) return safetyCar;
-  const closedQueueInSeconds = (atEndOfLastLap.length - 1) * balance.queueGapInSeconds;
+  const closedQueueInSeconds = atEndOfLastLap
+    .slice(1)
+    .reduce((total, run) => total + run.queueGapInSeconds, 0);
   const isClosed =
     last.finishInSeconds - first.finishInSeconds <=
     closedQueueInSeconds + QUEUE_ROUNDING_IN_SECONDS;

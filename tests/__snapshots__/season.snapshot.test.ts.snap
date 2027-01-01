@@ -8,7 +8,7 @@ exports[`season snapshots > keeps every race of a seeded season 1`] = `
   "miami: pole george-russell | charles-leclerc, kimi-antonelli, oscar-piastri | out: lance-stroll, carlos-sainz, nico-hulkenberg, max-verstappen",
   "gilles-villeneuve: pole lando-norris | kimi-antonelli, lewis-hamilton, max-verstappen | out: sergio-perez, fernando-alonso, valtteri-bottas",
   "monaco: pole max-verstappen | max-verstappen, george-russell, charles-leclerc | out: arvid-lindblad",
-  "barcelona-catalunya: pole george-russell | george-russell, max-verstappen, lewis-hamilton | out: nico-hulkenberg, valtteri-bottas, fernando-alonso, lance-stroll, pierre-gasly",
+  "barcelona-catalunya: pole george-russell | george-russell, lewis-hamilton, max-verstappen | out: nico-hulkenberg, valtteri-bottas, fernando-alonso, lance-stroll, pierre-gasly",
   "red-bull-ring: pole max-verstappen | max-verstappen, lewis-hamilton, kimi-antonelli | out: sergio-perez, franco-colapinto, valtteri-bottas, esteban-ocon, oscar-piastri, lance-stroll, fernando-alonso",
   "silverstone: pole charles-leclerc | lewis-hamilton, lando-norris, max-verstappen | out: alexander-albon, valtteri-bottas, fernando-alonso, oscar-piastri, nico-hulkenberg, lance-stroll, george-russell",
   "spa-francorchamps: pole lewis-hamilton | lewis-hamilton, max-verstappen, charles-leclerc | out: oliver-bearman, isack-hadjar, fernando-alonso, sergio-perez, lance-stroll, valtteri-bottas, franco-colapinto, oscar-piastri",
@@ -31,9 +31,9 @@ exports[`season snapshots > keeps every race of a seeded season 1`] = `
 exports[`season snapshots > keeps the final standings of that season 1`] = `
 {
   "constructors": [
-    "1. ferrari 579 pts, 8 wins",
+    "1. ferrari 582 pts, 8 wins",
     "2. mercedes 579 pts, 6 wins",
-    "3. red-bull 519 pts, 5 wins",
+    "3. red-bull 516 pts, 5 wins",
     "4. mclaren 446 pts, 4 wins",
     "5. racing-bulls 102 pts, 0 wins",
     "6. alpine 64 pts, 0 wins",
@@ -44,8 +44,8 @@ exports[`season snapshots > keeps the final standings of that season 1`] = `
     "11. cadillac 0 pts, 0 wins",
   ],
   "drivers": [
-    "1. max-verstappen 379 pts, 5 wins",
-    "2. lewis-hamilton 332 pts, 6 wins",
+    "1. max-verstappen 376 pts, 5 wins",
+    "2. lewis-hamilton 335 pts, 6 wins",
     "3. kimi-antonelli 306 pts, 3 wins",
     "4. lando-norris 296 pts, 4 wins",
     "5. george-russell 273 pts, 3 wins",
@@ -72,10 +72,10 @@ exports[`season snapshots > keeps the final standings of that season 1`] = `
 
 exports[`season snapshots > keeps the title spread over 500 seasons 1`] = `
 [
-  "kimi-antonelli 54.8%",
-  "george-russell 28.4%",
-  "max-verstappen 9.2%",
+  "kimi-antonelli 55.4%",
+  "george-russell 27.8%",
+  "max-verstappen 9.4%",
   "lewis-hamilton 4.2%",
-  "charles-leclerc 3.4%",
+  "charles-leclerc 3.2%",
 ]
 `;

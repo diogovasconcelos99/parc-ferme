@@ -145,9 +145,14 @@ describe('slowedFinishInSeconds', () => {
 
 describe('settleSafetyCarLap', () => {
   const safetyCar = { calledAtInSeconds: 990, joinsOnLap: 12 };
-  const runOf = (startInSeconds: number, pitLossInSeconds = 0): SafetyCarRun => ({
+  const runOf = (
+    startInSeconds: number,
+    pitLossInSeconds = 0,
+    queueGapInSeconds = 0.5,
+  ): SafetyCarRun => ({
     startInSeconds,
     pitLossInSeconds,
+    queueGapInSeconds,
     finishInSeconds: startInSeconds,
   });
   const settle = (lap: number, runs: SafetyCarRun[]) =>
@@ -173,6 +178,12 @@ describe('settleSafetyCarLap', () => {
     expect(finishesOf(settled)).toEqual([1350, 1350.5, 1351, 1360]);
   });
 
+  it('keeps each car its own gap behind the one ahead', () => {
+    const settled = settle(12, [runOf(1150), runOf(1158, 0, 0.4), runOf(1190, 0, 0.6)]);
+
+    expect(finishesOf(settled)).toEqual([1350, 1350.4, 1351]);
+  });
+
   it('puts a car that stops back where its time does, in a place of its own', () => {
     const leader = runOf(1150, 12);
     const settled = settle(12, [leader, runOf(1158), runOf(1190), runOf(1242)]);
@@ -190,9 +201,14 @@ describe('safetyCarUntilQueueCloses', () => {
     firstPitEntryLaps: {},
     joinsOnLap: 12,
   };
-  const runOf = (startInSeconds: number, pitLossInSeconds = 0): SafetyCarRun => ({
+  const runOf = (
+    startInSeconds: number,
+    pitLossInSeconds = 0,
+    queueGapInSeconds = 0.5,
+  ): SafetyCarRun => ({
     startInSeconds,
     pitLossInSeconds,
+    queueGapInSeconds,
     finishInSeconds: startInSeconds,
   });
   const lastLapWith = (runs: SafetyCarRun[], lapsCompleted = 12, raceLaps = 50) =>
@@ -206,6 +222,10 @@ describe('safetyCarUntilQueueCloses', () => {
   it('goes in as planned when the last car catches the queue on its last lap', () => {
     /* A car makes up 80 s a lap on the leader. */
     expect(lastLapWith([runOf(1350), runOf(1350.5), runOf(1430)])).toBe(13);
+  });
+
+  it('goes in once every car is its own gap behind the one ahead', () => {
+    expect(lastLapWith([runOf(1350), runOf(1350.4, 0, 0.4), runOf(1351, 0, 0.6)])).toBe(13);
   });
 
   it('stays out a lap more when a car would still be short of the queue', () => {

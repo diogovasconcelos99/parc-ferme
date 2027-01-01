@@ -2,7 +2,7 @@
 
 ## Circuit outlines
 
-`engine/world/data/circuitOutlines.json` is simplified from the circuit data in
+`engine/data/circuitOutlines.json` is simplified from the circuit data in
 https://github.com/bacinger/f1-circuits: each circuit's line was projected onto a flat grid,
 reduced to fewer points, and given a pit lane. That data is published under the following license.
 

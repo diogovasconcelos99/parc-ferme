@@ -13,7 +13,7 @@ Each milestone ends with something playable or testable, and each one adds a lay
 - **Versioned saves.** Every save carries a `schemaVersion`. During early development it stays at 1 and
   saves are not migrated; after that, every breaking change to the state shape ships with a migration
   function.
-- **Real names, no logos.** The default data is based on the 2026 season and stays isolated in `engine/world/data/`, so it can be swapped without code changes. Ratings are our own estimates.
+- **Real names, no logos.** The default data is based on the 2026 season and stays isolated in `engine/data/`, so it can be swapped without code changes. Ratings are our own estimates.
 - **Time-boxed balancing.** Balance work never finishes. Set a "good enough" bar per milestone and move on.
 
 ---

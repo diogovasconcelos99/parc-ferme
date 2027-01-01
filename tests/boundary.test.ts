@@ -79,6 +79,40 @@ describe('context boundaries', { timeout: 30_000 }, () => {
   });
 });
 
+// Guards the raw JSON: only its loaders, which check it against a schema, may import it.
+describe('data boundary', { timeout: 30_000 }, () => {
+  const fromContext = "export { default } from '../data/drivers.json';";
+
+  it.each([
+    ['a context', fromContext, 'engine/driver/x.ts'],
+    ['another file of a context with a loader', fromContext, 'engine/world/x.ts'],
+    ['the engine index', "export { default } from './data/drivers.json';", 'engine/index.ts'],
+    ['a script', "export { default } from '../engine/data/drivers.json';", 'scripts/x.ts'],
+  ])('rejects importing it from %s', async (_label, code, filePath) => {
+    expect(await violations(code, filePath)).toContain('no-restricted-imports');
+  });
+
+  it('rejects importing it from the UI', async () => {
+    const code = "export { default } from '../../../engine/data/drivers.json';";
+    expect(await violations(code, 'ui/features/calendar/x.ts')).toContain(RESTRICTED_IMPORTS);
+  });
+
+  it.each([
+    'engine/racing/overtakingSpots.ts',
+    'engine/world/circuitOutlines.ts',
+    'engine/world/seed.ts',
+  ])('allows importing it from %s', async (filePath) => {
+    expect(await violations(fromContext, filePath)).toEqual([]);
+  });
+
+  it('keeps the context boundaries on a loader', async () => {
+    const code = "export { ageIn } from '../driver';";
+    expect(await violations(code, 'engine/racing/overtakingSpots.ts')).toContain(
+      RESTRICTED_IMPORTS,
+    );
+  });
+});
+
 describe('UI boundaries', { timeout: 30_000 }, () => {
   it.each([
     ['another feature', "export { Standings } from '../standings';", 'ui/features/calendar/x.ts'],

@@ -5,7 +5,7 @@
  */
 import { z } from 'zod';
 import { idSchema, issueReporter } from '../shared';
-import outlines from './data/circuitOutlines.json';
+import outlines from '../data/circuitOutlines.json';
 
 /**
  * The size of the square grid outlines are drawn on: coordinates run from 0 to it, x to the right

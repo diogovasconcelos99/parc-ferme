@@ -35,6 +35,8 @@ export interface RaceOutcomes {
   readonly poleWinShare: number;
   /** Share of races won from the first or second grid slot. */
   readonly frontRowWinShare: number;
+  /** Share of races won by the car with the best race pace on the day, noise included. */
+  readonly fastestCarWinShare: number;
   /** How many places, either way, a classified finisher ends from where they started. */
   readonly averagePlacesMoved: number;
   /** Share of starters that did not finish. */
@@ -167,6 +169,7 @@ function raceTally(world: World, seasons: number): RaceTally {
   let races = 0;
   let poleWins = 0;
   let frontRowWins = 0;
+  let fastestCarWins = 0;
   let placesMoved = 0;
   let finishes = 0;
   let starters = 0;
@@ -309,6 +312,8 @@ function raceTally(world: World, seasons: number): RaceTally {
     );
     if (winnerStart === 0) poleWins += 1;
     if (winnerStart === 0 || winnerStart === 1) frontRowWins += 1;
+    const winnerId = result.classified[0]?.driverId;
+    if (winnerId !== undefined && winnerId === fastestDriverOf(laps[0])) fastestCarWins += 1;
     result.classified.forEach(({ driverId }, finish) => {
       const start = result.grid.findIndex((car) => car.driverId === driverId);
       placesMoved += Math.abs(start - finish);
@@ -322,6 +327,7 @@ function raceTally(world: World, seasons: number): RaceTally {
     races,
     poleWinShare: poleWins / races,
     frontRowWinShare: frontRowWins / races,
+    fastestCarWinShare: fastestCarWins / races,
     averagePlacesMoved: placesMoved / finishes,
     notClassifiedShare: notClassified / starters,
     contactsPerRace: contacts / races,
@@ -414,6 +420,14 @@ function replayedLaps(raceInput: SeasonRace['raceInput'], result: RaceResult): R
     throw new Error(`The race at ${result.circuitId} did not replay as the season ran it`);
   }
   return laps;
+}
+
+/** The driver whose car has the best race pace, the better grid slot first on equal pace. */
+export function fastestDriverOf(race: RaceState | undefined): string | undefined {
+  const [first, ...others] = race?.cars ?? [];
+  if (!first) return undefined;
+  return others.reduce((fastest, car) => (car.racePace > fastest.racePace ? car : fastest), first)
+    .entry.driverId;
 }
 
 /** The running cars that ended the lap held up: exactly their following gap behind the car ahead. */

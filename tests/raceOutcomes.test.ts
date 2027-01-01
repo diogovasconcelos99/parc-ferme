@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadSeedWorld, type World } from '../engine';
 import type { CarState, RaceState } from '../engine/racing';
 import {
+  fastestDriverOf,
   onTrackPasses,
   raceOutcomes,
   safetyCarStopsOf,
@@ -233,6 +234,17 @@ function worldWithoutRain(): World {
   const weather = { ...world.balance.weather, rainChanceMultiplier: 0 };
   return { ...world, balance: { ...world.balance, weather } };
 }
+
+describe('fastestDriverOf', () => {
+  it('is the driver with the best race pace, the better grid slot first on equal pace', () => {
+    const withPace = (id: string, racePace: number): CarState => ({ ...car(id), racePace });
+
+    expect(fastestDriverOf(raceOf(withPace('a', 80), withPace('b', 90), withPace('c', 90)))).toBe(
+      'b',
+    );
+    expect(fastestDriverOf(undefined)).toBeUndefined();
+  });
+});
 
 describe('raceOutcomes', () => {
   it('reports shares and averages over every race of the seasons', () => {

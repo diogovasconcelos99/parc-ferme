@@ -7,6 +7,8 @@ import {
   raceTargetChecks,
   targetsTable,
   TARGETS,
+  WET_RACE_TARGETS,
+  wetRaceTargetChecks,
 } from '../scripts/targets';
 
 const outcomes = (overrides: Partial<RaceOutcomes> = {}) =>
@@ -68,6 +70,37 @@ describe('targets', () => {
     const undercut = raceTargetChecks(outcomes({ undercuts: [] })).at(-1);
 
     expect(undercut?.value).toBeNull();
+  });
+
+  it('checks wet races against their own ranges, adding up the laps on either wrong tyre', () => {
+    const wet = outcomes({
+      fastestCarWinShare: 0.5,
+      safetyCarRaceShare: 0.5,
+      errorRetirementsPerRace: 0.6,
+      weather: { tooDryTyresShare: 0.02, tooWetTyresShare: 0.03 } as RaceOutcomes['weather'],
+    });
+    const checks = wetRaceTargetChecks(wet);
+
+    expect(checks.map(({ range }) => range)).toEqual(Object.values(WET_RACE_TARGETS));
+    expect(checks.map(({ value }) => value)).toEqual([
+      0.5,
+      0.5,
+      2.8,
+      30,
+      0.5,
+      0.6,
+      expect.closeTo(0.05),
+    ]);
+    /* Half the wins from pole and 2.8 places moved are on target in the dry, but not in the wet. */
+    expect(checks.map(({ value, range }) => meetsTarget(value, range))).toEqual([
+      false,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+    ]);
   });
 
   it('reads the close undercut, the best policy and the informed call', () => {

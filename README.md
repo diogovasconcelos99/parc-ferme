@@ -100,13 +100,13 @@ driver errors. About five races a season are wet, more at some circuits than at 
 lives in `engine/world/data/balance.json` (`qualifyingNoise`, `raceNoise`, `overtaking`, `tyres`,
 `weather`),
 and `npm run simulate -- --race-outcomes` counts the races' outcomes, the dry and the wet
-ones apart: wins from pole and the front
-row, places moved, cars not classified, contact and the damage it does, penalties and the results they change,
+ones apart: wins from pole, the front
+row and by the fastest car, places moved, cars not classified, contact and the damage it does, penalties and the results they change,
 driver errors, safety cars, overtakes, places taken back, cars held up, lead changes, the winner's margin
 and gap to 10th, the winners' stops and how often the AI's undercuts work, leaving out those that
 damage, a penalty or a safety car had a part in. It also counts how many races are wet, the laps on
-the wrong kind of tyre and the stops. That report, for its dry races, and
-`--strategy-metrics` also check the figures against the tuning targets (`scripts/targets.ts`).
+the wrong kind of tyre and the stops. That report and `--strategy-metrics` also check the figures
+against the tuning targets (`scripts/targets.ts`); dry and wet races have their own.
 
 Every AI car races a strategy picked around the circuit's fastest plans
 (`engine/racing/strategyOptions.ts`). On a wet start every car starts on the tyre for the

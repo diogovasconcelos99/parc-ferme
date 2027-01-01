@@ -1,8 +1,10 @@
 /** What the live race tells the player about as it happens, as toasts. */
+import type { WetTrack } from '../../shared/trackCondition';
 import { fastestLapsOf, type FastestLap } from './fastestLaps';
 import { raceIncidentsOf, type RaceIncident } from './incidents';
 import { penaltyEventsOf, type PenaltyEvent } from './penalties';
 import type { RaceTimeline } from './raceTimeline';
+import { rainEventsOf, type RainEvent } from './rain';
 
 /** The safety car coming out, or racing starting again after it. */
 export interface SafetyCarEvent {
@@ -13,7 +15,7 @@ export interface SafetyCarEvent {
   readonly timeInSeconds: number;
 }
 
-export type RaceEvent = RaceIncident | PenaltyEvent | FastestLap | SafetyCarEvent;
+export type RaceEvent = RaceIncident | PenaltyEvent | FastestLap | SafetyCarEvent | RainEvent;
 
 /**
  * Someone always sets the fastest lap on lap 1, and it can change hands car by car as the field
@@ -28,10 +30,11 @@ const FIRST_LAP_TOLD = 2;
 export const SOON_BEATEN_IN_SECONDS = 10;
 
 /**
- * The race's incidents, its new fastest laps that are not soon beaten, its penalties and its safety
- * cars, in the order they happen on screen: the safety car just after the incident that brings it out.
+ * The race's incidents, its new fastest laps that are not soon beaten, its penalties, its safety cars
+ * and rain starting, in the order they happen on screen: the safety car just after the incident that
+ * brings it out.
  */
-export function raceEventsOf(timeline: RaceTimeline): readonly RaceEvent[] {
+export function raceEventsOf(timeline: RaceTimeline, wetTrack: WetTrack): readonly RaceEvent[] {
   const fastestLaps = fastestLapsOf(timeline).filter(({ lap, timeInSeconds }, index, all) => {
     const beatenAtInSeconds = all[index + 1]?.timeInSeconds ?? Infinity;
     return lap >= FIRST_LAP_TOLD && beatenAtInSeconds - timeInSeconds > SOON_BEATEN_IN_SECONDS;
@@ -42,6 +45,7 @@ export function raceEventsOf(timeline: RaceTimeline): readonly RaceEvent[] {
     ...fastestLaps,
     ...penaltyEventsOf(timeline),
     ...safetyCarEventsOf(timeline),
+    ...rainEventsOf(timeline, wetTrack),
   ].sort((a, b) => a.timeInSeconds - b.timeInSeconds);
 }
 

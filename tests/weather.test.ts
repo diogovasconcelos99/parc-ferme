@@ -15,6 +15,7 @@ import {
   raceWeatherOf,
   runRace,
   runToFlag,
+  weatherOutlookOf,
   wetnessOnLap,
 } from '../engine/racing';
 import { createSeason } from '../engine/season';
@@ -47,6 +48,35 @@ describe('weather on the seed calendar', () => {
     expect(Math.abs(startWet / wet - 0.4)).toBeLessThan(0.03);
     expect(Math.abs(wetThroughout / wet - 0.175)).toBeLessThan(0.02);
   });
+});
+
+describe('the chance of rain before a race', () => {
+  it(
+    'is as often right as it says, on a dry and on a wet track',
+    () => {
+      const { circuits, balance } = loadSeedWorld();
+      const weather = { ...balance.weather, rainChanceMultiplier: 1 };
+      const [rainiest] = [...circuits].sort((a, b) => b.rainChance - a.rainChance);
+      if (!rainiest) throw new Error('The seed world has no circuits');
+      const races = Array.from({ length: 6000 }, (_, seed) => {
+        const outlook = weatherOutlookOf(seed, rainiest, CAR_COUNT, { weather });
+        const { showers } = raceWeatherOf(seed, rainiest, CAR_COUNT, { weather });
+        return { ...outlook, rains: showers.some(({ endsAtLap }) => endsAtLap > 0) };
+      });
+      const expectRight = (alike: typeof races) => {
+        const expected = alike.reduce((total, { rainChance }) => total + rainChance, 0);
+        const rained = alike.filter(({ rains }) => rains).length;
+        expect(alike.length).toBeGreaterThan(300);
+        expect(Math.abs(expected - rained) / alike.length).toBeLessThan(0.05);
+      };
+
+      expectRight(races.filter(({ wetnessNow }) => wetnessNow > 0));
+      const dry = races.filter(({ wetnessNow }) => wetnessNow === 0);
+      expectRight(dry.filter(({ rainChance }) => rainChance < 0.4));
+      expectRight(dry.filter(({ rainChance }) => rainChance >= 0.4));
+    },
+    LONG_TEST_TIMEOUT_MS,
+  );
 });
 
 describe('wet races on the seed calendar', () => {

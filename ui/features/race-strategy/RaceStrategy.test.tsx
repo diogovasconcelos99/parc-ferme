@@ -25,6 +25,8 @@ const view: RaceStrategyView = {
   laps: 70,
   stopCostInSeconds: 18.75,
   tyreStress: 1,
+  trackNow: 'Damp',
+  rainExpected: null,
   tyres: [
     { compound: 'soft', newTyreLap: '1:36.872', lossPerLap: '+0.120 s', cliffAfter: '22 laps' },
     { compound: 'hard', newTyreLap: '1:37.872', lossPerLap: '+0.035 s', cliffAfter: 'None' },
@@ -74,9 +76,10 @@ const fine: PlanCheck = { problems: [], timeBehindFastestInSeconds: 1.25 };
 const renderScreen = (
   checkPlan = vi.fn<(plan: Strategy) => PlanCheck>(() => fine),
   busy = false,
+  shown = view,
 ) => {
   const handlers = { onStart: vi.fn(), onBack: vi.fn() };
-  render(<RaceStrategy view={view} checkPlan={checkPlan} busy={busy} {...handlers} />);
+  render(<RaceStrategy view={shown} checkPlan={checkPlan} busy={busy} {...handlers} />);
   return { ...handlers, checkPlan };
 };
 const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
@@ -85,6 +88,16 @@ const pickTyre = (group: string, name: string) =>
 const startedWith = (onStart: ReturnType<typeof vi.fn>) => onStart.mock.calls[0]?.[0];
 
 describe('RaceStrategy', () => {
+  it('says how wet the track is, and the chance of rain only when there is one to tell', () => {
+    renderScreen();
+    expect(screen.getByText('Track now').parentElement?.textContent).toContain('Damp');
+    expect(screen.queryByText('Rain expected')).toBeNull();
+    cleanup();
+
+    renderScreen(undefined, false, { ...view, rainExpected: '60%' });
+    expect(screen.getByText('Rain expected').parentElement?.textContent).toContain('60%');
+  });
+
   it("starts the race on the team's plan when the player changes nothing", () => {
     const { onStart, checkPlan } = renderScreen();
 

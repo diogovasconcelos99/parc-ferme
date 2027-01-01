@@ -10,9 +10,16 @@ import {
 import { COMPOUND_NAMES } from '../../shared/compounds';
 import { lapTime, lossPerLap } from '../../shared/format';
 import { namesOf } from '../../shared/names';
+import { TRACK_CONDITION_NAMES, trackConditionOf } from '../../shared/trackCondition';
 
 /** The most stops the player may plan. The AI never plans more than two. */
 export const MOST_PLANNED_STOPS = 3;
+
+/** The lowest chance of rain the player is told of, in percent. */
+export const LEAST_RAIN_CHANCE_SHOWN = 40;
+
+/** The chance is an estimate, so it is shown in steps of this many percent. */
+const RAIN_CHANCE_STEP = 5;
 
 interface GridRow {
   /** 1-based starting position. */
@@ -57,6 +64,10 @@ export interface RaceStrategyView {
   readonly stopCostInSeconds: number;
   /** How hard the circuit is on tyres, from 1 (gentle) to 5 (severe). */
   readonly tyreStress: number;
+  /** How wet the track is as the cars line up: "Dry", "Damp", "Wet" or "Very wet". */
+  readonly trackNow: string;
+  /** The chance of rain during the race, "60%". Null when it is too low to tell the player. */
+  readonly rainExpected: string | null;
   /** What the player's car can expect of each compound, softest first. */
   readonly tyres: readonly TyreRow[];
   readonly driverName: string;
@@ -82,7 +93,15 @@ export interface PlanCheck {
 /** The player's next race weekend, after qualifying, as the race strategy screen shows it. */
 export function raceStrategyView(
   career: Career,
-  { round, weekend, playerGridSlot, tyreEstimates, teamStrategy, options }: UpcomingRaceWeekend,
+  {
+    round,
+    weekend,
+    playerGridSlot,
+    tyreEstimates,
+    teamStrategy,
+    options,
+    weather,
+  }: UpcomingRaceWeekend,
 ): RaceStrategyView {
   const { world, season, playerDriverId } = career;
   const names = namesOf(career);
@@ -97,6 +116,9 @@ export function raceStrategyView(
     laps: circuit.laps,
     stopCostInSeconds: stopCostInSeconds(circuit, world.balance.tyres),
     tyreStress: circuit.tyreStress,
+    trackNow:
+      TRACK_CONDITION_NAMES[trackConditionOf(weather.wetnessNow, world.balance.tyres.wetTrack)],
+    rainExpected: rainExpectedOf(weather.rainChance),
     tyres: tyreEstimates.map(
       ({ compound, newTyreLapInSeconds, wearInSecondsPerLap, lapsBeforeCliff }) => ({
         compound,
@@ -125,6 +147,11 @@ export function raceStrategyView(
       timeBehindFastestInSeconds,
     })),
   };
+}
+
+function rainExpectedOf(rainChance: number): string | null {
+  const chance = Math.round((rainChance * 100) / RAIN_CHANCE_STEP) * RAIN_CHANCE_STEP;
+  return chance < LEAST_RAIN_CHANCE_SHOWN ? null : `${chance}%`;
 }
 
 /** Checks a plan for the weekend's circuit: its problems, else its time behind the fastest option. */

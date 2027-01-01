@@ -312,4 +312,38 @@ describe('RaceToasts', () => {
       'Safety car Lap 7Boxing now costs 13.0 s',
     ]);
   });
+
+  it('says how long rain lasts and what it does to the track', () => {
+    const { preciseTime, moveTo } = fakeClock();
+    const rain = { lap: 18, staysDamp: false, wetFrom: [] };
+    const events = [
+      {
+        ...rain,
+        id: 'heavy',
+        rainsUntilLap: 30,
+        wetFrom: [
+          { condition: 'wet' as const, lap: 19 },
+          { condition: 'very-wet' as const, lap: 24 },
+        ],
+        timeInSeconds: 10,
+      },
+      { ...rain, id: 'light', rainsUntilLap: null, staysDamp: true, timeInSeconds: 20 },
+    ];
+    render(
+      <RaceToasts
+        events={events}
+        preciseTime={preciseTime}
+        paused={false}
+        rows={rows}
+        stopCosts={stopCosts}
+      />,
+    );
+
+    moveTo(20);
+
+    expect(shownTexts()).toEqual([
+      'Rain Lap 18To the flag. The track gets no more than damp.',
+      'Rain Lap 18Until lap 30. Track wet from lap 19, very wet from lap 24.',
+    ]);
+  });
 });

@@ -14,12 +14,14 @@ import {
   strategyOptions,
   strategyProblems,
   tyreEstimates,
+  weatherOutlookOf,
   type PlayerStrategy,
   type RaceCall,
   type RaceState,
   type Strategy,
   type StrategyOption,
   type TyreEstimate,
+  type WeatherOutlook,
 } from '../racing';
 import {
   createSeason,
@@ -114,6 +116,8 @@ export interface UpcomingRaceWeekend {
   readonly teamStrategy: Strategy;
   /** The fastest plans for the circuit, fastest first (see `strategyOptions`). */
   readonly options: readonly StrategyOption[];
+  /** What every team knows of the weather before the race: never what is to come. */
+  readonly weather: WeatherOutlook;
 }
 
 /**
@@ -146,6 +150,7 @@ export function upcomingRaceWeekend(state: GameState): UpcomingRaceWeekend | und
     ),
     teamStrategy,
     options: strategyOptions(weekend.circuit, world.balance),
+    weather: weatherOutlookOf(weekend.seed, weekend.circuit, weekend.grid.length, world.balance),
   };
 }
 

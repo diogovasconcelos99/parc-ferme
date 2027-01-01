@@ -1,0 +1,7 @@
+.icon {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  fill: var(--color-rain);
+  vertical-align: -0.12em;
+}

@@ -39,7 +39,7 @@ export {
   stepLap,
   strategyProblems,
 } from './raceState';
-export { raceWeatherOf, wetnessOnLap } from './weather';
+export { raceWeatherOf, weatherOutlookOf, wetnessOnLap, type WeatherOutlook } from './weather';
 export { forecastOf, type Forecast } from './forecast';
 export {
   circuitSchema,

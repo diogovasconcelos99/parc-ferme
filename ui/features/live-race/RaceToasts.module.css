@@ -56,6 +56,14 @@
   color: var(--color-positive);
 }
 
+.rain {
+  color: var(--color-rain);
+}
+
+.sentences {
+  white-space: normal;
+}
+
 .retirement {
   color: var(--color-negative);
 }

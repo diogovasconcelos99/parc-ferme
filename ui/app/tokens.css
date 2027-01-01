@@ -27,6 +27,9 @@
   --color-compound-hard: #e8e9eb;
   --color-compound-intermediate: #43b02a;
   --color-compound-wet: #3b8eea;
+  --color-rain: #3b8eea;
+  --color-rain-surface: #16283f;
+  --color-track-dry: #55585e;
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;

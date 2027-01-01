@@ -25,6 +25,8 @@ import {
   pitChoicesInSeconds,
   type CallSlot,
 } from './pitCalls';
+import { WeatherStrip } from './WeatherStrip';
+import type { WetTrack } from '../../shared/trackCondition';
 import { PLAYBACK_SPEEDS, useRaceClock } from './raceClock';
 import type { RaceTimeline } from './raceTimeline';
 import type { PitPlan } from './pitPlansView';
@@ -48,6 +50,8 @@ interface LiveRaceProps {
   /** The circuit drawn beside the table, with a dot for each running car. */
   readonly outline: CircuitOutline;
   readonly playerDriverId: string;
+  /** How wet the track is called wet and very wet, for the toasts. */
+  readonly wetTrack: WetTrack;
   /** The race as it stands at a time on the race clock, once started or still on the grid. */
   readonly viewAt: (raceTimeInSeconds: number, started: boolean) => LiveRaceView;
   /** The player's pit panel at a time on the race clock, with the lap a call made then is for. */
@@ -82,8 +86,10 @@ interface LiveRaceProps {
  * with the plans boxing and staying out leave side by side and the team's choice ticked, for the
  * player to change or let be. Sim to flag jumps to the end of the race, still on this screen. The
  * race's fastest lap stays over the tower. Crashes, driver errors, breakdowns, new fastest laps not
- * about to be beaten, penalties and the safety car pop up as toasts over the map as they happen, and
- * the tower's header says when the safety car is out and when it goes in. A penalty still to be served
+ * about to be beaten, penalties, the safety car and rain starting pop up as toasts over the map as
+ * they happen. Rain only tells: it never slows the race down. A strip across the top of the pit wall has
+ * how wet the track is and, from lap 1, the forecast for the whole race. The tower's header says when
+ * the safety car is out and when it goes in. A penalty still to be served
  * is marked in the tower, and the pit wall has the place it would leave the player in and counts it in
  * what a stop costs. The player leaves only through Race
  * result, at the flag, which records the race with the calls made, so how it was watched never
@@ -93,6 +99,7 @@ export function LiveRace({
   timeline,
   outline,
   playerDriverId,
+  wetTrack,
   viewAt,
   pitCallAt,
   pitPlansFor,
@@ -124,7 +131,7 @@ export function LiveRace({
   const clock = useRaceClock(momentsInSeconds, timeline.finishInSeconds, slowDownsAtInSeconds);
   const view = viewAt(clock.shownTimeInSeconds, clock.started);
   const overtakingDriverIds = useOvertakingDriverIds(clock.preciseTime, timeline.passes);
-  const raceEvents = useMemo(() => raceEventsOf(timeline), [timeline]);
+  const raceEvents = useMemo(() => raceEventsOf(timeline, wetTrack), [timeline, wetTrack]);
   const inBoxDriverIds = new Set(
     pitStays
       .filter(
@@ -254,6 +261,7 @@ export function LiveRace({
         </div>
         <section className={styles.pitWall} aria-label="Pit wall">
           <div className={`${styles.pitWallLayout} ${isChoiceDue ? styles.awaitingChoice : ''}`}>
+            <WeatherStrip weather={view.weather} />
             {player && (
               <dl className={styles.figures}>
                 <Figure

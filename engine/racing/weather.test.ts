@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { fakeBalance } from '../testing/fakeWorld';
 import type { WeatherBalance } from './balance';
-import { WEATHER_DRAWS } from './raceDraws';
+import { floatAtDraw } from '../shared';
+import { firstWeatherDraw, WEATHER_DRAWS } from './raceDraws';
 import type { Shower } from './schema';
-import { isWetRace, weatherOf, wetnessByLapOf, wetnessOnLap } from './weather';
+import { isWetRace, weatherOf, weatherOutlookOf, wetnessByLapOf, wetnessOnLap } from './weather';
 
 /* Round values, so that each lap can be worked out by hand: a 10-lap race dries 0.1 a lap. */
 const balance: WeatherBalance = {
@@ -106,6 +107,48 @@ describe('wetnessOnLap', () => {
     const weather = { showers: [], wetnessByLap: [0.1, 0.2] };
 
     expect([1, 2].map((lap) => wetnessOnLap(weather, lap))).toEqual([0.1, 0.2]);
+  });
+});
+
+describe('weatherOutlookOf', () => {
+  const CAR_COUNT = 2;
+  const outlookOf = (seed: number, changes: Partial<WeatherBalance>, rainChance = 1) =>
+    weatherOutlookOf(seed, { laps: 10, rainChance }, CAR_COUNT, {
+      weather: { ...balance, secondShowerChance: 0, ...changes },
+    });
+  const startingAt = (share: number) => ({ earliestStartShare: share, latestStartShare: share });
+  const seeds = Array.from({ length: 200 }, (_, seed) => seed);
+  const showersChanceOf = (seed: number) =>
+    Math.min(1, 4 * floatAtDraw(seed, firstWeatherDraw(CAR_COUNT, 10)) ** 3);
+
+  it('expects a dry race with rain turned off', () => {
+    expect(outlookOf(1, { rainChanceMultiplier: 0 })).toEqual({ wetnessNow: 0, rainChance: 0 });
+  });
+
+  it("gives the race's own chance when every shower is still to come, and never the outcome", () => {
+    for (const seed of seeds) {
+      const { wetnessNow, rainChance } = outlookOf(seed, startingAt(0.5));
+      expect(wetnessNow).toBe(0);
+      expect(rainChance).toBeCloseTo(showersChanceOf(seed), 10);
+    }
+  });
+
+  it('leaves out rain that is over before the start, however wet it left the track', () => {
+    const changes = { ...startingAt(-0.2), shortestShowerShare: 0.1, longestShowerShare: 0.1 };
+    const outlooks = seeds.map((seed) => outlookOf(seed, changes));
+
+    expect(outlooks.some(({ wetnessNow }) => wetnessNow > 0)).toBe(true);
+    expect(outlooks.every(({ rainChance }) => rainChance === 0)).toBe(true);
+  });
+
+  it('is sure of rain on a track that only rain still falling can have wet', () => {
+    const changes = { ...startingAt(-0.1), shortestShowerShare: 0.5, longestShowerShare: 0.5 };
+    const wet = seeds
+      .map((seed) => outlookOf(seed, changes, 0.5))
+      .filter(({ wetnessNow }) => wetnessNow > 0);
+
+    expect(wet.length).toBeGreaterThan(0);
+    expect(wet.every(({ rainChance }) => rainChance === 1)).toBe(true);
   });
 });
 

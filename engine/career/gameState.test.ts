@@ -365,6 +365,7 @@ describe('upcomingRaceWeekend', () => {
       tyreEstimates: estimates,
       teamStrategy: teamPlan,
       options,
+      weather: { wetnessNow: 0, rainChance: 0 },
     });
     expect(prepareRaceWeekend).toHaveBeenCalledExactlyOnceWith(world, season, rngAt(40));
     expect(aiStrategies).toHaveBeenCalledExactlyOnceWith({ ...weekend, balance: world.balance });

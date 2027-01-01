@@ -87,6 +87,7 @@ export {
   type CarState,
   type Circuit,
   type Entry,
+  type Forecast,
   type Penalty,
   type PlayerRace,
   type RaceCall,
@@ -97,6 +98,7 @@ export {
   type Standing,
   type Strategy,
   type TyreCompound,
+  type WeatherOutlook,
 } from './racing';
 export {
   driversOfTeam,

@@ -38,6 +38,14 @@ const viewAt = (raceTimeInSeconds: number, started: boolean): LiveRaceView => ({
   lapLine: started ? `At ${raceTimeInSeconds} s` : 'On the grid',
   lap: started ? 1 : 0,
   laps: 2,
+  weather: {
+    trackNow: 'damp',
+    nowShare: started ? 0.25 : null,
+    stretches: [{ condition: 'damp', laps: 2 }],
+    rain: [],
+    note: null,
+    description: 'Track: damp to lap 2.',
+  },
   planLine: null,
   damage: { lossPerLap: 'None', kinds: null, severity: 'none' },
   placeWithPenalties: null,
@@ -101,6 +109,7 @@ const pitCallAt = (_raceTimeInSeconds: number, callLap: number | null): PitCallV
   stopCosts: { racing: '20.8 s', behindSafetyCar: '13.0 s' },
 });
 
+const wetTrack = { wetFrom: 0.25, veryWetFrom: 0.65 };
 const noPlans = () => [];
 
 const button = (name: string) => screen.getByRole('button', { name });
@@ -121,6 +130,24 @@ afterEach(() => {
 });
 
 describe('LiveRace', () => {
+  it('has the weather on the pit wall', () => {
+    render(
+      <LiveRace
+        timeline={timeline}
+        outline={fakeCircuitOutline}
+        playerDriverId="ana"
+        wetTrack={wetTrack}
+        viewAt={viewAt}
+        pitCallAt={pitCallAt}
+        pitPlansFor={noPlans}
+        onCall={vi.fn()}
+        onFinish={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('img', { name: 'Track: damp to lap 2.' })).toBeTruthy();
+  });
+
   it('opens paused on the grid at 1x, and Sim to flag jumps to the end on this screen', () => {
     const onFinish = vi.fn();
     render(
@@ -128,6 +155,7 @@ describe('LiveRace', () => {
         timeline={timeline}
         outline={fakeCircuitOutline}
         playerDriverId="ana"
+        wetTrack={wetTrack}
         viewAt={viewAt}
         pitCallAt={pitCallAt}
         pitPlansFor={noPlans}
@@ -153,6 +181,7 @@ describe('LiveRace', () => {
         timeline={timeline}
         outline={fakeCircuitOutline}
         playerDriverId="ana"
+        wetTrack={wetTrack}
         viewAt={viewAt}
         pitCallAt={pitCallAt}
         pitPlansFor={noPlans}
@@ -183,6 +212,7 @@ describe('LiveRace', () => {
         timeline={timeline}
         outline={fakeCircuitOutline}
         playerDriverId="ana"
+        wetTrack={wetTrack}
         viewAt={viewAt}
         pitCallAt={pitCallAt}
         pitPlansFor={noPlans}
@@ -210,6 +240,7 @@ describe('LiveRace', () => {
         timeline={timeline}
         outline={fakeCircuitOutline}
         playerDriverId="ana"
+        wetTrack={wetTrack}
         viewAt={withSafetyCar}
         pitCallAt={pitCallAt}
         pitPlansFor={noPlans}
@@ -231,6 +262,7 @@ describe('LiveRace', () => {
         timeline={timeline}
         outline={fakeCircuitOutline}
         playerDriverId="ana"
+        wetTrack={wetTrack}
         viewAt={(...at) => ({ ...running(...at), damage })}
         pitCallAt={(...at) => ({ ...pitCallAt(...at), stopCostNote })}
         pitPlansFor={noPlans}
@@ -260,6 +292,7 @@ describe('LiveRace', () => {
         timeline={timeline}
         outline={fakeCircuitOutline}
         playerDriverId="ana"
+        wetTrack={wetTrack}
         viewAt={(...at) => ({
           ...running(...at),
           placeWithPenalties: { line: 'Est. P6 with penalties', change: 'worse' },
@@ -284,6 +317,7 @@ describe('LiveRace', () => {
         timeline={timeline}
         outline={fakeCircuitOutline}
         playerDriverId="ana"
+        wetTrack={wetTrack}
         viewAt={(...at) => ({
           ...viewAt(...at),
           penaltiesLine: 'P1 over the line, P4 with penalties added.',
@@ -341,6 +375,7 @@ describe('LiveRace', () => {
         timeline={timeline}
         outline={fakeCircuitOutline}
         playerDriverId="ana"
+        wetTrack={wetTrack}
         viewAt={disqualifiedAt}
         pitCallAt={(...at) => ({ ...pitCallAt(...at), stopCost: null })}
         pitPlansFor={noPlans}
@@ -391,6 +426,7 @@ describe('LiveRace', () => {
         timeline={timeline}
         outline={fakeCircuitOutline}
         playerDriverId="ana"
+        wetTrack={wetTrack}
         viewAt={(raceTimeInSeconds, started) => ({
           ...viewAt(raceTimeInSeconds, started),
           rows: [row('Bea', 1, 2), row('Ana', 2, 0), row('Carl', 3, -2), row('Dan', null, null)],
@@ -454,6 +490,7 @@ describe('LiveRace', () => {
         timeline={timeline}
         outline={fakeCircuitOutline}
         playerDriverId="ana"
+        wetTrack={wetTrack}
         viewAt={manyStopsAt}
         pitCallAt={pitCallAt}
         pitPlansFor={noPlans}
@@ -478,6 +515,7 @@ describe('LiveRace', () => {
         timeline={timeline}
         outline={fakeCircuitOutline}
         playerDriverId="ana"
+        wetTrack={wetTrack}
         viewAt={(raceTimeInSeconds, started) => ({
           ...viewAt(raceTimeInSeconds, started),
           rows: [
@@ -529,6 +567,7 @@ describe('LiveRace', () => {
         timeline={timeline}
         outline={fakeCircuitOutline}
         playerDriverId="ana"
+        wetTrack={wetTrack}
         viewAt={viewAt}
         pitCallAt={pitCallAt}
         pitPlansFor={noPlans}
@@ -547,6 +586,7 @@ describe('LiveRace', () => {
         timeline={timeline}
         outline={fakeCircuitOutline}
         playerDriverId="ana"
+        wetTrack={wetTrack}
         viewAt={viewAt}
         pitCallAt={pitCallAt}
         pitPlansFor={noPlans}
@@ -571,6 +611,7 @@ describe('LiveRace', () => {
         timeline={timeline}
         outline={fakeCircuitOutline}
         playerDriverId="ana"
+        wetTrack={wetTrack}
         viewAt={viewAt}
         pitCallAt={pitCallAt}
         pitPlansFor={noPlans}
@@ -591,6 +632,7 @@ describe('LiveRace', () => {
         timeline={timeline}
         outline={fakeCircuitOutline}
         playerDriverId="ana"
+        wetTrack={wetTrack}
         viewAt={viewAt}
         pitCallAt={pitCallAt}
         pitPlansFor={noPlans}
@@ -626,6 +668,7 @@ describe('LiveRace', () => {
         timeline={timeline}
         outline={fakeCircuitOutline}
         playerDriverId="ana"
+        wetTrack={wetTrack}
         viewAt={viewAt}
         pitCallAt={stayingOut}
         pitPlansFor={noPlans}
@@ -668,6 +711,7 @@ describe('LiveRace', () => {
           timeline={timeline}
           outline={fakeCircuitOutline}
           playerDriverId="ana"
+          wetTrack={wetTrack}
           viewAt={(raceTimeInSeconds, started) => ({
             ...viewAt(raceTimeInSeconds, started),
             playerStints: [{ compound: 'soft', laps: 2 }],
@@ -742,6 +786,7 @@ describe('LiveRace', () => {
         timeline={{ ...timeline, damages: [hit] }}
         outline={fakeCircuitOutline}
         playerDriverId="ana"
+        wetTrack={wetTrack}
         viewAt={(raceTimeInSeconds, started) => ({
           ...viewAt(raceTimeInSeconds, started),
           playerStints: [{ compound: 'soft', laps: 2 }],
@@ -774,6 +819,7 @@ describe('LiveRace', () => {
         timeline={timeline}
         outline={fakeCircuitOutline}
         playerDriverId="ana"
+        wetTrack={wetTrack}
         viewAt={viewAt}
         pitCallAt={pitCallAt}
         pitPlansFor={noPlans}
@@ -792,6 +838,7 @@ describe('LiveRace', () => {
         timeline={timeline}
         outline={fakeCircuitOutline}
         playerDriverId="ana"
+        wetTrack={wetTrack}
         viewAt={viewAt}
         pitCallAt={pitCallAt}
         pitPlansFor={noPlans}
@@ -810,6 +857,7 @@ describe('LiveRace', () => {
         timeline={timeline}
         outline={fakeCircuitOutline}
         playerDriverId="ana"
+        wetTrack={wetTrack}
         viewAt={viewAt}
         pitCallAt={pitCallAt}
         pitPlansFor={noPlans}

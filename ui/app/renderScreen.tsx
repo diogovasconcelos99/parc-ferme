@@ -158,6 +158,7 @@ export function renderScreen({
           timeline={timeline}
           outline={outline}
           playerDriverId={career.playerDriverId}
+          wetTrack={career.world.balance.tyres.wetTrack}
           viewAt={(raceTimeInSeconds, started) =>
             liveRaceView(career, timeline, raceTimeInSeconds, started)
           }

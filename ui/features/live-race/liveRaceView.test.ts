@@ -27,12 +27,14 @@ import { liveRaceView, pitCallView } from './liveRaceView';
 import { fightBacksOf } from './fightBacks';
 import { penaltyAtStopOn, pendingPenaltyAt, placeWithPenalties } from './penalties';
 import { raceTimelineOf } from './raceTimeline';
+import { weatherStripView, type WeatherStripView } from './weatherStripView';
 
 vi.mock('../../../engine');
 vi.mock('../../shared/names');
 vi.mock('./damage');
 vi.mock('./fightBacks');
 vi.mock('./penalties');
+vi.mock('./weatherStripView');
 /* These only read what they are given, so the real functions stand in for the mocks. */
 const engine = await vi.importActual<typeof import('../../../engine')>('../../../engine');
 
@@ -83,6 +85,23 @@ const rowsAt = (raceTimeInSeconds: number) =>
   ]);
 
 describe('liveRaceView', () => {
+  it("has the weather strip for the leader's lap, 0 on the grid and the last one at the flag", () => {
+    const strip = { note: 'No rain forecast' } as WeatherStripView;
+    vi.mocked(weatherStripView).mockReturnValue(strip);
+
+    expect([view(0, false), view(150), view(200)].map(({ weather }) => weather)).toEqual([
+      strip,
+      strip,
+      strip,
+    ]);
+    const { wetTrack } = career.world.balance.tyres;
+    expect(vi.mocked(weatherStripView).mock.calls).toEqual([
+      [timeline, { lap: 0, finished: false }, wetTrack],
+      [timeline, { lap: 2, finished: false }, wetTrack],
+      [timeline, { lap: 2, finished: true }, wetTrack],
+    ]);
+  });
+
   it('names the race as the round still to run', () => {
     expect(view(0, false)).toMatchObject({
       year: 2027,

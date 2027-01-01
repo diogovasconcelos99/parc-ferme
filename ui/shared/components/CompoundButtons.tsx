@@ -16,8 +16,9 @@ interface CompoundButtonsProps {
 }
 
 /**
- * A round button per compound, in the compound's colour, with its letter. What holds them sets
- * `--compound-button-size` and `--compound-button-gap` for smaller ones.
+ * A round button per compound, in the compound's colour, with its letter. The picked one is filled and
+ * ringed, and the others are dimmed. What holds them sets `--compound-button-size`,
+ * `--compound-button-gap` and `--compound-ring-gap` for smaller ones.
  */
 export function CompoundButtons({
   groupLabel,

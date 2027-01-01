@@ -12,6 +12,16 @@
   stroke: currentcolor;
 }
 
+/*
+ * The picked tyre, ringed a small gap away so that it shows at a glance, even for Hard, whose fill is
+ * as white as its ring.
+ */
+.filled {
+  border-radius: var(--radius-round);
+  outline: 2px solid var(--color-text);
+  outline-offset: var(--compound-ring-gap, 2px);
+}
+
 .filled .letter {
   color: var(--color-background);
   fill: currentcolor;

@@ -83,6 +83,7 @@ export function createRace(setup: RaceSetup): RaceState {
       lastLapSpotTimesInSeconds: undefined,
       lastLapPitEntryInSeconds: undefined,
       lastLapExtraStopInSeconds: undefined,
+      stopsBeforeSafetyCar: undefined,
       fightBack: undefined,
       damage: null,
     };

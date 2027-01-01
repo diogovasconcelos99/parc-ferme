@@ -340,6 +340,14 @@ describe('the safety car', () => {
     })) {
       expect(fieldsOf(laps.at(-1))).toEqual(fieldsOf(laps[0]));
     }
+    /* With every team boxing for it, on the lap after the call too. */
+    const boxing = withSafetyCar({ leastGainToBoxInSeconds: -1000, mostGainToBoxInSeconds: -1000 });
+    const races = racesWithOne(boxing);
+    const answered = races.flatMap(({ laps }) =>
+      laps.flatMap(({ cars }) => cars.filter((car) => car.stopsBeforeSafetyCar)),
+    );
+    expect(answered.length).toBeGreaterThan(0);
+    for (const { laps } of races) expect(fieldsOf(laps.at(-1))).toEqual(fieldsOf(laps[0]));
   });
 
   it('plays out the same for the same seed, lap by lap or straight to the flag', () => {

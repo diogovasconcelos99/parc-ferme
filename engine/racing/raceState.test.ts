@@ -304,6 +304,23 @@ describe('stepLap', () => {
     expect(finished.cars.every((car) => car.retiredOnLap === null)).toBe(true);
   });
 
+  it("counts each car's own laps, up to the last one it completed", () => {
+    const start = createRace(setupOf({ paces: [80, 80] }));
+    expect(start.cars.map((car) => car.lapsCompleted)).toEqual([0, 0]);
+
+    const afterLapTwo = stepLaps(start, 2);
+    const breakingDown = {
+      ...afterLapTwo,
+      cars: afterLapTwo.cars.map((car) =>
+        car.entry.driverId === 'b' ? { ...car, failureChancePerLap: 1 } : car,
+      ),
+    };
+    const afterLapFour = stepLaps(breakingDown, 2);
+
+    expect(carOf(afterLapFour, 'a').lapsCompleted).toBe(4);
+    expect(carOf(afterLapFour, 'b')).toMatchObject({ lapsCompleted: 2, retiredOnLap: 3 });
+  });
+
   it('breaks cars down about as often as their reliability says over a race', () => {
     let finishes = 0;
     const races = 2000;

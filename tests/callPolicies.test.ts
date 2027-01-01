@@ -43,6 +43,7 @@ const car = (driverId: string, raceTimeInSeconds: number, stops: PlannedStop[] =
   wideMomentChancePerLap: 0,
   spinChancePerLap: 0,
   retiringErrorChancePerLap: 0,
+  lapsCompleted: 0,
   raceTimeInSeconds,
   cleanAirLastLapInSeconds: null,
   startingCompound: 'medium',

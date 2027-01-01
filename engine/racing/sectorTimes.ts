@@ -126,7 +126,7 @@ export function lapTimingPointsOf(
   );
 
   const splits = after.cars
-    .filter((car) => car.retiredOnLap === null)
+    .filter((car) => car.lapsCompleted === lap)
     .map((car): SpotSplit => {
       const { driverId } = car.entry;
       const start = startTimes.get(driverId);

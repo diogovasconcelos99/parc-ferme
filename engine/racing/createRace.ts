@@ -64,6 +64,7 @@ export function createRace(setup: RaceSetup): RaceState {
         failureLeads[entry.driverId] ?? 0,
         balance.failureBalancing,
       ),
+      lapsCompleted: 0,
       raceTimeInSeconds: gridSlot * balance.start.gapInSecondsPerGridSlot,
       startingCompound: null,
       tyreAge: 0,

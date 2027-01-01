@@ -3,7 +3,7 @@ import { overtakingSpotsOf, pitEntryAtOf } from '../../../../engine';
 import { fakeCircuitRaceLaps, fakeCrashRaceLaps } from '../../../testing/fakeCircuitRaceLaps';
 import { fakeRaceLaps } from '../../../testing/fakeRaceLaps';
 import { fakeSafetyCarRaceLaps } from '../../../testing/fakeSafetyCarRaceLaps';
-import { raceAt, raceTimelineOf } from './raceTimeline';
+import { hasTakenFlag, raceAt, raceTimelineOf } from './raceTimeline';
 
 vi.mock('../../../../engine');
 
@@ -89,6 +89,38 @@ describe('raceAt', () => {
     expect(raceAt(timeline, 199).running.map((car) => car.lineTimeInSeconds)).toEqual([
       198, 100, 101,
     ]);
+  });
+});
+
+describe('hasTakenFlag', () => {
+  const thoseHomeAt = (raceTimeInSeconds: number, raced = timeline) =>
+    raceAt(raced, raceTimeInSeconds)
+      .running.filter(hasTakenFlag)
+      .map(({ car }) => car.entry.driverId);
+
+  it('is true of a car from the end of its last lap', () => {
+    expect(thoseHomeAt(197.9)).toEqual([]);
+    expect(thoseHomeAt(198)).toEqual(['bea']);
+    expect(thoseHomeAt(200)).toEqual(['bea', 'ana']);
+  });
+
+  it('is never true of a car that retires', () => {
+    /* Carl has run the last lap he completes, and is on the one he retires on. */
+    expect(raceAt(timeline, 150).running.map(({ car }) => car.entry.driverId)).toContain('carl');
+    expect(thoseHomeAt(150)).toEqual([]);
+  });
+
+  it("goes by the car's own laps, not the race's", () => {
+    const lapDown = fakeRaceLaps.map((state) => ({
+      ...state,
+      cars: state.cars.map((car) =>
+        car.entry.driverId === 'ana'
+          ? { ...car, lapsCompleted: Math.min(car.lapsCompleted, 1) }
+          : car,
+      ),
+    }));
+
+    expect(thoseHomeAt(100, raceTimelineOf(lapDown))).toEqual(['ana']);
   });
 });
 

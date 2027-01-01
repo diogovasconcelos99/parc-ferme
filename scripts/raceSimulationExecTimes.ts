@@ -36,10 +36,7 @@ export function raceSimulationExecTimes(races: number, world: World = loadSeedWo
       ratings,
     });
     const finished = runToFlag(race, world.balance);
-    /* A car that broke down on a lap did not complete it. */
-    for (const car of finished.cars) {
-      carLaps += car.retiredOnLap === null ? circuit.laps : car.retiredOnLap - 1;
-    }
+    for (const car of finished.cars) carLaps += car.lapsCompleted;
   }
   const milliseconds = performance.now() - startedAt;
   return { races, carLaps, milliseconds, microsecondsPerRace: (milliseconds * 1000) / races };

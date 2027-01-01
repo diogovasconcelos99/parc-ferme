@@ -17,6 +17,7 @@ import {
   raceResultOf,
   stepLap,
   strategyOfCode,
+  type CarState,
   type RaceResult,
   type RaceState,
 } from '../engine/racing';
@@ -237,7 +238,7 @@ function raceTally(world: World, seasons: number): RaceTally {
       heldUp += heldUpCars(after, (car) =>
         followingGapOf(after, after.lapsCompleted, car, raceInput.balance.overtaking),
       );
-      runningCarLaps += after.cars.filter((car) => car.retiredOnLap === null).length;
+      runningCarLaps += carsThatRanLastLap(after).length;
     });
     undercuts.push(...undercutsOf(laps));
     const stopsByPeriod = safetyCarStopsOf(laps);
@@ -430,12 +431,17 @@ export function fastestDriverOf(race: RaceState | undefined): string | undefined
     .entry.driverId;
 }
 
+/* The cars that completed the race's last lap so far, in running order. */
+function carsThatRanLastLap({ cars, lapsCompleted }: RaceState): readonly CarState[] {
+  return cars.filter((car) => car.lapsCompleted === lapsCompleted);
+}
+
 /** The running cars that ended the lap held up: exactly their following gap behind the car ahead. */
 export function heldUpCars(
   race: RaceState,
   followingGapInSecondsOf: (car: RaceState['cars'][number]) => number,
 ): number {
-  const running = race.cars.filter((car) => car.retiredOnLap === null);
+  const running = carsThatRanLastLap(race);
   return running.filter((car, place) => {
     const ahead = running[place - 1];
     if (!ahead) return false;
@@ -451,7 +457,8 @@ export function safetyCarStopsOf(
 ): readonly { readonly cars: number; readonly stopped: number }[] {
   /* As the race ends: a safety car may stay out longer than it was called for. */
   return (laps.at(-1)?.safetyCars ?? []).map(({ calledOnLap, lastLap }) => {
-    const running = laps[lastLap]?.cars.filter((car) => car.retiredOnLap === null) ?? [];
+    const atItsEnd = laps[lastLap];
+    const running = atItsEnd ? carsThatRanLastLap(atItsEnd) : [];
     const stopped = running.filter((car) =>
       car.stopsMade.some(({ lap }) => lap >= calledOnLap && lap <= lastLap),
     );
@@ -539,9 +546,8 @@ export function onTrackPasses(before: RaceState, after: RaceState): number {
       .filter((car) => car.lostTimeInSeconds > 0)
       .map((car) => car.driverId),
   );
-  const raced = after.cars.filter(
+  const raced = carsThatRanLastLap(after).filter(
     (car) =>
-      car.retiredOnLap === null &&
       car.stopsMade.length === stopsBefore.get(car.entry.driverId) &&
       !delayedDriverIds.has(car.entry.driverId),
   );

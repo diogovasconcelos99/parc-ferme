@@ -304,7 +304,7 @@ const safetyCarBalanceSchema = z
      * less than the yellow flag pace, so that the back of the field gets there sooner.
      */
     catchUpLapMultiplier: z.number().min(1),
-    /** How far apart cars queue behind it, in seconds. */
+    /** How far apart cars queue behind it, in seconds, before each car's noise (see raceNoise.ts). */
     queueGapInSeconds: z.number().min(0),
     /** The share of the circuit's pit loss that a stop costs while it is out. */
     pitLossShare: z.number().min(0).max(1),

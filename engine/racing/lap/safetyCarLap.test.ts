@@ -146,6 +146,24 @@ describe('the safety car', () => {
     expect(longestInLaps).toBeGreaterThan(longestStayInLaps);
   });
 
+  it('spreads the gaps of the queue, and still goes in once it has closed', () => {
+    vi.mocked(noisyFollowingGapInSeconds).mockImplementation((gap, roll) => gap + 0.2 * roll - 0.1);
+    const spread = withSafetyCar();
+    const { queueGapInSeconds } = spread.safetyCar;
+
+    for (const { laps } of racesWithOne(spread)) {
+      const [safetyCar] = laps.at(-1)?.safetyCars ?? [];
+      if (!safetyCar) throw new Error('The race had a safety car');
+      if (safetyCar.lastLap === albertPark.laps) continue;
+      const cars = running(laps[safetyCar.lastLap]);
+      const gaps = cars
+        .slice(1)
+        .map((car, index) => car.raceTimeInSeconds - (cars[index]?.raceTimeInSeconds ?? 0));
+      for (const gap of gaps) expect(Math.abs(gap - queueGapInSeconds)).toBeLessThan(0.1 + 1e-6);
+      expect(new Set(gaps.map((gap) => gap.toFixed(3))).size).toBeGreaterThan(1);
+    }
+  });
+
   it('keeps every safety car of the race, in order, and records their laps in the result', () => {
     const eager = withSafetyCar({ shortestStayInLaps: 1, longestStayInLaps: 1 });
     const races = Array.from({ length: 30 }, (_, seed) => lapsOf(eager, seed));

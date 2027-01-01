@@ -8,6 +8,7 @@ import {
   type SafetyCarCalled,
   type SafetyCarCause,
   safetyCarPitLossInSeconds,
+  type SafetyCarRun,
   safetyCarUntilQueueCloses,
   settleSafetyCarLap,
   slowedFinishInSeconds,
@@ -25,6 +26,7 @@ import {
   type WorkingCar,
   type WorkingRace,
 } from './lapRun';
+import { followingGapOf } from './passOdds';
 import { extraStopInSeconds, pitLossOf } from './pitLoss';
 import { damagePlansOf, stopsOfPlayerStayingOut, teamStopsOnLap } from './teamStops';
 
@@ -133,6 +135,19 @@ export function safetyCarCallOf(
   };
 }
 
+/*
+ * How far behind the car ahead a car queues on a lap: the queue gap with the noise, and the roll, of
+ * a held-up car's following gap, which no car takes on a lap run behind the safety car.
+ */
+function queueGapOf(
+  race: WorkingRace,
+  lap: number,
+  car: WorkingCar,
+  { queueGapInSeconds }: RaceBalance['safetyCar'],
+): number {
+  return followingGapOf(race, lap, car, { followingGapInSeconds: queueGapInSeconds });
+}
+
 /** Runs a whole lap with the safety car out, on a working copy. */
 export function advanceSafetyCarLap(
   race: WorkingRace,
@@ -145,7 +160,7 @@ export function advanceSafetyCarLap(
   const { referenceLapInSeconds } = circuitLapValues(circuit, balance.tyres);
   const pitEntryAt = pitEntryAtOf(circuit.id);
   const isQueueing = lap >= safetyCar.joinsOnLap;
-  const runs: LapRun[] = [];
+  const runs: (LapRun & SafetyCarRun)[] = [];
   const newlyRetired: WorkingCar[] = [];
   const retiredBefore: WorkingCar[] = [];
   for (const car of race.cars) {
@@ -180,6 +195,7 @@ export function advanceSafetyCarLap(
       pitting,
       outLapLossInSeconds: 0,
       pitLossInSeconds: pitting ? pitLossOf(race, safetyCar, { car, damage }, lap, balance) : 0,
+      queueGapInSeconds: queueGapOf(race, lap, car, balance.safetyCar),
       plannedStops: car.plannedStops,
       damage,
     });
@@ -217,6 +233,7 @@ export function prepareNextSafetyCarLap(
         ? safetyCarPitLossInSeconds(circuit, balance.safetyCar) +
           extraStopInSeconds(race, lapsCompleted + 1, car, balance)
         : 0,
+      queueGapInSeconds: queueGapOf(race, lapsCompleted + 1, car, balance.safetyCar),
     }));
   const { referenceLapInSeconds } = circuitLapValues(circuit, balance.tyres);
   const staying = safetyCarUntilQueueCloses(

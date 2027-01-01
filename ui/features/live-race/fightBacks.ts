@@ -7,6 +7,7 @@ import {
   fightBackStartedByPass,
   lapIncidentsOf,
   passOddsOnNextLap,
+  wetnessOnLap,
   type Career,
   type CarState,
   type Circuit,
@@ -51,6 +52,8 @@ export function fightBacksOf({
   const incidents = (afterLap ? lapIncidentsOf(afterLap) : []).filter(
     ({ kind, timeInSeconds }) => endsFightBack(kind) && timeInSeconds <= raceTimeInSeconds,
   );
+  const grid = timeline.raceStates[0];
+  const track = { circuit, wetness: grid ? wetnessOnLap(grid.weather, lap) : 0 };
   const replayPass = ({ attackerDriverId, defenderDriverId }: (typeof passes)[number]) => {
     const attacker = lineStates.get(attackerDriverId);
     const defender = lineStates.get(defenderDriverId);
@@ -58,7 +61,7 @@ export function fightBacksOf({
     if (fightBacks.get(attackerDriverId)?.againstDriverId === defenderDriverId) {
       fightBacks.set(attackerDriverId, undefined);
     }
-    const { advantageInSeconds } = passOddsOnNextLap(attacker, defender, circuit, balance);
+    const { advantageInSeconds } = passOddsOnNextLap(attacker, defender, track, balance);
     const started = fightBackStartedByPass({
       attackerDriverId,
       /* The attacker's advantage is negative when the car it passed is the quicker one. */

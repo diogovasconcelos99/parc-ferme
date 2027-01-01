@@ -52,8 +52,9 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
   Gaps between cars are the sums of their lap times. `[racing]`
 - **Reference lap**: the quickest lap the tyre model can give at a circuit: the top pace on fresh
   softs with no noise. Every lap time there builds on it. `[racing]`
-- **Tyre compound**: a kind of dry tyre, such as soft, medium or hard. Softer compounds are
-  faster but wear sooner. Each one's pace, wear and drop-off is data in the ruleset. `[racing]`
+- **Tyre compound**: a kind of tyre. Soft, medium and hard are the dry ones, or **slicks**: softer
+  ones are faster but wear sooner. **Intermediates** are for a wet track and **full wets** for a very
+  wet one. Each one's pace, wear and drop-off is data in the ruleset. `[racing]`
 - **Tyre age**: how many laps a set of tyres has done. `[racing]`
 - **Tyre wear**: the lap time a set loses as it ages. Past its **cliff** it loses far more each
   lap (**drop-off**). How hard a circuit is on tyres is its **tyre stress**. `[racing]`
@@ -65,8 +66,19 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
   it starts there after the stop. For now the whole pit loss goes on the in-lap. The new tyres are
   cold on the out-lap, which costs it an **out-lap loss**.
   `[racing]`
-- **Two-compound rule**: in a dry race every car must use at least two different compounds, so
-  each makes at least one stop. Part of the ruleset. `[racing]`
+- **Two-compound rule**: every car must use at least two different dry compounds, so each makes at
+  least one stop. A car that has raced on intermediates or full wets is exempt; the others are not,
+  even if it rained. Part of the ruleset. `[racing]`
+- **Wetness**: how wet the track is on a lap, from 0 (dry) to 1, the same all round the circuit and
+  for every car. The track is **damp** above 0, **wet** from 0.25, where intermediates become quicker
+  than slicks, and **very wet** from 0.65, where full wets become quicker than intermediates.
+  `[racing]`
+- **Shower**: a spell of rain in a race, with a start, which can be before the race, a length and a
+  strength. The track soaks up to its strength in a few laps, and dries slowly after it. `[racing]`
+- **Rain chance**: how likely rain is in a race at a circuit, on average. Each race draws its
+  own chance around it. `[racing]`
+- **Wet race**: a race with at least one lap on which intermediates were quicker than slicks. Only a
+  label on the result: it changes no rule. `[racing]`
 - **Disqualified** (DSQ): a car that takes the chequered flag against the pit rules, such as on
   one compound. It has no position and scores nothing, the cars behind it move up, and it is
   listed after the retired cars. It counts as a start, not a DNF. A car that broke down is
@@ -130,10 +142,11 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
   else's, were added now. The pit wall gives it as an estimate, "Est. P6 with penalties", until every
   car is home. The live race keeps the order over the line to the end, so it can differ from the
   classification. `[live-race]`
-- **Driver error**: a driver's own mistake at an overtaking spot, with no other car involved: it
-  is a **wide moment**, which costs a little time, a **spin**, which costs more, or it retires the
-  car. Likelier on tyres past their cliff, mostly the kinds that only cost time. A wide moment is
-  the only incident that does not end a **fight-back**. The crashes switch turns it off too. `[racing]`
+- **Driver error**: a driver's own mistake at an overtaking spot, with no other car involved: it is a
+  **wide moment**, which costs a little time, a **spin**, which costs more, or it retires the car.
+  Likelier on tyres past their cliff (mostly the kinds that only cost time) and on a wet track, above
+  all on the wrong tyre. A wide moment is the only incident that does not end a **fight-back**. The
+  crashes switch turns it off too. `[racing]`
 - **Safety car**: comes out after some crashes and mechanical failures, the moment they happen.
   Every car keeps to the **yellow flag pace**, so the gaps hold, and every team weighs a stop, which
   costs less, at its car's first pit entry; the player's calls come first. The safety car joins on

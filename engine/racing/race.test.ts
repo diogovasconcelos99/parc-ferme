@@ -22,6 +22,7 @@ const circuit: Circuit = {
   laps: 10,
   pitLossInSeconds: 20,
   tyreStress: 3,
+  rainChance: 0,
 };
 const entries: Entry[] = [
   { driverId: 'a', teamId: 'team-a' },
@@ -85,7 +86,7 @@ describe('simulateRace', () => {
     expect(raceResultOf).toHaveBeenCalledExactlyOnceWith(
       finishedRace,
       race.qualifyingFailures,
-      race.balance.pitRules,
+      race.balance,
     );
   });
 
@@ -101,7 +102,7 @@ describe('simulateRace', () => {
     expect(raceResultOf).toHaveBeenCalledExactlyOnceWith(
       finishedRace,
       race.qualifyingFailures,
-      race.balance.pitRules,
+      race.balance,
     );
   });
 

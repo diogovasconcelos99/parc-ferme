@@ -31,7 +31,9 @@ const balance: RaceBalance = {
     referenceLapInSeconds: 90,
     pacePointInSeconds: 0.1,
     stressWearFactor: 2,
+    wetTrack: fakeBalance.tyres.wetTrack,
     compounds: {
+      ...fakeBalance.tyres.compounds,
       soft: {
         paceOffsetInSeconds: 0,
         wearInSecondsPerLap: 0.2,
@@ -61,6 +63,7 @@ const circuit: Circuit = {
   laps: 10,
   pitLossInSeconds: 20,
   tyreStress: 3,
+  rainChance: 0,
 };
 
 const softThenMedium: Strategy = {
@@ -137,7 +140,7 @@ describe('strategyOptions', () => {
   });
 
   it('starts every plan on its softest compound and changes compound at the first stop', () => {
-    const softness = { soft: 0, medium: 1, hard: 2 };
+    const softness = { soft: 0, medium: 1, hard: 2, intermediate: NaN, wet: NaN };
     for (const { strategy } of strategyOptions(circuit, balance)) {
       const [firstStop, ...laterStops] = strategy.stops;
       expect(firstStop?.compound).not.toBe(strategy.startingCompound);

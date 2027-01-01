@@ -18,6 +18,31 @@ const compoundBalanceSchema = z
   })
   .readonly();
 
+/** What a wet track costs each kind of tyre (see `wetTrackLossInSeconds` in tyres.ts). */
+const wetTrackBalanceSchema = z
+  .strictObject({
+    /** The wetness from which intermediates are quicker than slicks, and the track counts as wet. */
+    wetFrom: z.number().gt(0).max(1),
+    /** The wetness from which full wets are quicker than intermediates. */
+    veryWetFrom: z.number().gt(0).max(1),
+    /**
+     * How much slower each tyre's lap is on a soaked track, of wetness 1, than on a dry one, in
+     * seconds: a track half as wet costs half of it. How far the three are apart also sets what the
+     * wet tyres lose on a dry track, as the crossovers above always hold.
+     */
+    slickLossInSeconds: z.number().min(0),
+    intermediateLossInSeconds: z.number().min(0),
+    wetLossInSeconds: z.number().min(0),
+  })
+  .refine(({ wetFrom, veryWetFrom }) => wetFrom < veryWetFrom, 'Very wet must be wetter than wet')
+  .refine(
+    ({ slickLossInSeconds, intermediateLossInSeconds, wetLossInSeconds }) =>
+      slickLossInSeconds > intermediateLossInSeconds &&
+      intermediateLossInSeconds > wetLossInSeconds,
+    'Water must cost slicks the most and full wets the least',
+  )
+  .readonly();
+
 /** How lap times are made: pace in seconds, the compounds, and how circuits wear tyres. */
 const tyreBalanceSchema = z
   .strictObject({
@@ -39,8 +64,11 @@ const tyreBalanceSchema = z
         soft: compoundBalanceSchema,
         medium: compoundBalanceSchema,
         hard: compoundBalanceSchema,
+        intermediate: compoundBalanceSchema,
+        wet: compoundBalanceSchema,
       })
       .readonly(),
+    wetTrack: wetTrackBalanceSchema,
     /**
      * The time a new set loses on its out-lap, the first lap after a stop, while its tyres are
      * cold, in seconds. The set a car starts the race on loses nothing. Optional, as saves may not
@@ -54,8 +82,8 @@ const tyreBalanceSchema = z
 const pitRulesSchema = z
   .strictObject({
     /**
-     * How many different dry compounds a car must use in a dry race, so with 2 every car stops at
-     * least once. Wet races can lift it later.
+     * How many different dry compounds a car must use, so with 2 every car stops at least once. One
+     * that has raced on intermediates or full wets is exempt.
      */
     minimumDryCompounds: z.number().int().min(1),
   })
@@ -232,6 +260,12 @@ const errorBalanceSchema = z
     pastCliffTimeLossMultiplier: z.number().min(1),
     /** The same for the chance of retiring. */
     pastCliffRetirementMultiplier: z.number().min(1),
+    /** What a wet track multiplies the chances of a wide moment and of a spin by. */
+    wetTimeLossMultiplier: z.number().min(1),
+    /** The same for the chance of retiring. */
+    wetRetirementMultiplier: z.number().min(1),
+    /** What the wrong tyre for a wet track multiplies all three chances by, on top of that. */
+    wrongTyreMultiplier: z.number().min(1),
     wideMomentLostTime: lostTimeRangeSchema,
     spinLostTime: lostTimeRangeSchema,
   })
@@ -286,6 +320,41 @@ const safetyCarBalanceSchema = z
     ({ leastGainToBoxInSeconds, mostGainToBoxInSeconds }) =>
       leastGainToBoxInSeconds <= mostGainToBoxInSeconds,
     'The least gain to box cannot be more than the most',
+  )
+  .readonly();
+
+/** How often it rains, and what showers do to the track (see weather.ts). */
+const weatherBalanceSchema = z
+  .strictObject({
+    /** What every circuit's rain chance is multiplied by. 0 means it never rains. */
+    rainChanceMultiplier: z.number().min(0),
+    /** The chance that a race it rains in has a second shower. */
+    secondShowerChance: z.number().min(0).max(1),
+    /** The shortest and the longest a shower lasts, as shares of the race's laps. */
+    shortestShowerShare: z.number().min(0),
+    longestShowerShare: z.number().min(0),
+    /** The earliest and the latest a shower starts, in the same shares: below 0 is before the race. */
+    earliestStartShare: z.number(),
+    latestStartShare: z.number(),
+    /** The weakest and the strongest a shower is: how wet it makes the track in the end. */
+    leastStrength: z.number().min(0).max(1),
+    mostStrength: z.number().min(0).max(1),
+    /** How much of the way up to the rain's strength the track gets on each lap it soaks. */
+    soakingShare: z.number().gt(0).max(1),
+    /** How much wetness the track would lose over a whole race without rain. */
+    dryingPerRace: z.number().gt(0),
+  })
+  .refine(
+    ({ shortestShowerShare, longestShowerShare }) => shortestShowerShare <= longestShowerShare,
+    'The shortest shower cannot last longer than the longest',
+  )
+  .refine(
+    ({ earliestStartShare, latestStartShare }) => earliestStartShare <= latestStartShare,
+    'The earliest start of a shower cannot come after the latest',
+  )
+  .refine(
+    ({ leastStrength, mostStrength }) => leastStrength <= mostStrength,
+    'The weakest shower cannot be stronger than the strongest',
   )
   .readonly();
 
@@ -406,6 +475,7 @@ export const raceBalanceSchema = z.strictObject({
   penalties: penaltyBalanceSchema,
   errors: errorBalanceSchema,
   safetyCar: safetyCarBalanceSchema,
+  weather: weatherBalanceSchema,
   tyres: tyreBalanceSchema,
   pitRules: pitRulesSchema,
   aiStrategy: aiStrategyBalanceSchema,
@@ -419,4 +489,5 @@ export type DamageBalance = z.infer<typeof damageBalanceSchema>;
 export type PenaltyBalance = z.infer<typeof penaltyBalanceSchema>;
 export type ErrorBalance = z.infer<typeof errorBalanceSchema>;
 export type SafetyCarBalance = z.infer<typeof safetyCarBalanceSchema>;
+export type WeatherBalance = z.infer<typeof weatherBalanceSchema>;
 export type BattleBalance = z.infer<typeof battleBalanceSchema>;

@@ -261,9 +261,7 @@ describe('the race watched lap by lap', () => {
         if (!watched) throw new Error('The race has states');
         const recorded = advanceRace(state, plan).career?.season.results.at(-1);
 
-        expect(raceResultOf(watched, weekend.qualifyingFailures, balance.pitRules)).toEqual(
-          recorded,
-        );
+        expect(raceResultOf(watched, weekend.qualifyingFailures, balance)).toEqual(recorded);
       }
       state = advanceRace(state);
     }
@@ -682,7 +680,7 @@ describe("the player's pit calls during the race", () => {
     const recorded = advanceRace(midSeason, plan, calls);
 
     expect(recorded.career?.season.results.at(-1)).toEqual(
-      raceResultOf(played, upcoming.weekend.qualifyingFailures, balance.pitRules),
+      raceResultOf(played, upcoming.weekend.qualifyingFailures, balance),
     );
     expect(recorded.career?.season.results.at(-1)).not.toEqual(
       advanceRace(midSeason, plan).career?.season.results.at(-1),

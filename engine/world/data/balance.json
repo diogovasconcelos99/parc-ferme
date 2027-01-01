@@ -59,6 +59,9 @@
     "retirementChancePerRace": 0.014,
     "pastCliffTimeLossMultiplier": 2.5,
     "pastCliffRetirementMultiplier": 1.2,
+    "wetTimeLossMultiplier": 2,
+    "wetRetirementMultiplier": 1.5,
+    "wrongTyreMultiplier": 2,
     "wideMomentLostTime": { "minimumLostTimeInSeconds": 0.5, "maximumLostTimeInSeconds": 5 },
     "spinLostTime": { "minimumLostTimeInSeconds": 2, "maximumLostTimeInSeconds": 10 }
   },
@@ -74,6 +77,18 @@
     "pitLossShare": 0.65,
     "leastGainToBoxInSeconds": 3,
     "mostGainToBoxInSeconds": 18
+  },
+  "weather": {
+    "rainChanceMultiplier": 0,
+    "secondShowerChance": 0.2,
+    "shortestShowerShare": 0.1,
+    "longestShowerShare": 2.2,
+    "earliestStartShare": -0.55,
+    "latestStartShare": 0.95,
+    "leastStrength": 0.25,
+    "mostStrength": 1,
+    "soakingShare": 0.35,
+    "dryingPerRace": 1.4
   },
   "tyres": {
     "referenceLapInSeconds": 90,
@@ -98,7 +113,26 @@
         "wearInSecondsPerLap": 0.035,
         "cliffLap": 49,
         "dropOffInSecondsPerLap": 0.35
+      },
+      "intermediate": {
+        "paceOffsetInSeconds": 0,
+        "wearInSecondsPerLap": 0.05,
+        "cliffLap": 40,
+        "dropOffInSecondsPerLap": 0.4
+      },
+      "wet": {
+        "paceOffsetInSeconds": 0,
+        "wearInSecondsPerLap": 0.04,
+        "cliffLap": 45,
+        "dropOffInSecondsPerLap": 0.4
       }
+    },
+    "wetTrack": {
+      "wetFrom": 0.25,
+      "veryWetFrom": 0.65,
+      "slickLossInSeconds": 27,
+      "intermediateLossInSeconds": 9,
+      "wetLossInSeconds": 2
     }
   },
   "pitRules": {

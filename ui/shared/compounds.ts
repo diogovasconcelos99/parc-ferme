@@ -6,6 +6,8 @@ export const COMPOUND_NAMES: Readonly<Record<TyreCompound, string>> = {
   soft: 'Soft',
   medium: 'Medium',
   hard: 'Hard',
+  intermediate: 'Intermediate',
+  wet: 'Full wet',
 };
 
 /** The letter that stands for each compound where there is no room for its name. */
@@ -13,6 +15,8 @@ export const COMPOUND_LETTERS: Readonly<Record<TyreCompound, string>> = {
   soft: 'S',
   medium: 'M',
   hard: 'H',
+  intermediate: 'I',
+  wet: 'W',
 };
 
 /** Stints as one line of plain text, for a hover title: "S 26 · M 32". */

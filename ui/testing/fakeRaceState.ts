@@ -36,6 +36,7 @@ export const raceRoundEast =
       laps,
       pitLossInSeconds: 20,
       tyreStress: 3,
+      rainChance: 0,
     },
     seed: 1,
     lapsCompleted,
@@ -44,4 +45,5 @@ export const raceRoundEast =
     penalties: [],
     fastestLap: null,
     crashesEnabled: true,
+    weather: { showers: [], wetnessByLap: [] },
   });

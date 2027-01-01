@@ -342,7 +342,7 @@ function replayedLaps(raceInput: SeasonRace['raceInput'], result: RaceResult): R
     race = stepLap(race, balance);
     laps.push(race);
   }
-  const replayed = raceResultOf(race, result.qualifyingFailures ?? [], balance.pitRules);
+  const replayed = raceResultOf(race, result.qualifyingFailures ?? [], balance);
   if (!isDeepStrictEqual(replayed, result)) {
     throw new Error(`The race at ${result.circuitId} did not replay as the season ran it`);
   }

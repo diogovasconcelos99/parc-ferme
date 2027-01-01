@@ -16,6 +16,19 @@ describe('strategyCode', () => {
     expect(strategyCode({ startingCompound: 'medium', stops: [] })).toBe('M');
   });
 
+  it('writes and reads back wet tyres', () => {
+    const wet: Strategy = {
+      startingCompound: 'wet',
+      stops: [
+        { lap: 9, compound: 'intermediate' },
+        { lap: 21, compound: 'soft' },
+      ],
+    };
+
+    expect(strategyCode(wet)).toBe('W9I21S');
+    expect(strategyOfCode('W9I21S')).toEqual(wet);
+  });
+
   it('writes codes the schema accepts', () => {
     expect(strategyCodeSchema.safeParse(strategyCode(twoStops)).success).toBe(true);
   });

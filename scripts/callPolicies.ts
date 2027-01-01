@@ -6,6 +6,7 @@
  */
 import {
   compoundsUsed,
+  meetsCompoundRule,
   lastLapBeforeCliff,
   playRace,
   type CarState,
@@ -201,7 +202,7 @@ const cliff: CallPolicy = {
     if (lap >= cliffLap && lap < circuit.laps) return { boxFor: stop.compound };
     if (stop.lap !== lap) return null;
     /* Staying out this late could leave no lap to use a second compound on. */
-    const owesACompound = compoundsUsed(car).length < balance.pitRules.minimumDryCompounds;
+    const owesACompound = !meetsCompoundRule(compoundsUsed(car), balance.pitRules);
     return owesACompound && lap >= circuit.laps - 1 ? null : { boxFor: null };
   },
 };

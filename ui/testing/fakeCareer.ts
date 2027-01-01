@@ -60,6 +60,7 @@ export const fakeWorld: World = {
       laps: 60,
       pitLossInSeconds: 20,
       tyreStress: 3,
+      rainChance: 0,
     },
     {
       id: 'south',
@@ -68,6 +69,7 @@ export const fakeWorld: World = {
       laps: 52,
       pitLossInSeconds: 22,
       tyreStress: 5,
+      rainChance: 0,
     },
     {
       id: 'east',
@@ -76,6 +78,7 @@ export const fakeWorld: World = {
       laps: 70,
       pitLossInSeconds: 18,
       tyreStress: 1,
+      rainChance: 0,
     },
   ],
   entries: [ana, bea, carl, dan].map((entry) => ({ ...entry, contractUntil: 2027 })),

@@ -6,10 +6,16 @@ const id = idSchema;
 const name = nameSchema;
 
 /**
- * A dry tyre, from the fastest, which wears soonest, to the slowest, which lasts longest. Each
- * one's pace and wear are balance data.
+ * A dry tyre, or slick, from the fastest, which wears soonest, to the slowest, which lasts longest.
+ * Each one's pace and wear are balance data.
  */
-export const tyreCompoundSchema = z.enum(['soft', 'medium', 'hard']);
+export const dryCompoundSchema = z.enum(['soft', 'medium', 'hard']);
+
+/** The dry compounds, softest first. */
+export const DRY_COMPOUNDS: readonly TyreCompound[] = dryCompoundSchema.options;
+
+/** Any tyre: a slick, or one of the two for a wet track, intermediates and full wets. */
+export const tyreCompoundSchema = z.enum([...dryCompoundSchema.options, 'intermediate', 'wet']);
 
 export const circuitSchema = z
   .strictObject({
@@ -35,6 +41,11 @@ export const circuitSchema = z
      * no noise. Missing in careers started before it was kept, which use the balance's one.
      */
     referenceLapInSeconds: z.number().positive().optional(),
+    /**
+     * The chance of rain at some point of a race here, on average: each race draws its own around
+     * it, and the balance can turn rain off everywhere (see weather.ts).
+     */
+    rainChance: z.number().min(0).max(1),
   })
   .readonly();
 
@@ -245,6 +256,27 @@ const safetyCarSchema = z
   })
   .readonly();
 
+/** A spell of rain, in laps from the start of the race, fractions of a lap included. */
+const showerSchema = z
+  .strictObject({
+    /** Below 0 for one that began before the race. */
+    startsAtLap: z.number(),
+    /** Past the race's laps for one that outlasts it. */
+    endsAtLap: z.number(),
+    /** How wet it makes the track if it lasts long enough, from 0 to 1. */
+    strength: z.number().min(0).max(1),
+  })
+  .readonly();
+
+const raceWeatherSchema = z
+  .strictObject({
+    /** In the order they start: none in a race without rain. */
+    showers: z.array(showerSchema).readonly(),
+    /** How wet the whole track is on each lap, lap 1 first, from 0 (dry) to 1. */
+    wetnessByLap: z.array(z.number().min(0).max(1)).readonly(),
+  })
+  .readonly();
+
 /** The fastest lap of a race: who set it, on which lap, and its time to the thousandth. */
 const fastestLapShape = {
   driverId: id,
@@ -299,6 +331,8 @@ export const raceStateSchema = z
       .nullable(),
     /** Whether moves can end in contact: the career's choice when the race starts. */
     crashesEnabled: z.boolean(),
+    /** The weather of the whole race, fixed when it starts. */
+    weather: raceWeatherSchema,
   })
   .readonly();
 
@@ -329,7 +363,7 @@ export const raceActionSchema = z.discriminatedUnion('type', [
  * letter, then each stop made as its in-lap and the new compound's letter, such as "M27H" for
  * medium, then hard from lap 28. `strategyCode` writes one and `strategyOfCode` reads it.
  */
-export const strategyCodeSchema = z.string().regex(/^[SMH](?:[1-9]\d*[SMH])*$/);
+export const strategyCodeSchema = z.string().regex(/^[SMHIW](?:[1-9]\d*[SMHIW])*$/);
 
 /**
  * How each car's race went, beyond its position, in the order of the result's own lists: the
@@ -360,6 +394,8 @@ const raceDetailsSchema = z
     safetyCars: z.array(z.strictObject(safetyCarLapsShape).readonly()).readonly(),
     /** Every penalty of the race, in the order given: empty for a race without one. */
     penalties: z.array(penaltySchema).readonly(),
+    /** Whether intermediates were quicker than slicks on at least one lap. */
+    wetRace: z.boolean(),
   })
   .readonly();
 
@@ -430,6 +466,8 @@ export type Penalty = z.infer<typeof penaltySchema>;
 export type OvertakingMove = z.infer<typeof overtakingMoveSchema>;
 export type RaceState = z.infer<typeof raceStateSchema>;
 export type SafetyCar = z.infer<typeof safetyCarSchema>;
+export type Shower = z.infer<typeof showerSchema>;
+export type RaceWeather = z.infer<typeof raceWeatherSchema>;
 export type RaceAction = z.infer<typeof raceActionSchema>;
 export type RaceDetails = z.infer<typeof raceDetailsSchema>;
 export type RaceResult = z.infer<typeof raceResultSchema>;

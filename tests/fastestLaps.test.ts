@@ -36,7 +36,7 @@ describe("the live race's fastest lap", () => {
     const fastest = fastestLapsOf(raceTimelineOf(laps)).at(-1);
 
     expect(fastest).toBeDefined();
-    expect(raceResultOf(atFlag, [], balance.pitRules).details?.fastestLap).toEqual({
+    expect(raceResultOf(atFlag, [], balance).details?.fastestLap).toEqual({
       driverId: fastest?.driverId,
       lap: fastest?.lap,
       lapTimeInSeconds: (fastest?.lapTimeInMilliseconds ?? 0) / 1000,

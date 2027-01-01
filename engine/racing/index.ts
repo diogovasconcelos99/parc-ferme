@@ -35,12 +35,15 @@ export {
   lapsToFlag,
   passOddsOnNextLap,
   raceResultOf,
+  raceWeatherOf,
   runToFlag,
   stepLap,
   strategyProblems,
 } from './raceState';
+export { wetnessOnLap } from './weather';
 export {
   circuitSchema,
+  DRY_COMPOUNDS,
   entrySchema,
   failuresAreBackOfGrid,
   pointsSchema,
@@ -85,6 +88,7 @@ export { strategyOfCode } from './strategyCode';
 export {
   compoundsUsed,
   lastLapBeforeCliff,
+  meetsCompoundRule,
   stopCostInSeconds,
   currentCompound,
   tyreEstimates,

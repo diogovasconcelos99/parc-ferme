@@ -161,11 +161,7 @@ export function callMetrics(
         const run = runPolicy(plannedLaps, world.balance, policy);
         const atFlag = run.laps.at(-1);
         if (!atFlag) throw new RangeError('A race has at least its start');
-        const finished = raceResultOf(
-          atFlag.race,
-          raceInput.qualifyingFailures,
-          world.balance.pitRules,
-        );
+        const finished = raceResultOf(atFlag.race, raceInput.qualifyingFailures, world.balance);
         const outcome = outcomeOf(finished, driverId, run.calls.length > 0, world.points);
         return { policy, run, finished, outcome };
       });

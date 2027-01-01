@@ -9,16 +9,20 @@ const COMPOUND_LETTERS: Readonly<Record<TyreCompound, string>> = {
   soft: 'S',
   medium: 'M',
   hard: 'H',
+  intermediate: 'I',
+  wet: 'W',
 };
 
 const COMPOUNDS_BY_LETTER: Readonly<Record<string, TyreCompound>> = {
   S: 'soft',
   M: 'medium',
   H: 'hard',
+  I: 'intermediate',
+  W: 'wet',
 };
 
 /* One stop in a code: its in-lap, then its compound's letter. */
-const STOP_IN_CODE = /(\d+)([SMH])/g;
+const STOP_IN_CODE = /(\d+)([SMHIW])/g;
 
 /** A strategy as its code: "M27H" for a medium start and a stop for hards at the end of lap 27. */
 export function strategyCode({ startingCompound, stops }: Strategy): string {

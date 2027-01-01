@@ -88,7 +88,15 @@ const rngAt = (state: number): Rng => ({ state });
 const stepWorld = (label: string): World => ({
   ...world,
   circuits: [
-    { id: label, name: label, country: label, laps: 1, pitLossInSeconds: 1, tyreStress: 1 },
+    {
+      id: label,
+      name: label,
+      country: label,
+      laps: 1,
+      pitLossInSeconds: 1,
+      tyreStress: 1,
+      rainChance: 0,
+    },
   ],
 });
 

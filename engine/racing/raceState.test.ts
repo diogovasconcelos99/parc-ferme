@@ -14,6 +14,7 @@ import {
   lapsToFlag,
   passOddsOnNextLap,
   raceResultOf,
+  raceWeatherOf,
   runToFlag,
   stepLap,
   strategyActions,
@@ -63,7 +64,9 @@ const balance: RaceBalance = {
     referenceLapInSeconds: 90,
     pacePointInSeconds: 0.1,
     stressWearFactor: 2,
+    wetTrack: fakeBalance.tyres.wetTrack,
     compounds: {
+      ...fakeBalance.tyres.compounds,
       soft: {
         paceOffsetInSeconds: 0,
         wearInSecondsPerLap: 0,
@@ -93,7 +96,10 @@ const circuit: Circuit = {
   laps: 10,
   pitLossInSeconds: 20,
   tyreStress: 3,
+  rainChance: 0,
 };
+
+const dryTrack = { circuit, wetness: 0 };
 
 /* Cars a, b, c... on the grid in that order, each in its own team with the given pace (car and driver alike). */
 const gridOf = (count: number): Entry[] =>
@@ -336,6 +342,13 @@ describe('strategyProblems', () => {
     expect(problems(noStops, 1)).toEqual([]);
   });
 
+  it('lets a car that races on wet tyres off the two-compound rule', () => {
+    expect(problems({ startingCompound: 'intermediate', stops: [] })).toEqual([]);
+    expect(problems({ startingCompound: 'soft', stops: [{ lap: 5, compound: 'wet' }] })).toEqual(
+      [],
+    );
+  });
+
   it('refuses stops outside the race, on the last lap or out of lap order', () => {
     expect(problems(oneStop(0))).toHaveLength(1);
     expect(problems(oneStop(circuit.laps))).toHaveLength(1);
@@ -418,6 +431,7 @@ describe('stepLap', () => {
         pace: 90,
         compound: 'soft',
         tyreAge: 0,
+        wetness: 0,
         referenceLapInSeconds: 90,
         circuitWearMultiplier: 1,
         noise: 0,
@@ -780,7 +794,7 @@ describe('a certain pass advantage', () => {
   };
   const chanceAt = (pace: number) => {
     const [ahead, behind] = createRace(setupOf({ paces: [80, pace], balance: even })).cars;
-    return passOddsOnNextLap(behind as CarState, ahead as CarState, circuit, even).passChance;
+    return passOddsOnNextLap(behind as CarState, ahead as CarState, dryTrack, even).passChance;
   };
 
   it('keeps the even chance, and makes the pass certain from that advantage on', () => {
@@ -813,7 +827,7 @@ describe('passOddsOnNextLap', () => {
     return passOddsOnNextLap(
       carOf(race, 'b'),
       { ...carOf(race, 'a'), ...changes },
-      circuit,
+      dryTrack,
       raceBalance,
     );
   };
@@ -935,10 +949,10 @@ describe('passOddsOnNextLap with battles', () => {
       passOddsOnNextLap(
         { ...chasing, fightBack: { againstDriverId, lapsLeft: 1 } },
         ahead,
-        circuit,
+        dryTrack,
         withBattles,
       ).passChance;
-    const without = passOddsOnNextLap(chasing, ahead, circuit, withBattles).passChance ?? 0;
+    const without = passOddsOnNextLap(chasing, ahead, dryTrack, withBattles).passChance ?? 0;
 
     /* 0.1 s quicker, and 0.5 s with the fight-back: the even chance. */
     expect(oddsWith(ahead.entry.driverId)).toBeCloseTo(0.5);
@@ -949,7 +963,7 @@ describe('passOddsOnNextLap with battles', () => {
   it('has no chance to give a car too far behind', () => {
     const { ahead, chasing } = carsAt(2);
 
-    expect(passOddsOnNextLap(chasing, ahead, circuit, withBattles).passChance).toBeNull();
+    expect(passOddsOnNextLap(chasing, ahead, dryTrack, withBattles).passChance).toBeNull();
   });
 });
 
@@ -1110,7 +1124,7 @@ describe('raceResultOf', () => {
   };
 
   it('classifies the running cars in finishing order, and lists the grid by grid slot', () => {
-    const result = raceResultOf(atTheFlag, [], balance.pitRules);
+    const result = raceResultOf(atTheFlag, [], balance);
 
     expect(result.circuitId).toBe('test-ring');
     expect(result.grid).toEqual([a, b, c, d]);
@@ -1118,11 +1132,11 @@ describe('raceResultOf', () => {
   });
 
   it('keeps the retired cars in the order of the race state, the latest to retire first', () => {
-    expect(raceResultOf(atTheFlag, [], balance.pitRules).retired).toEqual([d, b]);
+    expect(raceResultOf(atTheFlag, [], balance).retired).toEqual([d, b]);
   });
 
   it('details each car in the order of the result: strategy codes, retirement laps and gaps', () => {
-    expect(raceResultOf(atTheFlag, [], balance.pitRules).details).toEqual({
+    expect(raceResultOf(atTheFlag, [], balance).details).toEqual({
       strategyCodes: ['S5M', 'S3H6S', 'S4H', 'S'],
       retiredOnLaps: [7, 3],
       retirementCauses: ['mechanical', 'mechanical'],
@@ -1130,7 +1144,16 @@ describe('raceResultOf', () => {
       fastestLap: { driverId: 'a', lap: 2, lapTimeInSeconds: 88.123 },
       safetyCars: [{ calledOnLap: 1, lastLap: 3 }],
       penalties: [],
+      wetRace: false,
     });
+  });
+
+  it('labels a race wet with one lap quicker on intermediates', () => {
+    const rainedOn = (...wetnessByLap: number[]) =>
+      raceResultOf({ ...atTheFlag, weather: { showers: [], wetnessByLap } }, [], balance);
+
+    expect(rainedOn(0, 0.3, 0).details?.wetRace).toBe(true);
+    expect(rainedOn(0, 0.2, 0).details?.wetRace).toBe(false);
   });
 
   describe('with penalties', () => {
@@ -1142,7 +1165,7 @@ describe('raceResultOf', () => {
       ...penalty,
     });
     const resultWith = (...penalties: Penalty[]) =>
-      raceResultOf({ ...atTheFlag, penalties }, [], balance.pitRules);
+      raceResultOf({ ...atTheFlag, penalties }, [], balance);
 
     it('adds those not served to the time at the flag, for the order and the gaps', () => {
       const penalties = [penaltyOf('c'), penaltyOf('c', { sizeInSeconds: 5 })];
@@ -1178,7 +1201,7 @@ describe('raceResultOf', () => {
       balance,
     );
 
-    const result = raceResultOf(race, [], balance.pitRules);
+    const result = raceResultOf(race, [], balance);
     const codeByDriver = Object.fromEntries(
       result.classified.map((car, index) => [car.driverId, result.details?.strategyCodes[index]]),
     );
@@ -1187,7 +1210,7 @@ describe('raceResultOf', () => {
   });
 
   it('records the qualifying failures as given, in a result the schema accepts', () => {
-    const result = raceResultOf(atTheFlag, [d], balance.pitRules);
+    const result = raceResultOf(atTheFlag, [d], balance);
 
     expect(result.qualifyingFailures).toEqual([d]);
     expect(raceResultSchema.parse(result)).toEqual(result);
@@ -1216,7 +1239,7 @@ describe('raceResultOf', () => {
         carAt(b, 1, { raceTimeInSeconds: 180, retiredOnLap: 3, stopsMade: [] }),
       ],
     };
-    const result = raceResultOf(withOneCompoundFinisher, [], balance.pitRules);
+    const result = raceResultOf(withOneCompoundFinisher, [], balance);
 
     it('disqualifies a car that takes the flag on one compound, and moves the cars behind up', () => {
       expect(result.classified).toEqual([a, d]);
@@ -1233,6 +1256,7 @@ describe('raceResultOf', () => {
         fastestLap: { driverId: 'a', lap: 2, lapTimeInSeconds: 88.123 },
         safetyCars: [{ calledOnLap: 1, lastLap: 3 }],
         penalties: [],
+        wetRace: false,
       });
       expect(raceResultSchema.parse(result)).toEqual(result);
     });
@@ -1243,11 +1267,11 @@ describe('raceResultOf', () => {
     });
 
     it('lists no disqualified cars at all when every finisher meets the rule', () => {
-      expect(raceResultOf(atTheFlag, [], balance.pitRules)).not.toHaveProperty('disqualified');
+      expect(raceResultOf(atTheFlag, [], balance)).not.toHaveProperty('disqualified');
     });
 
     it('disqualifies nobody when the pit rules ask for one compound', () => {
-      const lenient = raceResultOf(withOneCompoundFinisher, [], oneCompound.pitRules);
+      const lenient = raceResultOf(withOneCompoundFinisher, [], oneCompound);
 
       expect(lenient.classified).toEqual([a, c, d]);
       expect(lenient).not.toHaveProperty('disqualified');
@@ -1258,7 +1282,7 @@ describe('raceResultOf', () => {
         ...withOneCompoundFinisher,
         cars: withOneCompoundFinisher.cars.map((car) => ({ ...car, stopsMade: [] })),
       };
-      const everyoneOut = raceResultOf(allOnSofts, [], balance.pitRules);
+      const everyoneOut = raceResultOf(allOnSofts, [], balance);
 
       expect(everyoneOut.classified).toEqual([]);
       expect(everyoneOut.disqualified).toEqual([a, c, d]);
@@ -1267,11 +1291,9 @@ describe('raceResultOf', () => {
   });
 
   it('refuses a race before the flag, or qualifying failures that are not the back of the grid', () => {
-    expect(() => raceResultOf({ ...atTheFlag, lapsCompleted: 9 }, [], balance.pitRules)).toThrow(
-      /not over/,
-    );
-    expect(() => raceResultOf(atTheFlag, [a], balance.pitRules)).toThrow(/back of the grid/);
-    expect(() => raceResultOf(atTheFlag, [d, c], balance.pitRules)).toThrow(/back of the grid/);
+    expect(() => raceResultOf({ ...atTheFlag, lapsCompleted: 9 }, [], balance)).toThrow(/not over/);
+    expect(() => raceResultOf(atTheFlag, [a], balance)).toThrow(/back of the grid/);
+    expect(() => raceResultOf(atTheFlag, [d, c], balance)).toThrow(/back of the grid/);
   });
 });
 
@@ -1302,6 +1324,119 @@ describe('breaksPitRules', () => {
   it('is never broken by a car that broke down, or under a one-compound rule', () => {
     expect(breaksPitRules(car({ retiredOnLap: 6 }), twoCompounds)).toBe(false);
     expect(breaksPitRules(car({}), oneCompound.pitRules)).toBe(false);
+  });
+
+  it('is never broken by a car that has raced on intermediates or full wets', () => {
+    expect(breaksPitRules(car({ startingCompound: 'wet' }), twoCompounds)).toBe(false);
+    expect(
+      breaksPitRules(car({ stopsMade: [{ lap: 4, compound: 'intermediate' }] }), twoCompounds),
+    ).toBe(false);
+  });
+});
+
+describe('weather', () => {
+  const onWetness = (race: RaceState, wetness: number): RaceState => ({
+    ...race,
+    weather: { showers: [], wetnessByLap: Array<number>(circuit.laps).fill(wetness) },
+  });
+  /* Every car racing at overtaking spots, with noise, failures, errors and a lot of rain. */
+  const eventful: RaceBalance = {
+    ...oneCompound,
+    raceNoise: 1,
+    overtaking: {
+      ...oneCompound.overtaking,
+      evenPassChanceDeltaInSeconds: 0.5,
+      battles: {
+        towInSeconds: 0.5,
+        dirtyAirInSecondsPerLap: 0.2,
+        fightLossInSeconds: 0.1,
+        deniedMovesPerPass: 1,
+      },
+    },
+    errors: { ...oneCompound.errors, wideMomentChancePerRace: 0.5, spinChancePerRace: 0.3 },
+    weather: { ...oneCompound.weather, rainChanceMultiplier: 10 },
+  };
+  const eventfulSetup = (raceBalance: RaceBalance, seed: number) =>
+    setupOf({
+      paces: [80, 82, 84, 86],
+      reliability: 0.8,
+      balance: raceBalance,
+      seed,
+      circuit: { ...circuit, id: 'albert-park', rainChance: 1 },
+    });
+  /* A seed it rains on. */
+  const rainySeed = Array.from({ length: 50 }, (_, seed) => seed).find(
+    (seed) => createRace(eventfulSetup(eventful, seed)).weather.showers.length > 0,
+  ) as number;
+
+  it('is dry on every lap while the balance turns rain off', () => {
+    const wettest = { ...circuit, rainChance: 1 };
+
+    expect(createRace(setupOf({ circuit: wettest })).weather).toEqual({
+      showers: [],
+      wetnessByLap: Array(circuit.laps).fill(0),
+    });
+  });
+
+  it('is known from the seed before the race is', () => {
+    const setup = eventfulSetup(eventful, rainySeed);
+
+    expect(createRace(setup).weather).toEqual(raceWeatherOf(rainySeed, setup.circuit, 4, eventful));
+  });
+
+  it('gives every car the same track on a lap, and slows it by what its tyres lose there', () => {
+    const strategies = { b: { startingCompound: 'intermediate', stops: [] } } as const;
+    const race = onWetness(createRace(setupOf({ strategies })), 0.5);
+    const after = stepLap(race, oneCompound);
+
+    expect(carOf(after, 'a').cleanAirLastLapInSeconds).toBeCloseTo(softLap(80) + 13.5);
+    expect(carOf(after, 'b').cleanAirLastLapInSeconds).toBeCloseTo(softLap(80) + 9);
+  });
+
+  it('counts in the odds of passing', () => {
+    const strategies = { b: { startingCompound: 'intermediate', stops: [] } } as const;
+    const race = createRace(setupOf({ strategies }));
+    const advantageOn = (wetness: number) =>
+      passOddsOnNextLap(carOf(race, 'b'), carOf(race, 'a'), { circuit, wetness }, oneCompound)
+        .advantageInSeconds;
+
+    expect(advantageOn(0)).toBeCloseTo(-4.5);
+    expect(advantageOn(0.5)).toBeCloseTo(4.5);
+  });
+
+  it('moves no other roll: rain that costs nothing leaves the race as it was', () => {
+    const harmless: RaceBalance = {
+      ...eventful,
+      errors: {
+        ...eventful.errors,
+        wetTimeLossMultiplier: 1,
+        wetRetirementMultiplier: 1,
+        wrongTyreMultiplier: 1,
+      },
+      tyres: {
+        ...eventful.tyres,
+        wetTrack: {
+          ...eventful.tyres.wetTrack,
+          slickLossInSeconds: 0,
+          intermediateLossInSeconds: 0,
+          wetLossInSeconds: 0,
+        },
+      },
+    };
+    const dry = { ...harmless, weather: { ...harmless.weather, rainChanceMultiplier: 0 } };
+    const raced = (raceBalance: RaceBalance) =>
+      runToFlag(createRace(eventfulSetup(raceBalance, rainySeed)), raceBalance);
+    const inRain = raced(harmless);
+    const inTheDry = raced(dry);
+
+    expect(inRain.weather).not.toEqual(inTheDry.weather);
+    expect(inRain.cars).toEqual(inTheDry.cars);
+  });
+
+  it('plays out the same lap by lap or straight to the flag', () => {
+    const race = createRace(eventfulSetup(eventful, rainySeed));
+
+    expect(stepLapsToFlag(race, eventful)).toEqual(runToFlag(race, eventful));
   });
 });
 
@@ -1383,6 +1518,35 @@ describe('crashes', () => {
     );
   });
 
+  it('has drivers err far more in the wet, and most of all on slicks', () => {
+    const spinning = erring({ spinChancePerRace: 0.2 });
+    const spinsOn = (wetness: number, startingCompound: 'soft' | 'intermediate') => {
+      let spins = 0;
+      for (let seed = 0; seed < 300; seed++) {
+        const setup = setupOf({
+          paces: [80, 80, 80, 80],
+          strategies: Object.fromEntries(
+            ['a', 'b', 'c', 'd'].map((id) => [id, { startingCompound, stops: [] }]),
+          ),
+          balance: spinning,
+          seed,
+          circuit: { ...circuit, id: 'albert-park' },
+        });
+        const weather = { showers: [], wetnessByLap: Array<number>(circuit.laps).fill(wetness) };
+        const race = stepLap({ ...createRace(setup), weather }, spinning);
+        spins += race.lastLapIncidents?.length ?? 0;
+      }
+      return spins;
+    };
+    const dry = spinsOn(0, 'soft');
+    const onIntermediates = spinsOn(0.5, 'intermediate');
+    const onSlicks = spinsOn(0.5, 'soft');
+
+    expect(dry).toBeGreaterThan(0);
+    expect(onIntermediates).toBeGreaterThan(1.4 * dry);
+    expect(onSlicks).toBeGreaterThan(1.4 * onIntermediates);
+  });
+
   it('runs a race with crashes off without any driver errors', () => {
     const off = raced(erring({ retirementChancePerRace: 1 }), false);
 
@@ -1401,7 +1565,7 @@ describe('crashes', () => {
 
     expect(retired.length).toBeGreaterThanOrEqual(2);
     expect(retired.every((car) => car.retirementCause === 'crash')).toBe(true);
-    expect(raceResultOf(race, [], oneCompound.pitRules).details?.retirementCauses).toEqual(
+    expect(raceResultOf(race, [], oneCompound).details?.retirementCauses).toEqual(
       retired.map(() => 'crash'),
     );
   });
@@ -1449,8 +1613,8 @@ describe('damage', () => {
       const damaged = { ...ahead, damage: everything };
 
       expect(
-        passOddsOnNextLap(behind, damaged, circuit, oneCompound).advantageInSeconds -
-          passOddsOnNextLap(behind, ahead, circuit, oneCompound).advantageInSeconds,
+        passOddsOnNextLap(behind, damaged, dryTrack, oneCompound).advantageInSeconds -
+          passOddsOnNextLap(behind, ahead, dryTrack, oneCompound).advantageInSeconds,
       ).toBeCloseTo(22.3);
     });
 
@@ -1571,6 +1735,7 @@ describe('damage', () => {
         wearInSecondsPerLap: 0.2,
       });
       const compounds = {
+        ...bentWing.tyres.compounds,
         soft: wearing('soft'),
         medium: wearing('medium'),
         hard: wearing('hard'),
@@ -2075,7 +2240,7 @@ describe('the safety car', () => {
       );
       const atFlag = laps.at(-1) as RaceState;
       expect(atFlag.safetyCars).toEqual(called);
-      expect(raceResultOf(atFlag, [], eager.pitRules).details?.safetyCars).toEqual(
+      expect(raceResultOf(atFlag, [], eager).details?.safetyCars).toEqual(
         called.map(({ calledOnLap, lastLap }) => ({ calledOnLap, lastLap })),
       );
     }

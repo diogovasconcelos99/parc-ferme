@@ -28,3 +28,11 @@
 .hard {
   color: var(--color-compound-hard);
 }
+
+.intermediate {
+  color: var(--color-compound-intermediate);
+}
+
+.wet {
+  color: var(--color-compound-wet);
+}

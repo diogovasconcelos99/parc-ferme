@@ -1,6 +1,7 @@
 /**
  * Regression net for the simulation: any change to ratings, tuning or race logic shows up as a
- * readable diff. If the change is intended, update with `npx vitest run -u` and commit the result.
+ * readable diff. The title spread over many seasons is in season.balance.test.ts, which has them
+ * simulated already. If the change is intended, update with `npx vitest run -u` and commit the result.
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -11,8 +12,6 @@ import {
   simulateSeason,
   type Standing,
 } from '../engine';
-import { summarise } from '../scripts/stats';
-import { LONG_TEST_TIMEOUT_MS } from './timeouts';
 
 const world = loadSeedWorld();
 
@@ -38,13 +37,5 @@ describe('season snapshots', () => {
       drivers: table(driverStandings(season, world.points)),
       constructors: table(constructorStandings(season, world.points)),
     }).toMatchSnapshot();
-  });
-
-  it('keeps the title spread over 500 seasons', { timeout: LONG_TEST_TIMEOUT_MS }, () => {
-    const spread = summarise(world, 500, 1)
-      .drivers.filter((driver) => driver.titleShare > 0)
-      .map((driver) => `${driver.id} ${(driver.titleShare * 100).toFixed(1)}%`);
-
-    expect(spread).toMatchSnapshot();
   });
 });

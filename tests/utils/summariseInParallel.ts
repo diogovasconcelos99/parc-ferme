@@ -6,7 +6,7 @@
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { build, type Rollup } from 'vite';
-import type { Summary } from '../scripts/stats';
+import type { Summary } from '../../scripts/stats';
 import type { SeasonsToRun } from './seasonsWorker';
 
 /**

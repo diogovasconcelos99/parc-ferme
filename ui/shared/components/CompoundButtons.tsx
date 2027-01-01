@@ -1,6 +1,7 @@
 import type { TyreCompound } from '../../../engine';
-import { COMPOUND_LETTERS, COMPOUND_NAMES } from '../compounds';
+import { COMPOUND_NAMES } from '../compounds';
 import styles from './CompoundButtons.module.css';
+import { CompoundIcon } from './CompoundIcon';
 
 interface CompoundButtonsProps {
   /** What the choice is for, such as "Starting tyre". */
@@ -25,13 +26,13 @@ export function CompoundButtons({
         <button
           key={compound}
           type="button"
-          className={`${styles.circle} ${styles[compound]}`}
+          className={styles.circle}
           aria-label={COMPOUND_NAMES[compound]}
           aria-pressed={compound === value}
           disabled={disabled}
           onClick={() => onPick(compound)}
         >
-          {COMPOUND_LETTERS[compound]}
+          <CompoundIcon compound={compound} filled={compound === value} />
         </button>
       ))}
     </div>

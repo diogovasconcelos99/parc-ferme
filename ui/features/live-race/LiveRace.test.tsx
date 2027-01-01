@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeCircuitOutline } from '../../testing/fakeCircuitOutline';
+import { shownText } from '../../testing/shownText';
 import { rowCells } from '../../testing/tables';
 import { LiveRace } from './LiveRace';
 import type { LiveRaceView, PitCallView } from './liveRaceView';
@@ -463,7 +464,7 @@ describe('LiveRace', () => {
 
     fireEvent.click(button('Full timing'));
     expect(rowCells('ANA')).toContain('…S1H40');
-    expect(screen.getByTitle('S 3 · S 2 · M 12 · S 1 · H 40').textContent).toBe('…S1H40');
+    expect(shownText(screen.getByTitle('S 3 · S 2 · M 12 · S 1 · H 40'))).toBe('…S1H40');
   });
 
   it('shows the sector times with all columns, each saying on hover how good it is', () => {

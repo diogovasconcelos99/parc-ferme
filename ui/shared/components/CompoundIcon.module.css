@@ -1,0 +1,30 @@
+/* The circle touches the edges, where a size in part pixels would have the browser cut it off. */
+.icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: currentcolor;
+}
+
+.line {
+  fill: none;
+  stroke: currentcolor;
+}
+
+.filled .letter {
+  color: var(--color-background);
+  fill: currentcolor;
+}
+
+.soft {
+  color: var(--color-compound-soft);
+}
+
+.medium {
+  color: var(--color-compound-medium);
+}
+
+.hard {
+  color: var(--color-compound-hard);
+}

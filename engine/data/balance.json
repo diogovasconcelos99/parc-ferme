@@ -66,8 +66,8 @@
     "spinLostTime": { "minimumLostTimeInSeconds": 2, "maximumLostTimeInSeconds": 10 }
   },
   "blueFlags": {
-    "lappedCarLossInSeconds": 0,
-    "lappingCarLossInSeconds": 0,
+    "lappedCarLossInSeconds": 0.5,
+    "lappingCarLossInSeconds": 0.1,
     "lossVariation": 0.5
   },
   "safetyCar": {

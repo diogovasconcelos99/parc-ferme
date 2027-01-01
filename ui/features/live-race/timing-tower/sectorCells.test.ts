@@ -71,6 +71,25 @@ describe('sectorCellsOf', () => {
     expect(cellsAt(223, 'bea')[2]).toEqual(['55.000', 'neutral']);
   });
 
+  it('leaves a best only equalled with the car that set it first, whatever the order', () => {
+    const [first] = timed.cars;
+    if (!first) throw new Error('The race has no cars');
+    /* The same sectors, set a second later. */
+    const second = {
+      ...first,
+      entry: { ...first.entry, driverId: 'later' },
+      timingTimesInSeconds: first.timingTimesInSeconds.map((seconds) => seconds + 1),
+    };
+    const runners = [first, second].map((car) => ({ car, pointsPassed: 6 }));
+
+    for (const running of [runners, runners.toReversed()]) {
+      const cellsOf = sectorCellsOf(running, [], timed);
+      const marksOf = (driverId: string) => cellsOf(driverId).map(({ mark }) => mark);
+      expect(marksOf(first.entry.driverId)).toEqual(['race-best', 'race-best', 'race-best']);
+      expect(marksOf('later')).toEqual(['personal-best', 'personal-best', 'personal-best']);
+    }
+  });
+
   it('marks the sectors the safety car slowed as such, and counts them towards no best', () => {
     const withSafetyCar = withTimingPoints(
       raceTimelineOf(fakeSafetyCarRaceLaps),
@@ -83,8 +102,8 @@ describe('sectorCellsOf', () => {
     /* It comes out in Ana's second sector of lap 2. */
     expect(marksAt(210)).toEqual(['neutral', 'slowed', null]);
     expect(marksAt(344)).toEqual(['slowed', 'slowed', null]);
-    /* On lap 5, raced again: level with the 30 s of lap 1, the best that counts. */
-    expect(marksAt(560)[0]).toBe('race-best');
+    /* On lap 5, raced again: level with the 30 s of lap 1, the best that counts, which was first. */
+    expect(marksAt(560)[0]).toBe('personal-best');
   });
 
   it('has no sectors for a timeline with only the line as a timing point', () => {

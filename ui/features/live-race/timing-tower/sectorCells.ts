@@ -20,6 +20,14 @@ export interface SectorCell {
 const SECTORS = 3;
 const NOT_SET: SectorCell = { time: NO_VALUE, mark: null };
 
+/** The race's best time of a sector, by the car that set it first. */
+interface RaceBest {
+  readonly milliseconds: number;
+  readonly car: CarTimeline;
+  /** Which of the car's sectors it is, counted from the start of the race. */
+  readonly index: number;
+}
+
 /** A car as the clock has it: the timing points it has passed. */
 interface Runner {
   readonly car: CarTimeline;
@@ -30,7 +38,7 @@ interface Runner {
  * Each running car's three sector cells, by driver id. Empty cells for a timeline without sector
  * timing points. The cars that broke down keep the bests they set, but the sectors of the lap a
  * car broke down on count towards none: its times are estimates. Neither does a sector the safety
- * car slowed any part of.
+ * car slowed any part of. A race's best only equalled stays with whoever set it first.
  */
 export function sectorCellsOf(
   running: readonly Runner[],
@@ -48,7 +56,7 @@ export function sectorCellsOf(
         Math.floor(index / SECTORS) + 1,
         sectorEndInSeconds(car, index),
       );
-    const raceBests = new Array<number>(SECTORS).fill(Infinity);
+    const raceBests: RaceBest[] = [];
     /* A car's best of each sector it has set, which also counts towards the race's. */
     const bestsOf = (car: CarTimeline, passed: number): number[] => {
       const bests = new Array<number>(SECTORS).fill(Infinity);
@@ -57,7 +65,15 @@ export function sectorCellsOf(
         const sector = index % SECTORS;
         const milliseconds = sectorMilliseconds(car, index);
         bests[sector] = Math.min(bests[sector] ?? Infinity, milliseconds);
-        raceBests[sector] = Math.min(raceBests[sector] ?? Infinity, milliseconds);
+        const raceBest = raceBests[sector];
+        if (
+          !raceBest ||
+          milliseconds < raceBest.milliseconds ||
+          (milliseconds === raceBest.milliseconds &&
+            sectorEndInSeconds(car, index) < sectorEndInSeconds(raceBest.car, raceBest.index))
+        ) {
+          raceBests[sector] = { milliseconds, car, index };
+        }
       }
       return bests;
     };
@@ -73,6 +89,7 @@ export function sectorCellsOf(
           const index = firstShown + sector;
           if (index < 0 || index >= passed) return NOT_SET;
           const milliseconds = sectorMilliseconds(runner.car, index);
+          const raceBest = raceBests[sector];
           const isEstimate = index >= timedSectorsOf(runner.car);
           return {
             time: (milliseconds / 1000).toFixed(3),
@@ -80,7 +97,7 @@ export function sectorCellsOf(
               ? 'slowed'
               : isEstimate
                 ? 'neutral'
-                : milliseconds <= (raceBests[sector] ?? 0)
+                : raceBest?.car === runner.car && raceBest.index === index
                   ? 'race-best'
                   : milliseconds <= (personalBests[runnerIndex]?.[sector] ?? 0)
                     ? 'personal-best'

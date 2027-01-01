@@ -81,15 +81,15 @@
     "mostGainToBoxForWeatherInSeconds": 4
   },
   "weather": {
-    "rainChanceMultiplier": 1,
+    "rainChanceMultiplier": 0.98,
     "secondShowerChance": 0.2,
-    "shortestShowerShare": 0.1,
+    "shortestShowerShare": 0.25,
     "longestShowerShare": 2.2,
-    "earliestStartShare": -0.55,
-    "latestStartShare": 0.95,
-    "leastStrength": 0.25,
-    "mostStrength": 1,
-    "soakingShare": 0.35,
+    "earliestStartShare": -0.5,
+    "latestStartShare": 0.9,
+    "leastStrength": 0.3,
+    "mostStrength": 0.925,
+    "soakingShare": 0.12,
     "dryingPerRace": 1.4
   },
   "tyres": {
@@ -133,8 +133,8 @@
     "wetTrack": {
       "wetFrom": 0.25,
       "veryWetFrom": 0.65,
-      "slickLossInSeconds": 27,
-      "intermediateLossInSeconds": 9,
+      "slickLossInSeconds": 38,
+      "intermediateLossInSeconds": 22,
       "wetLossInSeconds": 2
     }
   },

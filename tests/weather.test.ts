@@ -83,6 +83,43 @@ describe('the chance of rain before a race', () => {
   );
 });
 
+describe('a heavy shower in a race that starts dry', () => {
+  it(
+    'has most cars take intermediates before full wets, if they take those at all',
+    () => {
+      const world = loadSeedWorld();
+      const { circuits, balance } = world;
+      const { entries: grid, form, ratings } = createSeason(world, SEED_YEAR, createRng(1)).season;
+      const { wetFrom, veryWetFrom } = balance.tyres.wetTrack;
+      let races = 0;
+      let toIntermediates = 0;
+      let toFullWets = 0;
+      for (let seed = 0; seed < 300 * circuits.length; seed++) {
+        const circuit = circuits[seed % circuits.length];
+        if (!circuit) throw new Error('The seed world has no circuits');
+        const { wetnessByLap } = raceWeatherOf(seed, circuit, grid.length, balance);
+        const startsWet = (wetnessByLap[0] ?? 0) >= wetFrom;
+        if (startsWet || !wetnessByLap.some((wetness) => wetness >= veryWetFrom)) continue;
+        races++;
+        const strategies = aiStrategies({ seed, circuit, grid, balance });
+        const race = createRace({ seed, circuit, grid, strategies, balance, form, ratings });
+        for (const { startingCompound, stopsMade } of runToFlag(race, balance).cars) {
+          if (startingCompound === 'intermediate' || startingCompound === 'wet') continue;
+          const firstRainTyre = stopsMade.find(
+            ({ compound }) => compound === 'intermediate' || compound === 'wet',
+          )?.compound;
+          if (firstRainTyre === 'intermediate') toIntermediates++;
+          if (firstRainTyre === 'wet') toFullWets++;
+        }
+      }
+
+      expect(races).toBeGreaterThan(60);
+      expect(toFullWets / (toIntermediates + toFullWets)).toBeLessThan(0.25);
+    },
+    LONG_TEST_TIMEOUT_MS,
+  );
+});
+
 describe('wet races on the seed calendar', () => {
   const world = loadSeedWorld();
   const { balance } = world;

@@ -30,6 +30,32 @@ describe('playerCarAt', () => {
     expect(stopsAt(1, 150)).toEqual([{ lap: 2, compound: 'hard' }]);
   });
 
+  it('keeps the plan for a car already on the next lap when the safety car is still to come out', () => {
+    const [period] = timeline.safetyCarPeriods;
+    if (!period) throw new Error('The fake race has a safety car');
+    const planned = [{ lap: 5, compound: 'hard' }] as const;
+    const answer = [{ lap: 3, compound: 'medium' }] as const;
+    /* Called on lap 2, after Bea has started lap 3, the lap her team weighs a stop on. */
+    const calledLate = {
+      ...timeline,
+      safetyCarPeriods: [
+        { ...period, calledAtInSeconds: 235, firstPitEntryLaps: { ana: 3, bea: 3 } },
+      ],
+    };
+    const lapStates = bea.lapStates.map((state, lap) => ({
+      ...state,
+      stopsMade: lap < 3 ? [] : answer,
+      plannedStops: lap === 2 ? answer : lap < 2 ? planned : [],
+      ...(lap === 2 && { stopsBeforeSafetyCar: planned }),
+    }));
+    const stopsWhen = (seconds: number) =>
+      playerCarAt(calledLate, { car: { ...bea, lapStates }, lapsCompleted: 2 }, racingAt(seconds))
+        ?.plannedStops;
+
+    expect(stopsWhen(232)).toEqual(planned);
+    expect(stopsWhen(235)).toEqual(answer);
+  });
+
   it('has the plan from before the race on the grid, as the forecast is not out yet', () => {
     const onGrid = [{ lap: 4, compound: 'medium' }] as const;
     const withForecast = { ...timeline, forecastPlan: { onGrid, before: onGrid, after: [] } };

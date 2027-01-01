@@ -51,18 +51,28 @@ function withDamageSinceLine(
   raceTimeInSeconds: number,
 ): CarState | undefined {
   const { car, lapsCompleted } = player;
-  const atLine = car.lapStates[lapsCompleted];
-  if (!atLine) return undefined;
+  const lineState = car.lapStates[lapsCompleted];
+  if (!lineState) return undefined;
+  const isSafetyCarComingBy = (lap: number) =>
+    timeline.safetyCarPeriods.some(
+      ({ calledOnLap, calledAtInSeconds }) =>
+        calledOnLap <= lap && calledAtInSeconds > raceTimeInSeconds,
+    );
+  /*
+   * A car well behind may bring the safety car out on a lap the player has already finished, and the
+   * state at the line then holds the answer to it.
+   */
+  const { stopsBeforeSafetyCar } = lineState;
+  const atLine =
+    stopsBeforeSafetyCar && isSafetyCarComingBy(lapsCompleted)
+      ? { ...lineState, plannedStops: stopsBeforeSafetyCar }
+      : lineState;
   const damage = damageAt(timeline, player, raceTimeInSeconds);
   if (damage === atLine.damage) return atLine;
   const lap = lapsCompleted + 1;
   const afterLap = car.lapStates[lap];
   /* The state after the lap may hold the answer to a safety car that is not out yet. */
-  const isSafetyCarComing = timeline.safetyCarPeriods.some(
-    ({ calledOnLap, calledAtInSeconds }) =>
-      calledOnLap === lap && calledAtInSeconds > raceTimeInSeconds,
-  );
-  if (!afterLap || isSafetyCarComing) return { ...atLine, damage };
+  if (!afterLap || isSafetyCarComingBy(lap)) return { ...atLine, damage };
   return { ...atLine, damage, plannedStops: stopsFrom(afterLap, lap, atLine) };
 }
 

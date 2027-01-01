@@ -73,10 +73,11 @@ export function isStoppingOn(
   return plannedStops[0]?.lap === lap;
 }
 
-/** Clears what a car's stop on the lap before left for its timing. */
+/** Clears what the lap before left for a car's timing, and for showing its plan. */
 export function clearLastStop(car: WorkingCar): void {
   if (car.lastLapPitEntryInSeconds !== undefined) car.lastLapPitEntryInSeconds = undefined;
   if (car.lastLapExtraStopInSeconds !== undefined) car.lastLapExtraStopInSeconds = undefined;
+  if (car.stopsBeforeSafetyCar !== undefined) car.stopsBeforeSafetyCar = undefined;
 }
 
 /** One of a car's own rolls for the safety car on a lap: `draw` counts them from 0. */

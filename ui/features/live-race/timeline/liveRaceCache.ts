@@ -73,7 +73,11 @@ export function liveRaceOf(
     calls
       .filter((call) => call.lap === playerRace.race.lapsCompleted + 1)
       .reduce(
-        (called, call) => ({ ...called, playerStops: stopsAfterCall(called, call, balance) }),
+        (called, call) =>
+          withoutSafetyCarAnswer({
+            ...called,
+            playerStops: stopsAfterCall(called, call, balance),
+          }),
         playerRace,
       ),
   );
@@ -139,6 +143,20 @@ export function planAfterCall(
     const after = laps.find(({ race: { lapsCompleted } }) => lapsCompleted === call.lap);
     return after && withWeatherPlan(after, balance);
   }
+}
+
+/*
+ * The player's race without the plan from before their team's answer to a safety car: a call for the
+ * lap has taken the place of both.
+ */
+function withoutSafetyCarAnswer(playerRace: PlayerRace): PlayerRace {
+  const { race, playerDriverId } = playerRace;
+  const cars = race.cars.map((car) =>
+    car.entry.driverId === playerDriverId && car.stopsBeforeSafetyCar
+      ? { ...car, stopsBeforeSafetyCar: undefined }
+      : car,
+  );
+  return { ...playerRace, race: { ...race, cars } };
 }
 
 /*

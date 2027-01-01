@@ -57,8 +57,8 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
   wet one. Each one's pace, wear and drop-off is data in the ruleset. `[racing]`
 - **Tyre age**: how many laps a set of tyres has done. `[racing]`
 - **Tyre wear**: the lap time a set loses as it ages. Past its **cliff** it loses far more each
-  lap (**drop-off**). How hard a circuit is on tyres is its **tyre stress**. A longer lap can also
-  wear them more, by the circuit's reference lap. That is turned off for now. `[racing]`
+  lap (**drop-off**). How hard a circuit is on tyres is its **tyre stress**. A longer lap also
+  wears them more, by the circuit's reference lap. `[racing]`
 - **Stint**: the laps a car runs on one set of tyres, from the start or a pit stop to the next
   stop or the flag. A race is a sequence of stints. `[racing]`
 - **Pit stop**: a car leaving the track to change tyres, which starts a new stint. It costs the

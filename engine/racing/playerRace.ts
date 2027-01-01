@@ -19,7 +19,8 @@
 import type { RaceBalance } from './balance';
 import { damageAfterStop } from './on-track/damage';
 import { forecastOf } from './weather/forecast';
-import { isRaceFinished, stepLap, stopsForWeather } from './raceState';
+import { stopsForWeather } from './lap/teamStops';
+import { isRaceFinished, stepLap } from './raceState';
 import type { PlannedStop, RaceState, TyreCompound } from './schema';
 import { stopsAfterStayingOut } from './strategy/stayingOut';
 import { replanStops } from './strategy/strategyOptions';

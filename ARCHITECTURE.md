@@ -60,12 +60,14 @@ its only `index.ts` left at the top. `racing` is the one that does:
 
 | Subfolder   | Holds                                                                                                       |
 | ----------- | ----------------------------------------------------------------------------------------------------------- |
+| `lap/`      | One lap of a race for every car: pace, breakdowns, stops, safety car laps, and what the lap leaves behind   |
 | `strategy/` | Tyres, and when to stop: planning stops, and planning them again during a race                              |
 | `on-track/` | What happens between cars on a lap: battles, traffic, contact, errors, damage, the safety car and penalties |
 | `weather/`  | The rain in a race, how wet it leaves the track, and the forecast                                           |
 
-The rest stays at the top: the schema and balance, qualifying, standings, and the race that runs all
-three.
+The rest stays at the top: the schema and balance, qualifying, standings, and the race from its grid
+(`createRace.ts`) through its laps (`raceState.ts`) to its result (`raceResult.ts`). `lap/` builds on
+the other three, and none of them imports it.
 
 ### Game data
 

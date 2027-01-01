@@ -1,0 +1,253 @@
+import { floatAtDraw } from '../../shared';
+import type { BattleBalance, RaceBalance } from '../balance';
+import { type BattleLap, runBattleLap, type SafetyCarCall } from '../on-track/battles';
+import {
+  MOST_SPOTS_PER_CIRCUIT,
+  type OvertakingSpot,
+  overtakingSpotsOf,
+  pitEntryAtOf,
+} from '../on-track/overtakingSpots';
+import { safetyCarAfterCall } from '../on-track/safetyCar';
+import { settleTraffic } from '../on-track/traffic';
+import {
+  DRAWS_PER_CAR_LAP,
+  firstBattleDraw,
+  PACE_NOISE_DRAWS,
+  PASS_DRAWS_PER_CAR_LAP,
+} from '../raceDraws';
+import { lapNoiseDeviationInSeconds } from '../raceNoise';
+import { circuitLapValues, type CircuitLapValues } from '../strategy/tyres';
+import { wetnessOnLap } from '../weather/weather';
+import { firstRaceDraw } from '../weekendDraws';
+import { breaksDown } from './breakdowns';
+import { completeLap, givePenalties } from './completeLap';
+import { crashesOnLap, errorsOnLap } from './incidentRolls';
+import {
+  clearLastStop,
+  isStoppingOn,
+  type LapOptions,
+  type LapRun,
+  type WorkingCar,
+  type WorkingRace,
+} from './lapRun';
+import { followingGapOf, nextLapWithoutNoiseInSeconds, overtakes, type PassRoll } from './passOdds';
+import { changeLap, racedPitLossInSeconds } from './pitLoss';
+import { prepareNextSafetyCarLap, safetyCarCalledOn, safetyCarCallOf } from './safetyCarLap';
+
+/* Two uniform draws minus 1 spread with a standard deviation of 1 / sqrt(6): this makes it 1. */
+const TRIANGULAR_SCALE = Math.sqrt(6);
+
+/* The cars of a lap as it starts: a run for each one running, in running order. */
+interface StartedLap {
+  readonly runs: readonly LapRun[];
+  /* Retiring on the lap. Cars that crash out on it join them. */
+  readonly newlyRetired: WorkingCar[];
+  readonly retiredBefore: readonly WorkingCar[];
+}
+
+/** Runs a whole lap raced from its start, on a working copy. The safety car may come out on it. */
+export function advanceRacedLap(
+  race: WorkingRace,
+  balance: RaceBalance,
+  options: LapOptions,
+): void {
+  const { circuit } = race;
+  const lap = race.lapsCompleted + 1;
+  const lapValues = circuitLapValues(circuit, balance.tyres);
+  const started = startLap(race, lap, lapValues, balance);
+  const { battles } = balance.overtaking;
+  const spots = battles ? overtakingSpotsOf(circuit.id) : [];
+  /* The cars on track, once traffic is settled, then the cars in the pits. */
+  const settled =
+    battles && spots.length > 0
+      ? settleAtSpots(race, lap, started, { spots, battles, lapValues }, balance, options)
+      : settleOverTheLap(race, lap, started.runs, balance);
+
+  /* In finishing order. The sort is stable, so on a tie a car on track stays ahead of a pitting one. */
+  const finishers = settled.sort((a, b) => a.finishInSeconds - b.finishInSeconds);
+  const { newlyRetired, retiredBefore } = started;
+  completeLap(race, { finishers, newlyRetired, retiredBefore }, balance);
+  givePenalties(race, spots, balance);
+  if (race.safetyCar) prepareNextSafetyCarLap(race, race.safetyCar, balance, options);
+}
+
+/* Every car's lap before traffic: whether it breaks down, and otherwise its time in clean air. */
+function startLap(
+  race: WorkingRace,
+  lap: number,
+  lapValues: CircuitLapValues,
+  balance: RaceBalance,
+): StartedLap {
+  const { seed } = race;
+  const carCount = race.cars.length;
+  const firstDrawOfLap =
+    firstRaceDraw(carCount) + carCount * (PACE_NOISE_DRAWS + (lap - 1) * DRAWS_PER_CAR_LAP);
+  const wetness = wetnessOnLap(race.weather, lap);
+  const runs: LapRun[] = [];
+  const newlyRetired: WorkingCar[] = [];
+  const retiredBefore: WorkingCar[] = [];
+  for (const car of race.cars) {
+    if (car.retiredOnLap !== null) {
+      /* A car that crashed out keeps its spot times for the lap it crashed on only. */
+      if (car.lastLapSpotTimesInSeconds) car.lastLapSpotTimesInSeconds = undefined;
+      retiredBefore.push(car);
+      continue;
+    }
+    clearLastStop(car);
+    if (breaksDown(race, car, lap, lapValues.referenceLapInSeconds)) {
+      newlyRetired.push(car);
+      continue;
+    }
+    const draw = firstDrawOfLap + car.gridSlot * DRAWS_PER_CAR_LAP;
+    const lapWithoutNoiseInSeconds = nextLapWithoutNoiseInSeconds(
+      car,
+      lapValues,
+      wetness,
+      balance.tyres,
+    );
+    const triangular = floatAtDraw(seed, draw + 1) + floatAtDraw(seed, draw + 2) - 1;
+    const noise =
+      triangular * TRIANGULAR_SCALE * lapNoiseDeviationInSeconds(lapValues.referenceLapInSeconds);
+    const isPitting = isStoppingOn(car, lap);
+    const pitLossInSeconds = isPitting ? racedPitLossInSeconds(race, lap, car, balance) : 0;
+    const lapInSeconds = lapWithoutNoiseInSeconds + noise + pitLossInSeconds;
+    const isOutLap = car.tyreAge === 0 && car.stopsMade.length > 0;
+    const run: LapRun = {
+      car,
+      startInSeconds: car.raceTimeInSeconds,
+      cleanAirFinishInSeconds: car.raceTimeInSeconds + lapInSeconds,
+      finishInSeconds: car.raceTimeInSeconds + lapInSeconds,
+      pitting: isPitting,
+      lapWithoutNoiseInSeconds,
+      outLapLossInSeconds: isOutLap ? (balance.tyres.outLapLossInSeconds ?? 0) : 0,
+      pitLossInSeconds,
+      plannedStops: car.plannedStops,
+      damage: car.damage,
+      followingGapInSeconds: followingGapOf(race, lap, car, balance.overtaking),
+    };
+    runs.push(run);
+  }
+  return { runs, newlyRetired, retiredBefore };
+}
+
+/* Settles traffic at each of the circuit's overtaking spots, with the lap's contacts and errors. */
+function settleAtSpots(
+  race: WorkingRace,
+  lap: number,
+  { runs, newlyRetired }: StartedLap,
+  {
+    spots,
+    battles,
+    lapValues,
+  }: {
+    readonly spots: readonly OvertakingSpot[];
+    readonly battles: BattleBalance;
+    readonly lapValues: CircuitLapValues;
+  },
+  balance: RaceBalance,
+  options: LapOptions,
+): LapRun[] {
+  const { circuit, seed } = race;
+  const carCount = race.cars.length;
+  const firstBattleDrawOfLap =
+    firstBattleDraw(carCount, circuit.laps) + (lap - 1) * carCount * MOST_SPOTS_PER_CIRCUIT;
+  const raceLap = (safetyCar?: SafetyCarCall<LapRun>) =>
+    runBattleLap({
+      safetyCar,
+      runs,
+      spots,
+      overtaking: balance.overtaking,
+      battles,
+      rollOf: ({ car }, spotIndex) =>
+        floatAtDraw(seed, firstBattleDrawOfLap + car.gridSlot * MOST_SPOTS_PER_CIRCUIT + spotIndex),
+      crashes: race.crashesEnabled ? crashesOnLap(race, lap, balance, options) : undefined,
+      errors: race.crashesEnabled ? errorsOnLap(race, lap, spots.length, balance) : undefined,
+    });
+  let battleLap = raceLap();
+  const called = safetyCarCalledOn(race, lap, { battleLap, newlyRetired, spots }, balance);
+  if (called) {
+    /* The lap again, with everything before the call just as it was. */
+    for (const run of runs) {
+      if (run.damage !== run.car.damage) changeLap(run, run.car, race, lap, balance);
+    }
+    const pitEntryAt = pitEntryAtOf(circuit.id);
+    battleLap = raceLap(safetyCarCallOf(race, called, pitEntryAt, balance, options));
+    race.safetyCar = safetyCarAfterCall(
+      called,
+      battleLap.finishers.map(({ car, finishInSeconds }) => ({
+        driverId: car.entry.driverId,
+        pitEntryInSeconds: car.lastLapPitEntryInSeconds ?? finishInSeconds,
+        finishInSeconds,
+      })),
+      {
+        pitEntryAt,
+        referenceLapInSeconds: lapValues.referenceLapInSeconds,
+        raceLaps: circuit.laps,
+      },
+    );
+    race.safetyCars = [...race.safetyCars, race.safetyCar];
+  }
+  for (const { car } of runs) {
+    const spotTimes = battleLap.spotTimesInSeconds.get(car.gridSlot);
+    if (spotTimes) car.lastLapSpotTimesInSeconds = spotTimes;
+    const fightBack = battleLap.fightBacks.get(car.gridSlot);
+    if (fightBack) car.fightBack = fightBack;
+    /* Cleared rather than deleted: deleting a property slows the object down for good. */
+    else if (car.fightBack) car.fightBack = undefined;
+  }
+  race.lastLapMoves = battleLap.moves;
+  race.lastLapIncidents = battleLap.incidents;
+  if (battleLap.incidents.length > 0) {
+    retireCrashed(race, lap, battleLap, newlyRetired);
+    for (const run of battleLap.finishers) {
+      run.cleanAirFinishInSeconds += battleLap.lostTimesInSeconds.get(run.car.gridSlot) ?? 0;
+    }
+  }
+  if (race.safetyCar) {
+    for (const run of battleLap.finishers) run.cleanAirFinishInSeconds = run.finishInSeconds;
+  }
+  return [...battleLap.finishers];
+}
+
+/* Retires the cars that crashed out on a lap, adding them to the others that retired on it. */
+function retireCrashed(
+  race: WorkingRace,
+  lap: number,
+  { crashed, incidents }: Pick<BattleLap<LapRun>, 'crashed' | 'incidents'>,
+  newlyRetired: WorkingCar[],
+): void {
+  for (const run of crashed) {
+    run.car.retiredOnLap = lap;
+    const retiring = incidents.find(({ cars }) =>
+      cars.some((car) => car.retired && car.driverId === run.car.entry.driverId),
+    );
+    run.car.retirementCause = retiring?.kind === 'error' ? 'error' : 'crash';
+    run.car.fightBack = undefined;
+    newlyRetired.push(run.car);
+  }
+  /* Cars that retire on the same lap keep the order they started it in. */
+  newlyRetired.sort((a, b) => race.cars.indexOf(a) - race.cars.indexOf(b));
+}
+
+/* Settles traffic once over the whole lap, for a race without battles or a circuit without spots. */
+function settleOverTheLap(
+  race: WorkingRace,
+  lap: number,
+  runs: readonly LapRun[],
+  balance: RaceBalance,
+): LapRun[] {
+  const { circuit, seed } = race;
+  const carCount = race.cars.length;
+  const firstPassDrawOfLap =
+    firstRaceDraw(carCount) +
+    carCount *
+      (PACE_NOISE_DRAWS + circuit.laps * DRAWS_PER_CAR_LAP + (lap - 1) * PASS_DRAWS_PER_CAR_LAP);
+  const passRollOf: PassRoll = ({ gridSlot }) => floatAtDraw(seed, firstPassDrawOfLap + gridSlot);
+  const settled = settleTraffic(
+    runs.filter((run) => !run.pitting),
+    balance.overtaking.followingGapInSeconds,
+    (run, ahead) => overtakes(run, ahead, balance.overtaking, passRollOf),
+  );
+  for (const run of runs) if (run.pitting) settled.push(run);
+  return settled;
+}

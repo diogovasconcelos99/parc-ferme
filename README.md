@@ -95,15 +95,17 @@ quicker it is, the better its chance each lap, so qualifying matters: pole wins 
 races. New tyres are cold on the lap after a stop, so
 stopping early does not always pay. Showers (`engine/racing/weather.ts`) can wet the track, which
 slows slicks the most, makes intermediates and then full wets the quicker tyre, and brings more
-driver errors. Rain is off for now (`rainChanceMultiplier` is 0 under `weather` in the balance),
-until it is tuned. Tuning
+driver errors. About five races a season are wet, more at some circuits than at others
+(`rainChance` in `circuits.json`). Tuning
 lives in `engine/world/data/balance.json` (`qualifyingNoise`, `raceNoise`, `overtaking`, `tyres`,
 `weather`),
-and `npm run simulate -- --race-outcomes` counts the races' outcomes: wins from pole and the front
+and `npm run simulate -- --race-outcomes` counts the races' outcomes, the dry and the wet
+ones apart: wins from pole and the front
 row, places moved, cars not classified, contact and the damage it does, penalties and the results they change,
 driver errors, safety cars, overtakes, places taken back, cars held up, lead changes, the winner's margin
 and gap to 10th, the winners' stops and how often the AI's undercuts work, leaving out those that
-damage, a penalty or a safety car had a part in. That report and
+damage, a penalty or a safety car had a part in. It also counts how many races are wet, the laps on
+the wrong kind of tyre and the stops. That report, for its dry races, and
 `--strategy-metrics` also check the figures against the tuning targets (`scripts/targets.ts`).
 
 Every AI car races a strategy picked around the circuit's fastest plans
@@ -194,7 +196,7 @@ the places each car could gain or lose against its team plan: the best and worst
 hindsight, the fastest option, and the informed pick (the option that did best at that circuit
 from that grid band in the even seasons, scored in the odd ones). It then counts the stops the AI
 raced at each circuit. A car that retires on any of the options is left out of the comparison, and
-the report says how many were.
+the report says how many were. It never rains in these races, as their targets are for dry ones.
 
 The same command then measures pit calls (`scripts/callMetrics.ts`). Each classified car is raced
 again with each of the policies standing in for a player (`scripts/callPolicies.ts`): the undercut

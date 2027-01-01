@@ -8,11 +8,11 @@
  * qualifying pace, car ratings, reliability, the grid, retirements and rookies. Every season gets a column, and
  * seasons under new regulations are highlighted. With --runs as well, that many careers are played
  * from consecutive seeds and only their retirements, rookies and grid are summed up. With
- * --race-outcomes, the outcomes of the races of that many independent seasons are counted (see
- * raceOutcomes.ts). With --strategy-metrics, every classified car of the races of that many
+ * --race-outcomes, the outcomes of the races of that many independent seasons are counted, the dry
+ * and the wet ones apart (see raceOutcomes.ts). With --strategy-metrics, every classified car of the races of that many
  * independent seasons (20 unless --seasons says otherwise) is raced again on each strategy option,
  * and the stops the AI raced at each circuit are counted (see strategyMetrics.ts). It is then raced
- * again with each policy of pit calls (see callMetrics.ts).
+ * again with each policy of pit calls (see callMetrics.ts). It never rains in these.
  */
 import { parseArgs, styleText } from 'node:util';
 import { byId, loadSeedWorld, type World } from '../engine';
@@ -32,7 +32,7 @@ import {
 } from './career';
 import { callMetrics } from './callMetrics';
 import { seasonMetrics, seasonShape, type SeasonShape } from './seasonMetrics';
-import { raceOutcomes } from './raceOutcomes';
+import { raceOutcomes, type RaceOutcomes } from './raceOutcomes';
 import { BALANCE_TARGET, summarise } from './stats';
 import {
   strategyMetrics,
@@ -583,104 +583,141 @@ function printCareers(seedWorld: World, runs: number) {
 }
 
 function printRaceOutcomes(world: World) {
-  const outcomes = raceOutcomes(world, seasons, seed);
-  const { penalties } = outcomes;
-  const { retiringContactPenaltyInSeconds } = world.balance.penalties;
+  const { dry, wet } = raceOutcomes(world, seasons, seed);
+  const columns = [
+    { header: 'Dry races', outcomes: dry },
+    { header: 'Wet races', outcomes: wet },
+  ].flatMap(({ header, outcomes }) =>
+    outcomes ? [{ header, rows: raceOutcomeRows(world, outcomes) }] : [],
+  );
+  const races = (dry?.races ?? 0) + (wet?.races ?? 0);
   console.log(
-    `\n${outcomes.races} races of ${seasons} seasons from seed ${seed}, raced with the race state`,
+    `\n${races} races of ${seasons} seasons from seed ${seed}, raced with the race state`,
   );
   printTable('Race outcomes', {
-    columns: [{ header: 'Measure' }, { header: 'Sim', align: 'right' }],
-    rows: [
-      ['Won from pole', percent(outcomes.poleWinShare, 1)],
-      ['Won from the front row', percent(outcomes.frontRowWinShare, 1)],
-      ['Places moved per finisher', outcomes.averagePlacesMoved.toFixed(2)],
-      ['Starters not classified', percent(outcomes.notClassifiedShare, 1)],
-      ['Contacts a race', outcomes.contactsPerRace.toFixed(2)],
-      ['Cars retired by contact a race', outcomes.crashRetirementsPerRace.toFixed(2)],
-      ['Cars carrying on from contact a race', outcomes.damagePerRace.carsCarryingOn.toFixed(2)],
-      ['Cars damaged a race', outcomes.damagePerRace.carsDamaged.toFixed(2)],
-      [
-        'Floor / front wing / blown tyre among them',
-        [
-          outcomes.damagePerRace.permanent,
-          outcomes.damagePerRace.frontWing,
-          outcomes.damagePerRace.blownTyre,
-        ]
-          .map((cars) => cars.toFixed(2))
-          .join(' / '),
-      ],
-      [
-        'Unplanned stops on the lap of the hit a race',
-        outcomes.damagePerRace.unplannedStops.toFixed(2),
-      ],
-      ['New front wings a race', outcomes.damagePerRace.newFrontWings.toFixed(2)],
-      ['Penalties a race', penalties.perRace.toFixed(2)],
-      ['Penalties a season per driver', penalties.perDriverSeason.toFixed(2)],
-      [
-        `${retiringContactPenaltyInSeconds} s ones among them`,
-        penalties.shares === null ? NO_VALUE : percent(penalties.shares.forRetiringContact, 1),
-      ],
-      [
-        'Penalties served racing / with a safety car out',
-        penalties.shares === null
-          ? NO_VALUE
-          : [penalties.shares.servedRacing, penalties.shares.servedWithSafetyCar]
-              .map((share) => percent(share, 1))
-              .join(' / '),
-      ],
-      [
-        'Penalties added at the flag / never counted',
-        penalties.shares === null
-          ? NO_VALUE
-          : [penalties.shares.addedAtFlag, penalties.shares.neverCounted]
-              .map((share) => percent(share, 1))
-              .join(' / '),
-      ],
-      [
-        'Races where they change the order / podium / winner',
-        [penalties.orderChangeShare, penalties.podiumChangeShare, penalties.winnerChangeShare]
-          .map((share) => percent(share, 1))
-          .join(' / '),
-      ],
-      ['Driver errors a race', outcomes.driverErrorsPerRace.toFixed(2)],
-      ['Wide moments among them', outcomes.wideMomentsPerRace.toFixed(2)],
-      ['Cars retired by driver errors a race', outcomes.errorRetirementsPerRace.toFixed(2)],
-      ['Safety cars a race', outcomes.safetyCarsPerRace.toFixed(2)],
-      ['Races with a safety car', percent(outcomes.safetyCarRaceShare, 1)],
-      [
-        'Cars that stop under a safety car',
-        outcomes.safetyCarStopShare === null ? NO_VALUE : percent(outcomes.safetyCarStopShare, 1),
-      ],
-      ['Overtakes a race, from lap 2', decimal(outcomes.overtakesPerRace)],
-      ['Net swaps a race, from lap 2', decimal(outcomes.netOvertakesPerRace)],
-      ['Net swaps a race, lap 1 included', decimal(outcomes.netOvertakesPerRaceWithLapOne)],
-      ['Unwanted swaps, of all passes', percent(outcomes.unwantedSwapShare, 1)],
-      ...outcomes.retakesByPace.map(({ paceBand, chances, retakeShare }): [string, string] => [
-        `Retaken when quicker by ${paceBand} (${chances} passes)`,
-        percent(retakeShare, 1),
-      ]),
-      ['Car laps held up', percent(outcomes.heldUpShare, 1)],
-      ['Lead changes a race, from lap 2', outcomes.leadChangesPerRace.toFixed(2)],
-      ['Winning margin, median seconds', decimal(outcomes.winningMarginInSeconds)],
-      ['Gap to 10th, median seconds', decimal(outcomes.gapToTenthInSeconds)],
-      [
-        'Winners on 1, 2, 3+ stops',
-        [
-          outcomes.winnersByStops.one,
-          outcomes.winnersByStops.two,
-          outcomes.winnersByStops.threeOrMore,
-        ]
-          .map((wins) => percent(wins / outcomes.races))
-          .join(' / '),
-      ],
-      ...outcomes.undercuts.map((undercut) => [
-        `AI undercuts ${undercut.gapBand} behind: success`,
-        `${percent(undercut.successShare, 1)} of ${undercut.attempts}`,
-      ]),
-    ].map((cells) => ({ cells })),
+    columns: [
+      { header: 'Measure' },
+      ...columns.map(({ header }) => ({ header, align: 'right' as const })),
+    ],
+    rows: (columns[0]?.rows ?? []).map(([measure], index) => ({
+      cells: [measure, ...columns.map(({ rows }) => rows[index]?.[1] ?? NO_VALUE)],
+    })),
   });
-  printTable('Race targets', targetsTable(raceTargetChecks(outcomes)));
+  /* The targets are for dry races. */
+  if (dry) printTable('Race targets, dry races', targetsTable(raceTargetChecks(dry)));
+}
+
+/* The outcomes of dry or of wet races, each as its name and its value. */
+function raceOutcomeRows(
+  world: World,
+  outcomes: RaceOutcomes,
+): readonly (readonly [string, string])[] {
+  const { penalties, weather } = outcomes;
+  const { retiringContactPenaltyInSeconds } = world.balance.penalties;
+  return [
+    ['Races', String(outcomes.races)],
+    ['Races a season', weather.racesPerSeason.toFixed(2)],
+    [
+      'Wet at the start / throughout',
+      [weather.wetStartShare, weather.wetThroughoutShare]
+        .map((share) => percent(share, 1))
+        .join(' / '),
+    ],
+    [
+      'Car laps on tyres too dry / too wet',
+      [weather.tooDryTyresShare, weather.tooWetTyresShare]
+        .map((share) => percent(share, 1))
+        .join(' / '),
+    ],
+    ['Stops a car', weather.stopsPerCar.toFixed(2)],
+    ['Cars disqualified a race', weather.disqualifiedPerRace.toFixed(2)],
+    ['Won from pole', percent(outcomes.poleWinShare, 1)],
+    ['Won from the front row', percent(outcomes.frontRowWinShare, 1)],
+    ['Places moved per finisher', outcomes.averagePlacesMoved.toFixed(2)],
+    ['Starters not classified', percent(outcomes.notClassifiedShare, 1)],
+    ['Contacts a race', outcomes.contactsPerRace.toFixed(2)],
+    ['Cars retired by contact a race', outcomes.crashRetirementsPerRace.toFixed(2)],
+    ['Cars carrying on from contact a race', outcomes.damagePerRace.carsCarryingOn.toFixed(2)],
+    ['Cars damaged a race', outcomes.damagePerRace.carsDamaged.toFixed(2)],
+    [
+      'Floor / front wing / blown tyre among them',
+      [
+        outcomes.damagePerRace.permanent,
+        outcomes.damagePerRace.frontWing,
+        outcomes.damagePerRace.blownTyre,
+      ]
+        .map((cars) => cars.toFixed(2))
+        .join(' / '),
+    ],
+    [
+      'Unplanned stops on the lap of the hit a race',
+      outcomes.damagePerRace.unplannedStops.toFixed(2),
+    ],
+    ['New front wings a race', outcomes.damagePerRace.newFrontWings.toFixed(2)],
+    ['Penalties a race', penalties.perRace.toFixed(2)],
+    ['Penalties a season per driver', penalties.perDriverSeason.toFixed(2)],
+    [
+      `${retiringContactPenaltyInSeconds} s ones among them`,
+      penalties.shares === null ? NO_VALUE : percent(penalties.shares.forRetiringContact, 1),
+    ],
+    [
+      'Penalties served racing / with a safety car out',
+      penalties.shares === null
+        ? NO_VALUE
+        : [penalties.shares.servedRacing, penalties.shares.servedWithSafetyCar]
+            .map((share) => percent(share, 1))
+            .join(' / '),
+    ],
+    [
+      'Penalties added at the flag / never counted',
+      penalties.shares === null
+        ? NO_VALUE
+        : [penalties.shares.addedAtFlag, penalties.shares.neverCounted]
+            .map((share) => percent(share, 1))
+            .join(' / '),
+    ],
+    [
+      'Races where they change the order / podium / winner',
+      [penalties.orderChangeShare, penalties.podiumChangeShare, penalties.winnerChangeShare]
+        .map((share) => percent(share, 1))
+        .join(' / '),
+    ],
+    ['Driver errors a race', outcomes.driverErrorsPerRace.toFixed(2)],
+    ['Wide moments among them', outcomes.wideMomentsPerRace.toFixed(2)],
+    ['Cars retired by driver errors a race', outcomes.errorRetirementsPerRace.toFixed(2)],
+    ['Safety cars a race', outcomes.safetyCarsPerRace.toFixed(2)],
+    ['Races with a safety car', percent(outcomes.safetyCarRaceShare, 1)],
+    [
+      'Cars that stop under a safety car',
+      outcomes.safetyCarStopShare === null ? NO_VALUE : percent(outcomes.safetyCarStopShare, 1),
+    ],
+    ['Overtakes a race, from lap 2', decimal(outcomes.overtakesPerRace)],
+    ['Net swaps a race, from lap 2', decimal(outcomes.netOvertakesPerRace)],
+    ['Net swaps a race, lap 1 included', decimal(outcomes.netOvertakesPerRaceWithLapOne)],
+    ['Unwanted swaps, of all passes', percent(outcomes.unwantedSwapShare, 1)],
+    ...outcomes.retakesByPace.map(({ paceBand, chances, retakeShare }): [string, string] => [
+      `Retaken when quicker by ${paceBand}`,
+      `${percent(retakeShare, 1)} of ${chances}`,
+    ]),
+    ['Car laps held up', percent(outcomes.heldUpShare, 1)],
+    ['Lead changes a race, from lap 2', outcomes.leadChangesPerRace.toFixed(2)],
+    ['Winning margin, median seconds', decimal(outcomes.winningMarginInSeconds)],
+    ['Gap to 10th, median seconds', decimal(outcomes.gapToTenthInSeconds)],
+    [
+      'Winners on 1, 2, 3+ stops',
+      [
+        outcomes.winnersByStops.one,
+        outcomes.winnersByStops.two,
+        outcomes.winnersByStops.threeOrMore,
+      ]
+        .map((wins) => percent(wins / outcomes.races))
+        .join(' / '),
+    ],
+    ...outcomes.undercuts.map((undercut): [string, string] => [
+      `AI undercuts ${undercut.gapBand} behind: success`,
+      `${percent(undercut.successShare, 1)} of ${undercut.attempts}`,
+    ]),
+  ];
 }
 
 /** Says how many car races a report leaves out, since a car that retired has no finish to compare. */
@@ -911,6 +948,12 @@ function printCallMetrics(world: World) {
   printTable('Pit call targets', targetsTable(callTargetChecks(metrics, seasons)));
 }
 
+/* The world with rain off: the strategy options and the pit call targets are for dry races. */
+function withoutRain(world: World): World {
+  const weather = { ...world.balance.weather, rainChanceMultiplier: 0 };
+  return { ...world, balance: { ...world.balance, weather } };
+}
+
 const world = loadSeedWorld();
 const runs = values.runs === undefined ? undefined : Number(values.runs);
 if (runs !== undefined && (!values.career || !Number.isInteger(runs) || runs < 1)) {
@@ -925,7 +968,8 @@ if (values['strategy-metrics'] && (values.career || values['race-outcomes'])) {
 if (runs !== undefined) printCareers(world, runs);
 else if (values['race-outcomes']) printRaceOutcomes(world);
 else if (values['strategy-metrics']) {
-  printStrategyMetrics(world);
-  printCallMetrics(world);
+  const dryWorld = withoutRain(world);
+  printStrategyMetrics(dryWorld);
+  printCallMetrics(dryWorld);
 } else if (values.career) printCareer(world);
 else printIndependentSeasons(world);

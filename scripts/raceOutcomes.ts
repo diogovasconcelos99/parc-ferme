@@ -1,7 +1,7 @@
 /**
  * How the races of simulated seasons play out: wins from pole and from the front row, places moved
  * from the grid, cars not classified, contact, damage, penalties, driver errors, overtakes, traffic,
- * gaps and the AI's undercuts.
+ * gaps and the AI's undercuts, with dry and wet races counted apart.
  *
  * What a result does not keep (contacts, damage, driver errors, overtakes, cars held up, lead changes and undercuts) needs the laps,
  * so each race is run again, lap by lap, and must end in the very result the season recorded.
@@ -26,6 +26,7 @@ import { penaltyOutcomesOf } from './penaltyOutcomes';
 import { seasonRaces, type SeasonRace } from './seasonRaces';
 import { contactsOf, passesOf, RETAKE_PACE_BANDS, retakesOf } from './retakes';
 import { median } from './stats';
+import { weatherOutcomesOf } from './weatherOutcomes';
 import { aheadOnceBothStopped, GAP_BANDS, gapBandOf } from './pitstopBattles';
 
 export interface RaceOutcomes {
@@ -114,13 +115,55 @@ export interface RaceOutcomes {
     readonly attempts: number;
     readonly successShare: number;
   }[];
+  /** What the weather did to these races (see weatherOutcomes.ts). */
+  readonly weather: {
+    readonly racesPerSeason: number;
+    /** Shares of these races that are wet as they start, and on every lap. */
+    readonly wetStartShare: number;
+    readonly wetThroughoutShare: number;
+    /** Shares of the running cars' laps on tyres too dry, and too wet, for the track. */
+    readonly tooDryTyresShare: number;
+    readonly tooWetTyresShare: number;
+    readonly stopsPerCar: number;
+    /** Cars disqualified for breaking the pit rules, a race. */
+    readonly disqualifiedPerRace: number;
+  };
+}
+
+/** The outcomes of dry races and of wet ones: null when there were none of them. */
+export interface RaceOutcomesByWeather {
+  /** Races with no wet lap. The track may still have been damp. */
+  readonly dry: RaceOutcomes | null;
+  /** Races with a lap on which intermediates were quicker than slicks. */
+  readonly wet: RaceOutcomes | null;
 }
 
 /**
  * The outcomes of every race of `seasons` independent seed-year seasons, from seeds `firstSeed` on,
  * the same seasons `summarise` reads.
  */
-export function raceOutcomes(world: World, seasons: number, firstSeed: number): RaceOutcomes {
+export function raceOutcomes(
+  world: World,
+  seasons: number,
+  firstSeed: number,
+): RaceOutcomesByWeather {
+  const dry = raceTally(world, seasons);
+  const wet = raceTally(world, seasons);
+  for (const race of seasonRaces(world, seasons, firstSeed, { checkPlayerPlan: false })) {
+    const tally = race.result.details?.wetRace ? wet : dry;
+    tally.add(race);
+  }
+  return { dry: dry.outcomes(), wet: wet.outcomes() };
+}
+
+interface RaceTally {
+  readonly add: (race: SeasonRace) => void;
+  /** The outcomes of the races added so far: null for none. */
+  readonly outcomes: () => RaceOutcomes | null;
+}
+
+/* Counts the outcomes of some of the races of `seasons` seasons. */
+function raceTally(world: World, seasons: number): RaceTally {
   let races = 0;
   let poleWins = 0;
   let frontRowWins = 0;
@@ -170,10 +213,16 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
   let retaken = 0;
   let unwantedSwaps = 0;
   const bandTotals = RETAKE_PACE_BANDS.map(() => ({ chances: 0, retaken: 0 }));
+  const weather = {
+    wetStarts: 0,
+    wetThroughout: 0,
+    tooDryCarLaps: 0,
+    tooWetCarLaps: 0,
+    stops: 0,
+    disqualified: 0,
+  };
 
-  for (const { raceInput, result } of seasonRaces(world, seasons, firstSeed, {
-    checkPlayerPlan: false,
-  })) {
+  const add = ({ raceInput, result }: SeasonRace) => {
     const laps = replayedLaps(raceInput, result);
     laps.slice(1).forEach((after, index) => {
       const before = laps[index];
@@ -246,6 +295,14 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
       winnersByStops[length <= 1 ? 'one' : length === 2 ? 'two' : 'threeOrMore'] += 1;
     }
 
+    const raceWeather = weatherOutcomesOf(laps, raceInput.balance.tyres.wetTrack);
+    if (raceWeather.startsWet) weather.wetStarts += 1;
+    if (raceWeather.isWetThroughout) weather.wetThroughout += 1;
+    weather.tooDryCarLaps += raceWeather.tooDryCarLaps;
+    weather.tooWetCarLaps += raceWeather.tooWetCarLaps;
+    weather.stops += raceWeather.stops;
+    weather.disqualified += result.disqualified?.length ?? 0;
+
     races += 1;
     const winnerStart = result.grid.findIndex(
       (car) => car.driverId === result.classified[0]?.driverId,
@@ -259,9 +316,9 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
     });
     starters += result.grid.length;
     notClassified += result.retired.length;
-  }
+  };
 
-  return {
+  const outcomes = (): RaceOutcomes => ({
     races,
     poleWinShare: poleWins / races,
     frontRowWinShare: frontRowWins / races,
@@ -281,7 +338,7 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
     penalties: {
       perRace: penalties.given / races,
       /* Penalties for each start, times the races in a season. */
-      perDriverSeason: (penalties.given / starters) * (races / seasons),
+      perDriverSeason: (penalties.given / starters) * world.circuits.length,
       shares:
         penalties.given === 0
           ? null
@@ -327,7 +384,17 @@ export function raceOutcomes(world: World, seasons: number, firstSeed: number): 
         successShare: inBand.length === 0 ? 0 : successes / inBand.length,
       };
     }),
-  };
+    weather: {
+      racesPerSeason: races / seasons,
+      wetStartShare: weather.wetStarts / races,
+      wetThroughoutShare: weather.wetThroughout / races,
+      tooDryTyresShare: weather.tooDryCarLaps / runningCarLaps,
+      tooWetTyresShare: weather.tooWetCarLaps / runningCarLaps,
+      stopsPerCar: weather.stops / starters,
+      disqualifiedPerRace: weather.disqualified / races,
+    },
+  });
+  return { add, outcomes: () => (races === 0 ? null : outcomes()) };
 }
 
 /*

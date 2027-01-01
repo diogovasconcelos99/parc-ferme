@@ -1,6 +1,7 @@
 /**
  * What race and pit call results should look like, as ranges the reports check the simulation
- * against. They guide tuning: nothing in the engine reads them, and no test fails on a miss.
+ * against. They guide tuning: nothing in the engine reads them, and no test fails on a miss. The
+ * race ones are for dry races.
  */
 import { decimal, NO_VALUE, percent } from '../ui/shared/format';
 import type { CallMetrics } from './callMetrics';

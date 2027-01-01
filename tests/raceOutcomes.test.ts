@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadSeedWorld } from '../engine';
+import { loadSeedWorld, type World } from '../engine';
 import type { CarState, RaceState } from '../engine/racing';
 import {
   onTrackPasses,
@@ -228,11 +228,19 @@ describe('onTrackPasses', () => {
   });
 });
 
+function worldWithoutRain(): World {
+  const world = loadSeedWorld();
+  const weather = { ...world.balance.weather, rainChanceMultiplier: 0 };
+  return { ...world, balance: { ...world.balance, weather } };
+}
+
 describe('raceOutcomes', () => {
   it('reports shares and averages over every race of the seasons', () => {
-    const world = loadSeedWorld();
-    const outcomes = raceOutcomes(world, 2, 1);
+    const world = worldWithoutRain();
+    const { dry: outcomes, wet } = raceOutcomes(world, 2, 1);
+    if (!outcomes) throw new Error('No dry races');
 
+    expect(wet).toBeNull();
     expect(outcomes.races).toBe(2 * world.circuits.length);
     expect(outcomes.poleWinShare).toBeGreaterThan(0);
     expect(outcomes.frontRowWinShare).toBeGreaterThanOrEqual(outcomes.poleWinShare);
@@ -279,5 +287,17 @@ describe('raceOutcomes', () => {
     const { one, two, threeOrMore } = outcomes.winnersByStops;
     expect(one + two + threeOrMore).toBe(outcomes.races);
     expect(outcomes.undercuts.map(({ gapBand }) => gapBand)).toEqual(['0-1s', '1-3s']);
+  });
+
+  it('counts wet races apart from dry ones', () => {
+    const world = loadSeedWorld();
+    const { dry, wet } = raceOutcomes(world, 2, 1);
+
+    expect((dry?.races ?? 0) + (wet?.races ?? 0)).toBe(2 * world.circuits.length);
+    expect(wet?.races).toBeGreaterThan(0);
+    expect(dry?.weather).toMatchObject({ wetStartShare: 0, tooDryTyresShare: 0 });
+    expect(wet?.weather.stopsPerCar).toBeGreaterThan(0);
+    expect(wet?.weather.tooDryTyresShare).toBeLessThan(0.1);
+    expect(wet?.weather.disqualifiedPerRace).toBe(0);
   });
 });

@@ -96,7 +96,7 @@
     "referenceLapInSeconds": 90,
     "pacePointInSeconds": 0.12,
     "stressWearFactor": 1.45,
-    "lapTimeWearShare": 0,
+    "lapTimeWearShare": 1,
     "outLapLossInSeconds": 0.67,
     "compounds": {
       "soft": {

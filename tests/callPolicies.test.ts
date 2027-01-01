@@ -54,14 +54,19 @@ const car = (driverId: string, raceTimeInSeconds: number, stops: PlannedStop[] =
   damage: null,
 });
 
-/* The player, "me", in a 30-lap race of the reference tyre stress, its cars in running order. */
+/* The player, "me", in a 30-lap race of the reference tyre stress and lap, its cars in running order. */
 const raceAfter = (
   lapsCompleted: number,
   cars: CarState[],
   playerStops: PlannedStop[] = [stopOnLap(20)],
 ): PlayerRace => {
   const race: RaceState = {
-    circuit: { ...circuit, laps: 30, tyreStress: 3 },
+    circuit: {
+      ...circuit,
+      laps: 30,
+      tyreStress: 3,
+      referenceLapInSeconds: world.balance.tyres.referenceLapInSeconds,
+    },
     seed: 1,
     lapsCompleted,
     crashesEnabled: true,

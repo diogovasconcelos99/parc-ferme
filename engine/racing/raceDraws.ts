@@ -14,7 +14,7 @@
  * come next, as many whatever it does. Last is how far each car's stops for the weather miss their
  * best lap.
  */
-import { MOST_SPOTS_PER_CIRCUIT } from './overtakingSpots';
+import { MOST_SPOTS_PER_CIRCUIT } from './on-track/overtakingSpots';
 import type { CarState, RaceState } from './schema';
 import { firstRaceDraw } from './weekendDraws';
 

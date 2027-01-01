@@ -17,13 +17,13 @@
  * theirs.
  */
 import type { RaceBalance } from './balance';
-import { damageAfterStop } from './damage';
-import { forecastOf } from './forecast';
+import { damageAfterStop } from './on-track/damage';
+import { forecastOf } from './weather/forecast';
 import { isRaceFinished, stepLap, stopsForWeather } from './raceState';
 import type { PlannedStop, RaceState, TyreCompound } from './schema';
-import { stopsAfterStayingOut } from './stayingOut';
-import { replanStops } from './strategyOptions';
-import { compoundsUsed, currentCompound } from './tyres';
+import { stopsAfterStayingOut } from './strategy/stayingOut';
+import { replanStops } from './strategy/strategyOptions';
+import { compoundsUsed, currentCompound } from './strategy/tyres';
 
 /** The race with the player's car, and its stops still to come held beside it. */
 export interface PlayerRace {

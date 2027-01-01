@@ -17,9 +17,9 @@ import {
 } from './playerRace';
 import { createRace, raceResultOf, runToFlag, stepLap } from './raceState';
 import type { CarState, Circuit, Entry, RaceState, Strategy, TyreCompound } from './schema';
-import { LAPS_TO_WAIT_AFTER_STAYING_OUT, stopsAfterStayingOut } from './stayingOut';
-import { replanStops } from './strategyOptions';
-import { lastLapBeforeCliff } from './tyres';
+import { LAPS_TO_WAIT_AFTER_STAYING_OUT, stopsAfterStayingOut } from './strategy/stayingOut';
+import { replanStops } from './strategy/strategyOptions';
+import { lastLapBeforeCliff } from './strategy/tyres';
 
 /* A noisy race with breakdowns, so traffic, stops and failures all play their part. */
 const balance: RaceBalance = fakeBalance;

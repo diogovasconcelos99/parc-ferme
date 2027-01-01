@@ -40,6 +40,31 @@ describe('context boundaries', { timeout: 30_000 }, () => {
       "export { worldSchema } from '../world';",
       'engine/racing/x.ts',
     ],
+    [
+      "a file of another context from a context's subfolder",
+      "export { square } from '../../shared/math';",
+      'engine/racing/strategy/x.ts',
+    ],
+    [
+      "a context its own index from a context's subfolder",
+      "export { simulateRace } from '..';",
+      'engine/racing/strategy/x.ts',
+    ],
+    [
+      "a context it may not depend on from a context's subfolder",
+      "export { ageIn } from '../../driver';",
+      'engine/racing/strategy/x.ts',
+    ],
+    [
+      "the code of a later aggregate root from a context's subfolder",
+      "export { worldSchema } from '../../world';",
+      'engine/racing/strategy/x.ts',
+    ],
+    [
+      "test helpers from a context's subfolder",
+      "export { fakeWorld } from '../../testing/fakeWorld';",
+      'engine/racing/strategy/x.ts',
+    ],
     ['a context above it', "export { careerStats } from '../stats';", 'engine/season/x.ts'],
     [
       'test helpers outside a test',
@@ -73,6 +98,16 @@ describe('context boundaries', { timeout: 30_000 }, () => {
       'engine/racing/x.ts',
     ],
     ['a file of its own', "export { square } from './math';", 'engine/shared/x.ts'],
+    [
+      'a file of another subfolder of its own context',
+      "export { tyreEstimates } from '../strategy/tyres';",
+      'engine/racing/on-track/x.ts',
+    ],
+    [
+      "a context it depends on from a context's subfolder",
+      "export { square } from '../../shared';",
+      'engine/racing/strategy/x.ts',
+    ],
     ['a context from a script', "export { ageIn } from '../engine/driver';", 'scripts/x.ts'],
   ])('allows importing %s', async (_label, code, filePath) => {
     expect(await violations(code, filePath)).toEqual([]);
@@ -98,7 +133,7 @@ describe('data boundary', { timeout: 30_000 }, () => {
   });
 
   it.each([
-    'engine/racing/overtakingSpots.ts',
+    'engine/racing/on-track/overtakingSpots.ts',
     'engine/world/circuitOutlines.ts',
     'engine/world/seed.ts',
   ])('allows importing it from %s', async (filePath) => {
@@ -107,7 +142,7 @@ describe('data boundary', { timeout: 30_000 }, () => {
 
   it('keeps the context boundaries on a loader', async () => {
     const code = "export { ageIn } from '../driver';";
-    expect(await violations(code, 'engine/racing/overtakingSpots.ts')).toContain(
+    expect(await violations(code, 'engine/racing/on-track/overtakingSpots.ts')).toContain(
       RESTRICTED_IMPORTS,
     );
   });

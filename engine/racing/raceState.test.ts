@@ -3,7 +3,7 @@ import type { Season } from '../season';
 import { integerPower } from '../shared';
 import { fakeBalance } from '../testing/fakeWorld';
 import type { RaceBalance } from './balance';
-import { overtakingSpotsOf } from './overtakingSpots';
+import { overtakingSpotsOf } from './on-track/overtakingSpots';
 import { carAndDriverPace } from './pace';
 import { lapNoiseDeviationInSeconds, noisyFollowingGapInSeconds } from './raceNoise';
 import {
@@ -20,7 +20,7 @@ import {
   strategyProblems,
   type RaceSetup,
 } from './raceState';
-import { LAPS_TO_WAIT_AFTER_STAYING_OUT } from './stayingOut';
+import { LAPS_TO_WAIT_AFTER_STAYING_OUT } from './strategy/stayingOut';
 import {
   raceResultSchema,
   type CarDamage,
@@ -31,10 +31,10 @@ import {
   type RaceState,
   type Strategy,
 } from './schema';
-import { currentCompound, isWetCompound, lapTime } from './tyres';
-import { raceWeatherOf } from './weather';
+import { currentCompound, isWetCompound, lapTime } from './strategy/tyres';
+import { raceWeatherOf } from './weather/weather';
 
-vi.mock('./overtakingSpots', { spy: true });
+vi.mock('./on-track/overtakingSpots', { spy: true });
 vi.mock('./raceNoise');
 
 /* No noise, unless a test asks for it: every lap and every held-up gap is exactly its value. */

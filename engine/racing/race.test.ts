@@ -5,14 +5,14 @@ import { raceOnGrid, simulateRace, type RaceInput } from './race';
 import { playerRaceOf, runRace, type PlayerRace } from './playerRace';
 import { createRace, raceResultOf, runToFlag } from './raceState';
 import type { Circuit, Entry, RaceResult, RaceState, Strategy } from './schema';
-import { aiStrategies } from './strategyOptions';
+import { aiStrategies } from './strategy/strategyOptions';
 
 vi.mock('./raceState', () => ({
   createRace: vi.fn(),
   runToFlag: vi.fn(),
   raceResultOf: vi.fn(),
 }));
-vi.mock('./strategyOptions', () => ({ aiStrategies: vi.fn() }));
+vi.mock('./strategy/strategyOptions', () => ({ aiStrategies: vi.fn() }));
 vi.mock('./playerRace', () => ({ playerRaceOf: vi.fn(), runRace: vi.fn() }));
 
 const circuit: Circuit = {

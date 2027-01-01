@@ -64,15 +64,18 @@ function engineContextBlock(context, allowed) {
     rules: restrictImports([
       ...ENGINE_PURITY,
       ENGINE_INDEX_ONLY,
-      { regex: '^\\.(/index)?$', message: "A context's own files must not import its index.ts." },
-      { regex: '^\\.\\./testing(/|$)', message: 'Test helpers are for tests only.' },
+      {
+        regex: '^\\.{1,2}(/\\.\\.)*(/index)?$',
+        message: "A context's own files must not import its index.ts.",
+      },
+      { regex: '^(\\.\\./)+testing(/|$)', message: 'Test helpers are for tests only.' },
       ...(forbiddenOthers.length
-        ? [{ regex: `^\\.\\./${either(forbiddenOthers)}$`, message }]
+        ? [{ regex: `^(\\.\\./)+${either(forbiddenOthers)}$`, message }]
         : []),
       ...(forbiddenRoots.length
         ? [
             {
-              regex: `^\\.\\./${either(forbiddenRoots)}$`,
+              regex: `^(\\.\\./)+${either(forbiddenRoots)}$`,
               allowTypeImports: true,
               message: `${message} Only the types of the aggregate roots (${AGGREGATE_ROOTS.join(', ')}) are open to every context.`,
             },
@@ -84,7 +87,7 @@ function engineContextBlock(context, allowed) {
 
 /* The only code that may import the JSON in engine/data: each checks it against its schema. */
 const DATA_LOADERS = [
-  'engine/racing/overtakingSpots.ts',
+  'engine/racing/on-track/overtakingSpots.ts',
   'engine/world/circuitOutlines.ts',
   'engine/world/seed.ts',
 ];

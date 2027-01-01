@@ -19,3 +19,39 @@
   box-shadow: inset 0 0 0 1px var(--color-text-debug);
   font-weight: var(--font-weight-bold);
 }
+
+/*
+ * A stop is on: its tyre is ringed and the others step back, so that it shows at a glance, even for
+ * Hard, whose fill is as white as its ring. The others can still be picked, so they light up again.
+ */
+.boxing button[aria-pressed='false']:not(:hover, :focus-visible) {
+  opacity: 0.4;
+}
+
+.boxing button[aria-pressed='true'] {
+  position: relative;
+}
+
+.boxing button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--box-ring-reach, 4px));
+  border: 2px solid var(--color-text);
+  border-radius: var(--radius-round);
+  pointer-events: none;
+  animation: box-call 0.6s ease-out 3;
+}
+
+/* Closes in on the tyre as the stop is called, or as the lap it is planned for comes. */
+@keyframes box-call {
+  from {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boxing button[aria-pressed='true']::after {
+    animation: none;
+  }
+}

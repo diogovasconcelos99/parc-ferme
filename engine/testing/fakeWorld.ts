@@ -86,6 +86,7 @@ export const fakeBalance: Balance = {
     referenceLapInSeconds: 90,
     pacePointInSeconds: 0.12,
     stressWearFactor: 1.45,
+    lapTimeWearShare: 0,
     compounds: {
       soft: {
         paceOffsetInSeconds: 0,

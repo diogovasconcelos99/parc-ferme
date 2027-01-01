@@ -27,6 +27,7 @@ const tyres: TyreBalance = {
   referenceLapInSeconds: 90,
   pacePointInSeconds: 0.1,
   stressWearFactor: 2,
+  lapTimeWearShare: 0,
   wetTrack: fakeBalance.tyres.wetTrack,
   compounds: {
     ...fakeBalance.tyres.compounds,
@@ -195,7 +196,7 @@ describe('lapTime', () => {
 
   it('wears tyres faster and reaches the cliff sooner at a circuit harder on tyres', () => {
     /* At stress 4 the wear doubles, so the soft's cliff of 10 worn laps comes at tyre age 5. */
-    const harsh = { circuitWearMultiplier: wearMultiplier(4, tyres) };
+    const harsh = { circuitWearMultiplier: wearMultiplier({ tyreStress: 4 }, tyres) };
     expect(lap({ ...harsh, tyreAge: 4 })).toBeCloseTo(90 + 0.1 * 8);
     expect(lap({ ...harsh, tyreAge: 6 })).toBeCloseTo(90 + 0.1 * 12 + 1 * 2);
     expect(lap({ ...harsh, tyreAge: 6 })).toBeGreaterThan(lap({ tyreAge: 6 }));
@@ -204,20 +205,43 @@ describe('lapTime', () => {
 
 describe('wearMultiplier', () => {
   it('is 1 at the reference stress', () => {
-    expect(wearMultiplier(3, tyres)).toBe(1);
+    expect(wearMultiplier({ tyreStress: 3 }, tyres)).toBe(1);
   });
 
   it('multiplies by the factor for each step above it and divides for each step below', () => {
-    expect([1, 2, 3, 4, 5].map((stress) => wearMultiplier(stress, tyres))).toEqual([
+    expect([1, 2, 3, 4, 5].map((tyreStress) => wearMultiplier({ tyreStress }, tyres))).toEqual([
       0.25, 0.5, 1, 2, 4,
     ]);
+  });
+
+  it('leaves the lap time out at a share of 0', () => {
+    expect(wearMultiplier({ tyreStress: 4, referenceLapInSeconds: 108 }, tyres)).toBe(2);
+    expect(wearMultiplier({ tyreStress: 4, referenceLapInSeconds: 72 }, tyres)).toBe(2);
+  });
+
+  it('wears tyres more on a longer lap and less on a shorter one, by the share', () => {
+    /* Against the reference lap of 90 s, 108 s is 20% longer and 72 s is 20% shorter. */
+    const wearAt = (lapTimeWearShare: number, referenceLapInSeconds: number) =>
+      wearMultiplier({ tyreStress: 4, referenceLapInSeconds }, { ...tyres, lapTimeWearShare });
+
+    expect(wearAt(1, 108)).toBeCloseTo(2 * 1.2);
+    expect(wearAt(1, 72)).toBeCloseTo(2 * 0.8);
+    expect(wearAt(0.5, 108)).toBeCloseTo(2 * 1.1);
+  });
+
+  it('goes by the tyre stress alone on the reference lap, or at a circuit without one', () => {
+    const fullShare = { ...tyres, lapTimeWearShare: 1 };
+    expect(wearMultiplier({ tyreStress: 4, referenceLapInSeconds: 90 }, fullShare)).toBe(2);
+    expect(wearMultiplier({ tyreStress: 4 }, fullShare)).toBe(2);
   });
 });
 
 /* Round values, so every cliff can be worked out by hand: softs reach theirs at 10 worn laps. */
 const cliffTyres: TyreBalance = {
   ...fakeBalance.tyres,
+  referenceLapInSeconds: 90,
   stressWearFactor: 2,
+  lapTimeWearShare: 0,
   compounds: {
     ...fakeBalance.tyres.compounds,
     soft: { ...fakeBalance.tyres.compounds.soft, cliffLap: 10 },
@@ -256,6 +280,14 @@ describe('lastLapBeforeCliff', () => {
   it('brings the cliff sooner at a circuit harder on tyres, and later at a softer one', () => {
     expect(lastLapBeforeCliff(onSofts(0), 0, { tyreStress: 4 }, cliffTyres)).toBe(6);
     expect(lastLapBeforeCliff(onSofts(0), 0, { tyreStress: 2 }, cliffTyres)).toBe(21);
+  });
+
+  it('brings the cliff sooner on a longer lap once lap time counts', () => {
+    /* A lap twice the reference one wears softs twice as fast: they reach 10 worn laps at age 5. */
+    const longLap = { ...cliffCircuit, referenceLapInSeconds: 180 };
+    const fullShare = { ...cliffTyres, lapTimeWearShare: 1 };
+    expect(lastLapBeforeCliff(onSofts(0), 0, longLap, fullShare)).toBe(6);
+    expect(lastLapBeforeCliff(onSofts(0), 0, longLap, cliffTyres)).toBe(11);
   });
 
   it('has no cliff for a car that has retired', () => {
@@ -312,6 +344,19 @@ describe('tyreEstimates', () => {
       wetTrackLossInSeconds('soft', 0.5, tyres),
     );
     expect(soft?.wearInSecondsPerLap).toBe(dry[0]?.wearInSecondsPerLap);
+  });
+
+  it('wears faster and reaches the cliff sooner on a longer lap once lap time counts', () => {
+    const [soft] = tyreEstimates(
+      MAX_RATING,
+      { tyreStress: 3, referenceLapInSeconds: 180 },
+      { ...tyres, lapTimeWearShare: 1 },
+      0,
+    );
+
+    expect(soft?.newTyreLapInSeconds).toBeCloseTo(180);
+    expect(soft?.wearInSecondsPerLap).toBeCloseTo(0.2);
+    expect(soft?.lapsBeforeCliff).toBe(6);
   });
 
   it('matches the lap times of a stint: the same step every lap, until the laps before the cliff', () => {

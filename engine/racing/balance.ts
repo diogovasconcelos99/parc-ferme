@@ -1,7 +1,7 @@
 /** Tuning knobs of the race model. */
 import { z } from 'zod';
 
-/** How one tyre compound performs at a circuit of the reference tyre stress, 3. */
+/** How one tyre compound performs at a circuit of the reference tyre stress, 3, and lap. */
 const compoundBalanceSchema = z
   .strictObject({
     /** The time the compound adds to every lap on fresh tyres, in seconds: 0 for the soft. */
@@ -48,8 +48,8 @@ const tyreBalanceSchema = z
   .strictObject({
     /**
      * The lap time of a car with the top pace on fresh softs, with no noise, in seconds, at a
-     * circuit without a reference lap of its own. Gaps and strategies depend only on the
-     * differences between laps.
+     * circuit without a reference lap of its own. It is also the lap the compounds' wear is
+     * written for (see `lapTimeWearShare`).
      */
     referenceLapInSeconds: z.number().positive(),
     /** What one point of race pace is worth on a lap, in seconds. */
@@ -59,6 +59,12 @@ const tyreBalanceSchema = z
      * multiplies the wear by it, and each step below 3 divides by it.
      */
     stressWearFactor: z.number().positive(),
+    /**
+     * How much of a circuit's lap time goes into its tyre wear, from 0 to 1. At 0, a lap wears tyres
+     * the same however long it is. At 1, a lap 20% longer than `referenceLapInSeconds` wears them 20%
+     * more, and one 20% shorter 20% less.
+     */
+    lapTimeWearShare: z.number().min(0).max(1),
     compounds: z
       .strictObject({
         soft: compoundBalanceSchema,

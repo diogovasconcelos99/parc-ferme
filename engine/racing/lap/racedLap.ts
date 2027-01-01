@@ -15,18 +15,19 @@ import {
   PACE_NOISE_DRAWS,
   PASS_DRAWS_PER_CAR_LAP,
 } from '../raceDraws';
-import { lapNoiseDeviationInSeconds } from '../raceNoise';
 import { circuitLapValues, type CircuitLapValues } from '../strategy/tyres';
 import { wetnessOnLap } from '../weather/weather';
 import { firstRaceDraw } from '../weekendDraws';
 import { breaksDown } from './breakdowns';
 import { completeLap, givePenalties } from './completeLap';
 import { crashesOnLap, errorsOnLap } from './incidentRolls';
+import { lapNoiseInSeconds } from './lapNoise';
 import {
   clearLastStop,
   isStoppingOn,
   type LapOptions,
   type LapRun,
+  startsNextLap,
   type WorkingCar,
   type WorkingRace,
 } from './lapRun';
@@ -34,12 +35,11 @@ import { followingGapOf, nextLapWithoutNoiseInSeconds, overtakes, type PassRoll 
 import { changeLap, racedPitLossInSeconds } from './pitLoss';
 import { prepareNextSafetyCarLap, safetyCarCalledOn, safetyCarCallOf } from './safetyCarLap';
 
-/* Two uniform draws minus 1 spread with a standard deviation of 1 / sqrt(6): this makes it 1. */
-const TRIANGULAR_SCALE = Math.sqrt(6);
-
 /* The cars of a lap as it starts: a run for each one running, in running order. */
 interface StartedLap {
   readonly runs: readonly LapRun[];
+  /* Running at the flag, which the winner took before they could start the lap. */
+  readonly finishedBefore: readonly WorkingCar[];
   /* Retiring on the lap. Cars that crash out on it join them. */
   readonly newlyRetired: WorkingCar[];
   readonly retiredBefore: readonly WorkingCar[];
@@ -54,7 +54,7 @@ export function advanceRacedLap(
   const { circuit } = race;
   const lap = race.lapsCompleted + 1;
   const lapValues = circuitLapValues(circuit, balance.tyres);
-  const started = startLap(race, lap, lapValues, balance);
+  const started = startLap(race, lap, lapValues, balance, options);
   const { battles } = balance.overtaking;
   const spots = battles ? overtakingSpotsOf(circuit.id) : [];
   /* The cars on track, once traffic is settled, then the cars in the pits. */
@@ -65,8 +65,8 @@ export function advanceRacedLap(
 
   /* In finishing order. The sort is stable, so on a tie a car on track stays ahead of a pitting one. */
   const finishers = settled.sort((a, b) => a.finishInSeconds - b.finishInSeconds);
-  const { newlyRetired, retiredBefore } = started;
-  completeLap(race, { finishers, newlyRetired, retiredBefore }, balance);
+  const { finishedBefore, newlyRetired, retiredBefore } = started;
+  completeLap(race, { finishers, finishedBefore, newlyRetired, retiredBefore }, balance);
   givePenalties(race, spots, balance);
   if (race.safetyCar) prepareNextSafetyCarLap(race, race.safetyCar, balance, options);
 }
@@ -77,13 +77,11 @@ function startLap(
   lap: number,
   lapValues: CircuitLapValues,
   balance: RaceBalance,
+  { finish }: LapOptions,
 ): StartedLap {
-  const { seed } = race;
-  const carCount = race.cars.length;
-  const firstDrawOfLap =
-    firstRaceDraw(carCount) + carCount * (PACE_NOISE_DRAWS + (lap - 1) * DRAWS_PER_CAR_LAP);
   const wetness = wetnessOnLap(race.weather, lap);
   const runs: LapRun[] = [];
+  const finishedBefore: WorkingCar[] = [];
   const newlyRetired: WorkingCar[] = [];
   const retiredBefore: WorkingCar[] = [];
   for (const car of race.cars) {
@@ -94,20 +92,21 @@ function startLap(
       continue;
     }
     clearLastStop(car);
+    if (!startsNextLap(race, car, finish)) {
+      finishedBefore.push(car);
+      continue;
+    }
     if (breaksDown(race, car, lap, lapValues.referenceLapInSeconds)) {
       newlyRetired.push(car);
       continue;
     }
-    const draw = firstDrawOfLap + car.gridSlot * DRAWS_PER_CAR_LAP;
     const lapWithoutNoiseInSeconds = nextLapWithoutNoiseInSeconds(
       car,
       lapValues,
       wetness,
       balance.tyres,
     );
-    const triangular = floatAtDraw(seed, draw + 1) + floatAtDraw(seed, draw + 2) - 1;
-    const noise =
-      triangular * TRIANGULAR_SCALE * lapNoiseDeviationInSeconds(lapValues.referenceLapInSeconds);
+    const noise = lapNoiseInSeconds(race, lap, car, lapValues.referenceLapInSeconds);
     const isPitting = isStoppingOn(car, lap);
     const pitLossInSeconds = isPitting ? racedPitLossInSeconds(race, lap, car, balance) : 0;
     const lapInSeconds = lapWithoutNoiseInSeconds + noise + pitLossInSeconds;
@@ -127,7 +126,7 @@ function startLap(
     };
     runs.push(run);
   }
-  return { runs, newlyRetired, retiredBefore };
+  return { runs, finishedBefore, newlyRetired, retiredBefore };
 }
 
 /* Settles traffic at each of the circuit's overtaking spots, with the lap's contacts and errors. */
@@ -164,7 +163,7 @@ function settleAtSpots(
       errors: race.crashesEnabled ? errorsOnLap(race, lap, spots.length, balance) : undefined,
     });
   let battleLap = raceLap();
-  const called = safetyCarCalledOn(race, lap, { battleLap, newlyRetired, spots }, balance);
+  const called = safetyCarCalledOn(race, lap, { battleLap, newlyRetired, spots }, balance, options);
   if (called) {
     /* The lap again, with everything before the call just as it was. */
     for (const run of runs) {

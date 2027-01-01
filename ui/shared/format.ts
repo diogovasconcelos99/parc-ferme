@@ -92,6 +92,11 @@ export function raceGap(seconds: number): string {
   return `${sign}${minutesAndSeconds(size)}`;
 }
 
+/** The gap of a car that is laps down, without the seconds: "+1 lap", "+2 laps". */
+export function lapsDownGap(laps: number): string {
+  return `+${laps} ${laps === 1 ? 'lap' : 'laps'}`;
+}
+
 /**
  * A finishing or standings position: "P3", or NO_VALUE for null. A position that can still change,
  * in a season being raced, reads "P3 (running)".

@@ -16,6 +16,7 @@ const details: RaceDetails = {
   strategyCodes: ['M30H', 'S20M', 'S'],
   retiredOnLaps: [12],
   retirementCauses: ['crash'],
+  lapsDown: [0, 1],
   gapsToLeaderInSeconds: [0, 4.5],
   fastestLap: null,
   safetyCars: [],
@@ -50,6 +51,7 @@ describe('race result schema', () => {
   it.each([
     ['a strategy code missing', { ...details, strategyCodes: ['M30H', 'S20M'] }],
     ['a retirement lap too many', { ...details, retiredOnLaps: [12, 3] }],
+    ['the laps down of a car missing', { ...details, lapsDown: [0] }],
     ['a gap missing', { ...details, gapsToLeaderInSeconds: [0] }],
   ])('rejects details with %s', (_, wrong) => {
     expect(

@@ -146,6 +146,7 @@ describe('raceResultView', () => {
         strategyCodes: ['S'],
         retiredOnLaps: [],
         retirementCauses: [],
+        lapsDown: [0],
         gapsToLeaderInSeconds: [0],
         fastestLap: null,
         safetyCars: stays.map(([calledOnLap = 0, lastLap = 0]) => ({ calledOnLap, lastLap })),
@@ -166,6 +167,7 @@ describe('raceResultView', () => {
         strategyCodes: ['S', 'S'],
         retiredOnLaps: [],
         retirementCauses: [],
+        lapsDown: [0, 0],
         gapsToLeaderInSeconds: [0, 1],
         fastestLap: { driverId: 'bea', lap: 33, lapTimeInSeconds: 82.096 },
         safetyCars: [],
@@ -184,6 +186,32 @@ describe('raceResultView', () => {
     });
   });
 
+  it('shows the laps a lapped car is down for its gap, and the laps it ran', () => {
+    const race = {
+      ...fakeRace('north', [carl, ana, bea, dan], [carl, ana, bea, dan]),
+      details: {
+        strategyCodes: ['S', 'S', 'S', 'S'],
+        retiredOnLaps: [],
+        retirementCauses: [],
+        lapsDown: [0, 0, 1, 2],
+        gapsToLeaderInSeconds: [0, 62.349, 0, 0],
+        fastestLap: null,
+        safetyCars: [],
+        penalties: [],
+        wetRace: false,
+      },
+    };
+    vi.mocked(strategyOfCode).mockReturnValue({ startingCompound: 'soft', stops: [] });
+    vi.mocked(stintsOf).mockClear();
+
+    const view = raceResultView({ ...career, season: fakeSeason(2027, [race]) }, 1);
+
+    expect(view?.rows.slice(1).map(({ gap }) => gap)).toEqual(['+1:02.349', '+1 lap', '+2 laps']);
+    expect(view?.story?.result).toEqual({ value: 'P3', detail: '+1 lap behind the winner' });
+    const [winnersLaps = 0, ...lapsRun] = vi.mocked(stintsOf).mock.calls.map(([, laps]) => laps);
+    expect(lapsRun.map((laps) => winnersLaps - laps)).toEqual([0, 1, 2]);
+  });
+
   it('has the penalties added at the flag for classified cars, and where the player was before', () => {
     const penalties = ['bea', 'dan'].map((driverId) => ({
       driverId,
@@ -197,6 +225,7 @@ describe('raceResultView', () => {
         strategyCodes: ['S', 'S', 'S', 'S'],
         retiredOnLaps: [4],
         retirementCauses: ['mechanical' as const],
+        lapsDown: [0, 0, 0],
         gapsToLeaderInSeconds: [0, 1, 4],
         fastestLap: null,
         safetyCars: [],
@@ -278,6 +307,7 @@ describe('raceResultView', () => {
         strategyCodes: ['carl-code', 'ana-code', 'bea-code', 'dan-code'],
         retiredOnLaps: [30, 4],
         retirementCauses: ['mechanical' as const, 'crash' as const],
+        lapsDown: [0, 0],
         gapsToLeaderInSeconds: [0, 62.349],
         fastestLap: null,
         safetyCars: [],
@@ -329,6 +359,7 @@ describe('raceResultView', () => {
         details: {
           ...race.details,
           strategyCodes: ['carl-code', 'bea-code', 'dan-code', 'ana-code'],
+          lapsDown: [0],
           gapsToLeaderInSeconds: [0],
           fastestLap: null,
           safetyCars: [],

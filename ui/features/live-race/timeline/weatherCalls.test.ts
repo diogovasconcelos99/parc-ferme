@@ -78,6 +78,18 @@ describe('weatherCallsOf', () => {
     ]);
   });
 
+  it('has none for a lap a lapped car does not run', () => {
+    const atFlag = raceAfter(4, 'wet');
+    const finished = atFlag.race.cars.map((raceCar) => ({ ...raceCar, lapsCompleted: 2 }));
+    const races = [
+      raceAfter(1, 'wet'),
+      raceAfter(2, 'wet'),
+      { ...atFlag, playerStops: [], race: { ...atFlag.race, cars: finished } },
+    ];
+
+    expect(weatherCallsOf(races, []).map(({ lap }) => lap)).toEqual([2]);
+  });
+
   it('does not ask about a lap the player has made the call for', () => {
     const calls: RaceCall[] = [{ lap: 3, boxFor: null, safetyCarCalledOnLap: null }];
 

@@ -14,7 +14,6 @@ import {
   safetyCarStopCostInSeconds,
   stopCostInSeconds,
   stopOnLapPlanner,
-  stintsOf,
   wingChangeInSeconds,
   type Career,
   type Stint,
@@ -22,6 +21,7 @@ import {
   type TyreCompound,
 } from '../../../../engine';
 import { damageAt, damageToAnswerAt, stayingOutLossOf } from '../timeline/damage';
+import { finalLapOf, stintsToFlag } from '../timeline/lapsDown';
 import { penaltyAtStopOn } from '../timeline/penalties';
 import type { CallSlot } from './pitCalls';
 import { raceForecastOf } from '../timeline/rain';
@@ -102,9 +102,11 @@ export function pitPlansView(
   const options = { runsLap: safetyCar !== undefined || hit !== undefined };
   const stayingOut = planAfter(null, options);
   const nextStop = stayingOut.stops.find((stop) => stop.lap > lap);
+  const { running } = raceAt(timeline, raceTimeInSeconds);
+  const lastLap = finalLapOf(timeline, running, playerDriverId);
   return {
     boxing: {
-      stints: stintsOf(planAfter(boxFor, options), timeline.laps),
+      stints: stintsToFlag(planAfter(boxFor, options), lastLap),
       note: [
         rejoinNoteOf(placeAfterLosing(timeline, playerDriverId, choiceFromInSeconds, timeLost())),
         reasonsToBox(),
@@ -114,7 +116,7 @@ export function pitPlansView(
       selected: boxingFor !== null,
     },
     stayingOut: {
-      stints: stintsOf(stayingOut, timeline.laps),
+      stints: stintsToFlag(stayingOut, lastLap),
       note: stayingOutNote(),
       selected: boxingFor === null,
     },

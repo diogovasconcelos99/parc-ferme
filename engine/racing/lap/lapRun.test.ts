@@ -3,7 +3,13 @@ import { floatAtDraw } from '../../shared';
 import { setupOf, workingCopyOf } from '../../testing/fakeRace';
 import { createRace } from '../createRace';
 import { firstSafetyCarDrawOfLap, SAFETY_CAR_DRAWS_PER_LAP } from '../raceDraws';
-import { clearLastStop, isStoppingOn, safetyCarRollOf, type WorkingCar } from './lapRun';
+import {
+  clearLastStop,
+  isStoppingOn,
+  safetyCarRollOf,
+  startsNextLap,
+  type WorkingCar,
+} from './lapRun';
 
 /* The real draws, recorded, so a test can see which ones are taken. */
 vi.mock('../../shared', async (importOriginal) => {
@@ -83,5 +89,21 @@ describe('safetyCarRollOf', () => {
 
     expect(carDraws).toHaveLength(laps * 3 * 2);
     expect(new Set([...carDraws, ...lapDraws]).size).toBe(carDraws.length + lapDraws.length);
+  });
+});
+
+describe('startsNextLap', () => {
+  const race = { lapsCompleted: 8 };
+  const car = { retiredOnLap: null, lapsCompleted: 8, raceTimeInSeconds: 900 };
+
+  it('is true of a running car, until the winner has taken the flag', () => {
+    expect(startsNextLap(race, car)).toBe(true);
+    expect(startsNextLap(race, car, { flagAtInSeconds: 900.1 })).toBe(true);
+    expect(startsNextLap(race, car, { flagAtInSeconds: 900 })).toBe(false);
+  });
+
+  it('is never true again once a car has missed a lap or retired', () => {
+    expect(startsNextLap(race, { ...car, lapsCompleted: 7 })).toBe(false);
+    expect(startsNextLap(race, { ...car, retiredOnLap: 8 })).toBe(false);
   });
 });

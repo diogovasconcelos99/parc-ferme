@@ -49,6 +49,7 @@ export {
   lastLapBeforeCliff,
   meetsCompoundRule,
   passOddsOnNextLap,
+  isFinishNear,
   playRace,
   planTimeInSeconds,
   playerRaceOf,

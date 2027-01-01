@@ -12,6 +12,7 @@
  * changing one car's strategy never changes another car's luck.
  */
 import type { RaceBalance } from './balance';
+import { isFinishNear, isRaceFinished, lapsToSettledFinish } from './finish';
 import type { LapOptions, WorkingRace } from './lap/lapRun';
 import { advanceRacedLap } from './lap/racedLap';
 import { advanceSafetyCarLap } from './lap/safetyCarLap';
@@ -36,6 +37,9 @@ import type { RaceState } from './schema';
  * bring out the safety car (see safetyCar.ts), and every team then weighs a stop as its car next
  * reaches the pit entry. In both cases the player's call for the lap comes first. A driver at fault
  * for contact may get a penalty as the lap ends (see penalties.ts).
+ *
+ * Near the end of the race `options.finish` says when the winner takes the flag, and a car yet to start
+ * the lap by then has finished its race (see finish.ts). Without it every running car runs the lap.
  */
 export function stepLap(
   race: RaceState,
@@ -49,34 +53,29 @@ export function stepLap(
 }
 
 /**
- * The race at the chequered flag, with no stops for decisions on the way: every lap still to run,
- * each run as `stepLap` runs it, so the race ends just as it would lap by lap. The state is copied
- * once, not on every lap. A race already over comes back as it was, copied.
+ * The race at the chequered flag, with no stops for decisions on the way: the last state `lapsToFlag`
+ * gives. The state is copied once until the finish is near, not on every lap. A race already over comes
+ * back as it was, copied.
  */
 export function runToFlag(race: RaceState, balance: RaceBalance): RaceState {
   const working: WorkingRace = { ...race, cars: race.cars.map((car) => ({ ...car })) };
-  while (!isRaceFinished(working)) advanceLap(working, balance);
-  return working;
+  while (!isRaceFinished(working) && !isFinishNear(working, balance)) advanceLap(working, balance);
+  return lapsToFlag(working, balance).at(-1) ?? working;
 }
 
 /**
  * Every state of a race from this one to the chequered flag: the race as it is, then the race after
- * each lap still to run, each run as `stepLap` runs it, so the last one is the race `runToFlag`
- * gives. Index i holds the race after i more laps. A race already over gives only itself.
+ * each lap still to run, each run as `stepLap` runs it, with the cars the winner has lapped finishing
+ * on fewer (see finish.ts). Index i holds the race after i more laps. A race already over gives only
+ * itself.
  */
 export function lapsToFlag(race: RaceState, balance: RaceBalance): RaceState[] {
-  const states = [race];
-  let latest = race;
-  while (!isRaceFinished(latest)) {
-    latest = stepLap(latest, balance);
-    states.push(latest);
-  }
-  return states;
-}
-
-/** Whether every lap has been run: the chequered flag. */
-export function isRaceFinished(race: Pick<RaceState, 'lapsCompleted' | 'circuit'>): boolean {
-  return race.lapsCompleted >= race.circuit.laps;
+  const laps = lapsToSettledFinish(
+    race,
+    { raceOf: (state) => state, runLap: (state, finish) => stepLap(state, balance, { finish }) },
+    balance,
+  );
+  return [race, ...laps];
 }
 
 /* Runs the next lap on a working copy, changing it in place, on track or behind the safety car. */

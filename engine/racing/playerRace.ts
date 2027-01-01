@@ -20,7 +20,9 @@ import type { RaceBalance } from './balance';
 import { damageAfterStop } from './on-track/damage';
 import { forecastOf } from './weather/forecast';
 import { stopsForWeather } from './lap/teamStops';
-import { isRaceFinished, stepLap } from './raceState';
+import { isRaceFinished, lapsToSettledFinish } from './finish';
+import type { FinishOptions } from './lap/lapRun';
+import { stepLap } from './raceState';
 import type { PlannedStop, RaceState, TyreCompound } from './schema';
 import { stopsAfterStayingOut } from './strategy/stayingOut';
 import { replanStops } from './strategy/strategyOptions';
@@ -182,7 +184,9 @@ export function withWeatherPlan(playerRace: PlayerRace, balance: RaceBalance): P
  * call for it, if any, changes the player's stops (`stopsAfterCall`), then the stop planned for
  * it, if any, goes into the race. A call about a safety car on the very lap it is called on waits
  * until the car reaches the pit entry, so it cannot change the lap before the safety car came out.
- * Calls for laps already run are left out, so the calls made so far can be given whole. Throws for
+ * Calls for laps already run are left out, so the calls made so far can be given whole. A late call can
+ * change when the winner takes the flag, so once the finish is near (`isFinishNear`) the race is only
+ * right from the first lap it was. Throws for
  * calls out of order (see `withCall`) or two of the same kind for one lap.
  */
 export function playRace(
@@ -196,13 +200,14 @@ export function playRace(
       throw new RangeError(`The call for lap ${call.lap} is out of lap order`);
     }
   }
-  const laps: PlayerRace[] = [];
-  let current = playerRace;
-  while (!isRaceFinished(current.race)) {
-    current = runLap(current, balance, calls);
-    laps.push(current);
-  }
-  return laps;
+  return lapsToSettledFinish(
+    playerRace,
+    {
+      raceOf: ({ race }) => race,
+      runLap: (before, finish) => runLap(before, balance, calls, finish),
+    },
+    balance,
+  );
 }
 
 /**
@@ -225,6 +230,7 @@ function runLap(
   playerRace: PlayerRace,
   balance: RaceBalance,
   calls: readonly RaceCall[],
+  finish: FinishOptions | undefined,
 ): PlayerRace {
   const { playerDriverId, race } = playerRace;
   const lap = race.lapsCompleted + 1;
@@ -242,6 +248,7 @@ function runLap(
     beforeLap = { ...beforeLap, playerStops: stopsAfterCall(beforeLap, call, balance) };
   }
   const after = stepLap(raceWithPlayerStops(beforeLap), balance, {
+    finish,
     calledDriverId: isCalled ? playerDriverId : undefined,
     safetyCarCall: safetyCarCall && {
       driverId: playerDriverId,

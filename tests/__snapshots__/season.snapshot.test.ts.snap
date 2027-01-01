@@ -23,8 +23,8 @@ exports[`season snapshots > keeps every race of a seeded season 1`] = `
   "hermanos-rodriguez: pole kimi-antonelli | lewis-hamilton, max-verstappen, lando-norris | out: sergio-perez, esteban-ocon, lance-stroll, arvid-lindblad, liam-lawson",
   "interlagos: pole max-verstappen | charles-leclerc, max-verstappen, george-russell | out: valtteri-bottas, kimi-antonelli, lando-norris, nico-hulkenberg, alexander-albon",
   "las-vegas: pole george-russell | george-russell, lando-norris, lewis-hamilton | out: sergio-perez, oliver-bearman, fernando-alonso",
-  "lusail: pole george-russell | max-verstappen, lewis-hamilton, oscar-piastri | out: lance-stroll, franco-colapinto, sergio-perez, valtteri-bottas",
-  "yas-marina: pole lando-norris | max-verstappen, charles-leclerc, lando-norris | out: sergio-perez, kimi-antonelli, lewis-hamilton, nico-hulkenberg, fernando-alonso",
+  "lusail: pole george-russell | max-verstappen, lewis-hamilton, oscar-piastri | out: franco-colapinto, sergio-perez, valtteri-bottas",
+  "yas-marina: pole lando-norris | max-verstappen, charles-leclerc, lando-norris | out: sergio-perez, lance-stroll, kimi-antonelli, lewis-hamilton, nico-hulkenberg, fernando-alonso",
 ]
 `;
 
@@ -64,8 +64,8 @@ exports[`season snapshots > keeps the final standings of that season 1`] = `
     "18. alexander-albon 0 pts, 0 wins",
     "19. fernando-alonso 0 pts, 0 wins",
     "20. sergio-perez 0 pts, 0 wins",
-    "21. lance-stroll 0 pts, 0 wins",
-    "22. valtteri-bottas 0 pts, 0 wins",
+    "21. valtteri-bottas 0 pts, 0 wins",
+    "22. lance-stroll 0 pts, 0 wins",
   ],
 }
 `;

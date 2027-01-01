@@ -149,3 +149,26 @@ describe('placeWithPenalties', () => {
     expect(placeOf('carl', [], 200)).toBeNull();
   });
 });
+
+describe('placeWithPenalties with a lapped car', () => {
+  /* Bea wins at 198 s, Ana second at 200 s. Carl, home on lap 1 at 201 s, is a lap down. */
+  const laps = fakeRaceLaps.map((state, lap) => ({
+    ...state,
+    cars: state.cars.map((car) =>
+      car.entry.driverId === 'carl'
+        ? { ...car, retiredOnLap: null, lapsCompleted: Math.min(lap, 1) }
+        : car,
+    ),
+  }));
+  const placeOf = (driverId: string, penalty: Penalty) => {
+    const timeline = raceTimelineOf(
+      laps.map((state, lap) => ({ ...state, penalties: lap === 2 ? [penalty] : [] })),
+    );
+    return placeWithPenalties(timeline, raceAt(timeline, 300).running, driverId, 300);
+  };
+
+  it('never puts a car behind one that is more laps down', () => {
+    expect(placeOf('ana', penaltyOf('ana', { sizeInSeconds: 500 }))).toBe(2);
+    expect(placeOf('bea', penaltyOf('bea', { sizeInSeconds: 500 }))).toBe(2);
+  });
+});

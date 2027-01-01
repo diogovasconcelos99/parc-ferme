@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { namesOf } from '../../shared/names';
 import { stubById } from '../../testing/engineStubs';
 import { fakeCareer, fakeNames } from '../../testing/fakeCareer';
+import { fakeLappedRaceLaps } from '../../testing/fakeLappedRaceLaps';
 import { fakeRaceLaps } from '../../testing/fakeRaceLaps';
 import { fakeSafetyCarRaceLaps } from '../../testing/fakeSafetyCarRaceLaps';
 import {
@@ -482,6 +483,16 @@ describe('liveRaceView', () => {
       ['ana', '1:40.000', 'personal-best'],
       ['carl', '-', null],
     ]);
+  });
+
+  it('gives the gap of a lapped car in laps, and the seconds to the car ahead as its interval', () => {
+    const lapped = raceTimelineOf(fakeLappedRaceLaps);
+    const carlAt = (raceTimeInSeconds: number) =>
+      liveRaceView(career, lapped, raceTimeInSeconds, true).rows[2];
+
+    expect(carlAt(379)).toMatchObject({ gap: '+1:30.000', interval: '+1:00.000' });
+    expect(carlAt(380)).toMatchObject({ gap: '+1 lap', interval: '+2:00.000', tookFlag: false });
+    expect(carlAt(570)).toMatchObject({ gap: '+1 lap', position: 3, tookFlag: true });
   });
 
   it("gives the winner's race time once they take the flag, and marks who has taken it", () => {

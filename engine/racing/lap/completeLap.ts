@@ -16,15 +16,20 @@ import { forecastOf } from '../weather/forecast';
 import type { LapRun, WorkingCar, WorkingRace } from './lapRun';
 import { extraStopInSeconds } from './pitLoss';
 
-/** Moves the race on by a lap its finishers have run, given in finishing order. */
+/**
+ * Moves the race on by a lap its finishers have run, given in finishing order. The cars that had
+ * finished their race before it come after them, the order they are classified in.
+ */
 export function completeLap(
   race: WorkingRace,
   {
     finishers,
+    finishedBefore,
     newlyRetired,
     retiredBefore,
   }: {
     readonly finishers: readonly LapRun[];
+    readonly finishedBefore: readonly WorkingCar[];
     readonly newlyRetired: readonly WorkingCar[];
     readonly retiredBefore: readonly WorkingCar[];
   },
@@ -56,7 +61,12 @@ export function completeLap(
       car.tyreAge += 1;
     }
   }
-  race.cars = [...finishers.map((run) => run.car), ...newlyRetired, ...retiredBefore];
+  race.cars = [
+    ...finishers.map((run) => run.car),
+    ...finishedBefore,
+    ...newlyRetired,
+    ...retiredBefore,
+  ];
   race.lapsCompleted = lap;
 }
 

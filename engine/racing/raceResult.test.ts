@@ -35,6 +35,7 @@ describe('raceResultOf', () => {
     ...carOf(finished, entry.driverId),
     gridSlot,
     startingCompound: 'soft',
+    lapsCompleted: raced.retiredOnLap === null ? finished.circuit.laps : raced.retiredOnLap - 1,
     ...raced,
   });
   /*
@@ -87,11 +88,63 @@ describe('raceResultOf', () => {
       strategyCodes: ['S5M', 'S3H6S', 'S4H', 'S'],
       retiredOnLaps: [7, 3],
       retirementCauses: ['mechanical', 'mechanical'],
+      lapsDown: [0, 0],
       gapsToLeaderInSeconds: [0, 12.346],
       fastestLap: { driverId: 'a', lap: 2, lapTimeInSeconds: 88.123 },
       safetyCars: [{ calledOnLap: 1, lastLap: 3 }],
       penalties: [],
       wetRace: false,
+    });
+  });
+
+  describe('with lapped cars', () => {
+    /* c wins. Then a, a lap down, b the same 3 s later, and d, two laps down, though home first of them. */
+    const onLaps = (entry: Entry, gridSlot: number, lapsCompleted: number, seconds: number) => ({
+      ...carAt(entry, gridSlot, {
+        raceTimeInSeconds: seconds,
+        retiredOnLap: null,
+        stopsMade: [{ lap: 5, compound: 'medium' as const }],
+      }),
+      lapsCompleted,
+    });
+    const lapped: RaceState = {
+      ...atTheFlag,
+      cars: [
+        onLaps(c, 2, 10, 900),
+        onLaps(a, 0, 9, 950),
+        onLaps(b, 1, 9, 953),
+        onLaps(d, 3, 8, 920),
+      ],
+    };
+
+    it('classifies by laps completed, then by time, with gaps to the first car on as many', () => {
+      const result = raceResultOf(lapped, [], balance);
+
+      expect(result.classified).toEqual([c, a, b, d]);
+      expect(result.details?.lapsDown).toEqual([0, 1, 1, 2]);
+      expect(result.details?.gapsToLeaderInSeconds).toEqual([0, 0, 3, 0]);
+      expect(raceResultSchema.parse(result)).toEqual(result);
+    });
+
+    it('moves a car down by its penalty only among those on as many laps', () => {
+      const penalties = [
+        { driverId: 'c', givenOnLap: 2, sizeInSeconds: 60, servedOnLap: null },
+        { driverId: 'a', givenOnLap: 2, sizeInSeconds: 60, servedOnLap: null },
+      ];
+      const result = raceResultOf({ ...lapped, penalties }, [], balance);
+
+      expect(result.classified).toEqual([c, b, a, d]);
+      expect(result.details?.gapsToLeaderInSeconds).toEqual([0, 0, 57, 0]);
+    });
+
+    it('lists the laps a disqualified car is down after those of the classified ones', () => {
+      const onOneCompound = lapped.cars.map((car) =>
+        car.entry.driverId === 'b' ? { ...car, stopsMade: [] } : car,
+      );
+      const result = raceResultOf({ ...lapped, cars: onOneCompound }, [], balance);
+
+      expect(result.disqualified).toEqual([b]);
+      expect(result.details?.lapsDown).toEqual([0, 1, 2, 1]);
     });
   });
 
@@ -231,6 +284,7 @@ describe('raceResultOf', () => {
         strategyCodes: ['S5M', 'S4H', 'S', 'S6S'],
         retiredOnLaps: [3],
         retirementCauses: ['mechanical'],
+        lapsDown: [0, 0, 0],
         gapsToLeaderInSeconds: [0, 10.5],
         fastestLap: { driverId: 'a', lap: 2, lapTimeInSeconds: 88.123 },
         safetyCars: [{ calledOnLap: 1, lastLap: 3 }],

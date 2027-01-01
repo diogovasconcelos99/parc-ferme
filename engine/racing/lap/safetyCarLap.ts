@@ -23,6 +23,7 @@ import {
   isStoppingOn,
   type LapOptions,
   type LapRun,
+  startsNextLap,
   type WorkingCar,
   type WorkingRace,
 } from './lapRun';
@@ -30,7 +31,10 @@ import { followingGapOf } from './passOdds';
 import { extraStopInSeconds, pitLossOf } from './pitLoss';
 import { damagePlansOf, stopsOfPlayerStayingOut, teamStopsOnLap } from './teamStops';
 
-/** The safety car the incidents of a lap bring out, if any. */
+/**
+ * The safety car the incidents of a lap bring out, if any: none that happen once the winner has taken
+ * the flag.
+ */
 export function safetyCarCalledOn(
   race: WorkingRace,
   lap: number,
@@ -44,6 +48,7 @@ export function safetyCarCalledOn(
     readonly spots: readonly OvertakingSpot[];
   },
   { safetyCar: balance }: Pick<RaceBalance, 'safetyCar'>,
+  { finish }: LapOptions,
 ): SafetyCarCalled | undefined {
   const { chanceAfterCrash, chanceAfterMechanicalFailure } = balance;
   const causes: SafetyCarCause[] = [];
@@ -71,12 +76,15 @@ export function safetyCarCalledOn(
       });
     }
   }
+  const inRace = finish
+    ? causes.filter((cause) => cause.happenedAtInSeconds < finish.noSafetyCarFromInSeconds)
+    : causes;
   /* Nearly every lap ends here, which keeps races fast. */
-  if (causes.length === 0) return undefined;
+  if (inRace.length === 0) return undefined;
   const { seed, circuit, cars } = race;
   const firstDraw = firstSafetyCarDrawOfLap(cars.length, circuit.laps, lap);
   return safetyCarBroughtOut(
-    causes,
+    inRace,
     {
       call: floatAtDraw(seed, firstDraw),
       laps: [floatAtDraw(seed, firstDraw + 1), floatAtDraw(seed, firstDraw + 2)],
@@ -161,6 +169,7 @@ export function advanceSafetyCarLap(
   const pitEntryAt = pitEntryAtOf(circuit.id);
   const isQueueing = lap >= safetyCar.joinsOnLap;
   const runs: (LapRun & SafetyCarRun)[] = [];
+  const finishedBefore: WorkingCar[] = [];
   const newlyRetired: WorkingCar[] = [];
   const retiredBefore: WorkingCar[] = [];
   for (const car of race.cars) {
@@ -169,6 +178,10 @@ export function advanceSafetyCarLap(
     if (car.fightBack) car.fightBack = undefined;
     if (car.retiredOnLap !== null) {
       retiredBefore.push(car);
+      continue;
+    }
+    if (!startsNextLap(race, car, options.finish)) {
+      finishedBefore.push(car);
       continue;
     }
     if (breaksDown(race, car, lap, referenceLapInSeconds)) {
@@ -208,7 +221,7 @@ export function advanceSafetyCarLap(
   );
   /* Nobody is held up behind the safety car: the lap is what it is. */
   for (const run of finishers) run.cleanAirFinishInSeconds = run.finishInSeconds;
-  completeLap(race, { finishers, newlyRetired, retiredBefore }, balance);
+  completeLap(race, { finishers, finishedBefore, newlyRetired, retiredBefore }, balance);
   prepareNextSafetyCarLap(race, safetyCar, balance, options);
   race.lastLapMoves = [];
   race.lastLapIncidents = [];
@@ -225,7 +238,7 @@ export function prepareNextSafetyCarLap(
   const { circuit, lapsCompleted } = race;
   if (lapsCompleted !== safetyCar.lastLap - 1) return;
   const runs = race.cars
-    .filter((car) => car.retiredOnLap === null)
+    .filter((car) => startsNextLap(race, car))
     .map((car) => ({
       startInSeconds: car.raceTimeInSeconds,
       finishInSeconds: car.raceTimeInSeconds,
@@ -263,7 +276,7 @@ function planStopsOnNextLap(
   const stopsOf = teamStopsOnLap(race, safetyCar, nextLap, balance);
   for (const car of race.cars) {
     const { driverId } = car.entry;
-    if (car.retiredOnLap !== null || driverId === safetyCarCall?.driverId) continue;
+    if (!startsNextLap(race, car) || driverId === safetyCarCall?.driverId) continue;
     if (firstPitEntryLaps[driverId] !== nextLap) continue;
     const stops = stopsOf(car, car.damage);
     if (!stops) continue;

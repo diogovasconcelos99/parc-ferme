@@ -129,7 +129,8 @@ Start race on the strategy screen opens the live race view (`ui/features/live-ra
 race order with its stints so far (the last three, where it has had more), its time over the last lap it completed, its interval to the car
 ahead and its gap to the leader, and the player's next planned stop. It opens paused on the grid
 and plays on a race clock, where at 1x a second on screen is a second of the race, up to 32x. Each car moves on as it crosses the line, and
-is measured there against the cars ahead's times at the same line. Beside the table, a map of the
+is measured there against the cars ahead's times at the same line. A car a lap or more behind the leader
+has its gap in laps ("+1 lap"), and finishes on the lap it is on when the winner takes the flag. Beside the table, a map of the
 circuit (its outline from `circuitOutlines.json`) shows a dot for each running car, labelled with
 its position, the player's filled. A dot runs its lap at an even speed by distance, from line to
 line; on an in-lap it keeps the pace of a lap without the stop into the pit lane, stands beside
@@ -214,7 +215,7 @@ The default `npm run simulate` report ends with how the seasons play out
 round that decides the drivers' title.
 
 The race result shows each car's stints (compound and laps completed, such as "S 26 · M 32") and
-each finisher's gap to the winner, or the lap a retired car broke down on. The laps the safety car was
+each finisher's gap to the winner, in laps for a lapped car ("+1 lap"), or the lap a retired car broke down on. The laps the safety car was
 out go under the title. A car that took the
 flag against the pit rules is disqualified (DSQ): `raceResultOf` lists it in the result's
 `disqualified` (missing when no car is, and in results saved before), after the retired cars, with
@@ -222,7 +223,7 @@ no position or points, so the cars behind move up; its Gap reads "Pit rules", wi
 its title, and it counts as a start but not a DNF. Results keep the stints and gaps in
 their `details`, written short to keep saves small: each car's strategy as raced as a strategy
 code (`engine/racing/strategy/strategyCode.ts`, "M27H" for medium, then hard from lap 28), each retired
-car's lap of retirement, each finisher's gap, to the thousandth, the race's fastest lap, which
+car's lap of retirement, the laps each finisher is down and its gap to the first car on as many laps, to the thousandth, the race's fastest lap, which
 the screen shows above the result, and the laps each safety car was out. Other laps are never stored, and results saved before the details
 were kept show "-" in their place.
 

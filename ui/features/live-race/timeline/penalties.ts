@@ -4,7 +4,8 @@
  * the clock, so nothing here tells of one before its time.
  */
 import { pendingPenaltyInSeconds, type Penalty } from '../../../../engine';
-import type { CarTimeline, RaceMoment, RaceTimeline } from './raceTimeline';
+import { lapsDownOf } from './lapsDown';
+import { hasTakenFlag, type CarTimeline, type RaceMoment, type RaceTimeline } from './raceTimeline';
 
 type Penalised = Pick<RaceTimeline, 'raceStates' | 'cars'>;
 
@@ -78,22 +79,30 @@ export function penaltyAtStopOn(
 /**
  * The place a driver would have if every penalty still to be served were added now, from the running
  * cars in race order: an estimate until every car is home, when it is their place in the result. Gaps
- * count to the thousandth, as they do there.
+ * count to the thousandth, as they do there, and no penalty puts a car behind one that is more laps
+ * down.
  * Null when they are not among those cars.
  */
 export function placeWithPenalties(
-  timeline: Penalised,
+  timeline: Penalised & Pick<RaceTimeline, 'timingPointsPerLap'>,
   running: RaceMoment['running'],
   driverId: string,
   raceTimeInSeconds: number,
 ): number | null {
   const leaderTimes = running[0]?.car.timingTimesInSeconds ?? [];
+  const lapsDownByPlace = lapsDownOf(timeline, running);
   let gapAheadInSeconds = 0;
-  const cars = running.map(({ car, pointsPassed }) => {
+  const cars = running.map((runner, index) => {
+    const { car, pointsPassed } = runner;
     const gapInSeconds =
       (car.timingTimesInSeconds[pointsPassed] ?? 0) - (leaderTimes[pointsPassed] ?? 0);
-    /* It has yet to get where the leader was back then, so it is at least that far behind. */
-    const leaderNextInSeconds = leaderTimes[pointsPassed + 1] ?? Infinity;
+    /*
+     * It has yet to get where the leader was back then, so it is at least that far behind. A lapped car
+     * that has finished never will.
+     */
+    const leaderNextInSeconds = hasTakenFlag(runner)
+      ? Infinity
+      : (leaderTimes[pointsPassed + 1] ?? Infinity);
     /* A car passed since then was still ahead there: the order on the road comes first. */
     gapAheadInSeconds = Math.max(
       gapAheadInSeconds,
@@ -103,13 +112,14 @@ export function placeWithPenalties(
     const penaltyInSeconds = pendingPenaltyAt(timeline, car.entry.driverId, raceTimeInSeconds);
     return {
       driverId: car.entry.driverId,
+      lapsDown: lapsDownByPlace[index] ?? 0,
       millisecondsBehind:
         Math.round(gapAheadInSeconds * 1000) + Math.round(penaltyInSeconds * 1000),
     };
   });
   /* The sort is stable, so on a tie the car ahead on the road stays ahead. */
   const place = cars
-    .sort((a, b) => a.millisecondsBehind - b.millisecondsBehind)
+    .sort((a, b) => a.lapsDown - b.lapsDown || a.millisecondsBehind - b.millisecondsBehind)
     .findIndex((car) => car.driverId === driverId);
   return place < 0 ? null : place + 1;
 }

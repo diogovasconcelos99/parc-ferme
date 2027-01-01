@@ -14,7 +14,8 @@ import {
 import type { RaceBalance } from './balance';
 import { createRace } from './createRace';
 import { lapNoiseDeviationInSeconds, noisyFollowingGapInSeconds } from './raceNoise';
-import { isRaceFinished, lapsToFlag, runToFlag, stepLap } from './raceState';
+import { isRaceFinished } from './finish';
+import { lapsToFlag, runToFlag, stepLap } from './raceState';
 import type { RaceState } from './schema';
 import { currentCompound, lapTime } from './strategy/tyres';
 

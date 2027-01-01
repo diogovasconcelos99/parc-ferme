@@ -7,6 +7,7 @@
 import type { RaceCall } from '../../../../engine';
 import { pitEntryAtInSeconds } from '../circuit-map/carPlaces';
 import type { CircuitPaths } from '../circuit-map/circuitPaths';
+import { finalLapOf } from '../timeline/lapsDown';
 import { raceAt, type RaceTimeline } from '../timeline/raceTimeline';
 import { safetyCarAt } from '../timeline/safetyCarPeriods';
 
@@ -17,8 +18,8 @@ export type CallSlot = Pick<RaceCall, 'lap' | 'safetyCarCalledOnLap'>;
  * What a call made at `raceTimeInSeconds` is for: the lap the player's car is on until it
  * reaches the pit entry, the next one after. From the moment the safety car is called until the car
  * next reaches the pit entry, it is about the safety car, on the very lap its team weighs a stop on.
- * Null once the car has broken down or taken the flag, or when that lap is the last, where no stop
- * can be made.
+ * Null once the car has broken down or taken the flag, or when that lap is its last as things stand,
+ * where no stop can be made: a lapped car runs fewer than the race.
  */
 export function nextCallAt(
   timeline: RaceTimeline,
@@ -26,9 +27,8 @@ export function nextCallAt(
   playerDriverId: string,
   raceTimeInSeconds: number,
 ): CallSlot | null {
-  const player = raceAt(timeline, raceTimeInSeconds).running.find(
-    ({ car }) => car.entry.driverId === playerDriverId,
-  );
+  const { running } = raceAt(timeline, raceTimeInSeconds);
+  const player = running.find(({ car }) => car.entry.driverId === playerDriverId);
   if (!player) return null;
   const lap = player.lapsCompleted + 1;
   const entryInSeconds = pitEntryAtInSeconds(timeline, paths, player.car, lap);
@@ -37,7 +37,7 @@ export function nextCallAt(
   const safetyCar = safetyCarAt(timeline.safetyCarPeriods, raceTimeInSeconds);
   const teamsLap = safetyCar?.firstPitEntryLaps[playerDriverId] ?? 0;
   const callLap = Math.max(nextLapToBox, teamsLap);
-  if (callLap >= timeline.laps) return null;
+  if (callLap >= finalLapOf(timeline, running, playerDriverId)) return null;
   return {
     lap: callLap,
     safetyCarCalledOnLap: safetyCar && callLap === teamsLap ? safetyCar.calledOnLap : null,

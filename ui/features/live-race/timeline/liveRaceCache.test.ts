@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   firstLapChangedBy,
+  isFinishNear,
   playRace,
   playerRaceOf,
   raceAtStart,
@@ -44,6 +45,7 @@ const stopsAfterTheCall = [{ lap: 2, compound: 'medium' }] as const;
 
 beforeEach(() => {
   vi.mocked(firstLapChangedBy).mockReturnValue(2);
+  vi.mocked(isFinishNear).mockReturnValue(false);
   vi.mocked(raceAtStart).mockReturnValue(grid);
   vi.mocked(playerRaceOf).mockReturnValue(playerRaceAfter(0));
   vi.mocked(playRace).mockImplementation((from) => lapsFrom(from.race.lapsCompleted));
@@ -92,6 +94,17 @@ describe('liveRaceOf', () => {
     );
     expect(raceAtStart).toHaveBeenCalledOnce();
     expect(timeline.cars[0]?.lapStates).toHaveLength(fakeRaceLaps.length);
+  });
+
+  it('works a late call out from where the finish came near, as it can change the winner’s flag', () => {
+    const game = fakeGame();
+    liveRaceOf(game, plan, []);
+    vi.mocked(playRace).mockClear();
+    vi.mocked(isFinishNear).mockReturnValue(true);
+
+    liveRaceOf(game, plan, [{ lap: 2, boxFor: 'medium', safetyCarCalledOnLap: null }]);
+
+    expect(vi.mocked(playRace).mock.lastCall?.[0]).toEqual(playerRaceAfter(0));
   });
 
   it('shows the lap before a call with the stops the call leaves', () => {

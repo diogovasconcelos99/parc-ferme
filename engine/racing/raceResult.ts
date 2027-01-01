@@ -1,6 +1,6 @@
 import type { RaceBalance } from './balance';
 import { pendingPenaltyInSeconds } from './on-track/penalties';
-import { isRaceFinished } from './raceState';
+import { isRaceFinished } from './finish';
 import {
   type CarState,
   type Entry,
@@ -14,15 +14,17 @@ import { isWetRace } from './weather/weather';
 
 /**
  * A finished race as its result. The grid is the cars by grid slot, the classified cars are the
- * running ones in the order of their race times, with any penalty they have not served added, less
- * those that break the pit rules (`breaksPitRules`), which are disqualified, in the order they
+ * running ones, those that completed most laps first and then in the order of their race times, with
+ * any penalty they have not served added, less those that break the pit rules (`breaksPitRules`),
+ * which are disqualified, in the order they
  * crossed the line, so the cars behind them move up. The retired ones come in the order the race
  * state keeps them: the latest to retire first, and cars that retired on the same lap in their
  * running order at the start of that lap. A car that
  * broke down is retired whatever compounds it used. `disqualified` is left out when no car is.
  * `qualifyingFailures` is recorded as given. The details hold each car's starting compound and
- * the stops it made, as a strategy code, each retired car's lap of retirement, each classified car's
- * gap to the winner, the race's fastest lap, its penalties and whether it was a wet race. Gaps are
+ * the stops it made, as a strategy code, each retired car's lap of retirement, the laps each car at
+ * the flag is down, each classified car's gap to the first on as many laps, the race's fastest lap,
+ * its penalties and whether it was a wet race. Gaps are
  * taken to the thousandth, as they are shown, before penalties are added: a car level with another
  * after them stays ahead if it crossed the line first. Throws before the flag, or when the qualifying
  * failures are not the back of the grid, in its order.
@@ -45,12 +47,16 @@ export function raceResultOf(
     Math.round((raceTimeInSeconds - firstOverTheLineInSeconds) * 1000) +
     Math.round(pendingPenaltyInSeconds(race.penalties, entry.driverId) * 1000);
   /* The sort is stable, so on a tie the car that crossed the line first stays ahead. */
-  const classified = [...inLineOrder].sort((a, b) => millisecondsBehind(a) - millisecondsBehind(b));
+  const classified = [...inLineOrder].sort(
+    (a, b) => b.lapsCompleted - a.lapsCompleted || millisecondsBehind(a) - millisecondsBehind(b),
+  );
   const disqualified = running.filter((car) => breaksPitRules(car, pitRules));
   const retired = race.cars.filter((car) => car.retiredOnLap !== null);
   const { fastestLap } = race;
-  const [winner] = classified;
-  const winnerMillisecondsBehind = winner ? millisecondsBehind(winner) : 0;
+  const gapOf = (car: CarState) => {
+    const first = classified.find(({ lapsCompleted }) => lapsCompleted === car.lapsCompleted);
+    return (millisecondsBehind(car) - millisecondsBehind(first ?? car)) / 1000;
+  };
   return {
     circuitId: race.circuit.id,
     grid,
@@ -62,9 +68,10 @@ export function raceResultOf(
       strategyCodes: [...classified, ...retired, ...disqualified].map(racedStrategyCode),
       retiredOnLaps: retired.map((car) => car.retiredOnLap ?? 0),
       retirementCauses: retired.map((car) => car.retirementCause ?? 'mechanical'),
-      gapsToLeaderInSeconds: classified.map(
-        (car) => (millisecondsBehind(car) - winnerMillisecondsBehind) / 1000,
+      lapsDown: [...classified, ...disqualified].map(
+        ({ lapsCompleted }) => race.circuit.laps - lapsCompleted,
       ),
+      gapsToLeaderInSeconds: classified.map(gapOf),
       fastestLap: fastestLap && {
         driverId: fastestLap.driverId,
         lap: fastestLap.lap,

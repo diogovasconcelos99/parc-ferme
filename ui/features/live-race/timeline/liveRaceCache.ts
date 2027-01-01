@@ -1,5 +1,6 @@
 import {
   firstLapChangedBy,
+  isFinishNear,
   playRace,
   playerRaceOf,
   raceAtStart,
@@ -7,6 +8,7 @@ import {
   stopsAfterCall,
   withCall,
   withWeatherPlan,
+  type Career,
   type GameState,
   type PlayerRace,
   type RaceCall,
@@ -32,7 +34,8 @@ interface WorkedOutRace {
  * player's calls, so the race worked out for them never changes. The screen draws many times while
  * the race plays, and this works the race out once per call: started as `advanceRace` would start
  * it, run to the flag, and run again from the first lap a new call is for, keeping the laps before
- * it. A state no longer referenced drops out with its race.
+ * it, or from where the finish comes near, if that is sooner: a late call can change when the winner
+ * takes the flag, and with it which cars run the laps before the call. A state no longer referenced drops out with its race.
  */
 const cache = new WeakMap<GameState, WorkedOutRace>();
 
@@ -59,10 +62,10 @@ export function liveRaceOf(
       : Number.NEGATIVE_INFINITY;
   if (cached && changedLap === Number.POSITIVE_INFINITY) return cached.timeline;
 
-  /* The race after every lap before the first one a changed call is for, from the grid. */
+  /* The race after every lap that no changed call can change, from the grid. */
   const keptLaps =
     cached && changedLap !== Number.NEGATIVE_INFINITY
-      ? cached.playerRaces.slice(0, changedLap)
+      ? untilFinishIsNear(cached.playerRaces.slice(0, changedLap), balance)
       : [playerRaceOf(raceAtStart(game, plan), career.playerDriverId)];
   const from = keptLaps.at(-1);
   if (!from) throw new RangeError('A race starts from its grid');
@@ -143,6 +146,15 @@ export function planAfterCall(
     const after = laps.find(({ race: { lapsCompleted } }) => lapsCompleted === call.lap);
     return after && withWeatherPlan(after, balance);
   }
+}
+
+/* The laps up to the first one after which the finish is near, or all of them when none is. */
+function untilFinishIsNear(
+  laps: readonly PlayerRace[],
+  balance: Career['world']['balance'],
+): readonly PlayerRace[] {
+  const firstNear = laps.findIndex(({ race }) => isFinishNear(race, balance));
+  return firstNear < 0 ? laps : laps.slice(0, firstNear + 1);
 }
 
 /*

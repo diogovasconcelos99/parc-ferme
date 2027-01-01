@@ -53,6 +53,16 @@ export interface LapOptions {
   readonly calledDriverId?: string | undefined;
   /** The player's call in place of what their team would do about the safety car, if any. */
   readonly safetyCarCall?: PlayerSafetyCarCall | undefined;
+  /** When the winner takes the flag, near the end of the race. Without it every car runs the lap. */
+  readonly finish?: FinishOptions | undefined;
+}
+
+/** What a lap knows of the winner taking the flag. */
+export interface FinishOptions {
+  /** A car yet to start the lap by then has finished its race on the lap before. */
+  readonly flagAtInSeconds: number;
+  /** Nothing that happens from then on brings out the safety car. */
+  readonly noSafetyCarFromInSeconds: number;
 }
 
 /** What a player has their team do about a safety car, which the team then does not weigh itself. */
@@ -64,6 +74,22 @@ export interface PlayerSafetyCarCall {
    * is the very one the player saw, and the safety car comes out just the same.
    */
   readonly stopsFromPitEntry?: readonly PlannedStop[] | undefined;
+}
+
+/**
+ * Whether a car runs the race's next lap: it is still running, and the winner has not taken the flag
+ * before it starts the lap. One that did not start a lap never starts another.
+ */
+export function startsNextLap(
+  { lapsCompleted }: Pick<RaceState, 'lapsCompleted'>,
+  car: Pick<CarState, 'retiredOnLap' | 'lapsCompleted' | 'raceTimeInSeconds'>,
+  { flagAtInSeconds }: Pick<FinishOptions, 'flagAtInSeconds'> = { flagAtInSeconds: Infinity },
+): boolean {
+  return (
+    car.retiredOnLap === null &&
+    car.lapsCompleted === lapsCompleted &&
+    car.raceTimeInSeconds < flagAtInSeconds
+  );
 }
 
 export function isStoppingOn(

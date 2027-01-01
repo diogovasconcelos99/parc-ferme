@@ -107,8 +107,8 @@ const carStateSchema = z
     /** The chance of a mechanical failure on each lap, which over the race leaves its reliability. */
     failureChancePerLap: z.number().min(0).max(1),
     /**
-     * The laps the car has completed: as many as the race while it is running, and one fewer than the
-     * lap it retired on once it has.
+     * The laps the car has completed: as many as the race while it is running, one fewer than the lap
+     * it retired on once it has, and fewer than the race for a lapped car that has finished.
      */
     lapsCompleted: z.number().int().min(0),
     /**
@@ -308,8 +308,9 @@ export const raceStateSchema = z
      */
     lapsCompleted: z.number().int().min(0),
     /**
-     * Every car: the running ones in running order, which is the order of their race times, then
-     * the retired ones, the latest to retire first.
+     * Every car: the running ones in running order, which is the order of their race times, then the
+     * lapped ones that have finished, by laps completed and then race time, then the retired ones, the
+     * latest to retire first.
      */
     cars: z.array(carStateSchema).readonly(),
     /**
@@ -395,8 +396,14 @@ const raceDetailsSchema = z
     /** Why each retired car retired, in `retired` order. */
     retirementCauses: z.array(retirementCauseSchema).readonly(),
     /**
-     * How far each classified car finished behind the winner, in `classified` order, in seconds to
-     * the thousandth: 0 for the winner. Penalties added at the flag are included.
+     * How many laps short of the race's each classified car finished, in `classified` order, then each
+     * disqualified one: 0 for the winner.
+     */
+    lapsDown: z.array(z.number().int().min(0)).readonly(),
+    /**
+     * How far each classified car finished behind the winner, or, for a lapped car, behind the first
+     * one classified on as many laps, in `classified` order, in seconds to the thousandth: 0 for that
+     * car and the winner. Penalties added at the flag are included.
      */
     gapsToLeaderInSeconds: z.array(z.number().min(0)).readonly(),
     /**
@@ -437,7 +444,7 @@ export const raceResultSchema = z
      */
     qualifyingFailures: z.array(entrySchema).readonly().optional(),
     /**
-     * Each car's strategy as raced, and its gap to the winner or the lap it broke down on. Missing
+     * Each car's strategy as raced, and how far it finished behind or the lap it broke down on. Missing
      * in results recorded before they were kept.
      */
     details: raceDetailsSchema.optional(),
@@ -448,6 +455,7 @@ export const raceResultSchema = z
       (details.strategyCodes.length === classified.length + retired.length + disqualified.length &&
         details.retiredOnLaps.length === retired.length &&
         details.retirementCauses.length === retired.length &&
+        details.lapsDown.length === classified.length + disqualified.length &&
         details.gapsToLeaderInSeconds.length === classified.length),
     'The details must list every car of the result, in its order',
   )

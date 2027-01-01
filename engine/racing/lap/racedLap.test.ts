@@ -83,6 +83,7 @@ describe('a raced lap', () => {
     Object.assign(carOf(race, 'a'), { retiredOnLap: 1, retirementCause: 'mechanical' });
     carOf(race, 'b').failureChancePerLap = 1;
     race.lapsCompleted = 1;
+    for (const car of race.cars) car.lapsCompleted = 1;
 
     advanceRacedLap(race, oneCompound, {});
 
@@ -97,6 +98,7 @@ describe('a raced lap', () => {
     Object.assign(running, { lastLapPitEntryInSeconds: 80, lastLapExtraStopInSeconds: 5 });
     Object.assign(out, { retiredOnLap: 1, lastLapSpotTimesInSeconds: [30] });
     race.lapsCompleted = 1;
+    for (const car of race.cars) car.lapsCompleted = 1;
 
     advanceRacedLap(race, oneCompound, {});
 

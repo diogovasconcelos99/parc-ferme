@@ -30,10 +30,14 @@ folder in brackets is the engine context that owns the term (see [ARCHITECTURE.m
 - **Qualifying failure** (**No time**): a car whose qualifying ended in a mechanical
   failure. It starts from the back and does not count in the teammate qualifying head-to-head.
   `[racing]`
-- **Classified**: the cars that finished a race, in finishing order: by race time, with any
-  **penalty** still to be served added. It can differ from the order they crossed the line in. Cars
-  level to the thousandth stay in the order they crossed it.
+- **Classified**: the cars that finished a race, in finishing order: by laps completed, then by race
+  time, with any **penalty** still to be served added. It can differ from the order they crossed the
+  line in. Cars level to the thousandth stay in the order they crossed it.
   `[racing]`
+- **Lapped**: a car the leader is at least a whole lap ahead of. When the winner takes the flag,
+  every other car finishes on the lap it is on, so a lapped car completes fewer laps. `[racing]`
+- **Laps down**: how many laps a lapped car is behind the leader, or finished behind the winner. It
+  shows as its gap, "+1 lap". `[racing]`
 - **Retired from a race**: a car that did not finish (a DNF) and gets no position. Not to be
   confused with a driver retiring from the sport. `[racing]`
 - **Points system**: the points each finishing position scores. `[racing]`

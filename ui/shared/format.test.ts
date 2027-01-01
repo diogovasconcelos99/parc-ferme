@@ -10,6 +10,7 @@ import {
   playerStatusLine,
   position,
   lossPerLap,
+  lapsDownGap,
   raceGap,
   rating,
   RETIREMENT_DETAILS,
@@ -162,5 +163,11 @@ describe('format', () => {
 
   it("writes a tyre's loss a lap to the thousandth", () => {
     expect([0.12, 0.0285, 0.0166].map(lossPerLap)).toEqual(['+0.120 s', '+0.029 s', '+0.017 s']);
+  });
+});
+
+describe('lapsDownGap', () => {
+  it('has the laps and no seconds', () => {
+    expect([1, 2].map(lapsDownGap)).toEqual(['+1 lap', '+2 laps']);
   });
 });

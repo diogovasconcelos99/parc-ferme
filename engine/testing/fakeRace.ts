@@ -145,5 +145,11 @@ export const carOf = (race: RaceState, driverId: string): CarState => {
   return car;
 };
 
+/* A copy of a race that a lap may change, as `stepLap` makes one. */
+export const workingCopyOf = (race: RaceState) => ({
+  ...race,
+  cars: race.cars.map((car) => ({ ...car })),
+});
+
 /* A fresh-soft lap with no noise, for a car of this pace (car and driver alike). */
 export const softLap = (pace: number) => 90 + 0.1 * (99 - pace);

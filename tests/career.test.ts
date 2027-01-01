@@ -41,6 +41,7 @@ import { isSeasonComplete } from '../engine/season';
 import { nextFloat } from '../engine/shared';
 import type { Balance, World } from '../engine/world';
 import { loadSeedWorld } from '../engine/world';
+import { LONG_TEST_TIMEOUT_MS } from './timeouts';
 
 const world = loadSeedWorld();
 const startIn = (careerWorld: World, seed: number) =>
@@ -436,24 +437,28 @@ describe('season rollover', () => {
     expect(next.career?.season.form).not.toEqual(finished.career?.season.form);
   });
 
-  it('chains ten seasons deterministically, through saves', () => {
-    const play = (viaSaves: boolean) => {
-      let state = start(9);
-      for (let year = 0; year < 10; year++) {
-        state = finishSeason(state);
-        if (viaSaves) state = deserializeGameState(serializeGameState(state));
-        if (year < 9) state = startNextSeason(state);
-      }
-      return state;
-    };
+  it(
+    'chains ten seasons deterministically, through saves',
+    { timeout: LONG_TEST_TIMEOUT_MS },
+    () => {
+      const play = (viaSaves: boolean) => {
+        let state = start(9);
+        for (let year = 0; year < 10; year++) {
+          state = finishSeason(state);
+          if (viaSaves) state = deserializeGameState(serializeGameState(state));
+          if (year < 9) state = startNextSeason(state);
+        }
+        return state;
+      };
 
-    const career = play(false).career;
-    expect(career?.history.map((season) => season.year)).toEqual([
-      2026, 2027, 2028, 2029, 2030, 2031, 2032, 2033, 2034,
-    ]);
-    expect(career?.season.year).toBe(2035);
-    expect(play(true)).toEqual(play(false));
-  });
+      const career = play(false).career;
+      expect(career?.history.map((season) => season.year)).toEqual([
+        2026, 2027, 2028, 2029, 2030, 2031, 2032, 2033, 2034,
+      ]);
+      expect(career?.season.year).toBe(2035);
+      expect(play(true)).toEqual(play(false));
+    },
+  );
 
   it('refuses to start a new season before the current one is complete', () => {
     expect(() => startNextSeason(advanceRace(start(5)))).toThrow(RangeError);

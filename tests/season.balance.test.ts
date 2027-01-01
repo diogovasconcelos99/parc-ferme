@@ -1,20 +1,25 @@
 /**
  * The Milestone 1 balance target, asserted rather than only recorded in a snapshot, so updating
- * snapshots cannot skip it. It has a file of its own so that it runs beside the snapshots.
+ * snapshots cannot skip it. The title spread is a snapshot of some of the same seasons, so that none
+ * is simulated twice.
  */
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { BALANCE_TARGET, type Summary } from '../scripts/stats';
-import { summariseInParallel } from './summariseInParallel';
+import { summariseInParallel } from './utils/summariseInParallel';
 
 /* 2000 seasons, in parts that run at the same time: as many as a CI runner has cores. */
 const PARTS = 4;
 const SEASONS_PER_PART = 500;
-/* By far the most work of any test: it needs more room than the other long ones, above all on CI. */
-const BALANCE_TARGET_TIMEOUT_MS = 120_000;
+/* By far the most work of any test file: it needs more room than the other long ones, above all on CI. */
+const SIMULATION_TIMEOUT_MS = 120_000;
 
 describe('season balance', () => {
-  it('meets the balance target', { timeout: BALANCE_TARGET_TIMEOUT_MS }, async () => {
-    const summaries = await summariseInParallel(PARTS, SEASONS_PER_PART);
+  let summaries: Summary[];
+  beforeAll(async () => {
+    summaries = await summariseInParallel(PARTS, SEASONS_PER_PART);
+  }, SIMULATION_TIMEOUT_MS);
+
+  it('meets the balance target', () => {
     const champions = titleSharesOf(summaries.map(({ drivers }) => drivers));
     const constructorChampions = titleSharesOf(summaries.map(({ teams }) => teams));
 
@@ -23,6 +28,14 @@ describe('season balance', () => {
     expect(constructorChampions.length).toBeGreaterThanOrEqual(
       BALANCE_TARGET.minConstructorChampions,
     );
+  });
+
+  it('keeps the title spread over the first 500 seasons', () => {
+    const spread = summaries[0]?.drivers
+      .filter((driver) => driver.titleShare > 0)
+      .map((driver) => `${driver.id} ${(driver.titleShare * 100).toFixed(1)}%`);
+
+    expect(spread).toMatchSnapshot();
   });
 });
 

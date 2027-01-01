@@ -3,7 +3,7 @@
  *
  * A race weekend: circuits, entries, qualifying and the race, their results, points and standings.
  */
-export { raceBalanceSchema } from './balance';
+export { raceBalanceSchema, type RaceBalance } from './balance';
 export { overtakingSpotsOf, pitEntryAtOf, type OvertakingSpot } from './on-track/overtakingSpots';
 export { carAndDriverPace } from './pace';
 export { simulateQualifying } from './qualifying';
@@ -29,18 +29,11 @@ export {
   lastLapPitLossInSeconds,
   safetyCarStopCostInSeconds,
 } from './on-track/safetyCar';
-export {
-  breaksPitRules,
-  createRace,
-  followingGapOf,
-  isRaceFinished,
-  lapsToFlag,
-  passOddsOnNextLap,
-  raceResultOf,
-  runToFlag,
-  stepLap,
-  strategyProblems,
-} from './raceState';
+export { createRace, type RaceSetup } from './createRace';
+export { strategyProblems } from './raceActions';
+export { breaksPitRules, raceResultOf } from './raceResult';
+export { isRaceFinished, lapsToFlag, runToFlag, stepLap } from './raceState';
+export { followingGapOf, passOddsOnNextLap } from './lap/passOdds';
 export {
   raceWeatherOf,
   weatherOutlookOf,

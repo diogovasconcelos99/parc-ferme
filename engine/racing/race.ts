@@ -7,7 +7,9 @@
 import type { Season } from '../season';
 import type { RaceBalance } from './balance';
 import { playerRaceOf, runRace, type RaceCall } from './playerRace';
-import { createRace, raceResultOf, runToFlag, type RaceSetup } from './raceState';
+import { createRace, type RaceSetup } from './createRace';
+import { raceResultOf } from './raceResult';
+import { runToFlag } from './raceState';
 import type { Circuit, Entry, RaceResult, RaceState, Strategy } from './schema';
 import { aiStrategies } from './strategy/strategyOptions';
 

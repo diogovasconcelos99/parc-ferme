@@ -3,15 +3,15 @@ import type { Season } from '../season';
 import { fakeBalance } from '../testing/fakeWorld';
 import { raceOnGrid, simulateRace, type RaceInput } from './race';
 import { playerRaceOf, runRace, type PlayerRace } from './playerRace';
-import { createRace, raceResultOf, runToFlag } from './raceState';
+import { createRace } from './createRace';
+import { raceResultOf } from './raceResult';
+import { runToFlag } from './raceState';
 import type { Circuit, Entry, RaceResult, RaceState, Strategy } from './schema';
 import { aiStrategies } from './strategy/strategyOptions';
 
-vi.mock('./raceState', () => ({
-  createRace: vi.fn(),
-  runToFlag: vi.fn(),
-  raceResultOf: vi.fn(),
-}));
+vi.mock('./createRace', () => ({ createRace: vi.fn() }));
+vi.mock('./raceResult', () => ({ raceResultOf: vi.fn() }));
+vi.mock('./raceState', () => ({ runToFlag: vi.fn() }));
 vi.mock('./strategy/strategyOptions', () => ({ aiStrategies: vi.fn() }));
 vi.mock('./playerRace', () => ({ playerRaceOf: vi.fn(), runRace: vi.fn() }));
 

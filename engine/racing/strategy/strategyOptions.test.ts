@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fakeBalance } from '../../testing/fakeWorld';
 import type { RaceBalance } from '../balance';
-import { strategyProblems } from '../raceState';
+import { strategyProblems } from '../raceActions';
 import type { CarDamage, Circuit, Entry, PlannedStop, Strategy, TyreCompound } from '../schema';
 import {
   aiStrategies,

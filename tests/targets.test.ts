@@ -89,7 +89,7 @@ describe('targets', () => {
 
   it('writes each check as a row saying whether it is met', () => {
     const table = targetsTable([
-      { label: 'Pole', value: 0.7, range: TARGETS.poleWinShare, format: String },
+      { label: 'Pole', value: 0.7, range: { min: 0.45, max: 0.6 }, format: String },
       { label: 'Titles', value: 10, range: { max: 30 }, format: String },
       { label: 'Nothing', value: null, range: { min: 1 }, format: String },
     ]);

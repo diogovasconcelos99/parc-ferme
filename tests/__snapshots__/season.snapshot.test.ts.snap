@@ -44,14 +44,14 @@ exports[`season snapshots > keeps the final standings of that season 1`] = `
     "11. cadillac 0 pts, 0 wins",
   ],
   "drivers": [
-    "1. max-verstappen 391 pts, 6 wins",
+    "1. max-verstappen 389 pts, 6 wins",
     "2. kimi-antonelli 332 pts, 4 wins",
     "3. lewis-hamilton 330 pts, 5 wins",
     "4. george-russell 304 pts, 4 wins",
     "5. lando-norris 286 pts, 3 wins",
     "6. charles-leclerc 212 pts, 1 wins",
     "7. oscar-piastri 141 pts, 0 wins",
-    "8. isack-hadjar 125 pts, 0 wins",
+    "8. isack-hadjar 127 pts, 0 wins",
     "9. liam-lawson 87 pts, 0 wins",
     "10. pierre-gasly 56 pts, 0 wins",
     "11. arvid-lindblad 22 pts, 0 wins",
@@ -72,10 +72,10 @@ exports[`season snapshots > keeps the final standings of that season 1`] = `
 
 exports[`season snapshots > keeps the title spread over 500 seasons 1`] = `
 [
-  "kimi-antonelli 53.8%",
-  "george-russell 29.6%",
-  "max-verstappen 9.6%",
-  "lewis-hamilton 4.0%",
-  "charles-leclerc 3.0%",
+  "kimi-antonelli 55.0%",
+  "george-russell 28.4%",
+  "max-verstappen 9.0%",
+  "lewis-hamilton 4.2%",
+  "charles-leclerc 3.4%",
 ]
 `;

@@ -12,17 +12,10 @@ import {
 } from '../engine/racing';
 import { seasonRaces } from '../scripts/seasonRaces';
 
-/* One seeded season with blue flags on, whatever the balance has. */
+/* One seeded season. */
 const races = [...seasonRaces(loadSeedWorld(), 1, 1, { checkPlayerPlan: false })].map(
   ({ raceInput }) => {
-    const balance = {
-      ...raceInput.balance,
-      blueFlags: {
-        lappedCarLossInSeconds: 0.5,
-        lappingCarLossInSeconds: 0.1,
-        lossVariation: 0.5,
-      },
-    };
+    const { balance } = raceInput;
     const grid = createRace({ ...raceInput, strategies: aiStrategies(raceInput) });
     const laps = lapsToFlag(grid, balance);
     const flags = laps.flatMap(({ blueFlags, lapsCompleted }) =>

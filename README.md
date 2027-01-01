@@ -141,7 +141,7 @@ move on every frame.
 
 A car about to be lapped has a light blue ring on the map until the other car is past
 (`timeline/blueFlags.ts`). When the leader laps a car a toast says so, the lapped driver first: "STR
-lapped by NOR". Neither shows yet, as new careers have blue flags off.
+lapped by NOR".
 
 With the safety car out, the header over the table says so, and when it goes in at the end of the lap.
 The track has yellow edges, and an SC marker waits at the end of the pit lane, leads the queue and goes

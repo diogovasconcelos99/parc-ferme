@@ -243,10 +243,8 @@ spots. It cannot be denied, risks no contact and loses no time. Today's cars are
 ### Blue flags
 
 A car about to be lapped steps aside where the other reaches it, the **meeting point**, and both lose
-a little time. This is not a move: it has no roll and no risk of contact. The new balance has both losses at 0, which
-turns blue flags off, so lapped cars still cost each other nothing and go past each other freely.
-
-With them on:
+a little time: 0.5 s for the lapped car and 0.1 s for the other, on average. This is not a move: it has no
+roll and no risk of contact. A career whose balance has the lapped car lose nothing has no blue flags.
 
 - The two cars are on different laps of the race, so the meeting point is worked out in advance from
   the laps both are about to run in clean air. A car within a second behind at the end of the lap
@@ -297,7 +295,7 @@ rest being racing incidents, `contactPenaltyInSeconds` (5), `retiringContactPena
 `retirementChancePerRace` (0.014), `pastCliffTimeLossMultiplier` (2.5), `pastCliffRetirementMultiplier`
 (1.2), `wetTimeLossMultiplier` (3), `wetRetirementMultiplier` (3), `wrongTyreMultiplier` (2),
 `wideMomentLostTime` (0.5 to 5 s) and `spinLostTime` (2 to 10 s). Blue flags have theirs under
-`blueFlags`: `lappedCarLossInSeconds` (0, so there are none), `lappingCarLossInSeconds` (0) and
+`blueFlags`: `lappedCarLossInSeconds` (0.5; 0 turns them off), `lappingCarLossInSeconds` (0.1) and
 `lossVariation` (0.5).
 
 The safety car closes the field up, so it sets how much passing follows a restart. Its values are under

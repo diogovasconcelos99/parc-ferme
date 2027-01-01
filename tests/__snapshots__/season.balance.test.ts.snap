@@ -3,9 +3,9 @@
 exports[`season balance > keeps the title spread over the first 500 seasons 1`] = `
 [
   "kimi-antonelli 55.0%",
-  "george-russell 28.8%",
-  "max-verstappen 8.6%",
-  "lewis-hamilton 4.0%",
-  "charles-leclerc 3.6%",
+  "george-russell 29.6%",
+  "max-verstappen 7.8%",
+  "lewis-hamilton 4.2%",
+  "charles-leclerc 3.4%",
 ]
 `;

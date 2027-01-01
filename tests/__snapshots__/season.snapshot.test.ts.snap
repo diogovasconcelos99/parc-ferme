@@ -8,7 +8,7 @@ exports[`season snapshots > keeps every race of a seeded season 1`] = `
   "miami: pole george-russell | charles-leclerc, oscar-piastri, kimi-antonelli | out: lance-stroll, sergio-perez, carlos-sainz, nico-hulkenberg, max-verstappen",
   "gilles-villeneuve: pole lando-norris | kimi-antonelli, lando-norris, lewis-hamilton | out: sergio-perez, fernando-alonso, valtteri-bottas",
   "monaco: pole max-verstappen | george-russell, max-verstappen, lewis-hamilton | out: arvid-lindblad",
-  "barcelona-catalunya: pole george-russell | george-russell, lewis-hamilton, max-verstappen | out: nico-hulkenberg, valtteri-bottas, fernando-alonso, lance-stroll, pierre-gasly",
+  "barcelona-catalunya: pole george-russell | george-russell, max-verstappen, lewis-hamilton | out: nico-hulkenberg, valtteri-bottas, fernando-alonso, lance-stroll, pierre-gasly",
   "red-bull-ring: pole max-verstappen | max-verstappen, lewis-hamilton, kimi-antonelli | out: sergio-perez, franco-colapinto, valtteri-bottas, esteban-ocon, oscar-piastri, lance-stroll, fernando-alonso",
   "silverstone: pole charles-leclerc | lewis-hamilton, lando-norris, max-verstappen | out: alexander-albon, valtteri-bottas, fernando-alonso, oscar-piastri, nico-hulkenberg, lance-stroll, george-russell",
   "spa-francorchamps: pole lewis-hamilton | lewis-hamilton, george-russell, liam-lawson | out: oliver-bearman, isack-hadjar, fernando-alonso, sergio-perez, lance-stroll, valtteri-bottas, franco-colapinto, oscar-piastri",
@@ -22,7 +22,7 @@ exports[`season snapshots > keeps every race of a seeded season 1`] = `
   "circuit-of-the-americas: pole charles-leclerc | lewis-hamilton, charles-leclerc, kimi-antonelli | out: gabriel-bortoleto, fernando-alonso",
   "hermanos-rodriguez: pole kimi-antonelli | lewis-hamilton, max-verstappen, lando-norris | out: sergio-perez, esteban-ocon, lance-stroll, arvid-lindblad, liam-lawson",
   "interlagos: pole max-verstappen | charles-leclerc, max-verstappen, george-russell | out: valtteri-bottas, kimi-antonelli, lando-norris, nico-hulkenberg, alexander-albon",
-  "las-vegas: pole george-russell | george-russell, lando-norris, lewis-hamilton | out: sergio-perez, oliver-bearman, fernando-alonso",
+  "las-vegas: pole george-russell | george-russell, max-verstappen, lewis-hamilton | out: sergio-perez, oliver-bearman, fernando-alonso",
   "lusail: pole george-russell | max-verstappen, lewis-hamilton, oscar-piastri | out: franco-colapinto, sergio-perez, valtteri-bottas",
   "yas-marina: pole lando-norris | max-verstappen, charles-leclerc, lando-norris | out: sergio-perez, lance-stroll, kimi-antonelli, lewis-hamilton, nico-hulkenberg, fernando-alonso",
 ]
@@ -31,10 +31,10 @@ exports[`season snapshots > keeps every race of a seeded season 1`] = `
 exports[`season snapshots > keeps the final standings of that season 1`] = `
 {
   "constructors": [
-    "1. ferrari 595 pts, 9 wins",
+    "1. ferrari 592 pts, 9 wins",
     "2. mercedes 581 pts, 7 wins",
-    "3. red-bull 487 pts, 4 wins",
-    "4. mclaren 441 pts, 3 wins",
+    "3. red-bull 496 pts, 4 wins",
+    "4. mclaren 435 pts, 3 wins",
     "5. racing-bulls 114 pts, 0 wins",
     "6. alpine 72 pts, 0 wins",
     "7. audi 29 pts, 0 wins",
@@ -44,11 +44,11 @@ exports[`season snapshots > keeps the final standings of that season 1`] = `
     "11. cadillac 0 pts, 0 wins",
   ],
   "drivers": [
-    "1. max-verstappen 357 pts, 4 wins",
-    "2. lewis-hamilton 356 pts, 7 wins",
+    "1. max-verstappen 366 pts, 4 wins",
+    "2. lewis-hamilton 353 pts, 7 wins",
     "3. kimi-antonelli 294 pts, 3 wins",
-    "4. lando-norris 290 pts, 3 wins",
-    "5. george-russell 287 pts, 4 wins",
+    "4. george-russell 287 pts, 4 wins",
+    "5. lando-norris 284 pts, 3 wins",
     "6. charles-leclerc 239 pts, 2 wins",
     "7. oscar-piastri 151 pts, 0 wins",
     "8. isack-hadjar 130 pts, 0 wins",

@@ -60,6 +60,16 @@
   opacity: 0.55;
 }
 
+.blueFlagGap {
+  fill: var(--color-background);
+}
+
+.blueFlagRing {
+  fill: none;
+  stroke: var(--color-blue-flag);
+  stroke-width: 4.5;
+}
+
 .warningRing {
   fill: none;
   stroke: var(--color-warning);

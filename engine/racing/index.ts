@@ -55,6 +55,7 @@ export {
   type Entry,
   type Incident,
   type OvertakingMove,
+  type BlueFlag,
   type Penalty,
   type PlannedStop,
   type PointsSystem,

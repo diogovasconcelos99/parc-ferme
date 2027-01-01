@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { TeamColourBar } from '../../../shared/components/TeamColourBar';
 import { decimal, lapTime, percent } from '../../../shared/format';
+import type { LappedByLeaderEvent } from '../timeline/blueFlags';
 import type { FastestLap } from '../timeline/fastestLaps';
 import type { RaceIncident } from './incidents';
 import type { LiveRaceRow, StopCosts } from '../liveRaceView';
@@ -118,6 +119,7 @@ function RaceToast({
   if ('rainsUntilLap' in event) return <RainToast rain={event} />;
   if ('message' in event) return <TeamMessageToast teamMessage={event} />;
   if ('penaltyInSeconds' in event) return <PenaltyToast penalty={event} rows={rows} />;
+  if ('lappedDriverId' in event) return <LappedToast lapping={event} rows={rows} />;
   return isFastestLap(event) ? (
     <FastestLapToast fastestLap={event} rows={rows} />
   ) : (
@@ -222,6 +224,30 @@ function PenaltyToast({
       <span className={styles.reason}>
         {other ? `for contact with ${other.driverCode}` : 'for contact'}
       </span>
+    </Toast>
+  );
+}
+
+/* "STR lapped by NOR": the driver being lapped comes first. */
+function LappedToast({
+  lapping: { lappedDriverId, lappingDriverId, lap },
+  rows,
+}: {
+  readonly lapping: LappedByLeaderEvent;
+  readonly rows: readonly ToastRow[];
+}) {
+  const lapped = rows.find(({ driverId }) => driverId === lappedDriverId);
+  const lapping = rows.find(({ driverId }) => driverId === lappingDriverId);
+  return (
+    <Toast
+      title="Blue flag"
+      titleClassName={styles.blueFlag}
+      lap={lap}
+      hasPlayer={Boolean(lapped?.isPlayer || lapping?.isPlayer)}
+    >
+      {lapped && <ToastCar row={lapped} />}
+      <span className={styles.reason}>lapped by</span>
+      {lapping && <ToastCar row={lapping} />}
     </Toast>
   );
 }

@@ -53,36 +53,32 @@ function restrictImports(patterns) {
   return { '@typescript-eslint/no-restricted-imports': ['error', { patterns }] };
 }
 
-function engineContextBlock(context, allowed) {
+function engineContextPatterns(context, allowed) {
   const forbidden = contextNames.filter((name) => name !== context && !allowed.includes(name));
   const forbiddenRoots = forbidden.filter((name) => AGGREGATE_ROOTS.includes(name));
   const forbiddenOthers = forbidden.filter((name) => !AGGREGATE_ROOTS.includes(name));
   const message = `The ${context} context may only depend on: ${allowed.join(', ') || 'nothing'}. See ARCHITECTURE.md.`;
-  return {
-    files: [`engine/${context}/**/*.ts`],
-    ignores: ['engine/**/*.test.ts'],
-    rules: restrictImports([
-      ...ENGINE_PURITY,
-      ENGINE_INDEX_ONLY,
-      {
-        regex: '^\\.{1,2}(/\\.\\.)*(/index)?$',
-        message: "A context's own files must not import its index.ts.",
-      },
-      { regex: '^(\\.\\./)+testing(/|$)', message: 'Test helpers are for tests only.' },
-      ...(forbiddenOthers.length
-        ? [{ regex: `^(\\.\\./)+${either(forbiddenOthers)}$`, message }]
-        : []),
-      ...(forbiddenRoots.length
-        ? [
-            {
-              regex: `^(\\.\\./)+${either(forbiddenRoots)}$`,
-              allowTypeImports: true,
-              message: `${message} Only the types of the aggregate roots (${AGGREGATE_ROOTS.join(', ')}) are open to every context.`,
-            },
-          ]
-        : []),
-    ]),
-  };
+  return [
+    ...ENGINE_PURITY,
+    ENGINE_INDEX_ONLY,
+    {
+      regex: '^\\.{1,2}(/\\.\\.)*(/index)?$',
+      message: "A context's own files must not import its index.ts.",
+    },
+    { regex: '^(\\.\\./)+testing(/|$)', message: 'Test helpers are for tests only.' },
+    ...(forbiddenOthers.length
+      ? [{ regex: `^(\\.\\./)+${either(forbiddenOthers)}$`, message }]
+      : []),
+    ...(forbiddenRoots.length
+      ? [
+          {
+            regex: `^(\\.\\./)+${either(forbiddenRoots)}$`,
+            allowTypeImports: true,
+            message: `${message} Only the types of the aggregate roots (${AGGREGATE_ROOTS.join(', ')}) are open to every context.`,
+          },
+        ]
+      : []),
+  ];
 }
 
 /* The only code that may import the JSON in engine/data: each checks it against its schema. */
@@ -123,10 +119,60 @@ const UI_INDEX_ONLY = {
   message: 'Import a feature or the save layer from its index.ts, never from one of its files.',
 };
 
+function featurePatterns(feature) {
+  return [
+    UI_ENGINE_API,
+    {
+      // By name, as a feature may have subfolders, whose files import each other through '../' too.
+      regex: `^(\\.\\./)+(features/)?${either(UI_FEATURES.filter((name) => name !== feature))}(/|$)`,
+      message: 'A feature must not depend on another feature: move what they share to ui/shared.',
+    },
+    {
+      regex: '^(\\.\\./)+(save|app)(/|$)',
+      message: 'A feature gets what it needs from the app through props, never by importing it.',
+    },
+  ];
+}
+
+/*
+ * The subfolders that others build on, so they must not import those back. A file's last matching
+ * block replaces a rule's options, so each block here repeats the patterns of the folder it is in.
+ */
+const LIVE_RACE_PARTS = fs
+  .readdirSync(new URL('./ui/features/live-race', import.meta.url), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && entry.name !== 'timeline')
+  .map(({ name }) => name);
+const subfolderBoundaries = [
+  {
+    files: ['engine/racing/{strategy,on-track,weather}/**/*.ts'],
+    ignores: ['engine/**/*.test.ts'],
+    rules: restrictImports([
+      ...engineContextPatterns('racing', ENGINE_CONTEXTS.racing),
+      {
+        regex: '^(\\.\\./)+lap(/|$)',
+        message: 'racing/lap builds on the other subfolders, so none of them may import it.',
+      },
+    ]),
+  },
+  {
+    files: ['ui/features/live-race/timeline/**/*.{ts,tsx}'],
+    rules: restrictImports([
+      ...featurePatterns('live-race'),
+      {
+        regex: `^(\\.\\./)+${either(LIVE_RACE_PARTS)}(/|$)`,
+        message:
+          'The timeline is for every part of the live race, so it must not import any of them.',
+      },
+    ]),
+  },
+];
+
 const boundaries = [
-  ...Object.entries(ENGINE_CONTEXTS).map(([context, allowed]) =>
-    engineContextBlock(context, allowed),
-  ),
+  ...Object.entries(ENGINE_CONTEXTS).map(([context, allowed]) => ({
+    files: [`engine/${context}/**/*.ts`],
+    ignores: ['engine/**/*.test.ts'],
+    rules: restrictImports(engineContextPatterns(context, allowed)),
+  })),
   {
     files: ['engine/index.ts', 'engine/testing/**/*.ts'],
     rules: restrictImports([
@@ -160,19 +206,9 @@ const boundaries = [
   },
   ...UI_FEATURES.map((feature) => ({
     files: [`ui/features/${feature}/**/*.{ts,tsx}`],
-    rules: restrictImports([
-      UI_ENGINE_API,
-      {
-        // By name, as a feature may have subfolders, whose files import each other through '../' too.
-        regex: `^(\\.\\./)+(features/)?${either(UI_FEATURES.filter((name) => name !== feature))}(/|$)`,
-        message: 'A feature must not depend on another feature: move what they share to ui/shared.',
-      },
-      {
-        regex: '^(\\.\\./)+(save|app)(/|$)',
-        message: 'A feature gets what it needs from the app through props, never by importing it.',
-      },
-    ]),
+    rules: restrictImports(featurePatterns(feature)),
   })),
+  ...subfolderBoundaries,
   {
     files: ['ui/save/**/*.{ts,tsx}'],
     rules: restrictImports([

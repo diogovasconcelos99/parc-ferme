@@ -7,6 +7,7 @@ import {
   raceWithPlayerStops,
   stopsAfterCall,
   withCall,
+  withWeatherPlan,
   type GameState,
   type PlayerRace,
   type RaceCall,
@@ -33,7 +34,7 @@ const playerRaceAfter = (lapsCompleted: number) =>
   ({
     playerDriverId: 'ana',
     playerStops: [],
-    race: { lapsCompleted },
+    race: { lapsCompleted, cars: [] },
   }) as unknown as PlayerRace;
 const lastLap = fakeRaceLaps.length - 1;
 const lapsFrom = (lapsCompleted: number) =>
@@ -50,6 +51,7 @@ beforeEach(() => {
     ({ race }) => fakeRaceLaps[race.lapsCompleted] ?? grid,
   );
   vi.mocked(stopsAfterCall).mockReturnValue(stopsAfterTheCall);
+  vi.mocked(withWeatherPlan).mockImplementation((playerRace) => playerRace);
 });
 
 describe('liveRaceOf', () => {
@@ -133,6 +135,43 @@ describe('liveRaceOf', () => {
   });
 });
 
+describe('the plan the forecast changes on lap 1', () => {
+  const before = [{ lap: 1, compound: 'hard' }] as const;
+  const after = [{ lap: 2, compound: 'intermediate' }] as const;
+  const forecastPlanWith = (calls: readonly RaceCall[]) =>
+    liveRaceOf(fakeGame(), plan, calls).forecastPlan;
+
+  beforeEach(() => {
+    vi.mocked(playerRaceOf).mockReturnValue({ ...playerRaceAfter(0), playerStops: before });
+    vi.mocked(withWeatherPlan).mockImplementation((playerRace) =>
+      playerRace.race.lapsCompleted === 0 ? { ...playerRace, playerStops: after } : playerRace,
+    );
+  });
+
+  it('has the stops from before the race, which the grid keeps showing, and the new ones', () => {
+    expect(forecastPlanWith([])).toEqual({ onGrid: before, before, after });
+    expect(raceWithPlayerStops).toHaveBeenCalledWith({
+      ...playerRaceAfter(0),
+      playerStops: after,
+    });
+  });
+
+  it('shows a call for lap 1 made on the grid there too', () => {
+    const callFor = (boxFor: RaceCall['boxFor']) => [
+      { lap: 1, boxFor, safetyCarCalledOnLap: null },
+    ];
+
+    expect(forecastPlanWith(callFor('wet'))?.onGrid).toEqual([{ lap: 1, compound: 'wet' }]);
+    expect(forecastPlanWith(callFor(null))?.onGrid).toEqual([]);
+  });
+
+  it('is null when the plan stays', () => {
+    vi.mocked(withWeatherPlan).mockImplementation((playerRace) => playerRace);
+
+    expect(forecastPlanWith([])).toBeNull();
+  });
+});
+
 describe('planAfterCall', () => {
   const call: RaceCall = { lap: 2, boxFor: 'medium', safetyCarCalledOnLap: 1 };
   const callsWithIt: readonly RaceCall[] = [call];
@@ -162,7 +201,7 @@ describe('planAfterCall', () => {
     liveRaceOf(game, plan, []);
     vi.mocked(playRace).mockReturnValue([withTheCall(2)] as unknown as PlayerRace[]);
 
-    expect(planAfterCall(game, plan, [], call)).toEqual({
+    expect(planAfterCall(game, plan, [], call, { runsLap: true })).toEqual({
       startingCompound: 'soft',
       stops: [
         { lap: 2, compound: 'medium' },
@@ -184,9 +223,9 @@ describe('planAfterCall', () => {
       .mockReturnValue([withTheCall(2)] as unknown as PlayerRace[])
       .mockClear();
 
-    const first = planAfterCall(game, plan, [], call);
+    const first = planAfterCall(game, plan, [], call, { runsLap: true });
 
-    expect(planAfterCall(game, plan, [], { ...call })).toBe(first);
+    expect(planAfterCall(game, plan, [], { ...call }, { runsLap: true })).toBe(first);
     expect(playRace).toHaveBeenCalledOnce();
     expect(liveRaceOf(game, plan, [])).toBe(shown);
   });
@@ -194,6 +233,28 @@ describe('planAfterCall', () => {
   it('refuses a call for a lap the race does not have', () => {
     vi.mocked(firstLapChangedBy).mockReturnValue(99);
 
-    expect(() => planAfterCall(fakeGame(), plan, [], { ...call, lap: 99 })).toThrow(RangeError);
+    for (const runsLap of [true, false]) {
+      expect(() => planAfterCall(fakeGame(), plan, [], { ...call, lap: 99 }, { runsLap })).toThrow(
+        RangeError,
+      );
+    }
+  });
+
+  it('is the stops the call leaves as its lap starts, without running the lap', () => {
+    const game = fakeGame();
+    vi.mocked(firstLapChangedBy).mockReturnValue(2);
+    const before = { ...withTheCall(1), playerStops: [{ lap: 4, compound: 'hard' }] };
+    vi.mocked(playRace).mockReturnValue([before, ...lapsFrom(1)] as unknown as PlayerRace[]);
+    liveRaceOf(game, plan, []);
+    vi.mocked(playRace).mockClear();
+    const asTeamPlans = { ...before, playerStops: [{ lap: 2, compound: 'intermediate' }] };
+    vi.mocked(withWeatherPlan).mockReturnValue(asTeamPlans as unknown as PlayerRace);
+
+    expect(planAfterCall(game, plan, [], call, { runsLap: false })).toEqual({
+      startingCompound: 'soft',
+      stops: stopsAfterTheCall,
+    });
+    expect(stopsAfterCall).toHaveBeenLastCalledWith(asTeamPlans, call, game.career?.world.balance);
+    expect(playRace).not.toHaveBeenCalled();
   });
 });

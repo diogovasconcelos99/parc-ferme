@@ -96,7 +96,7 @@ races. New tyres are cold on the lap after a stop, so
 stopping early does not always pay. Showers (`engine/racing/weather.ts`) can wet the track, which
 slows slicks the most, makes intermediates and then full wets the quicker tyre, and brings more
 driver errors. Rain is off for now (`rainChanceMultiplier` is 0 under `weather` in the balance),
-until the player can see it and react to it. Tuning
+until it is tuned. Tuning
 lives in `engine/world/data/balance.json` (`qualifyingNoise`, `raceNoise`, `overtaking`, `tyres`,
 `weather`),
 and `npm run simulate -- --race-outcomes` counts the races' outcomes: wins from pole and the front
@@ -117,7 +117,9 @@ three stops to edit. The weekend is worked out ahead from the career's state wit
 other car's strategy or luck. The screen also shows what to expect of each compound at the player's
 own race pace (`tyreEstimates` in `engine/racing/tyres.ts`): its lap on new tyres, what it loses a
 lap and when it reaches its cliff, and how wet the track is, with the chance of rain during the race from
-40% up (`weatherOutlookOf` in `engine/racing/weather.ts`). Next race is offered only while the player has a seat. Sim race
+40% up (`weatherOutlookOf` in `engine/racing/weather.ts`). On a wet or damp track it offers only the
+starting tyre (`WetStart.tsx`), intermediates and full wets too, each with its lap on the track as it is,
+and no stops to plan. Next race is offered only while the player has a seat. Sim race
 runs the next race at once, and Sim to season end every race left; both, and every race the player
 is not in, keep the player's car on its AI strategy.
 
@@ -152,18 +154,26 @@ Across the top of the pit wall a strip has the weather (`WeatherStrip.tsx`): how
 lap 1, the forecast for the whole race, when it rains over how wet that leaves the track, with the leader's
 place in it. Rain starting is told in a toast, which changes nothing else.
 
+When the forecast changes the player's stops on lap 1, a toast says so, and the plan line gives the stop
+the next one took the place of. On each lap their team would then box on to or from intermediates or full
+wets (`weatherCalls.ts`), the race slows down to 1x and the pit wall shows the same two plans, as it does
+for the safety car: why to box, and when the team would ask again and what waiting costs until then
+(`planTimeInSeconds`). The team's choice stands if the player does nothing. With the safety car out, damage
+or a penalty on the same lap there is still one choice, about all of it.
+
 Contact that damages the player's car leaves the same choice when boxing on that lap would put any of
 it right. With the safety car out on the same lap there is one choice, about both. Staying out then says what the damage costs
 until the next stop.
 
-Above the table, a tyre circle for each compound (S, M, H) makes a **pit call** for the player's
+In the pit wall, a tyre circle for each compound (S, M, H, I, W) makes a **pit call** for the player's
 car: selecting one boxes for that compound, on the lap the car is on until it reaches the pit entry
 on the map and on the next lap after. On a lap the plan stops, the planned compound is already
 selected, and **Stay out**, ticked on every other lap, calls it off. After a call that changes the plan, the team re-plans the
 laps left on the best plan in the tyre model (`replanStops`). After staying out, it plans no stop
 before the tyres' cliff, or for `LAPS_TO_WAIT_AFTER_STAYING_OUT` laps on tyres already past it, so the
-player isn't asked again every lap; a damaged front wing brings that forward to those few laps, a blown
-tyre to the next lap, and the pit rules still come first. The panel shows the tyres' age and
+player isn't asked again every lap; a damaged front wing brings that forward to those few laps, a track too
+wet for the tyres to `LAPS_TO_WAIT_ON_TYRES_TOO_DRY`, a blown tyre to the next lap, and the pit rules
+still come first. The panel shows the tyres' age and
 their cliff, and warns when the plan races on fewer compounds than the pit rules ask for, more
 strongly on the last lap a stop can be made: the player may still do it, and the car is then
 disqualified after the flag (`breaksPitRules`), marked DSQ in the table with the reason in the

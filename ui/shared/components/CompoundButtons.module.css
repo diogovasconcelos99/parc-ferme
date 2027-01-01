@@ -1,12 +1,14 @@
 .circles {
   display: flex;
-  gap: var(--space-2);
+  gap: var(--compound-button-gap, var(--space-2));
 }
 
 /* The icon draws the whole button, so a picked one does not take the colour of other buttons. */
 .circle[aria-pressed] {
-  width: 2.5rem;
-  height: 2.5rem;
+  flex: none;
+  width: var(--compound-button-size, 2.5rem);
+  height: var(--compound-button-size, 2.5rem);
+  min-height: 0;
   padding: 0;
   border-radius: var(--radius-round);
   background: transparent;

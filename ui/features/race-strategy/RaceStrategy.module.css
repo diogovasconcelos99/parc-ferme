@@ -122,6 +122,13 @@
   margin: 0;
 }
 
+.panel > .rainNote {
+  margin: 0 0 var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-button);
+  background: var(--color-rain-surface);
+}
+
 .panel > p.quiet {
   margin-bottom: var(--space-2);
 }

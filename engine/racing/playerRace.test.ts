@@ -11,6 +11,7 @@ import {
   runRace,
   stopsAfterCall,
   withCall,
+  withWeatherPlan,
   type PlayerRace,
   type RaceCall,
 } from './playerRace';
@@ -376,6 +377,115 @@ describe('stopsAfterCall', () => {
         balance,
       ),
     ).toThrow(RangeError);
+  });
+});
+
+describe('with rain on the way', () => {
+  /* Wet enough for intermediates from lap 15 to lap 28, on a dry start. */
+  const wetnessByLap = Array.from({ length: circuit.laps }, (_, index) =>
+    index + 1 >= 15 && index + 1 <= 28 ? 0.45 : 0,
+  );
+  const rainyRace = (seed: number, wetness = wetnessByLap) =>
+    playerRaceOf({ ...raceOn(seed), weather: { showers: [], wetnessByLap: wetness } }, PLAYER);
+  const stay = (lap: number): RaceCall => ({ lap, boxFor: null, safetyCarCalledOnLap: null });
+  const box = (lap: number, boxFor: TyreCompound): RaceCall => ({ ...stay(lap), boxFor });
+  const racesFrom = (start: PlayerRace, calls: readonly RaceCall[]) => [
+    start,
+    ...playRace(start, balance, calls),
+  ];
+
+  it('has the stops the team makes before the lap it plans them on, and leaves the rest as they are', () => {
+    let onNewTyres = 0;
+    for (const seed of SEEDS) {
+      const races = racesFrom(rainyRace(seed), []);
+      for (const [lapsCompleted, before] of races.slice(0, -1).entries()) {
+        const planned = withWeatherPlan(before, balance);
+        expect(planned.race).toBe(before.race);
+        const car = playerOf(before.race);
+        if (car.tyreAge > 0 || car.retiredOnLap !== null) {
+          expect(planned.playerStops).toBe(before.playerStops);
+          continue;
+        }
+        onNewTyres++;
+        const after = races[lapsCompleted + 1];
+        const next = after && playerOf(after.race);
+        /* A breakdown or damage on the lap itself may change the plan again. */
+        if (!after || next?.retiredOnLap !== null || next.damage !== null) continue;
+        const stopsOnLap = next.stopsMade.filter(({ lap }) => lap === lapsCompleted + 1);
+        expect(planned.playerStops).toEqual([...stopsOnLap, ...after.playerStops]);
+      }
+    }
+    expect(onNewTyres).toBeGreaterThan(SEEDS.length);
+  });
+
+  it('keeps the plan in the dry, and after the flag', () => {
+    const inTheDry = playerRaceOf(raceOn(SEEDS[0] ?? 1), PLAYER);
+    expect(withWeatherPlan(inTheDry, balance).playerStops).toBe(inTheDry.playerStops);
+    const atFlag = racesFrom(rainyRace(SEEDS[0] ?? 1), []).at(-1);
+    expect(atFlag && withWeatherPlan(atFlag, balance)).toEqual(atFlag);
+  });
+
+  it('gives the same race for a call that keeps to the plan on a lap the team plans it on', () => {
+    for (const seed of SEEDS) {
+      const start = rainyRace(seed);
+      const plain = racesFrom(start, []).at(-1);
+      /* On lap 1 the team plans for the rain and stays out, so staying out changes nothing. */
+      expect(withWeatherPlan(start, balance).playerStops[0]?.lap).toBeGreaterThan(1);
+
+      expect(racesFrom(start, [stay(1)]).at(-1)?.race).toEqual(plain?.race);
+    }
+  });
+
+  it('shows after a call to box the plan the team then makes on the new tyres', () => {
+    for (const seed of SEEDS) {
+      const start = withWeatherPlan(rainyRace(seed), balance);
+      const called = stopsAfterCall(start, box(1, 'medium'), balance);
+      const [, after] = racesFrom(start, [box(1, 'medium')]);
+      if (!after || playerOf(after.race).retiredOnLap !== null) continue;
+
+      expect(called).toEqual([
+        { lap: 1, compound: 'medium' },
+        ...withWeatherPlan(after, balance).playerStops,
+      ]);
+    }
+  });
+
+  it('asks again two laps after staying out of a stop for the rain, and five as it dries', () => {
+    const asksAgainAfter = (isWetter: boolean) =>
+      SEEDS.flatMap((seed) => {
+        const start = rainyRace(seed);
+        const stop = racesFrom(start, [])
+          .at(-1)
+          ?.race.cars.find(({ entry }) => entry.driverId === PLAYER)
+          ?.stopsMade.find(
+            ({ lap, compound }) => lap > 8 && (compound === 'intermediate') === isWetter,
+          );
+        if (!stop) return [];
+        const before = racesFrom(start, [])[stop.lap - 1];
+        const next = before && stopsAfterCall(before, stay(stop.lap), balance)[0];
+        return next ? [next.lap - stop.lap] : [];
+      });
+
+    expect(Math.min(...asksAgainAfter(true))).toBe(2);
+    expect(Math.min(...asksAgainAfter(false))).toBe(5);
+  });
+
+  it('may box for any tyre, and gives the same race from the start or from any lap before', () => {
+    const start = SEEDS.map((seed) => rainyRace(seed)).find((race) => {
+      const atFlag = racesFrom(race, []).at(-1);
+      return atFlag && playerOf(atFlag.race).retiredOnLap === null;
+    });
+    if (!start) throw new Error('No race the player finishes');
+    for (const compound of ['soft', 'medium', 'hard', 'intermediate', 'wet'] as const) {
+      const calls = [box(16, compound), stay(20)];
+      const races = racesFrom(start, calls);
+      const atFlag = races.at(-1);
+      const before = racesFrom(start, [])[10];
+      if (!atFlag || !before) throw new Error('The race has every lap');
+
+      expect(playerOf(atFlag.race).stopsMade).toContainEqual({ lap: 16, compound });
+      expect(racesFrom(before, calls).at(-1)?.race).toEqual(atFlag.race);
+    }
   });
 });
 

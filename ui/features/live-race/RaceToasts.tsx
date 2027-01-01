@@ -8,6 +8,7 @@ import type { PenaltyEvent } from './penalties';
 import { subscribeToEvents, type PreciseRaceTime } from './raceClock';
 import type { RaceEvent, SafetyCarEvent } from './raceEvents';
 import type { RainEvent } from './rain';
+import type { TeamMessage } from './weatherCalls';
 import { TRACK_CONDITION_NAMES } from '../../shared/trackCondition';
 import styles from './RaceToasts.module.css';
 
@@ -115,6 +116,7 @@ function RaceToast({
 
   if ('safetyCar' in event) return <SafetyCarToast event={event} stopCosts={stopCosts} />;
   if ('rainsUntilLap' in event) return <RainToast rain={event} />;
+  if ('message' in event) return <TeamMessageToast teamMessage={event} />;
   if ('penaltyInSeconds' in event) return <PenaltyToast penalty={event} rows={rows} />;
   return isFastestLap(event) ? (
     <FastestLapToast fastestLap={event} rows={rows} />
@@ -160,6 +162,19 @@ function RainToast({
         {track !== '' && ` Track ${track}.`}
         {staysDamp && ' The track gets no more than damp.'}
       </span>
+    </Toast>
+  );
+}
+
+/* "Box for the rain?": "Your team wants Intermediate. Track wet from lap 14." */
+function TeamMessageToast({
+  teamMessage: { title, message, lap },
+}: {
+  readonly teamMessage: TeamMessage;
+}) {
+  return (
+    <Toast title={title} titleClassName={styles.rain} lap={lap}>
+      <span className={styles.sentences}>{message}</span>
     </Toast>
   );
 }

@@ -208,7 +208,10 @@ function wetnessOnNextLap(
 }
 
 /** How wet the track is on a lap of the race, from 1: 0 is dry. */
-export function wetnessOnLap({ wetnessByLap }: RaceWeather, lap: number): number {
+export function wetnessOnLap(
+  { wetnessByLap }: Pick<RaceWeather, 'wetnessByLap'>,
+  lap: number,
+): number {
   return wetnessByLap[lap - 1] ?? 0;
 }
 

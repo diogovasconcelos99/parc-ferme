@@ -1,0 +1,120 @@
+.tyres {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+/* A tyre is one button: its icon, its name, its times and how far it is behind the quickest. */
+.tyre {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) auto 4.5rem;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 2.75rem;
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+}
+
+.tyre[aria-pressed] {
+  background: transparent;
+}
+
+.tyre[aria-pressed='true'] {
+  background: var(--color-surface);
+  box-shadow: inset 3px 0 0 var(--color-accent-tint);
+}
+
+.icon {
+  display: block;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.times,
+.behind,
+.quickest {
+  text-align: end;
+}
+
+.behind {
+  color: var(--color-text-debug);
+}
+
+.quickest {
+  color: var(--color-positive);
+}
+
+.detail {
+  display: block;
+  color: var(--color-text-debug);
+  font-size: var(--font-size-detail);
+}
+
+/* Room over the scale for the mark's label. */
+.scale {
+  position: relative;
+  display: flex;
+  gap: 3px;
+  margin: 1.75rem 0 var(--space-3);
+}
+
+.range {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  overflow: hidden;
+  padding: 0.375rem 0;
+  border-bottom: 4px solid;
+  border-radius: var(--radius-small);
+  background: var(--color-surface);
+  font-size: var(--font-size-detail);
+  white-space: nowrap;
+  --compound-badge-size: 0.875rem;
+}
+
+.range > span {
+  display: flex;
+  gap: var(--space-1);
+}
+
+/* Any dry tyre will do here, so it takes the colour of none. */
+.soft {
+  border-color: var(--color-text-debug);
+}
+
+.intermediate {
+  border-color: var(--color-compound-intermediate);
+}
+
+.wet {
+  border-color: var(--color-compound-wet);
+}
+
+.now {
+  position: absolute;
+  inset-block: -1.375rem -0.25rem;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--color-text);
+  translate: -50%;
+}
+
+.now::after {
+  content: 'Now';
+  position: absolute;
+  top: -0.125rem;
+  left: var(--space-2);
+  font-size: var(--font-size-detail);
+  font-weight: var(--font-weight-bold);
+}
+
+/* Near the end of the scale, where the label would run out of the panel on the usual side. */
+.nearEnd::after {
+  right: var(--space-2);
+  left: auto;
+}
+
+.stops {
+  margin: 0;
+}

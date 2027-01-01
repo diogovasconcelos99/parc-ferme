@@ -46,8 +46,8 @@ export function nextCallAt(
 
 /**
  * When something leaves the player a choice to make, in seconds, in order: the safety car comes out,
- * or their car is damaged and boxing at once would help. None once their car is out of the race, or
- * with no lap left to stop on.
+ * their car is damaged and boxing at once would help, or it starts a lap their team would box on for
+ * the weather. None once their car is out of the race, or with no lap left to stop on.
  */
 export function pitChoicesInSeconds(
   timeline: RaceTimeline,
@@ -58,7 +58,10 @@ export function pitChoicesInSeconds(
   const damages = timeline.damages
     .filter(({ driverId, isWorthBoxingFor }) => driverId === playerDriverId && isWorthBoxingFor)
     .map(({ timeInSeconds }) => timeInSeconds);
-  return [...calls, ...damages]
+  const forWeather = timeline.weatherCalls
+    .filter(({ isAsked }) => isAsked)
+    .map(({ timeInSeconds }) => timeInSeconds);
+  return [...calls, ...damages, ...forWeather]
     .filter((seconds) => nextCallAt(timeline, paths, playerDriverId, seconds) !== null)
     .sort((a, b) => a - b);
 }

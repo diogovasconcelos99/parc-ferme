@@ -1,4 +1,5 @@
 import {
+  DRY_COMPOUNDS,
   stopCostInSeconds,
   strategyProblems,
   strategyTimeBehindFastestInSeconds,
@@ -8,7 +9,7 @@ import {
   type UpcomingRaceWeekend,
 } from '../../../engine';
 import { COMPOUND_NAMES } from '../../shared/compounds';
-import { lapTime, lossPerLap } from '../../shared/format';
+import { lapTime, lossPerLap, secondsBehind } from '../../shared/format';
 import { namesOf } from '../../shared/names';
 import { TRACK_CONDITION_NAMES, trackConditionOf } from '../../shared/trackCondition';
 
@@ -52,6 +53,27 @@ interface TyreRow {
   readonly cliffAfter: string;
 }
 
+/** A tyre to start on when the track is wet or damp. */
+interface StartingTyreRow extends Pick<TyreRow, 'compound' | 'newTyreLap' | 'lossPerLap'> {
+  /** How much slower its first lap is than the quickest tyre's: "+1.9 s". Null for the quickest. */
+  readonly behindQuickest: string | null;
+  readonly isTeamsChoice: boolean;
+}
+
+/** A start on a wet or damp track: the player picks only the tyre to start on. */
+export interface WetStartView {
+  /** Every compound on the track as it is now, the softest dry one first. */
+  readonly tyres: readonly StartingTyreRow[];
+  /** How wet the track is, from 0 (dry) to 100. */
+  readonly nowPercent: number;
+  /** The tyres that are the quickest for each part of that scale, in order. */
+  readonly ranges: readonly {
+    readonly label: string;
+    readonly compounds: readonly TyreCompound[];
+    readonly widthPercent: number;
+  }[];
+}
+
 export interface RaceStrategyView {
   readonly year: number;
   /** 1-based. */
@@ -68,8 +90,13 @@ export interface RaceStrategyView {
   readonly trackNow: string;
   /** The chance of rain during the race, "60%". Null when it is too low to tell the player. */
   readonly rainExpected: string | null;
-  /** What the player's car can expect of each compound, softest first. */
+  /** What the player's car can expect of each dry compound, softest first. */
   readonly tyres: readonly TyreRow[];
+  /**
+   * Set when the track is wet or damp as the cars line up. There are then no stops to plan, as the
+   * team plans them on lap 1, when the forecast comes in.
+   */
+  readonly wetStart: WetStartView | null;
   readonly driverName: string;
   /** The player's 1-based starting position. */
   readonly gridPosition: number;
@@ -127,6 +154,7 @@ export function raceStrategyView(
         cliffAfter: lapsBeforeCliff < circuit.laps ? `${lapsBeforeCliff} laps` : 'None',
       }),
     ),
+    wetStart: weather.wetnessNow > 0 ? wetStartOf() : null,
     driverName: names.driver(playerDriverId),
     gridPosition: playerGridSlot + 1,
     grid: grid.map((entry, gridSlot) => ({
@@ -147,6 +175,43 @@ export function raceStrategyView(
       timeBehindFastestInSeconds,
     })),
   };
+
+  function wetStartOf(): WetStartView {
+    const { wetFrom, veryWetFrom } = world.balance.tyres.wetTrack;
+    const quickestInSeconds = Math.min(
+      ...tyreEstimates.map(({ newTyreLapInSeconds }) => newTyreLapInSeconds),
+    );
+    return {
+      tyres: tyreEstimates.map(({ compound, newTyreLapInSeconds, wearInSecondsPerLap }) => ({
+        compound,
+        newTyreLap: lapTime(newTyreLapInSeconds),
+        lossPerLap: lossPerLap(wearInSecondsPerLap),
+        behindQuickest:
+          newTyreLapInSeconds === quickestInSeconds
+            ? null
+            : secondsBehind(newTyreLapInSeconds - quickestInSeconds),
+        isTeamsChoice: compound === teamStrategy.startingCompound,
+      })),
+      nowPercent: weather.wetnessNow * 100,
+      ranges: [
+        {
+          label: `${TRACK_CONDITION_NAMES.dry} or ${TRACK_CONDITION_NAMES.damp.toLowerCase()}`,
+          compounds: DRY_COMPOUNDS,
+          widthPercent: wetFrom * 100,
+        },
+        {
+          label: TRACK_CONDITION_NAMES.wet,
+          compounds: ['intermediate'],
+          widthPercent: (veryWetFrom - wetFrom) * 100,
+        },
+        {
+          label: TRACK_CONDITION_NAMES['very-wet'],
+          compounds: ['wet'],
+          widthPercent: (1 - veryWetFrom) * 100,
+        },
+      ],
+    };
+  }
 }
 
 function rainExpectedOf(rainChance: number): string | null {
@@ -154,14 +219,19 @@ function rainExpectedOf(rainChance: number): string | null {
   return chance < LEAST_RAIN_CHANCE_SHOWN ? null : `${chance}%`;
 }
 
-/** Checks a plan for the weekend's circuit: its problems, else its time behind the fastest option. */
+/**
+ * Checks a plan for the weekend's circuit and a dry start: its problems, else its time behind the
+ * fastest option.
+ */
 export function checkPlan(
   career: Career,
-  { weekend }: UpcomingRaceWeekend,
+  { weekend }: Pick<UpcomingRaceWeekend, 'weekend'>,
   plan: Strategy,
 ): PlanCheck {
   const { balance } = career.world;
-  const problems = strategyProblems(plan, weekend.circuit, balance.pitRules);
+  const problems = strategyProblems(plan, weekend.circuit, balance.pitRules, {
+    isWetStart: false,
+  });
   return {
     problems,
     timeBehindFastestInSeconds:

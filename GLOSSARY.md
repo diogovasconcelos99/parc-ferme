@@ -83,6 +83,10 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
   chance of rain. `[racing]`
 - **Weather stop**: a stop that changes to or from intermediates or full wets. Each team finds its best
   lap on the forecast, and misses it by up to a lap either way. `[racing]`
+- **Weather call**: a lap the player's own team would box on for the weather. The live race slows down
+  for the player to choose: box, for the team's tyre or another, or stay out. `[live-race]`
+- **Wet start**: a race whose track is wet or damp as the cars line up. Nobody plans a stop before it,
+  the player included: they pick only the tyre to start on. `[racing]`
 - **Wet race**: a race with at least one lap on which intermediates were quicker than slicks. Only a
   label on the result: it changes no rule. `[racing]`
 - **Disqualified** (DSQ): a car that takes the chequered flag against the pit rules, such as on
@@ -104,8 +108,9 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
 - **Re-plan**: the team's new plan for the laps left after a pit call changes the plan: the best
   plan in the tyre model from the set the car is on, with up to two more stops. After the player
   stays out on a planned stop, it plans no stop before the tyres' cliff, or for a few laps on
-  tyres already past it or with a damaged front wing, unless the pit rules need one sooner. A blown
-  tyre has it plan one for the next lap. `[racing]`
+  tyres already past it or with a damaged front wing, unless the pit rules need one sooner. It waits
+  only two laps when the track is, or is about to be, too wet for the tyres. A blown tyre has it plan
+  one for the next lap. `[racing]`
 - **Pit entry cutoff**: the moment the player's car reaches the pit entry on screen. A pit call
   made before it is for the lap the car is on; one made after it, for the next lap. `[live-race]`
 - **First pit entry**: the lap on which a car next reaches the pit entry once the safety car is

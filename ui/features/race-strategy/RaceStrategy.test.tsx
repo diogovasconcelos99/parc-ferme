@@ -31,6 +31,7 @@ const view: RaceStrategyView = {
     { compound: 'soft', newTyreLap: '1:36.872', lossPerLap: '+0.120 s', cliffAfter: '22 laps' },
     { compound: 'hard', newTyreLap: '1:37.872', lossPerLap: '+0.035 s', cliffAfter: 'None' },
   ],
+  wetStart: null,
   driverName: 'Bea',
   gridPosition: 2,
   grid: [
@@ -96,6 +97,76 @@ describe('RaceStrategy', () => {
 
     renderScreen(undefined, false, { ...view, rainExpected: '60%' });
     expect(screen.getByText('Rain expected').parentElement?.textContent).toContain('60%');
+  });
+
+  it('says on a dry start that the plan may change once rain is expected', () => {
+    renderScreen();
+    expect(screen.queryByText(/your team plans the stops again on lap 1/)).toBeNull();
+    cleanup();
+
+    renderScreen(undefined, false, { ...view, rainExpected: '60%' });
+    expect(screen.queryByText(/your team plans the stops again on lap 1/)).not.toBeNull();
+  });
+
+  describe('on a wet start', () => {
+    const wetView: RaceStrategyView = {
+      ...view,
+      trackNow: 'Wet',
+      teamStrategy: { startingCompound: 'intermediate', stops: [] },
+      wetStart: {
+        tyres: (['soft', 'medium', 'hard', 'intermediate', 'wet'] as const).map((compound) => ({
+          compound,
+          newTyreLap: '1:40.000',
+          lossPerLap: '+0.030 s',
+          behindQuickest: compound === 'intermediate' ? null : '+2.0 s',
+          isTeamsChoice: compound === 'intermediate',
+        })),
+        nowPercent: 40,
+        ranges: [{ label: 'Wet', compounds: ['intermediate'], widthPercent: 100 }],
+      },
+    };
+    const tyreButtons = () =>
+      within(screen.getByRole('group', { name: 'Starting tyre' })).getAllByRole('button');
+
+    it('offers every tyre and no stops to plan, with the one the team would pick marked', () => {
+      const { onStart, checkPlan } = renderScreen(undefined, false, wetView);
+
+      expect(tyreButtons()).toHaveLength(5);
+      const [picked, ...others] = tyreButtons().filter(
+        (tyre) => tyre.getAttribute('aria-pressed') === 'true',
+      );
+      expect(others).toEqual([]);
+      expect(picked?.textContent).toContain('Intermediate Team’s choice');
+      expect(picked?.textContent).toContain('Quickest');
+      expect(screen.queryByRole('button', { name: 'Add stop' })).toBeNull();
+      expect(screen.getByRole('region', { name: 'Stops' }).textContent).toContain(
+        'Your team plans the stops on lap 1',
+      );
+
+      fireEvent.click(button('Start race'));
+      expect(startedWith(onStart)).toEqual({ startingCompound: 'intermediate', stops: [] });
+      expect(checkPlan).not.toHaveBeenCalled();
+    });
+
+    it("starts on any tyre the player picks, and goes back to the team's", () => {
+      const { onStart } = renderScreen(undefined, false, wetView);
+
+      for (const tyre of tyreButtons()) {
+        fireEvent.click(tyre);
+        expect(tyre.getAttribute('aria-pressed')).toBe('true');
+        fireEvent.click(button('Start race'));
+      }
+      expect(onStart.mock.calls.map(([plan]) => plan as Strategy)).toEqual(
+        ['soft', 'medium', 'hard', 'intermediate', 'wet'].map((startingCompound) => ({
+          startingCompound,
+          stops: [],
+        })),
+      );
+
+      fireEvent.click(button('Reset to team plan'));
+      fireEvent.click(button('Start race'));
+      expect(onStart.mock.lastCall?.[0]).toMatchObject({ startingCompound: 'intermediate' });
+    });
   });
 
   it("starts the race on the team's plan when the player changes nothing", () => {

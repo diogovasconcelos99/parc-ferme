@@ -346,4 +346,22 @@ describe('RaceToasts', () => {
       'Rain Lap 18Until lap 30. Track wet from lap 19, very wet from lap 24.',
     ]);
   });
+
+  it('has what the team says about the weather', () => {
+    const { preciseTime, moveTo } = fakeClock();
+    const message = 'Your team wants Intermediate. Track wet from lap 14.';
+    render(
+      <RaceToasts
+        events={[{ id: 'call', title: 'Box for the rain?', message, lap: 13, timeInSeconds: 10 }]}
+        preciseTime={preciseTime}
+        paused={false}
+        rows={rows}
+        stopCosts={stopCosts}
+      />,
+    );
+
+    moveTo(10);
+
+    expect(shownTexts()).toEqual([`Box for the rain? Lap 13${message}`]);
+  });
 });

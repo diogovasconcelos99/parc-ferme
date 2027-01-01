@@ -16,12 +16,14 @@ export {
   runRace,
   stopsAfterCall,
   withCall,
+  withWeatherPlan,
   type PlayerRace,
   type RaceCall,
 } from './playerRace';
 export { endsFightBack, fightBackStartedByPass } from './battles';
 export { damageLossInSecondsPerLap, wingChangeInSeconds, withDamage } from './damage';
 export { pendingPenaltyInSeconds } from './penalties';
+export { planTimeInSeconds } from './planTime';
 export {
   isSlowedBySafetyCar,
   lastLapPitLossInSeconds,
@@ -87,6 +89,7 @@ export { stintsOf, type Stint } from './stints';
 export { strategyOfCode } from './strategyCode';
 export {
   compoundsUsed,
+  isChangeForWeather,
   lastLapBeforeCliff,
   meetsCompoundRule,
   stopCostInSeconds,

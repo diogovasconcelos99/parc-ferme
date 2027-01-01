@@ -116,6 +116,53 @@ describe('raceStrategyView', () => {
     ]);
   });
 
+  describe('on a wet or damp track', () => {
+    const wetStartAt = (wetnessNow: number) =>
+      raceStrategyView(career, { ...upcoming, weather: { wetnessNow, rainChance: 1 } }).wetStart;
+
+    it('has every tyre with how far it is off the quickest, and the one the team would pick', () => {
+      expect(wetStartAt(0.4)?.tyres).toEqual([
+        {
+          compound: 'soft',
+          newTyreLap: '1:36.872',
+          lossPerLap: '+0.120 s',
+          behindQuickest: '+36.9 s',
+          isTeamsChoice: true,
+        },
+        {
+          compound: 'medium',
+          newTyreLap: '1:37.422',
+          lossPerLap: '+0.029 s',
+          behindQuickest: '+37.4 s',
+          isTeamsChoice: false,
+        },
+        {
+          compound: 'hard',
+          newTyreLap: '1:00.000',
+          lossPerLap: '+0.017 s',
+          behindQuickest: null,
+          isTeamsChoice: false,
+        },
+      ]);
+    });
+
+    it('has how wet the track is on a scale of the tyres that are the quickest', () => {
+      const wetStart = wetStartAt(0.4);
+
+      expect(wetStart?.nowPercent).toBe(40);
+      expect(wetStart?.ranges.map(({ label, widthPercent }) => [label, widthPercent])).toEqual([
+        ['Dry or damp', 25],
+        ['Wet', 40],
+        ['Very wet', 35],
+      ]);
+    });
+
+    it('is a choice of its own only then, however likely the rain', () => {
+      expect(wetStartAt(0.05)).not.toBeNull();
+      expect(wetStartAt(0)).toBeNull();
+    });
+  });
+
   it('lists the grid in starting order, marking the player and the cars without a time', () => {
     const { grid } = raceStrategyView(career, upcoming);
 
@@ -160,7 +207,12 @@ describe('checkPlan', () => {
       problems: [],
       timeBehindFastestInSeconds: 1.5,
     });
-    expect(strategyProblems).toHaveBeenCalledWith(twoStops, circuit, career.world.balance.pitRules);
+    expect(strategyProblems).toHaveBeenCalledWith(
+      twoStops,
+      circuit,
+      career.world.balance.pitRules,
+      { isWetStart: false },
+    );
     expect(strategyTimeBehindFastestInSeconds).toHaveBeenCalledWith(
       twoStops,
       circuit,

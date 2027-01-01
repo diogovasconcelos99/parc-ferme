@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeCircuitOutline } from '../../testing/fakeCircuitOutline';
+import type { TyreCompound } from '../../../engine';
 import { shownText } from '../../testing/shownText';
 import { rowCells } from '../../testing/tables';
 import { LiveRace } from './LiveRace';
@@ -24,6 +25,8 @@ const timeline: RaceTimeline = {
   timeLosses: [],
   damages: [],
   safetyCarPeriods: [],
+  weatherCalls: [],
+  forecastPlan: null,
   momentsInSeconds: [5, 10, 20],
   finishInSeconds: 20,
 };
@@ -91,14 +94,15 @@ const running = (raceTimeInSeconds: number, started: boolean): LiveRaceView => (
 });
 
 /* A stand-in pit panel: Hard selected on lap 7, the lap a call is for whenever there is one. */
-const pitCallAt = (_raceTimeInSeconds: number, callLap: number | null): PitCallView => ({
+const pitCallAt = (
+  _raceTimeInSeconds: number,
+  _started: boolean,
+  callLap: number | null,
+): PitCallView => ({
   callLap,
-  heading: 'Box this lap for',
-  tyres: [
-    { compound: 'soft', letter: 'S', label: 'Box for Soft', selected: false },
-    { compound: 'medium', letter: 'M', label: 'Box for Medium', selected: false },
-    { compound: 'hard', letter: 'H', label: 'Boxing for Hard', selected: true },
-  ],
+  heading: 'Box this lap',
+  boxFor: 'hard',
+  chosenBy: 'Team’s choice',
   callLine: 'Boxing this lap for Hard.',
   tyresLine: 'On Soft, 6 laps old.',
   warningLine: 'The plan races on fewer than 2 compounds.',
@@ -110,7 +114,12 @@ const pitCallAt = (_raceTimeInSeconds: number, callLap: number | null): PitCallV
 });
 
 const wetTrack = { wetFrom: 0.25, veryWetFrom: 0.65 };
-const noPlans = () => [];
+const withoutWarning = (...at: Parameters<typeof pitCallAt>): PitCallView => ({
+  ...pitCallAt(...at),
+  warningLine: null,
+});
+const noPlans = () => null;
+const stintsOn = (compound: TyreCompound) => [{ compound, laps: 2 }];
 
 const button = (name: string) => screen.getByRole('button', { name });
 const afterMilliseconds = (milliseconds: number) =>
@@ -661,7 +670,7 @@ describe('LiveRace', () => {
     vi.mocked(nextCallAt).mockReturnValue({ lap: 7, safetyCarCalledOnLap: null });
     const stayingOut = (...at: Parameters<typeof pitCallAt>): PitCallView => ({
       ...pitCallAt(...at),
-      tyres: pitCallAt(...at).tyres.map((tyre) => ({ ...tyre, selected: false })),
+      boxFor: null,
     });
     render(
       <LiveRace
@@ -683,20 +692,10 @@ describe('LiveRace', () => {
   });
 
   describe('when the safety car comes out', () => {
-    const plansFor = vi.fn(() => [
-      {
-        label: 'Box for Hard',
-        stints: [{ compound: 'hard' as const, laps: 2 }],
-        note: 'Rejoin P9 or better',
-        selected: true,
-      },
-      {
-        label: 'Stay out',
-        stints: [{ compound: 'soft' as const, laps: 2 }],
-        note: 'No more stops',
-        selected: false,
-      },
-    ]);
+    const plansFor = vi.fn(() => ({
+      boxing: { stints: stintsOn('hard'), note: 'Rejoin P9 or better.', selected: true },
+      stayingOut: { stints: stintsOn('soft'), note: 'No more stops.', selected: false },
+    }));
     const onCall = vi.fn();
     /* Called at 10 s, with the player's car at the pit entry at 15 s. */
     const renderRace = () => {
@@ -717,7 +716,7 @@ describe('LiveRace', () => {
             playerStints: [{ compound: 'soft', laps: 2 }],
             planLine: 'No more stops planned.',
           })}
-          pitCallAt={pitCallAt}
+          pitCallAt={withoutWarning}
           pitPlansFor={plansFor}
           onCall={onCall}
           onFinish={vi.fn()}
@@ -727,7 +726,7 @@ describe('LiveRace', () => {
       fireEvent.click(button('Play'));
       afterMilliseconds(500);
     };
-    const plans = () => screen.queryByRole('list', { name: 'Pit plans' });
+    const plans = () => screen.queryByRole('group', { name: 'Pit plans' });
 
     it('slows down to 1x without stopping, and shows both plans in the pit wall', () => {
       renderRace();
@@ -735,8 +734,7 @@ describe('LiveRace', () => {
       expect(button('1x').getAttribute('aria-pressed')).toBe('true');
       expect(button('Pause')).toBeTruthy();
       expect(screen.getByText('At 10 s')).toBeTruthy();
-      expect(plans()?.textContent).toContain('Rejoin P9 or better');
-      expect(screen.queryByText('No more stops planned.')).toBeNull();
+      expect(plans()?.textContent).toContain('Rejoin P9 or better.');
       expect(plansFor).toHaveBeenLastCalledWith(
         { lap: 7, safetyCarCalledOnLap: 7 },
         { boxingFor: 'hard', raceTimeInSeconds: 10 },
@@ -791,25 +789,93 @@ describe('LiveRace', () => {
           ...viewAt(raceTimeInSeconds, started),
           playerStints: [{ compound: 'soft', laps: 2 }],
         })}
-        pitCallAt={pitCallAt}
-        pitPlansFor={() => [
-          { label: 'Stay out', stints: [], note: 'Est. loss 24.5 s by lap 8', selected: true },
-        ]}
+        pitCallAt={withoutWarning}
+        pitPlansFor={() => ({
+          boxing: { stints: stintsOn('hard'), note: 'Fixes the blown tyre.', selected: false },
+          stayingOut: {
+            stints: stintsOn('soft'),
+            note: 'Est. loss 24.5 s by lap 8.',
+            selected: true,
+          },
+        })}
         onCall={vi.fn()}
         onFinish={vi.fn()}
       />,
     );
-    const plans = () => screen.queryByRole('list', { name: 'Pit plans' });
+    const plans = () => screen.queryByRole('group', { name: 'Pit plans' });
     fireEvent.click(button('32x'));
     expect(plans()).toBeNull();
     fireEvent.click(button('Play'));
     afterMilliseconds(500);
 
     expect(button('1x').getAttribute('aria-pressed')).toBe('true');
-    expect(plans()?.textContent).toContain('Est. loss 24.5 s by lap 8');
+    expect(plans()?.textContent).toContain('Est. loss 24.5 s by lap 8.');
     fireEvent.click(button('32x'));
     afterMilliseconds(500);
     expect(plans()).toBeNull();
+  });
+
+  it('offers every tyre for a stop for the weather, telling the player and slowing down to 1x', () => {
+    const onCall = vi.fn();
+    vi.mocked(pitChoicesInSeconds).mockReturnValue([10]);
+    vi.mocked(nextCallAt).mockReturnValue({ lap: 7, safetyCarCalledOnLap: null });
+    const forRain = {
+      lap: 7,
+      from: 'soft',
+      compound: 'intermediate',
+      timeInSeconds: 10,
+      isAsked: true,
+    } as const;
+    render(
+      <LiveRace
+        timeline={{ ...timeline, weatherCalls: [forRain] }}
+        outline={fakeCircuitOutline}
+        playerDriverId="ana"
+        wetTrack={wetTrack}
+        viewAt={(...at) => ({ ...viewAt(...at), playerStints: stintsOn('soft') })}
+        pitCallAt={(...at) => ({ ...pitCallAt(...at), boxFor: 'intermediate', warningLine: null })}
+        pitPlansFor={(_slot, { raceTimeInSeconds }) =>
+          raceTimeInSeconds < 10
+            ? null
+            : {
+                boxing: { stints: stintsOn('intermediate'), note: 'Rejoin P9.', selected: true },
+                stayingOut: { stints: stintsOn('soft'), note: 'Asks again.', selected: false },
+              }
+        }
+        onCall={onCall}
+        onFinish={vi.fn()}
+      />,
+    );
+    const plans = () => screen.queryByRole('group', { name: 'Pit plans' });
+    fireEvent.click(button('32x'));
+    fireEvent.click(button('Play'));
+    expect(plans()).toBeNull();
+    afterMilliseconds(500);
+
+    expect(button('1x').getAttribute('aria-pressed')).toBe('true');
+    expect(button('Pause')).toBeTruthy();
+    expect(screen.getByRole('log', { name: 'Race events' }).textContent).toContain(
+      'Box for the rain?',
+    );
+    expect(plans()?.textContent).toContain('Team’s choice');
+    for (const name of [
+      'Boxing for Intermediate',
+      'Box for Full wet',
+      'Box for Soft',
+      'Box for Medium',
+      'Box for Hard',
+      'Stay out',
+    ]) {
+      fireEvent.click(button(name));
+    }
+    /* The team's own choice stands without a call. */
+    expect(onCall.mock.calls.map(([call]) => (call as { boxFor: unknown }).boxFor)).toEqual([
+      'wet',
+      'soft',
+      'medium',
+      'hard',
+      null,
+    ]);
   });
 
   it("shows a pit warning in place of the tyres' line", () => {

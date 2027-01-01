@@ -17,6 +17,7 @@ import {
   type TimeLoss,
 } from '../../../engine';
 import { safetyCarPeriodsOf, type SafetyCarPeriod } from './safetyCarPeriods';
+import type { ForecastPlan, WeatherCall } from './weatherCalls';
 
 /** One car through the race. */
 export interface CarTimeline {
@@ -121,6 +122,13 @@ export interface RaceTimeline {
   readonly damages: readonly TimelineDamage[];
   /** Every time the safety car is out, in order. */
   readonly safetyCarPeriods: readonly SafetyCarPeriod[];
+  /** Every lap the player's team would box on for the weather, in order. None until `liveRaceOf`. */
+  readonly weatherCalls: readonly WeatherCall[];
+  /**
+   * What the forecast does to the player's plan on lap 1. Null when the team keeps it, as in every dry
+   * race, and until `liveRaceOf`.
+   */
+  readonly forecastPlan: ForecastPlan | null;
   /** Every car, in the order the finished race keeps them: the finishers, then the retirements. */
   readonly cars: readonly CarTimeline[];
   /**
@@ -208,6 +216,8 @@ export function raceTimelineOf(laps: readonly RaceState[]): RaceTimeline {
     timeLosses: [],
     damages: [],
     safetyCarPeriods,
+    weatherCalls: [],
+    forecastPlan: null,
     momentsInSeconds: momentsOf(cars, [], safetyCarPeriods),
     finishInSeconds,
   };

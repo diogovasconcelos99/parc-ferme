@@ -10,6 +10,9 @@ export const COMPOUND_NAMES: Readonly<Record<TyreCompound, string>> = {
   wet: 'Full wet',
 };
 
+/** The compounds for a wet track, the one for the least water first. */
+export const WET_COMPOUNDS: readonly TyreCompound[] = ['intermediate', 'wet'];
+
 /** The letter that stands for each compound where there is no room for its name. */
 export const COMPOUND_LETTERS: Readonly<Record<TyreCompound, string>> = {
   soft: 'S',

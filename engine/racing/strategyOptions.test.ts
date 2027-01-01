@@ -298,7 +298,9 @@ describe('aiStrategies', () => {
       shortRace,
     );
     for (const strategy of strategies) {
-      expect(strategyProblems(strategy, shortRace, balance.pitRules)).toEqual([]);
+      expect(
+        strategyProblems(strategy, shortRace, balance.pitRules, { isWetStart: false }),
+      ).toEqual([]);
     }
   });
 

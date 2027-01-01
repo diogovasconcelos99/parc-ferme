@@ -107,9 +107,14 @@ function sectorsPassed({ pointsPassed }: Runner): number {
   return Math.floor(pointsPassed / TIMING_POINTS_PER_SECTOR);
 }
 
-/* The time of a car's sector, counted from the start of the race, to the thousandth. */
+/*
+ * The time of a car's sector, counted from the start of the race, to the thousandth. Each sector's
+ * end is rounded as a time into the lap, rather than each sector on its own, so a lap's three sectors
+ * add up to the lap time shown beside them.
+ */
 function sectorMilliseconds(car: CarTimeline, index: number): number {
-  const start = car.timingTimesInSeconds[index * TIMING_POINTS_PER_SECTOR] ?? 0;
-  const end = sectorEndInSeconds(car, index);
-  return Math.round((end - start) * 1000);
+  const lapStart = sectorEndInSeconds(car, index - (index % SECTORS) - 1);
+  const millisecondsIntoLap = (sectorIndex: number) =>
+    Math.round((sectorEndInSeconds(car, sectorIndex) - lapStart) * 1000);
+  return millisecondsIntoLap(index) - millisecondsIntoLap(index - 1);
 }

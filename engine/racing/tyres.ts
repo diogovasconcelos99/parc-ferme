@@ -20,7 +20,8 @@ export interface CircuitLapValues {
   /** The lap of a car with the top pace on fresh softs with no noise, in seconds. */
   readonly referenceLapInSeconds: number;
   /**
-   * How fast the circuit wears tyres, from `wearMultiplier`: 1 at the reference tyre stress.
+   * How fast the circuit wears tyres, from `wearMultiplier`: 1 at the reference tyre stress and
+   * lap.
    */
   readonly circuitWearMultiplier: number;
 }
@@ -38,14 +39,20 @@ export interface LapInput extends CircuitLapValues {
 }
 
 /**
- * How fast tyres wear at a circuit, against one of the reference tyre stress: each step of stress
- * above it multiplies the wear by `stressWearFactor`, and each step below divides by it.
+ * How fast tyres wear at a circuit, for each lap, against one of the reference tyre stress and the
+ * balance's reference lap. Each step of stress above the reference multiplies the wear by
+ * `stressWearFactor`, and each step below divides by it. A longer lap also wears them more, and a
+ * shorter one less, by `lapTimeWearShare` of how much longer or shorter it is. It goes by the
+ * circuit's lap, not each car's own, so slow laps wear tyres no more than quick ones.
  */
 export function wearMultiplier(
-  tyreStress: number,
-  tyres: Pick<TyreBalance, 'stressWearFactor'>,
+  { tyreStress, referenceLapInSeconds }: Pick<Circuit, 'tyreStress' | 'referenceLapInSeconds'>,
+  tyres: Pick<TyreBalance, 'stressWearFactor' | 'lapTimeWearShare' | 'referenceLapInSeconds'>,
 ): number {
-  return integerPower(tyres.stressWearFactor, tyreStress - REFERENCE_TYRE_STRESS);
+  const stressWear = integerPower(tyres.stressWearFactor, tyreStress - REFERENCE_TYRE_STRESS);
+  const lapTimeRatio =
+    (referenceLapInSeconds ?? tyres.referenceLapInSeconds) / tyres.referenceLapInSeconds;
+  return stressWear * (1 + tyres.lapTimeWearShare * (lapTimeRatio - 1));
 }
 
 /**
@@ -53,12 +60,12 @@ export function wearMultiplier(
  * without a reference lap of its own uses the balance's.
  */
 export function circuitLapValues(
-  { tyreStress, referenceLapInSeconds }: Pick<Circuit, 'tyreStress' | 'referenceLapInSeconds'>,
-  tyres: Pick<TyreBalance, 'stressWearFactor' | 'referenceLapInSeconds'>,
+  circuit: Pick<Circuit, 'tyreStress' | 'referenceLapInSeconds'>,
+  tyres: Pick<TyreBalance, 'stressWearFactor' | 'lapTimeWearShare' | 'referenceLapInSeconds'>,
 ): CircuitLapValues {
   return {
-    referenceLapInSeconds: referenceLapInSeconds ?? tyres.referenceLapInSeconds,
-    circuitWearMultiplier: wearMultiplier(tyreStress, tyres),
+    referenceLapInSeconds: circuit.referenceLapInSeconds ?? tyres.referenceLapInSeconds,
+    circuitWearMultiplier: wearMultiplier(circuit, tyres),
   };
 }
 
@@ -258,13 +265,13 @@ export function meetsCompoundRule(
 export function lastLapBeforeCliff(
   car: Pick<CarState, 'startingCompound' | 'stopsMade' | 'tyreAge' | 'retiredOnLap'>,
   lapsCompleted: number,
-  circuit: Pick<Circuit, 'tyreStress'>,
+  circuit: Pick<Circuit, 'tyreStress' | 'referenceLapInSeconds'>,
   tyres: TyreBalance,
 ): number | null {
   const compound = currentCompound(car);
   if (compound === null || car.retiredOnLap !== null) return null;
   /* The laps run before the set went on: its first lap is the one after. */
   const lapsBeforeTheSet = lapsCompleted - car.tyreAge;
-  const circuitWearMultiplier = wearMultiplier(circuit.tyreStress, tyres);
+  const circuitWearMultiplier = wearMultiplier(circuit, tyres);
   return lapsBeforeTheSet + lapsBeforeCliff(compound, circuitWearMultiplier, tyres);
 }

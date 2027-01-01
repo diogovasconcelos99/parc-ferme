@@ -64,6 +64,7 @@ const balance: RaceBalance = {
     referenceLapInSeconds: 90,
     pacePointInSeconds: 0.1,
     stressWearFactor: 2,
+    lapTimeWearShare: 0,
     wetTrack: fakeBalance.tyres.wetTrack,
     compounds: {
       ...fakeBalance.tyres.compounds,

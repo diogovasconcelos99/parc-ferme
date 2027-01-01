@@ -240,6 +240,23 @@ retirement from an error in more than every other race.
 A car at least **2.5 s a lap** quicker goes past as soon as it catches the car ahead, even between
 spots. It cannot be denied, risks no contact and loses no time. Today's cars are rarely, if ever, that far apart.
 
+### Blue flags
+
+A car about to be lapped steps aside where the other reaches it, the **meeting point**, and both lose
+a little time. This is not a move: it has no roll and no risk of contact. The new balance has both losses at 0, which
+turns blue flags off, so lapped cars still cost each other nothing and go past each other freely.
+
+With them on:
+
+- The two cars are on different laps of the race, so the meeting point is worked out in advance from
+  the laps both are about to run in clean air. A car within a second behind at the end of the lap
+  counts as having got there.
+- Each loss varies by up to `lossVariation` of its average either way.
+- A lapped car then stays behind the one that lapped it. It goes back past only if it is at least
+  2.5 s a lap quicker, as in passing anywhere, or if the other stops or has an incident.
+- A car lets another by once. If it gets back at least 3 s in front, it can be lapped again.
+- There are none while the safety car is out, which gives lapped cars their laps back.
+
 ## The pass chance column
 
 With Debug on, the live race shows each car's chance of passing the car in the row above over a
@@ -261,7 +278,7 @@ spot, and dirty air, stops and retirements can change what happens.
 | Lap noise and following gap noise  | `engine/racing/raceNoise.ts`       | every career        |
 | Curve shapes, rules                | `engine/racing/`                   | every career        |
 
-The main files are `traffic.ts` (chances), `battles.ts` (a lap of battles),
+The main files are `traffic.ts` (chances), `battles.ts` (a lap of battles), `blueFlags.ts`,
 `contact.ts`, `damage.ts`, `penalties.ts` and `errors.ts`. After a change,
 check the results against the targets with `npm run simulate -- --race-outcomes` and
 `--strategy-metrics`.
@@ -279,7 +296,9 @@ rest being racing incidents, `contactPenaltyInSeconds` (5), `retiringContactPena
 `earlierStopWindowInSeconds` (2). Driver errors have theirs under `errors`: `wideMomentChancePerRace` (0.2), `spinChancePerRace` (0.05),
 `retirementChancePerRace` (0.014), `pastCliffTimeLossMultiplier` (2.5), `pastCliffRetirementMultiplier`
 (1.2), `wetTimeLossMultiplier` (3), `wetRetirementMultiplier` (3), `wrongTyreMultiplier` (2),
-`wideMomentLostTime` (0.5 to 5 s) and `spinLostTime` (2 to 10 s).
+`wideMomentLostTime` (0.5 to 5 s) and `spinLostTime` (2 to 10 s). Blue flags have theirs under
+`blueFlags`: `lappedCarLossInSeconds` (0, so there are none), `lappingCarLossInSeconds` (0) and
+`lossVariation` (0.5).
 
 The safety car closes the field up, so it sets how much passing follows a restart. Its values are under
 `safetyCar`: `chanceAfterCrash` (0.5), `chanceAfterMechanicalFailure` (0.1), a stay of 3 to 5 laps,

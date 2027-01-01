@@ -72,6 +72,7 @@ const raceAfter = (
     lapsCompleted,
     crashesEnabled: true,
     safetyCars: [],
+    blueFlags: [],
     penalties: [],
     fastestLap: null,
     weather: { showers: [], wetnessByLap: [] },

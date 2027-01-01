@@ -5,13 +5,10 @@
  * that is, and run again from where they began when it turns out wrong.
  */
 import type { RaceBalance } from './balance';
-import { lapNoiseInSeconds } from './lap/lapNoise';
-import { type FinishOptions, isStoppingOn, startsNextLap } from './lap/lapRun';
-import { nextLapWithoutNoiseInSeconds } from './lap/passOdds';
-import { racedPitLossInSeconds } from './lap/pitLoss';
-import type { CarState, RaceState } from './schema';
+import { lapInCleanAir } from './lap/cleanAirLap';
+import { type FinishOptions, startsNextLap } from './lap/lapRun';
+import type { RaceState } from './schema';
 import { circuitLapValues } from './strategy/tyres';
-import { wetnessOnLap } from './weather/weather';
 
 /**
  * How much further ahead than it takes to lap a car the finish counts as near, in laps: what happens
@@ -121,34 +118,11 @@ export function predictedFlagInSeconds(race: RaceState, balance: RaceBalance): n
   let flagAtInSeconds = Infinity;
   for (const car of race.cars) {
     if (!startsNextLap(race, car)) continue;
-    let ahead = car;
+    let ahead: Parameters<typeof lapInCleanAir>[1] = car;
     for (let lap = lapsCompleted + 1; lap <= circuit.laps; lap++) {
-      ahead = afterLapInCleanAir(race, ahead, lap, balance);
+      ahead = lapInCleanAir(race, ahead, lap, balance).carAfter;
     }
     flagAtInSeconds = Math.min(flagAtInSeconds, ahead.raceTimeInSeconds);
   }
   return flagAtInSeconds;
-}
-
-/** A car after a lap with nobody in its way, its lap noise and any stop planned on it included. */
-function afterLapInCleanAir(
-  race: RaceState,
-  car: CarState,
-  lap: number,
-  balance: RaceBalance,
-): CarState {
-  const lapValues = circuitLapValues(race.circuit, balance.tyres);
-  const [stop, ...laterStops] = car.plannedStops;
-  const isPitting = stop !== undefined && isStoppingOn(car, lap);
-  return {
-    ...car,
-    raceTimeInSeconds:
-      car.raceTimeInSeconds +
-      nextLapWithoutNoiseInSeconds(car, lapValues, wetnessOnLap(race.weather, lap), balance.tyres) +
-      lapNoiseInSeconds(race, lap, car, lapValues.referenceLapInSeconds) +
-      (isPitting ? racedPitLossInSeconds(race, lap, car, balance) : 0),
-    tyreAge: isPitting ? 0 : car.tyreAge + 1,
-    stopsMade: isPitting ? [...car.stopsMade, stop] : car.stopsMade,
-    plannedStops: isPitting ? laterStops : car.plannedStops,
-  };
 }

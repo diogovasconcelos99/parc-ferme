@@ -41,7 +41,10 @@ export function followingGapOf(
  * for a car with no tyres.
  */
 export function nextLapWithoutNoiseInSeconds(
-  car: CarState,
+  car: Pick<
+    CarState,
+    'entry' | 'racePace' | 'startingCompound' | 'tyreAge' | 'stopsMade' | 'damage'
+  >,
   lapValues: CircuitLapValues,
   wetness: number,
   tyres: TyreBalance,

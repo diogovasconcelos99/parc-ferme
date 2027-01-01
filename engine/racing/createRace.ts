@@ -108,6 +108,7 @@ export function createRace(setup: RaceSetup): RaceState {
     lapsCompleted: 0,
     cars,
     safetyCars: [],
+    blueFlags: [],
     penalties: [],
     fastestLap: null,
     crashesEnabled,

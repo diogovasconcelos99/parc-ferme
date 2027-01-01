@@ -267,6 +267,24 @@ const safetyCarSchema = z
   })
   .readonly();
 
+/** A car let by as it laps another, which both lose a little time to (see blueFlags.ts). */
+const blueFlagSchema = z
+  .strictObject({
+    lappedDriverId: id,
+    lappingDriverId: id,
+    /** The lap the lapped car is on. */
+    lap: z.number().int().min(1),
+    /** How many laps further on the lapping car is, so its own lap is `lap + lapsAhead`. */
+    lapsAhead: z.number().int().min(1),
+    /** How far round the lap they meet, from 0 to 1. */
+    at: z.number().gt(0).max(1),
+    /** The race time the lapped car gets there at in clean air, in seconds. */
+    timeInSeconds: z.number().min(0),
+    lappedCarLostTimeInSeconds: z.number().min(0),
+    lappingCarLostTimeInSeconds: z.number().min(0),
+  })
+  .readonly();
+
 /** A spell of rain, in laps from the start of the race, fractions of a lap included. */
 const showerSchema = z
   .strictObject({
@@ -330,6 +348,11 @@ export const raceStateSchema = z
      * for the result: the race never reads it.
      */
     safetyCars: z.array(safetyCarSchema).readonly(),
+    /**
+     * Every blue flag since the start or the last safety car, which gives lapped cars their laps
+     * back. They tell who has let whom by, and what the lapping cars lose on laps still to come.
+     */
+    blueFlags: z.array(blueFlagSchema).readonly(),
     /**
      * Every penalty of the race so far, in the order given. One still to be served is not in the
      * car's race time, so it changes nothing on track.
@@ -487,6 +510,7 @@ export type Incident = z.infer<typeof incidentSchema>;
 export type Penalty = z.infer<typeof penaltySchema>;
 export type OvertakingMove = z.infer<typeof overtakingMoveSchema>;
 export type RaceState = z.infer<typeof raceStateSchema>;
+export type BlueFlag = z.infer<typeof blueFlagSchema>;
 export type SafetyCar = z.infer<typeof safetyCarSchema>;
 export type Shower = z.infer<typeof showerSchema>;
 export type RaceWeather = z.infer<typeof raceWeatherSchema>;

@@ -45,6 +45,7 @@ const raceOf = (...cars: CarState[]): RaceState => ({
   lapsCompleted: 1,
   crashesEnabled: true,
   safetyCars: [],
+  blueFlags: [],
   penalties: [],
   fastestLap: null,
   weather: { showers: [], wetnessByLap: [] },

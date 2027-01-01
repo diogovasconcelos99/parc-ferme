@@ -81,7 +81,7 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
   gets on each lap. It is exact for now. Before the race teams only know how wet the track is.
   `[racing]`
 - **Weather stop**: a stop that changes to or from intermediates or full wets. Each team finds its best
-  lap on the forecast, and misses it by up to two laps either way. `[racing]`
+  lap on the forecast, and misses it by up to a lap either way. `[racing]`
 - **Wet race**: a race with at least one lap on which intermediates were quicker than slicks. Only a
   label on the result: it changes no rule. `[racing]`
 - **Disqualified** (DSQ): a car that takes the chequered flag against the pit rules, such as on

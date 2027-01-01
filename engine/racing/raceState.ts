@@ -725,7 +725,7 @@ function advanceLap(race: WorkingRace, balance: RaceBalance, options: LapOptions
 /*
  * While the track is wet or rain is ahead, every team plans its stops to the flag on the forecast,
  * when its car starts a lap on new tyres: at the start of the race, when the forecast comes in, and
- * after each stop. Each misses the best lap for its next one by a lap or two (see
+ * after each stop. Each misses the best lap for its next one by a random lap or so (see
  * `withNextStopMissed`). A player's call for the lap comes first.
  */
 function planForWeather(

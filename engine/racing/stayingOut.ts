@@ -5,9 +5,10 @@
 import type { RaceBalance } from './balance';
 import { wingChangeInSeconds } from './damage';
 import { isWetAhead, type Forecast } from './forecast';
-import type { CarDamage, CarState, Circuit, PlannedStop } from './schema';
+import type { CarDamage, CarState, Circuit, PlannedStop, TyreCompound } from './schema';
 import { replanStops } from './strategyOptions';
-import { compoundsUsed, currentCompound, lastLapBeforeCliff } from './tyres';
+import { compoundsUsed, currentCompound, isWrongTyreForWet, lastLapBeforeCliff } from './tyres';
+import { wetnessOnLap } from './weather';
 
 /**
  * How many laps the team waits, after the player stays out on tyres already past their cliff or with
@@ -15,6 +16,9 @@ import { compoundsUsed, currentCompound, lastLapBeforeCliff } from './tyres';
  * again on every lap.
  */
 export const LAPS_TO_WAIT_AFTER_STAYING_OUT = 5;
+
+/** The same on a track too wet for the car's tyres, or about to be: every lap there costs far more. */
+export const LAPS_TO_WAIT_ON_TYRES_TOO_DRY = 2;
 
 export interface StayingOutInput {
   readonly circuit: Circuit;
@@ -34,7 +38,8 @@ export interface StayingOutInput {
  * `LAPS_TO_WAIT_AFTER_STAYING_OUT` laps have gone by. Damage a stop puts right brings that forward:
  * to the same few laps for a front wing worth changing, and to the next lap for a blown tyre. With
  * a wet track or rain ahead it waits only those few laps too, as the cliff says nothing about when
- * the weather needs other tyres. The pit rules still come first.
+ * the weather needs other tyres, and only `LAPS_TO_WAIT_ON_TYRES_TOO_DRY` when they need to be wetter
+ * ones by then. The pit rules still come first.
  */
 export function stopsAfterStayingOut(
   { circuit, lap, car, damage, forecast }: StayingOutInput,
@@ -49,17 +54,34 @@ export function stopsAfterStayingOut(
     compoundsUsed(car),
     circuit,
     balance,
-    { earliestStopLap: earliestStopLapOf(), damage, forecast },
+    { earliestStopLap: earliestStopLapOf(compound), damage, forecast },
   );
 
-  function earliestStopLapOf(): number {
+  function earliestStopLapOf(compound: TyreCompound): number {
     if (damage && damage.blownTyreInSecondsPerLap > 0) return nextLap;
     const afterTheWait = lap + LAPS_TO_WAIT_AFTER_STAYING_OUT;
     const isWingWorthChanging =
       wingChangeInSeconds(damage, circuit.laps - afterTheWait, balance.damage) > 0;
-    if (isWetAhead(forecast, nextLap)) return afterTheWait;
+    if (isWetAhead(forecast, nextLap)) {
+      return isTooWetFor(compound, forecast, { fromLap: nextLap, toLap: afterTheWait }, balance)
+        ? lap + LAPS_TO_WAIT_ON_TYRES_TOO_DRY
+        : afterTheWait;
+    }
     const cliffLap = lastLapBeforeCliff(car, lap - 1, circuit, balance.tyres);
     const onTheseTyres = cliffLap !== null && cliffLap >= nextLap ? cliffLap : afterTheWait;
     return isWingWorthChanging ? Math.min(onTheseTyres, afterTheWait) : onTheseTyres;
   }
+}
+
+/* Whether the track is too wet for a compound on any of these laps. */
+function isTooWetFor(
+  compound: TyreCompound,
+  forecast: Forecast,
+  { fromLap, toLap }: { readonly fromLap: number; readonly toLap: number },
+  { tyres }: Pick<RaceBalance, 'tyres'>,
+): boolean {
+  for (let lap = fromLap; lap <= toLap; lap++) {
+    if (isWrongTyreForWet(compound, wetnessOnLap(forecast, lap), tyres)) return true;
+  }
+  return false;
 }

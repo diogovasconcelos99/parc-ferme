@@ -162,12 +162,12 @@ export function renderScreen({
           viewAt={(raceTimeInSeconds, started) =>
             liveRaceView(career, timeline, raceTimeInSeconds, started)
           }
-          pitCallAt={(raceTimeInSeconds, callLap) =>
-            pitCallView(career, timeline, raceTimeInSeconds, callLap, liveCalls)
+          pitCallAt={(raceTimeInSeconds, started, callLap) =>
+            pitCallView(career, timeline, { raceTimeInSeconds, started }, callLap, liveCalls)
           }
           pitPlansFor={(callSlot, situation) =>
-            pitPlansView(career, timeline, callSlot, situation, (boxFor) =>
-              planAfterCall(game, livePlan, liveCalls, { ...callSlot, boxFor }),
+            pitPlansView(career, timeline, callSlot, situation, (boxFor, options) =>
+              planAfterCall(game, livePlan, liveCalls, { ...callSlot, boxFor }, options),
             )
           }
           onCall={onPitCall}

@@ -6,26 +6,36 @@ import { CompoundIcon } from './CompoundIcon';
 interface CompoundButtonsProps {
   /** What the choice is for, such as "Starting tyre". */
   readonly groupLabel: string;
-  readonly value?: TyreCompound;
+  /** The compounds to choose from, in order: the dry ones unless told otherwise. */
+  readonly compounds?: readonly TyreCompound[];
+  readonly value?: TyreCompound | undefined;
   readonly disabled?: boolean;
+  /** What a compound's button is called: its name unless told otherwise. */
+  readonly labelOf?: (compound: TyreCompound) => string;
   readonly onPick: (compound: TyreCompound) => void;
 }
 
-/** A round button per dry compound, in the compound's colour, with its letter. */
+/**
+ * A round button per compound, in the compound's colour, with its letter. What holds them sets
+ * `--compound-button-size` and `--compound-button-gap` for smaller ones.
+ */
 export function CompoundButtons({
   groupLabel,
+  compounds = DRY_COMPOUNDS,
   value,
   disabled = false,
+  labelOf = (compound) => COMPOUND_NAMES[compound],
   onPick,
 }: CompoundButtonsProps) {
   return (
     <div className={styles.circles} role="group" aria-label={groupLabel}>
-      {DRY_COMPOUNDS.map((compound) => (
+      {compounds.map((compound) => (
         <button
           key={compound}
           type="button"
           className={styles.circle}
-          aria-label={COMPOUND_NAMES[compound]}
+          title={COMPOUND_NAMES[compound]}
+          aria-label={labelOf(compound)}
           aria-pressed={compound === value}
           disabled={disabled}
           onClick={() => onPick(compound)}

@@ -6,6 +6,7 @@ import {
   raceWithPlayerStops,
   stopsAfterCall,
   withCall,
+  withWeatherPlan,
   type GameState,
   type PlayerRace,
   type RaceCall,
@@ -13,6 +14,7 @@ import {
   type Strategy,
 } from '../../../engine';
 import { raceTimelineOf, type RaceTimeline } from './raceTimeline';
+import { weatherCallsOf, type ForecastPlan } from './weatherCalls';
 
 /* A race worked out to the flag with the player's calls, and the race after each lap. */
 interface WorkedOutRace {
@@ -37,9 +39,9 @@ const cache = new WeakMap<GameState, WorkedOutRace>();
 /**
  * The player's next race on the race clock, with their car on `plan` and their pit calls so far,
  * in lap order: the very race `advanceRace` runs with that plan and those calls. Each lap shows the
- * player's stops as the calls for the two laps after it, if any, leave them: past the pit entry, a
- * call is already for the lap after the one the car is on. Throws as `raceAtStart`
- * and `playRace` do.
+ * player's stops as their team plans them for the weather and the calls for the two laps after it, if
+ * any, leave them: past the pit entry, a call is already for the lap after the one the car is on.
+ * Throws as `raceAtStart` and `playRace` do.
  */
 export function liveRaceOf(
   game: GameState,
@@ -66,7 +68,8 @@ export function liveRaceOf(
   if (!from) throw new RangeError('A race starts from its grid');
   const playerRaces = [...keptLaps, ...playRace(from, balance, calls)];
 
-  const withNextLapsCalls = playerRaces.map((playerRace) =>
+  const asTeamPlans = playerRaces.map((playerRace) => withWeatherPlan(playerRace, balance));
+  const withNextLapsCalls = asTeamPlans.map((playerRace) =>
     calls
       .filter((call) => call.lap === playerRace.race.lapsCompleted + 1)
       .reduce(
@@ -84,14 +87,20 @@ export function liveRaceOf(
     const playerStops = [...stopsOnNextLap, ...afterNextLap.playerStops];
     return raceWithPlayerStops({ ...playerRace, playerStops });
   });
-  const timeline = raceTimelineOf(laps);
+  const timeline: RaceTimeline = {
+    ...raceTimelineOf(laps),
+    weatherCalls: weatherCallsOf(asTeamPlans, calls),
+    forecastPlan: forecastPlanOf(playerRaces[0], asTeamPlans[0], calls),
+  };
   cache.set(game, { plan, calls, playerRaces, timeline, plansAfter: new Map() });
   return timeline;
 }
 
 /**
- * The player's whole race, as their team plans it, once the lap `call` is for has been run with it
- * in place of the call of its kind made for that lap, if any: what the call would leave them with.
+ * The player's whole race, as their team plans it, with `call` in place of the call of its kind made
+ * for that lap, if any: what it would leave them with. With `runsLap`, that is once the lap has been
+ * run, for a call about something that has happened on it or a lap before. Without, it is as the lap
+ * starts, so that it gives away nothing still to happen on it.
  * Throws as `liveRaceOf` does, and for a call on a lap the race does not have.
  */
 export function planAfterCall(
@@ -99,18 +108,18 @@ export function planAfterCall(
   plan: Strategy,
   calls: readonly RaceCall[],
   call: RaceCall,
+  { runsLap }: { readonly runsLap: boolean },
 ): Strategy {
   liveRaceOf(game, plan, calls);
   const race = cache.get(game);
   const from = race?.playerRaces[firstLapChangedBy(call) - 1];
   if (!race || !from || !game.career) throw new RangeError(`There is no lap ${call.lap} to call`);
 
-  const key = `${call.lap} ${call.safetyCarCalledOnLap} ${call.boxFor}`;
+  const key = `${call.lap} ${call.safetyCarCalledOnLap} ${call.boxFor} ${runsLap}`;
   const known = race.plansAfter.get(key);
   if (known) return known;
   const { balance } = game.career.world;
-  const laps = playRace(from, balance, withCall(calls, call));
-  const after = laps.find(({ race: { lapsCompleted } }) => lapsCompleted === call.lap);
+  const after = runsLap ? afterTheLap(from) : asItStarts(from);
   const car = after?.race.cars.find(({ entry }) => entry.driverId === after.playerDriverId);
   if (!after || !car?.startingCompound) throw new RangeError(`There is no lap ${call.lap} to call`);
   const planAfter: Strategy = {
@@ -119,6 +128,38 @@ export function planAfterCall(
   };
   race.plansAfter.set(key, planAfter);
   return planAfter;
+
+  function asItStarts(before: PlayerRace): PlayerRace {
+    const asTeamPlans = withWeatherPlan(before, balance);
+    return { ...asTeamPlans, playerStops: stopsAfterCall(asTeamPlans, call, balance) };
+  }
+
+  function afterTheLap(before: PlayerRace): PlayerRace | undefined {
+    const laps = playRace(before, balance, withCall(calls, call));
+    const after = laps.find(({ race: { lapsCompleted } }) => lapsCompleted === call.lap);
+    return after && withWeatherPlan(after, balance);
+  }
+}
+
+/*
+ * What the forecast does to the plan on lap 1, from the race on its grid before and after the team
+ * plans for it: null when it keeps the plan. A call for lap 1 made on the grid shows there too.
+ */
+function forecastPlanOf(
+  grid: PlayerRace | undefined,
+  asTeamPlans: PlayerRace | undefined,
+  calls: readonly RaceCall[],
+): ForecastPlan | null {
+  if (!grid || !asTeamPlans || grid.playerStops === asTeamPlans.playerStops) return null;
+  const before = grid.playerStops;
+  const call = calls.find(({ lap }) => lap === 1);
+  const laterStops = before.filter(({ lap }) => lap > 1);
+  const onGrid = !call
+    ? before
+    : call.boxFor === null
+      ? laterStops
+      : [{ lap: 1, compound: call.boxFor }, ...laterStops];
+  return { onGrid, before, after: asTeamPlans.playerStops };
 }
 
 /*

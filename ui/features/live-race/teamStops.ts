@@ -1,12 +1,14 @@
 /**
- * What the player's team does with their stops when contact damages the car, the safety car comes out
- * or it has a penalty to serve. For the first two the race settles it on the lap itself, so the car's
- * state only shows it from the line; the player is told as it happens, while they can still overrule it.
+ * What the player's team does with their stops when contact damages the car, the safety car comes out,
+ * the weather changes or it has a penalty to serve. For the first two the race settles it on the lap
+ * itself, so the car's state only shows it from the line; the player is told as it happens, while they
+ * can still overrule it.
  */
 import type { CarState, RaceCall } from '../../../engine';
 import { damageAt, damageToAnswerAt } from './damage';
 import type { CarTimeline, RaceTimeline } from './raceTimeline';
 import { safetyCarAt } from './safetyCarPeriods';
+import type { WeatherCall } from './weatherCalls';
 
 interface PlayerOnTrack {
   readonly car: CarTimeline;
@@ -15,15 +17,26 @@ interface PlayerOnTrack {
 
 type Damages = Pick<RaceTimeline, 'safetyCarPeriods' | 'damages'>;
 
+/** The time on the race clock, and whether the race is under way: both are 0 s on the grid. */
+export interface RaceNow {
+  readonly raceTimeInSeconds: number;
+  readonly started: boolean;
+}
+
 /**
  * The player's car as it stands at `raceTimeInSeconds`: as it last crossed the line, with any damage
- * done since and the stops its team now plans.
+ * done since and the stops its team now plans. On the grid, those are the ones from before the race, as
+ * the forecast is not out yet.
  */
 export function playerCarAt(
-  timeline: Damages,
+  timeline: Damages & Pick<RaceTimeline, 'forecastPlan'>,
   player: PlayerOnTrack,
-  raceTimeInSeconds: number,
+  { raceTimeInSeconds, started }: RaceNow,
 ): CarState | undefined {
+  const onGrid = player.car.lapStates[0];
+  if (!started && onGrid) {
+    return { ...onGrid, plannedStops: timeline.forecastPlan?.onGrid ?? onGrid.plannedStops };
+  }
   const damaged = withDamageSinceLine(timeline, player, raceTimeInSeconds);
   return damaged && withSafetyCarStop(timeline, player, damaged, raceTimeInSeconds);
 }
@@ -103,16 +116,17 @@ export function lapBeforePenalty({ plannedStops, stopForPenalty }: CarState): nu
 }
 
 /**
- * Whether what the car does on `lap` is the team's own answer to the safety car, or to damage done on
- * that lap: neither planned before it nor called for by the player.
+ * Whether what the car does on `lap` is the team's own answer to the weather, to the safety car, or to
+ * damage done on that lap: neither planned before it nor called for by the player.
  */
 export function isTeamsChoice(
-  timeline: Damages,
+  timeline: Damages & { readonly weatherCalls: readonly WeatherCall[] },
   car: CarTimeline,
   calls: readonly RaceCall[],
   { lap, raceTimeInSeconds }: { readonly lap: number; readonly raceTimeInSeconds: number },
 ): boolean {
   if (calls.some((call) => call.lap === lap)) return false;
+  if (timeline.weatherCalls.some((call) => call.lap === lap)) return true;
   const { driverId } = car.entry;
   const safetyCar = safetyCarAt(timeline.safetyCarPeriods, raceTimeInSeconds);
   const isAboutSafetyCar = safetyCar?.firstPitEntryLaps[driverId] === lap;

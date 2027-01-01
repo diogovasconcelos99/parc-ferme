@@ -16,6 +16,7 @@ import { circuitPathsOf } from './circuitPaths';
 import { raceEventsOf } from './raceEvents';
 import { RaceToasts } from './RaceToasts';
 import { damageToAnswerAt } from './damage';
+import { weatherCallAt } from './weatherCalls';
 import { PitCallButtons } from './PitCallButtons';
 import styles from './LiveRace.module.css';
 import type { LiveRaceRow, LiveRaceView, PitCallView } from './liveRaceView';
@@ -29,7 +30,7 @@ import { WeatherStrip } from './WeatherStrip';
 import type { WetTrack } from '../../shared/trackCondition';
 import { PLAYBACK_SPEEDS, useRaceClock } from './raceClock';
 import type { RaceTimeline } from './raceTimeline';
-import type { PitPlan } from './pitPlansView';
+import type { PitPlans as PitPlansView } from './pitPlansView';
 import { PitPlans } from './PitPlans';
 import { Button } from '../../shared/components/Button';
 
@@ -55,16 +56,20 @@ interface LiveRaceProps {
   /** The race as it stands at a time on the race clock, once started or still on the grid. */
   readonly viewAt: (raceTimeInSeconds: number, started: boolean) => LiveRaceView;
   /** The player's pit panel at a time on the race clock, with the lap a call made then is for. */
-  readonly pitCallAt: (raceTimeInSeconds: number, callLap: number | null) => PitCallView;
+  readonly pitCallAt: (
+    raceTimeInSeconds: number,
+    started: boolean,
+    callLap: number | null,
+  ) => PitCallView;
   /**
-   * What boxing and staying out each leave the player with, for a call about the safety car or
-   * damage, at a time on the race clock, with the compound their car boxes for as things stand, or
+   * What boxing and staying out each leave the player with, for a call about the weather, the safety
+   * car or damage, at a time on the race clock, with the compound their car boxes for as things stand, or
    * null when it stays out.
    */
   readonly pitPlansFor: (
     callSlot: CallSlot,
     situation: { readonly boxingFor: TyreCompound | null; readonly raceTimeInSeconds: number },
-  ) => readonly PitPlan[];
+  ) => PitPlansView | null;
   /** Makes a pit call: the race is worked out again from the lap it is for. */
   readonly onCall: (call: RaceCall) => void;
   /** Buttons that change the game are disabled while true. */
@@ -81,13 +86,13 @@ interface LiveRaceProps {
  * on the grid, at 1x; the player can play, pause and pick a speed.
  * A button for each compound boxes the player's car for it, on the lap it is on until it reaches
  * the pit entry and on the next lap after, and Stay out keeps it on track: the one it is doing is
- * already ticked. When the safety car comes out, or contact does damage worth boxing for, the race
- * slows down to 1x, and until the player's car next reaches the pit entry the pit wall is outlined,
- * with the plans boxing and staying out leave side by side and the team's choice ticked, for the
- * player to change or let be. Sim to flag jumps to the end of the race, still on this screen. The
+ * already marked. When the car starts a lap its team would box on for the weather, the safety car
+ * comes out, or contact does damage worth boxing for, the race slows down to 1x, and until the
+ * player's car next reaches the pit entry the pit wall is outlined, with boxing and staying out as two
+ * cards and the team's choice marked, for the player to change or let be. Sim to flag jumps to the end of the race, still on this screen. The
  * race's fastest lap stays over the tower. Crashes, driver errors, breakdowns, new fastest laps not
- * about to be beaten, penalties, the safety car and rain starting pop up as toasts over the map as
- * they happen. Rain only tells: it never slows the race down. A strip across the top of the pit wall has
+ * about to be beaten, penalties, the safety car, rain starting and what the team plans for it pop up as
+ * toasts over the map as they happen. Rain starting only tells: it never slows the race down. A strip across the top of the pit wall has
  * how wet the track is and, from lap 1, the forecast for the whole race. The tower's header says when
  * the safety car is out and when it goes in. A penalty still to be served
  * is marked in the tower, and the pit wall has the place it would leave the player in and counts it in
@@ -110,8 +115,8 @@ export function LiveRace({
   const paths = useMemo(() => circuitPathsOf(outline), [outline]);
   const pitStays = useMemo(() => pitStaysOf(timeline, paths), [timeline, paths]);
   /*
-   * The screen is drawn again as the player's car reaches the pit entry, where a call moves on,
-   * and as any car enters or leaves the pit lane, which the tower shows.
+   * The screen is drawn again as the player's car reaches the pit entry, where a call moves on, as
+   * their team asks about the weather, and as any car enters or leaves the pit lane, which the tower shows.
    */
   const momentsInSeconds = useMemo(
     () =>
@@ -119,6 +124,7 @@ export function LiveRace({
         ...new Set([
           ...timeline.momentsInSeconds,
           ...playerPitEntriesInSeconds(timeline, paths, playerDriverId),
+          ...timeline.weatherCalls.map(({ timeInSeconds }) => timeInSeconds),
           ...pitStays.flatMap((stay) => [stay.fromInSeconds, stay.toInSeconds]),
         ]),
       ].sort((a, b) => a - b),
@@ -141,19 +147,23 @@ export function LiveRace({
       .map(({ driverId }) => driverId),
   );
   const callSlot = nextCallAt(timeline, paths, playerDriverId, clock.shownTimeInSeconds);
-  const pitCall = pitCallAt(clock.shownTimeInSeconds, callSlot?.lap ?? null);
-  /* The safety car is out, or the player's car has just been damaged. */
+  const pitCall = pitCallAt(clock.shownTimeInSeconds, clock.started, callSlot?.lap ?? null);
+  /* The team would box for the weather, the safety car is out, or the car has just been damaged. */
   const isChoiceDue =
     callSlot !== null &&
     (callSlot.safetyCarCalledOnLap !== null ||
       damageToAnswerAt(timeline, playerDriverId, callSlot.lap, clock.shownTimeInSeconds) !==
-        undefined);
+        undefined ||
+      weatherCallAt(timeline, callSlot.lap, clock.shownTimeInSeconds) !== undefined);
   const pitPlans = isChoiceDue
     ? pitPlansFor(callSlot, {
-        boxingFor: pitCall.tyres.find((tyre) => tyre.selected)?.compound ?? null,
+        boxingFor: pitCall.boxFor,
         raceTimeInSeconds: clock.shownTimeInSeconds,
       })
-    : [];
+    : null;
+  const call = (boxFor: TyreCompound | null) => {
+    if (callSlot) onCall({ ...callSlot, boxFor });
+  };
   const [fullTiming, setFullTiming] = useState(false);
   const [debug, setDebug] = useState(false);
   const [towerMode, setTowerMode] = useState<TowerMode>('interval');
@@ -305,27 +315,21 @@ export function LiveRace({
               </dl>
             )}
             {view.playerStints && (
-              <div className={styles.stints}>
-                {pitPlans.length > 0 ? (
-                  <PitPlans plans={pitPlans} />
-                ) : (
-                  <>
-                    <StintBar stints={view.playerStints} />
-                    {view.planLine !== null && <p>{view.planLine}</p>}
-                  </>
-                )}
+              <div className={`${styles.stints} ${pitPlans ? styles.besideChoice : ''}`}>
+                <StintBar stints={view.playerStints} />
+                {view.planLine !== null && <p>{view.planLine}</p>}
               </div>
             )}
             {/* Always here, at one height, so a call or a warning never resizes the map. */}
-            <div className={styles.callSlot}>
-              {callSlot !== null && (
+            <div className={`${styles.callSlot} ${pitPlans ? styles.choice : ''}`}>
+              {pitPlans && (
+                <section className={styles.pitPlans} aria-label="Pit call">
+                  <PitPlans plans={pitPlans} call={pitCall} disabled={busy} onCall={call} />
+                </section>
+              )}
+              {callSlot !== null && !pitPlans && (
                 <section className={styles.pitCall} aria-label="Pit call">
-                  <PitCallButtons
-                    heading={pitCall.heading ?? ''}
-                    tyres={pitCall.tyres}
-                    disabled={busy}
-                    onCall={(boxFor) => onCall({ ...callSlot, boxFor })}
-                  />
+                  <PitCallButtons call={pitCall} disabled={busy} onCall={call} />
                   <div>
                     <p>
                       <strong>{pitCall.callLine}</strong>

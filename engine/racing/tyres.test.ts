@@ -270,7 +270,7 @@ describe('tyreEstimates', () => {
 
   it("gives each compound's first lap at the car's pace, its wear and its cliff, softest first", () => {
     /* 10 points short of the top pace cost 1 s a lap. */
-    const [soft, medium, hard, ...others] = tyreEstimates(MAX_RATING - 10, circuit, tyres);
+    const [soft, medium, hard, ...others] = tyreEstimates(MAX_RATING - 10, circuit, tyres, 0);
 
     expect(others).toEqual([]);
     expect([soft, medium, hard].map((estimate) => estimate?.compound)).toEqual([
@@ -288,15 +288,34 @@ describe('tyreEstimates', () => {
   });
 
   it('wears faster and reaches the cliff sooner at a circuit harder on tyres', () => {
-    const [soft] = tyreEstimates(MAX_RATING, { ...circuit, tyreStress: 4 }, tyres);
+    const [soft] = tyreEstimates(MAX_RATING, { ...circuit, tyreStress: 4 }, tyres, 0);
 
     expect(soft?.newTyreLapInSeconds).toBeCloseTo(75);
     expect(soft?.wearInSecondsPerLap).toBeCloseTo(0.2);
     expect(soft?.lapsBeforeCliff).toBe(6);
   });
 
+  it('has intermediates and full wets too on a track that is not dry, each slowed as it slows them', () => {
+    const estimatesAt = (wetness: number) => tyreEstimates(MAX_RATING, circuit, tyres, wetness);
+    const dry = estimatesAt(0);
+    const wet = estimatesAt(0.5);
+
+    expect(wet.map(({ compound }) => compound)).toEqual([
+      'soft',
+      'medium',
+      'hard',
+      'intermediate',
+      'wet',
+    ]);
+    const [soft] = wet;
+    expect((soft?.newTyreLapInSeconds ?? 0) - (dry[0]?.newTyreLapInSeconds ?? 0)).toBeCloseTo(
+      wetTrackLossInSeconds('soft', 0.5, tyres),
+    );
+    expect(soft?.wearInSecondsPerLap).toBe(dry[0]?.wearInSecondsPerLap);
+  });
+
   it('matches the lap times of a stint: the same step every lap, until the laps before the cliff', () => {
-    const [soft] = tyreEstimates(MAX_RATING, { tyreStress: 3 }, tyres);
+    const [soft] = tyreEstimates(MAX_RATING, { tyreStress: 3 }, tyres, 0);
     if (!soft) throw new Error('No estimate for softs');
     const steps = lapToLap(stint(soft.lapsBeforeCliff + 1));
 

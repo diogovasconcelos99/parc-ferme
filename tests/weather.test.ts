@@ -9,14 +9,18 @@ import {
   breaksPitRules,
   createRace,
   currentCompound,
+  isChangeForWeather,
   playerRaceOf,
   lapsToFlag,
+  playRace,
   raceResultOf,
   raceWeatherOf,
   runRace,
   runToFlag,
   weatherOutlookOf,
   wetnessOnLap,
+  withWeatherPlan,
+  type RaceCall,
 } from '../engine/racing';
 import { createSeason } from '../engine/season';
 import { LONG_TEST_TIMEOUT_MS } from './timeouts';
@@ -140,6 +144,41 @@ describe('wet races on the seed calendar', () => {
         const watched = runRace(playerRaceOf(race, player), balance, []);
         expect(raceResultOf(watched, [], balance)).toEqual(raceResultOf(atFlag, [], balance));
       }
+    },
+    LONG_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "takes the player's calls on the laps their team would box on for the weather",
+    () => {
+      const player = grid[7]?.driverId ?? '';
+      const choices = ['soft', 'intermediate', 'wet', null] as const;
+      let called = 0;
+      for (const [index, race] of wetRaces.entries()) {
+        const start = playerRaceOf(race, player);
+        const before = [start, ...playRace(start, balance, [])].find((playerRace) => {
+          const car = playerRace.race.cars.find(({ entry }) => entry.driverId === player);
+          const [stop] = withWeatherPlan(playerRace, balance).playerStops;
+          return (
+            car?.retiredOnLap === null &&
+            stop?.lap === playerRace.race.lapsCompleted + 1 &&
+            isChangeForWeather(currentCompound(car) ?? 'soft', stop.compound)
+          );
+        });
+        if (!before) continue;
+        called += 1;
+        const lap = before.race.lapsCompleted + 1;
+        const boxFor = choices[index % choices.length] ?? null;
+        const calls: RaceCall[] = [{ lap, boxFor, safetyCarCalledOnLap: null }];
+        const atFlag = runRace(start, balance, calls);
+
+        /* The same race from its start and from the lap of the call, as the live race runs it. */
+        expect(playRace(before, balance, calls).at(-1)?.race).toEqual(atFlag);
+        const car = atFlag.cars.find(({ entry }) => entry.driverId === player);
+        const stop = car?.stopsMade.find((made) => made.lap === lap);
+        if (car?.retiredOnLap !== lap) expect(stop?.compound ?? null).toBe(boxFor);
+      }
+      expect(called).toBeGreaterThan(15);
     },
     LONG_TEST_TIMEOUT_MS,
   );

@@ -6,7 +6,6 @@ import {
   aiStrategies,
   carAndDriverPace,
   strategyOptions,
-  strategyProblems,
   tyreEstimates,
   type RaceResult,
   type RaceState,
@@ -79,7 +78,6 @@ vi.mock('../racing/tyres', async (importOriginal) => ({
 }));
 vi.mock('../racing/raceState', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../racing/raceState')>()),
-  strategyProblems: vi.fn(),
 }));
 
 const world = fakeWorld;
@@ -224,17 +222,11 @@ describe('advanceRace', () => {
     expect(next.rng).toEqual(rngAt(41));
   });
 
-  it("races the player's plan for their car, checked against the next circuit's pit rules", () => {
+  it("races the player's plan for their car", () => {
     const season = seasonOf(2026, 1);
-    vi.mocked(strategyProblems).mockReturnValue([]);
 
     const next = advanceRace(stateWith(careerIn(season), rngAt(40)), playerPlan);
 
-    expect(strategyProblems).toHaveBeenCalledExactlyOnceWith(
-      playerPlan,
-      world.circuits[1],
-      world.balance.pitRules,
-    );
     expect(runNextRace).toHaveBeenCalledExactlyOnceWith(world, season, rngAt(40), {
       playerStrategy: { driverId: PLAYER, strategy: playerPlan },
       crashesEnabled: true,
@@ -245,7 +237,6 @@ describe('advanceRace', () => {
 
   it("races the player's pit calls with their plan, as the live race view ran it", () => {
     const season = seasonOf(2026, 1);
-    vi.mocked(strategyProblems).mockReturnValue([]);
     const calls = [{ lap: 17, boxFor: null, safetyCarCalledOnLap: null }];
 
     advanceRace(stateWith(careerIn(season), rngAt(40)), playerPlan, calls);
@@ -265,12 +256,9 @@ describe('advanceRace', () => {
     expect(runNextRace).not.toHaveBeenCalled();
   });
 
-  it('refuses a plan that breaks the pit rules, or when the player is not racing, running nothing', () => {
-    vi.mocked(strategyProblems).mockReturnValue(['It uses 1 dry compound(s)']);
+  it('refuses a plan when the player is not racing, running nothing', () => {
     const seatless = { ...seasonOf(2026), entries: seasonOf(2026).entries.slice(1) };
 
-    expect(() => advanceRace(stateWith(careerIn(seasonOf(2026))), playerPlan)).toThrow(RangeError);
-    vi.mocked(strategyProblems).mockReturnValue([]);
     expect(() => advanceRace(stateWith(careerIn(seatless)), playerPlan)).toThrow(RangeError);
     expect(runNextRace).not.toHaveBeenCalled();
   });
@@ -305,17 +293,11 @@ describe('raceAtStart', () => {
     expect(state).toEqual(before);
   });
 
-  it("starts the player's car on the player's plan, checked against the next circuit's pit rules", () => {
+  it("starts the player's car on the player's plan", () => {
     const season = seasonOf(2026, 1);
-    vi.mocked(strategyProblems).mockReturnValue([]);
 
     raceAtStart(stateWith(careerIn(season), rngAt(40)), playerPlan);
 
-    expect(strategyProblems).toHaveBeenCalledExactlyOnceWith(
-      playerPlan,
-      world.circuits[1],
-      world.balance.pitRules,
-    );
     expect(startNextRace).toHaveBeenCalledExactlyOnceWith(world, season, rngAt(40), {
       playerStrategy: { driverId: PLAYER, strategy: playerPlan },
       crashesEnabled: true,
@@ -324,11 +306,8 @@ describe('raceAtStart', () => {
   });
 
   it('refuses what advanceRace refuses, starting nothing', () => {
-    vi.mocked(strategyProblems).mockReturnValue(['It uses 1 dry compound(s)']);
     const seatless = { ...seasonOf(2026), entries: seasonOf(2026).entries.slice(1) };
 
-    expect(() => raceAtStart(stateWith(careerIn(seasonOf(2026))), playerPlan)).toThrow(RangeError);
-    vi.mocked(strategyProblems).mockReturnValue([]);
     expect(() => raceAtStart(stateWith(careerIn(seatless)), playerPlan)).toThrow(RangeError);
     expect(() => raceAtStart(stateWith(null))).toThrow(RangeError);
     expect(startNextRace).not.toHaveBeenCalled();
@@ -372,7 +351,7 @@ describe('upcomingRaceWeekend', () => {
     expect(strategyOptions).toHaveBeenCalledExactlyOnceWith(north, world.balance);
   });
 
-  it("estimates the tyres at the race pace of the player's own car", () => {
+  it("estimates the tyres at the race pace of the player's own car, on the track as it is", () => {
     const season = seasonOf(2026, 1);
 
     upcomingRaceWeekend(stateWith(careerIn(season), rngAt(40)));
@@ -383,7 +362,7 @@ describe('upcomingRaceWeekend', () => {
       grid.find((entry) => entry.driverId === PLAYER),
       'race',
     );
-    expect(tyreEstimates).toHaveBeenCalledExactlyOnceWith(87.5, north, world.balance.tyres);
+    expect(tyreEstimates).toHaveBeenCalledExactlyOnceWith(87.5, north, world.balance.tyres, 0);
   });
 
   it('is undefined when the player is not racing or the season is complete', () => {

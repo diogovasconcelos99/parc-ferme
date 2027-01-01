@@ -4,7 +4,13 @@
  */
 import { integerPower, MAX_RATING } from '../shared';
 import type { RaceBalance, TyreBalance } from './balance';
-import { DRY_COMPOUNDS, type CarState, type Circuit, type TyreCompound } from './schema';
+import {
+  DRY_COMPOUNDS,
+  tyreCompoundSchema,
+  type CarState,
+  type Circuit,
+  type TyreCompound,
+} from './schema';
 
 /** The tyre stress the compound values are written for: its wear multiplier is 1. */
 const REFERENCE_TYRE_STRESS = 3;
@@ -190,20 +196,23 @@ export interface TyreEstimate {
 }
 
 /**
- * What a car of this race pace can expect of each dry compound at a circuit, softest first, by the
- * tyre model alone: a dry track, no traffic, no noise and no out-lap on cold tyres.
+ * What a car of this race pace can expect of each compound at a circuit on a track this wet, softest
+ * first, by the tyre model alone: no traffic, no noise and no out-lap on cold tyres. Intermediates and
+ * full wets are left out on a dry one.
  */
 export function tyreEstimates(
   pace: number,
   circuit: Pick<Circuit, 'tyreStress' | 'referenceLapInSeconds'>,
   tyres: TyreBalance,
+  wetness: number,
 ): TyreEstimate[] {
   const lapValues = circuitLapValues(circuit, tyres);
   const { circuitWearMultiplier } = lapValues;
-  return DRY_COMPOUNDS.map((compound) => ({
+  const compounds = wetness > 0 ? tyreCompoundSchema.options : DRY_COMPOUNDS;
+  return compounds.map((compound) => ({
     compound,
     newTyreLapInSeconds: lapTime(
-      { pace, compound, tyreAge: 0, wetness: 0, ...lapValues, noise: 0 },
+      { pace, compound, tyreAge: 0, wetness, ...lapValues, noise: 0 },
       tyres,
     ),
     wearInSecondsPerLap: tyres.compounds[compound].wearInSecondsPerLap * circuitWearMultiplier,

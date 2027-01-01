@@ -12,7 +12,6 @@ import {
   aiStrategies,
   carAndDriverPace,
   strategyOptions,
-  strategyProblems,
   tyreEstimates,
   weatherOutlookOf,
   type PlayerStrategy,
@@ -26,7 +25,6 @@ import {
 import {
   createSeason,
   isSeasonComplete,
-  nextCircuitIdOf,
   lastSeasonsRaced,
   prepareRaceWeekend,
   runNextRace,
@@ -105,8 +103,9 @@ export interface UpcomingRaceWeekend {
   /** Where the player's car starts: 0 is pole. */
   readonly playerGridSlot: number;
   /**
-   * What the player's car can expect of each compound, softest first, at its pace this season: the
-   * race itself then moves every car's pace a little.
+   * What the player's car can expect of each compound on the track as it is now, softest first, at
+   * its pace this season: the race itself then moves every car's pace a little. Intermediates and full
+   * wets are left out on a dry track.
    */
   readonly tyreEstimates: readonly TyreEstimate[];
   /**
@@ -139,18 +138,21 @@ export function upcomingRaceWeekend(state: GameState): UpcomingRaceWeekend | und
   if (!playerEntry || !teamStrategy) {
     throw new RangeError('The player is entered but missing from the grid');
   }
+  const { seed, circuit, grid } = weekend;
+  const weather = weatherOutlookOf(seed, circuit, grid.length, world.balance);
   return {
     round: season.results.length + 1,
     weekend,
     playerGridSlot,
     tyreEstimates: tyreEstimates(
       carAndDriverPace(world.balance.weights, season, playerEntry, 'race'),
-      weekend.circuit,
+      circuit,
       world.balance.tyres,
+      weather.wetnessNow,
     ),
     teamStrategy,
-    options: strategyOptions(weekend.circuit, world.balance),
-    weather: weatherOutlookOf(weekend.seed, weekend.circuit, weekend.grid.length, world.balance),
+    options: strategyOptions(circuit, world.balance),
+    weather,
   };
 }
 
@@ -159,7 +161,7 @@ export function upcomingRaceWeekend(state: GameState): UpcomingRaceWeekend | und
  * strategy, and no other car's strategy or luck changes; without one, the race runs as an AI-only
  * race. With `calls` too, the race runs with the pit calls the player made, as the live race
  * view ran it (see `runRace`). Refuses a strategy when the player is not entered this season or
- * when the strategy breaks the pit rules at the next circuit (see `strategyProblems`), calls
+ * when the strategy breaks the pit rules in the next race (see `strategyProblems`), calls
  * without a strategy, and calls the race cannot take, without recording anything.
  */
 export function advanceRace(
@@ -197,21 +199,17 @@ export function raceAtStart(state: GameState, strategy?: Strategy): RaceState {
 
 /*
  * The player's plan for the next race, as the race takes it: undefined without a strategy. Throws
- * when the player is not entered this season or the strategy breaks the pit rules at the next
- * circuit.
+ * when the player is not entered this season. The race itself refuses a strategy that breaks the pit
+ * rules, as only it knows whether the start is a wet one.
  */
 function playerStrategyOf(
-  { world, season, playerDriverId }: Career,
+  { season, playerDriverId }: Career,
   strategy: Strategy | undefined,
 ): PlayerStrategy | undefined {
   if (!strategy) return undefined;
   if (teamOfDriver(season, playerDriverId) === undefined) {
     throw new RangeError('The player is not racing this season');
   }
-  const circuit = byId(world.circuits, nextCircuitIdOf(season) ?? '');
-  if (!circuit) throw new RangeError('There is no next race to plan');
-  const problems = strategyProblems(strategy, circuit, world.balance.pitRules);
-  if (problems.length > 0) throw new RangeError(problems.join('; '));
   return { driverId: playerDriverId, strategy };
 }
 

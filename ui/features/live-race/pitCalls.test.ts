@@ -113,6 +113,17 @@ describe('pitChoicesInSeconds', () => {
 
     expect(pitChoicesInSeconds(raced, paths, 'bea')).toEqual([40, 150]);
   });
+
+  it('has the start of each lap the team would box on for the weather, when the race asks', () => {
+    const callOn = (lap: number, timeInSeconds: number, isAsked = true) =>
+      ({ lap, from: 'soft', compound: 'intermediate', timeInSeconds, isAsked }) as const;
+    const raced = {
+      ...raceTimelineOf(fakeSafetyCarRaceLaps),
+      weatherCalls: [callOn(1, 2), callOn(2, 102, false), callOn(4, 360)],
+    };
+
+    expect(pitChoicesInSeconds(raced, paths, 'bea')).toEqual([2, 150, 360]);
+  });
 });
 
 describe('playerPitEntriesInSeconds', () => {

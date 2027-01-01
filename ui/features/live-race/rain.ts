@@ -35,7 +35,7 @@ export interface RainEvent {
 }
 
 /** The forecast for the race on a timeline. */
-export function raceForecastOf({ raceStates }: RaceTimeline): Forecast {
+export function raceForecastOf({ raceStates }: Pick<RaceTimeline, 'raceStates'>): Forecast {
   const weather = raceStates[0]?.weather;
   return weather ? forecastOf(weather) : { showers: [], wetnessByLap: [] };
 }

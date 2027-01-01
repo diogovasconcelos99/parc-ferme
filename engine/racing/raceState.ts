@@ -238,6 +238,8 @@ export function createRace(setup: RaceSetup): RaceState {
       throw new RangeError(`${driverId} has a strategy but is not on the grid`);
   }
 
+  const weather = raceWeatherOf(seed, circuit, grid.length, balance);
+  const isWetStart = wetnessOnLap(weather, 1) > 0;
   const errorChances = errorChancesPerLapOf(circuit.laps, balance.errors);
   const cars = grid.map((entry, gridSlot): CarState => {
     const { reliability } = carRatingsOf(ratings, entry.teamId);
@@ -282,7 +284,7 @@ export function createRace(setup: RaceSetup): RaceState {
   for (const { driverId } of grid) {
     const strategy = strategies[driverId];
     if (!strategy) throw new RangeError(`${driverId} has no strategy`);
-    const problems = strategyProblems(strategy, circuit, balance.pitRules);
+    const problems = strategyProblems(strategy, circuit, balance.pitRules, { isWetStart });
     if (problems.length > 0) throw new RangeError(`${driverId}: ${problems.join('; ')}`);
     for (const action of strategyActions(driverId, strategy)) {
       applyRaceActionTo(cars, beforeTheStart, action);
@@ -298,19 +300,21 @@ export function createRace(setup: RaceSetup): RaceState {
     penalties: [],
     fastestLap: null,
     crashesEnabled,
-    weather: raceWeatherOf(seed, circuit, grid.length, balance),
+    weather,
   };
 }
 
 /**
  * What is wrong with a strategy for a circuit, as sentences: nothing for a strategy that may be
  * raced. Stops must come in lap order, one per lap, before the last lap, and the starting compound
- * and the stops' compounds together must meet the two-compound rule (see `meetsCompoundRule`).
+ * and the stops' compounds together must meet the two-compound rule (see `meetsCompoundRule`). On a
+ * wet start they need not: the team plans the stops again on lap 1, and counts the rule then.
  */
 export function strategyProblems(
   { startingCompound, stops }: Strategy,
   { laps }: Pick<Circuit, 'laps'>,
   pitRules: RaceBalance['pitRules'],
+  { isWetStart }: { readonly isWetStart: boolean },
 ): string[] {
   const problems: string[] = [];
   let previousLap = 0;
@@ -325,7 +329,7 @@ export function strategyProblems(
     previousLap = lap;
   }
   const compounds = [startingCompound, ...stops.map((stop) => stop.compound)];
-  if (!meetsCompoundRule(compounds, pitRules)) {
+  if (!isWetStart && !meetsCompoundRule(compounds, pitRules)) {
     problems.push(
       `It uses ${new Set(compounds).size} dry compound(s), fewer than the ${pitRules.minimumDryCompounds} the pit rules require`,
     );
@@ -722,41 +726,55 @@ function advanceLap(race: WorkingRace, balance: RaceBalance, options: LapOptions
   if (race.safetyCar) prepareNextSafetyCarLap(race, race.safetyCar, balance, options);
 }
 
-/*
- * While the track is wet or rain is ahead, every team plans its stops to the flag on the forecast,
- * when its car starts a lap on new tyres: at the start of the race, when the forecast comes in, and
- * after each stop. Each misses the best lap for its next one by a random lap or so (see
- * `withNextStopMissed`). A player's call for the lap comes first.
- */
+/* Plans the stops of every car for the weather as a lap starts. A player's call for it comes first. */
 function planForWeather(
   race: WorkingRace,
   lap: number,
   balance: RaceBalance,
   { calledDriverId, safetyCarCall }: LapOptions,
 ): void {
-  const { circuit, seed } = race;
-  const forecast = forecastOf(race.weather);
-  if (!isWetAhead(forecast, lap)) return;
-  /* Behind the safety car every tyre laps the same, so they plan from when they expect to race. */
-  const fromLap = race.safetyCar ? racingAgainFromLap(race.safetyCar, lap, balance.safetyCar) : lap;
-  if (fromLap > circuit.laps) return;
+  if (!isWetAhead(forecastOf(race.weather), lap)) return;
   for (const car of race.cars) {
-    if (car.retiredOnLap !== null || car.tyreAge !== 0) continue;
     const { driverId } = car.entry;
     if (driverId === calledDriverId || driverId === safetyCarCall?.driverId) continue;
-    const compound = currentCompound(car);
-    if (compound === null) continue;
-    const stops = replanStops(
-      { compound, tyreAge: fromLap - lap },
-      fromLap,
-      compoundsUsed(car),
-      circuit,
-      balance,
-      { damage: car.damage, forecast },
-    );
-    const roll = floatAtDraw(seed, weatherStopDrawOf(race, car));
-    car.plannedStops = withNextStopMissed(stops, fromLap, roll, circuit, balance.aiStrategy);
+    car.plannedStops = stopsForWeather(race, car, balance) ?? car.plannedStops;
   }
+}
+
+/**
+ * A car's stops to the flag as its team plans them on the forecast before the race's next lap. Teams
+ * do so while the track is wet or rain is ahead, as their car starts a lap on new tyres: at the start
+ * of the race, when the forecast comes in, and after each stop. Each misses the best lap for its next
+ * one by a random lap or so (see `withNextStopMissed`). Null when the team keeps the plan it has.
+ */
+export function stopsForWeather(
+  race: Pick<RaceState, 'circuit' | 'seed' | 'cars' | 'weather' | 'lapsCompleted' | 'safetyCar'>,
+  car: Pick<
+    CarState,
+    'gridSlot' | 'startingCompound' | 'stopsMade' | 'tyreAge' | 'damage' | 'retiredOnLap'
+  >,
+  balance: RaceBalance,
+): readonly PlannedStop[] | null {
+  const { circuit, seed, safetyCar } = race;
+  const lap = race.lapsCompleted + 1;
+  const compound = currentCompound(car);
+  if (car.retiredOnLap !== null || car.tyreAge !== 0 || compound === null) return null;
+  const forecast = forecastOf(race.weather);
+  if (!isWetAhead(forecast, lap)) return null;
+  /* Behind the safety car every tyre laps the same, so they plan from when they expect to race. */
+  const isSafetyCarOut = safetyCar !== undefined && lap <= safetyCar.lastLap;
+  const fromLap = isSafetyCarOut ? racingAgainFromLap(safetyCar, lap, balance.safetyCar) : lap;
+  if (fromLap > circuit.laps) return null;
+  const stops = replanStops(
+    { compound, tyreAge: fromLap - lap },
+    fromLap,
+    compoundsUsed(car),
+    circuit,
+    balance,
+    { damage: car.damage, forecast },
+  );
+  const roll = floatAtDraw(seed, weatherStopDrawOf(race, car));
+  return withNextStopMissed(stops, fromLap, roll, circuit, balance.aiStrategy);
 }
 
 /* Clears what a car's stop on the lap before left for its timing. */

@@ -17,8 +17,9 @@
  * theirs.
  */
 import type { RaceBalance } from './balance';
+import { damageAfterStop } from './damage';
 import { forecastOf } from './forecast';
-import { isRaceFinished, stepLap } from './raceState';
+import { isRaceFinished, stepLap, stopsForWeather } from './raceState';
 import type { PlannedStop, RaceState, TyreCompound } from './schema';
 import { stopsAfterStayingOut } from './stayingOut';
 import { replanStops } from './strategyOptions';
@@ -99,7 +100,9 @@ export function raceWithPlayerStops({ race, playerDriverId, playerStops }: Playe
  * for the compound planned on that lap, or staying out on a lap with no stop) changes nothing.
  * Boxing on another lap or for another compound makes that lap a stop for it, and staying out on
  * a planned lap drops that stop; either way the team re-plans every lap after it (`replanStops`).
- * After staying out, the team waits before it plans the next stop (`stopsAfterStayingOut`). A car that has broken down takes no calls. Throws for a call that is not for
+ * After staying out, the team waits before it plans the next stop (`stopsAfterStayingOut`). While the
+ * track is wet or rain is ahead, the plan after a stop is the one the team makes as the car rejoins
+ * (`stopsForWeather`). A car that has broken down takes no calls. Throws for a call that is not for
  * the next lap, or that boxes on the last lap, where no stop can be made.
  */
 export function stopsAfterCall(
@@ -126,7 +129,19 @@ export function stopsAfterCall(
   const forecast = forecastOf(race.weather);
   if (call.boxFor !== null) {
     const stop: PlannedStop = { lap: call.lap, compound: call.boxFor };
-    if (nextLap > race.circuit.laps) return [stop];
+    const { circuit, lapsCompleted } = race;
+    const afterStop = {
+      ...car,
+      stopsMade: [...car.stopsMade, stop],
+      tyreAge: 0,
+      damage: damageAfterStop(car.damage, circuit.laps - call.lap, balance.damage),
+    };
+    const forWeather = stopsForWeather(
+      { ...race, lapsCompleted: lapsCompleted + 1 },
+      afterStop,
+      balance,
+    );
+    if (forWeather) return [stop, ...forWeather];
     const tyresOn = { compound: call.boxFor, tyreAge: 0 };
     const usedAfterStop = [...used, call.boxFor];
     return [
@@ -139,6 +154,18 @@ export function stopsAfterCall(
     { circuit, lap: call.lap, car, damage: car.damage, forecast },
     balance,
   );
+}
+
+/**
+ * The race with the player's stops as their team plans them for the weather before the next lap, when
+ * it plans them again then (`stopsForWeather`). The race plans them just the same as it runs the
+ * lap: this is for what comes before that, the player's call for the lap and the screen.
+ */
+export function withWeatherPlan(playerRace: PlayerRace, balance: RaceBalance): PlayerRace {
+  const { race, playerDriverId, playerStops } = playerRace;
+  const car = race.cars.find((candidate) => candidate.entry.driverId === playerDriverId);
+  const forWeather = car && !isRaceFinished(race) ? stopsForWeather(race, car, balance) : null;
+  return { ...playerRace, playerStops: forWeather ?? playerStops };
 }
 
 /**
@@ -200,7 +227,7 @@ function runLap(
   );
   const waitsForPitEntry = safetyCarCall?.lap === lap && safetyCarCall.safetyCarCalledOnLap === lap;
 
-  let beforeLap = playerRace;
+  let beforeLap = withWeatherPlan(playerRace, balance);
   for (const call of calls) {
     if (call.lap !== lap || (call === safetyCarCall && waitsForPitEntry)) continue;
     beforeLap = { ...beforeLap, playerStops: stopsAfterCall(beforeLap, call, balance) };

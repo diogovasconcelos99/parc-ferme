@@ -310,8 +310,8 @@ describe('createRace', () => {
 });
 
 describe('strategyProblems', () => {
-  const problems = (strategy: Strategy, minimumDryCompounds = 2) =>
-    strategyProblems(strategy, circuit, { minimumDryCompounds });
+  const problems = (strategy: Strategy, minimumDryCompounds = 2, isWetStart = false) =>
+    strategyProblems(strategy, circuit, { minimumDryCompounds }, { isWetStart });
 
   it('finds nothing wrong with stops in lap order on two compounds', () => {
     expect(problems(oneStop(5))).toEqual([]);
@@ -347,6 +347,11 @@ describe('strategyProblems', () => {
     expect(problems({ startingCompound: 'soft', stops: [{ lap: 5, compound: 'wet' }] })).toEqual(
       [],
     );
+  });
+
+  it('leaves the two-compound rule to the team on a wet start, as it plans the stops on lap 1', () => {
+    expect(problems(noStops, 2, true)).toEqual([]);
+    expect(problems(oneStop(0), 2, true)).toHaveLength(1);
   });
 
   it('refuses stops outside the race, on the last lap or out of lap order', () => {

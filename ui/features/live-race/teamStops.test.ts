@@ -11,6 +11,8 @@ const timeline = raceTimelineOf(fakeSafetyCarRaceLaps);
 const [ana, bea] = timeline.cars;
 if (!ana || !bea) throw new Error('The fake race has two cars');
 
+const racingAt = (raceTimeInSeconds: number) => ({ raceTimeInSeconds, started: true });
+
 /* A car has the damage it last crossed the line with, unless a test does it more. */
 beforeEach(() => {
   vi.mocked(damageToAnswerAt).mockReturnValue(undefined);
@@ -21,11 +23,23 @@ beforeEach(() => {
 
 describe('playerCarAt', () => {
   const stopsAt = (lapsCompleted: number, raceTimeInSeconds: number) =>
-    playerCarAt(timeline, { car: bea, lapsCompleted }, raceTimeInSeconds)?.plannedStops;
+    playerCarAt(timeline, { car: bea, lapsCompleted }, racingAt(raceTimeInSeconds))?.plannedStops;
 
   it("has the team's stop as soon as the safety car is out, and the plan as it was before", () => {
     expect(stopsAt(1, 149)).toEqual([{ lap: 5, compound: 'hard' }]);
     expect(stopsAt(1, 150)).toEqual([{ lap: 2, compound: 'hard' }]);
+  });
+
+  it('has the plan from before the race on the grid, as the forecast is not out yet', () => {
+    const onGrid = [{ lap: 4, compound: 'medium' }] as const;
+    const withForecast = { ...timeline, forecastPlan: { onGrid, before: onGrid, after: [] } };
+    const stopsWhen = (shown: typeof timeline, started: boolean) =>
+      playerCarAt(shown, { car: bea, lapsCompleted: 0 }, { raceTimeInSeconds: 0, started })
+        ?.plannedStops;
+
+    expect(stopsWhen(withForecast, false)).toEqual(onGrid);
+    expect(stopsWhen(withForecast, true)).toEqual([{ lap: 5, compound: 'hard' }]);
+    expect(stopsWhen(timeline, false)).toEqual([{ lap: 5, compound: 'hard' }]);
   });
 
   it('has a stop the team makes on the next lap, for a car past the pit entry', () => {
@@ -40,7 +54,9 @@ describe('playerCarAt', () => {
       ),
     };
 
-    expect(playerCarAt(timeline, { car: boxingNow, lapsCompleted: 0 }, 150)?.plannedStops).toEqual([
+    expect(
+      playerCarAt(timeline, { car: boxingNow, lapsCompleted: 0 }, racingAt(150))?.plannedStops,
+    ).toEqual([
       { lap: 1, compound: 'medium' },
       { lap: 2, compound: 'hard' },
     ]);
@@ -56,13 +72,15 @@ describe('playerCarAt', () => {
       })),
     };
 
-    expect(playerCarAt(timeline, { car: stayingOut, lapsCompleted: 1 }, 150)?.plannedStops).toEqual(
-      [{ lap: 5, compound: 'hard' }],
-    );
+    expect(
+      playerCarAt(timeline, { car: stayingOut, lapsCompleted: 1 }, racingAt(150))?.plannedStops,
+    ).toEqual([{ lap: 5, compound: 'hard' }]);
   });
 
   it('leaves a car whose team keeps it out with its plan', () => {
-    expect(playerCarAt(timeline, { car: ana, lapsCompleted: 1 }, 150)).toEqual(ana.lapStates[1]);
+    expect(playerCarAt(timeline, { car: ana, lapsCompleted: 1 }, racingAt(150))).toEqual(
+      ana.lapStates[1],
+    );
     expect(stopsAt(2, 240)).toEqual([]);
   });
 
@@ -88,7 +106,9 @@ describe('playerCarAt', () => {
         plannedStops: [later],
       });
 
-      expect(playerCarAt(timeline, { car, lapsCompleted }, raceTimeInSeconds)).toMatchObject({
+      expect(
+        playerCarAt(timeline, { car, lapsCompleted }, racingAt(raceTimeInSeconds)),
+      ).toMatchObject({
         damage: bentWing,
         stopsMade: [],
         plannedStops: [{ lap: 1, compound: 'hard' }, later],
@@ -104,7 +124,7 @@ describe('playerCarAt', () => {
         safetyCarPeriods: [{ ...period, calledOnLap: 1, calledAtInSeconds: 60 }],
       };
 
-      expect(playerCarAt(calledOnLap1, { car, lapsCompleted }, 50)).toMatchObject({
+      expect(playerCarAt(calledOnLap1, { car, lapsCompleted }, racingAt(50))).toMatchObject({
         damage: bentWing,
         plannedStops: bea.lapStates[0]?.plannedStops,
       });
@@ -117,7 +137,7 @@ describe('playerCarAt', () => {
         stopForPenalty,
       });
 
-      const beaOnLap1 = playerCarAt(timeline, { car, lapsCompleted }, 50);
+      const beaOnLap1 = playerCarAt(timeline, { car, lapsCompleted }, racingAt(50));
       expect(beaOnLap1?.plannedStops).toEqual([later]);
       expect(beaOnLap1?.stopForPenalty).toBeUndefined();
       /* Over the line the penalty is given, and the stop stays brought forward from then on. */
@@ -127,7 +147,8 @@ describe('playerCarAt', () => {
           : state,
       );
       expect(
-        playerCarAt(timeline, { car: { ...car, lapStates }, lapsCompleted: 1 }, 120)?.plannedStops,
+        playerCarAt(timeline, { car: { ...car, lapStates }, lapsCompleted: 1 }, racingAt(120))
+          ?.plannedStops,
       ).toEqual([{ ...later, lap: 3 }]);
     });
 
@@ -135,7 +156,7 @@ describe('playerCarAt', () => {
       const { car, lapsCompleted } = beaHitOnLap1({});
       const retiring = { ...car, lapStates: car.lapStates.slice(0, 1) };
 
-      expect(playerCarAt(timeline, { car: retiring, lapsCompleted }, 50)).toEqual({
+      expect(playerCarAt(timeline, { car: retiring, lapsCompleted }, racingAt(50))).toEqual({
         ...bea.lapStates[0],
         damage: bentWing,
       });
@@ -205,6 +226,24 @@ describe('isTeamsChoice', () => {
     expect(damageToAnswerAt).toHaveBeenCalledWith(timeline, 'bea', 1, 50);
     expect(isTeamsOnLap1([{ lap: 1, boxFor: 'medium', safetyCarCalledOnLap: null }])).toBe(false);
     expect(isTeamsOnLap1([], stoppingOnLap1)).toBe(false);
+  });
+
+  it('is what it does on a lap it would box on for the weather, until the player makes a call', () => {
+    const weatherCall = {
+      lap: 1,
+      from: 'soft',
+      compound: 'intermediate',
+      timeInSeconds: 2,
+      isAsked: true,
+    } as const;
+    const isTeamsOn = (lap: number, calls: Parameters<typeof isTeamsChoice>[2] = []) =>
+      isTeamsChoice({ ...timeline, weatherCalls: [weatherCall] }, bea, calls, {
+        lap,
+        raceTimeInSeconds: 50,
+      });
+
+    expect([isTeamsOn(1), isTeamsOn(2)]).toEqual([true, false]);
+    expect(isTeamsOn(1, [{ lap: 1, boxFor: null, safetyCarCalledOnLap: null }])).toBe(false);
   });
 
   it('is none without a safety car', () => {

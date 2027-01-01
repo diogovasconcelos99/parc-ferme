@@ -2,9 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeBalance } from '../testing/fakeWorld';
 import { wingChangeInSeconds } from './damage';
 import type { CarDamage, CarState, Circuit } from './schema';
-import { LAPS_TO_WAIT_AFTER_STAYING_OUT, stopsAfterStayingOut } from './stayingOut';
+import {
+  LAPS_TO_WAIT_AFTER_STAYING_OUT,
+  LAPS_TO_WAIT_ON_TYRES_TOO_DRY,
+  stopsAfterStayingOut,
+} from './stayingOut';
 import { replanStops } from './strategyOptions';
-import { compoundsUsed, currentCompound, lastLapBeforeCliff } from './tyres';
+import { compoundsUsed, currentCompound, isWrongTyreForWet, lastLapBeforeCliff } from './tyres';
 
 vi.mock('./damage');
 vi.mock('./strategyOptions');
@@ -33,6 +37,7 @@ beforeEach(() => {
   vi.mocked(compoundsUsed).mockReturnValue(['soft']);
   vi.mocked(lastLapBeforeCliff).mockReturnValue(40);
   vi.mocked(wingChangeInSeconds).mockReturnValue(0);
+  vi.mocked(isWrongTyreForWet).mockImplementation((_compound, wetness) => wetness >= 0.25);
 });
 
 describe('stopsAfterStayingOut', () => {
@@ -78,6 +83,23 @@ describe('stopsAfterStayingOut', () => {
     expect(earliestStopLapWith(null, wetFrom(20))).toBe(12 + LAPS_TO_WAIT_AFTER_STAYING_OUT);
     expect(earliestStopLapWith(blownTyre, wetFrom(20))).toBe(13);
     expect(earliestStopLapWith(null, wetFrom(12))).toBe(40);
+  });
+
+  it('waits only two laps on a track too wet for its tyres, or about to be', () => {
+    const wetOn = (firstWetLap: number, lastWetLap: number) => ({
+      showers: [],
+      wetnessByLap: dry.wetnessByLap.map((_, index) =>
+        index + 1 >= firstWetLap && index + 1 <= lastWetLap ? 0.4 : 0.1,
+      ),
+    });
+    const soon = 12 + LAPS_TO_WAIT_ON_TYRES_TOO_DRY;
+
+    expect(earliestStopLapWith(null, wetOn(13, 50))).toBe(soon);
+    expect(earliestStopLapWith(null, wetOn(17, 50))).toBe(soon);
+    expect(earliestStopLapWith(null, wetOn(18, 50))).toBe(12 + LAPS_TO_WAIT_AFTER_STAYING_OUT);
+    /* Too wet no longer: it only dries from here. */
+    expect(earliestStopLapWith(null, wetOn(1, 12))).toBe(12 + LAPS_TO_WAIT_AFTER_STAYING_OUT);
+    expect(vi.mocked(isWrongTyreForWet).mock.lastCall?.[0]).toBe('soft');
   });
 
   it('plans none after the last lap', () => {

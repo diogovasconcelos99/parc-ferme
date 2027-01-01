@@ -16,6 +16,7 @@ import {
   safetyCarStopCostInSeconds,
   stintsOf,
   stopCostInSeconds,
+  wetnessOnLap,
   wingChangeInSeconds,
   type CarDamage,
   type Career,
@@ -26,7 +27,7 @@ import { damageAt, damageFigureOf } from './damage';
 import { liveRaceView, pitCallView } from './liveRaceView';
 import { fightBacksOf } from './fightBacks';
 import { penaltyAtStopOn, pendingPenaltyAt, placeWithPenalties } from './penalties';
-import { raceTimelineOf } from './raceTimeline';
+import { raceTimelineOf, type RaceTimeline } from './raceTimeline';
 import { weatherStripView, type WeatherStripView } from './weatherStripView';
 
 vi.mock('../../../engine');
@@ -68,6 +69,7 @@ beforeEach(() => {
 /* Bea, the fake career's player, two races into a season of three: this is round 3, at East. */
 const career = fakeCareer();
 const timeline = raceTimelineOf(fakeRaceLaps);
+const racingAt = (raceTimeInSeconds: number) => ({ raceTimeInSeconds, started: true });
 const bentWing: CarDamage = {
   permanentInSecondsPerLap: 0,
   frontWingInSecondsPerLap: 0.6,
@@ -578,47 +580,82 @@ describe('pitCallView', () => {
   });
 
   it("selects the compound the plan boxes for on the call's lap, as on Bea's planned lap 1", () => {
-    const panel = pitCallView(withRules(2), timeline, 50, 1, []);
+    vi.mocked(lastLapBeforeCliff).mockReturnValue(1);
+    const panel = pitCallView(withRules(2), timeline, racingAt(50), 1, []);
 
-    expect(panel.tyres.map(({ letter, selected }) => [letter, selected])).toEqual([
-      ['S', false],
-      ['M', false],
-      ['H', true],
-    ]);
     expect(panel).toMatchObject({
       callLap: 1,
-      heading: 'Box this lap for',
+      heading: 'Box this lap',
+      boxFor: 'hard',
+      chosenBy: 'As planned',
       callLine: 'Boxing this lap for Hard.',
-      tyresLine: 'On Soft, 0 laps old, before its cliff until lap 12.',
+      tyresLine: 'On Soft, 0 laps old, before its cliff until lap 1.',
       warningLine: null,
     });
-    expect(panel.tyres[2]?.label).toBe('Boxing for Hard');
   });
 
   it('selects nothing on a lap the plan does not stop, saying when the call is for', () => {
-    const panel = pitCallView(withRules(2), timeline, 50, 2, []);
+    const panel = pitCallView(withRules(2), timeline, racingAt(50), 2, []);
 
-    expect(panel.tyres.every(({ selected }) => !selected)).toBe(true);
-    expect(panel.callLine).toBe('Staying out next lap.');
-    expect(panel.tyres[0]?.label).toBe('Box for Soft');
+    expect(panel).toMatchObject({
+      heading: 'Box next lap',
+      boxFor: null,
+      callLine: 'Staying out next lap.',
+    });
   });
 
   it('says when the tyres are past their cliff', () => {
     vi.mocked(lastLapBeforeCliff).mockReturnValue(0);
-    expect(pitCallView(withRules(2), timeline, 50, 1, []).tyresLine).toBe(
+    expect(pitCallView(withRules(2), timeline, racingAt(50), 1, []).tyresLine).toBe(
       'On Soft, 0 laps old, past its cliff: every lap now costs more.',
     );
   });
 
+  it('says when they last to the flag', () => {
+    vi.mocked(lastLapBeforeCliff).mockReturnValue(timeline.laps);
+    expect(pitCallView(withRules(2), timeline, racingAt(50), 1, []).tyresLine).toBe(
+      'On Soft, 0 laps old. They last to the flag.',
+    );
+  });
+
+  it("says whose choice it is: the plan's, the team's or the player's", () => {
+    const chosenBy = (shown: RaceTimeline, calls: RaceCall[] = []) =>
+      pitCallView(withRules(2), shown, racingAt(50), 1, calls);
+    const forTheWeather = {
+      ...timeline,
+      weatherCalls: [
+        { lap: 1, from: 'soft', compound: 'hard', timeInSeconds: 1, isAsked: true } as const,
+      ],
+    };
+
+    expect(chosenBy(timeline).chosenBy).toBe('As planned');
+    expect(chosenBy(forTheWeather)).toMatchObject({
+      chosenBy: 'Team’s choice',
+      callLine: 'Your team is boxing this lap for Hard.',
+    });
+    expect(
+      chosenBy(forTheWeather, [{ lap: 1, boxFor: 'hard', safetyCarCalledOnLap: null }]),
+    ).toMatchObject({ chosenBy: 'Your choice', callLine: 'Boxing this lap for Hard.' });
+  });
+
+  it('warns of nothing on a wet grid, as the team has the stops still to plan', () => {
+    vi.mocked(wetnessOnLap).mockReturnValue(0.4);
+    const warningAt = (started: boolean) =>
+      pitCallView(withRules(3), timeline, { raceTimeInSeconds: 0, started }, 1, []).warningLine;
+
+    expect(warningAt(false)).toBeNull();
+    expect(warningAt(true)).toContain('fewer than 3 compounds');
+  });
+
   it('warns when the plan races on fewer compounds than the pit rules ask for', () => {
-    expect(pitCallView(withRules(3), timeline, 50, 2, []).warningLine).toBe(
+    expect(pitCallView(withRules(3), timeline, racingAt(50), 2, []).warningLine).toBe(
       'The plan races on fewer than 3 compounds: the car will be disqualified at the flag.',
     );
   });
 
   it('warns more strongly on the last lap a stop can be made, with no stop called on it', () => {
     /* Ana plans no stop, and lap 1 is the last lap of two a stop can be made on. */
-    expect(pitCallView(withRules(2, 'ana'), timeline, 50, 1, []).warningLine).toBe(
+    expect(pitCallView(withRules(2, 'ana'), timeline, racingAt(50), 1, []).warningLine).toBe(
       'Last lap to stop: box now, or the car is disqualified at the flag.',
     );
   });
@@ -626,11 +663,11 @@ describe('pitCallView', () => {
   it('warns of nothing for a car that has raced on wet tyres, which is exempt', () => {
     vi.mocked(compoundsUsed).mockReturnValue(['intermediate']);
 
-    expect(pitCallView(withRules(2, 'ana'), timeline, 50, 1, []).warningLine).toBeNull();
+    expect(pitCallView(withRules(2, 'ana'), timeline, racingAt(50), 1, []).warningLine).toBeNull();
   });
 
   it('leaves every circle off when no call can be made', () => {
-    expect(pitCallView(withRules(2), timeline, 50, null, [])).toMatchObject({
+    expect(pitCallView(withRules(2), timeline, racingAt(50), null, [])).toMatchObject({
       callLap: null,
       heading: null,
       callLine: null,
@@ -642,7 +679,7 @@ describe('pitCallView', () => {
   it('says that new tyres fix a blown one, in place of its age', () => {
     vi.mocked(damageAt).mockReturnValue({ ...bentWing, blownTyreInSecondsPerLap: 24.5 });
 
-    expect(pitCallView(withRules(2), timeline, 50, 1, []).tyresLine).toBe(
+    expect(pitCallView(withRules(2), timeline, racingAt(50), 1, []).tyresLine).toBe(
       'New tyres fix the blown one.',
     );
   });
@@ -651,7 +688,7 @@ describe('pitCallView', () => {
     vi.mocked(damageAt).mockReturnValue(bentWing);
     vi.mocked(wingChangeInSeconds).mockReturnValue(7.5);
 
-    expect(pitCallView(withRules(2), timeline, 50, 1, [])).toMatchObject({
+    expect(pitCallView(withRules(2), timeline, racingAt(50), 1, [])).toMatchObject({
       stopCost: '28.8 s',
       stopCostNote: null,
       stopCostIncludes: 'incl. new wing',
@@ -664,7 +701,7 @@ describe('pitCallView', () => {
     vi.mocked(damageAt).mockReturnValue(bentWing);
     vi.mocked(penaltyAtStopOn).mockReturnValue(5);
 
-    expect(pitCallView(withRules(2), timeline, 50, 1, [])).toMatchObject({
+    expect(pitCallView(withRules(2), timeline, racingAt(50), 1, [])).toMatchObject({
       stopCost: '26.3 s',
       stopCostIncludes: 'incl. 5 s penalty',
       stopCosts: { racing: '26.3 s', behindSafetyCar: '18.0 s' },
@@ -674,7 +711,7 @@ describe('pitCallView', () => {
       raceTimeInSeconds: 50,
     });
     vi.mocked(wingChangeInSeconds).mockReturnValue(7.5);
-    expect(pitCallView(withRules(2), timeline, 50, 1, [])).toMatchObject({
+    expect(pitCallView(withRules(2), timeline, racingAt(50), 1, [])).toMatchObject({
       stopCost: '33.8 s',
       stopCostIncludes: 'incl. new wing + 5 s penalty',
     });
@@ -692,7 +729,7 @@ describe('pitCallView', () => {
       })),
     };
     const callLine = (calls: RaceCall[]) =>
-      pitCallView(withRules(2), broughtForward, 50, 1, calls).callLine;
+      pitCallView(withRules(2), broughtForward, racingAt(50), 1, calls).callLine;
 
     expect(callLine([])).toBe('Your team is boxing this lap for Hard.');
     expect(callLine([{ lap: 1, boxFor: 'hard', safetyCarCalledOnLap: null }])).toBe(
@@ -702,7 +739,7 @@ describe('pitCallView', () => {
 
   it('leaves out a front wing the stop on this lap changes from what one on the next lap costs', () => {
     vi.mocked(damageAt).mockReturnValue(bentWing);
-    pitCallView(withRules(2), timeline, 95, 2, []);
+    pitCallView(withRules(2), timeline, racingAt(95), 2, []);
 
     /* Bea crosses the line at the end of lap 1 with none. */
     expect(vi.mocked(wingChangeInSeconds).mock.lastCall?.[0]).toBeNull();
@@ -713,7 +750,7 @@ describe('pitCallView', () => {
     const { circuits, balance } = withTwoCompounds.world;
     const east = circuits.find(({ id }) => id === 'east');
 
-    expect(pitCallView(withTwoCompounds, timeline, 50, 1, []).stopCosts).toEqual({
+    expect(pitCallView(withTwoCompounds, timeline, racingAt(50), 1, []).stopCosts).toEqual({
       racing: '21.3 s',
       behindSafetyCar: '13.0 s',
     });
@@ -727,12 +764,12 @@ describe('pitCallView', () => {
     vi.mocked(damageAt).mockReturnValue(bentWing);
     vi.mocked(wingChangeInSeconds).mockReturnValue(7.5);
 
-    expect(pitCallView(withRules(2), timeline, 50, 1, []).stopCosts).toEqual({
+    expect(pitCallView(withRules(2), timeline, racingAt(50), 1, []).stopCosts).toEqual({
       racing: '28.8 s',
       behindSafetyCar: '20.5 s',
     });
     /* Carl has broken down. */
-    expect(pitCallView(withRules(2, 'carl'), timeline, 200, null, []).stopCosts).toEqual({
+    expect(pitCallView(withRules(2, 'carl'), timeline, racingAt(200), null, []).stopCosts).toEqual({
       racing: '21.3 s',
       behindSafetyCar: '13.0 s',
     });
@@ -740,7 +777,8 @@ describe('pitCallView', () => {
 
   it('gives what a stop costs while the player has one to make', () => {
     const costAt = (raceTimeInSeconds: number, playerDriverId = 'bea') =>
-      pitCallView(withRules(2, playerDriverId), timeline, raceTimeInSeconds, null, []).stopCost;
+      pitCallView(withRules(2, playerDriverId), timeline, racingAt(raceTimeInSeconds), null, [])
+        .stopCost;
 
     expect([costAt(0), costAt(150)]).toEqual(['21.3 s', '21.3 s']);
     /* Bea takes the flag at 198 s, before Ana: there is none left to make, nor once Carl has broken down. */
@@ -763,7 +801,7 @@ describe('with the safety car out', () => {
     },
   };
   const pitCallDuring = (raceTimeInSeconds: number, callLap: number, calls: RaceCall[] = []) =>
-    pitCallView(withPitRules, raced, raceTimeInSeconds, callLap, calls);
+    pitCallView(withPitRules, raced, racingAt(raceTimeInSeconds), callLap, calls);
 
   beforeEach(() => {
     vi.mocked(compoundsUsed).mockReturnValue(['soft']);
@@ -809,7 +847,8 @@ describe('with the safety car out', () => {
 
   it("says when staying out is the team's own choice, and when it is the player's", () => {
     const anasCallLine = (calls: RaceCall[]) =>
-      pitCallView({ ...withPitRules, playerDriverId: 'ana' }, raced, 150, 3, calls).callLine;
+      pitCallView({ ...withPitRules, playerDriverId: 'ana' }, raced, racingAt(150), 3, calls)
+        .callLine;
 
     expect(anasCallLine([])).toBe('Your team is staying out next lap.');
     expect(anasCallLine([{ lap: 3, boxFor: null, safetyCarCalledOnLap: 2 }])).toBe(

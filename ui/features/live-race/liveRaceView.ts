@@ -19,12 +19,7 @@ import {
   type Strategy,
   type TyreCompound,
 } from '../../../engine';
-import {
-  COMPOUND_LETTERS,
-  COMPOUND_NAMES,
-  disqualifiedLine,
-  PIT_RULES_GAP,
-} from '../../shared/compounds';
+import { COMPOUND_NAMES, disqualifiedLine, PIT_RULES_GAP } from '../../shared/compounds';
 import {
   lapTime,
   raceGap,
@@ -43,7 +38,9 @@ import { penaltyAtStopOn, pendingPenaltyAt, placeWithPenalties } from './penalti
 import { raceAt, type CarTimeline, type RaceTimeline } from './raceTimeline';
 import { isSlowedLap, safetyCarAt, type SafetyCarPeriod } from './safetyCarPeriods';
 import { weatherStripView, type WeatherStripView } from './weatherStripView';
-import { isTeamsChoice, lapBeforePenalty, playerCarAt } from './teamStops';
+import { isTeamsChoice, lapBeforePenalty, playerCarAt, type RaceNow } from './teamStops';
+import { raceForecastOf } from './rain';
+import { stopBeforeForecast } from './weatherCalls';
 
 export interface LiveRaceRow {
   /** Null for a car that has broken down, or that took the flag against the pit rules. */
@@ -172,7 +169,9 @@ export interface LiveRaceView {
   readonly playerStints: readonly Stint[] | null;
   /**
    * The player's next planned stop, "Next stop: box on lap 24 for Hard", or that none is
-   * left, and what becomes of a damaged front wing. Null once their car has broken down.
+   * left, and what becomes of a damaged front wing. A stop the forecast changed has what it was before.
+   * On the grid of a wet or damp start, when the team plans the stops. Null once their car has broken
+   * down.
    */
   readonly planLine: string | null;
   /**
@@ -317,7 +316,7 @@ export function liveRaceView(
   }));
 
   const player = running.find(({ car }) => car.entry.driverId === playerDriverId);
-  const playerCar = player && playerCarAt(timeline, player, raceTimeInSeconds);
+  const playerCar = player && playerCarAt(timeline, player, { raceTimeInSeconds, started });
   const playerRow = runningRows.find((row) => row.isPlayer);
   const penalisedPlace = placeWithPenalties(
     timeline,
@@ -345,7 +344,8 @@ export function liveRaceView(
     safetyCarLine: safetyCar && !finished ? safetyCarLineOf(safetyCar, raceTimeInSeconds) : null,
     planLine: player
       ? planLineOf(playerCar, {
-          laps: timeline.laps,
+          timeline,
+          started,
           penaltyInSeconds: playerRow?.penaltyInSeconds ?? 0,
           balance: world.balance.damage,
         })
@@ -552,11 +552,13 @@ function placeWithPenaltiesOf(
 function planLineOf(
   car: CarState | undefined,
   {
-    laps,
+    timeline,
+    started,
     penaltyInSeconds,
     balance,
   }: {
-    readonly laps: number;
+    readonly timeline: RaceTimeline;
+    readonly started: boolean;
     readonly penaltyInSeconds: number;
     readonly balance: Career['world']['balance']['damage'];
   },
@@ -565,6 +567,9 @@ function planLineOf(
   const damage = car?.damage ?? null;
   const isWingDamaged = (damage?.frontWingInSecondsPerLap ?? 0) > 0;
   const hasPenalty = penaltyInSeconds > 0;
+  if (!next && !started && isWetStart(timeline)) {
+    return 'Your team plans the stops on lap 1, when the forecast comes in.';
+  }
   if (!next) {
     const whatHappens = [
       ...(isWingDamaged ? ['the front wing stays as it is'] : []),
@@ -574,8 +579,13 @@ function planLineOf(
   }
   const lapBefore = car ? lapBeforePenalty(car) : null;
   const lap = lapBefore === null ? `${next.lap}` : `${next.lap} (was ${lapBefore})`;
-  const stop = `Next stop: box on lap ${lap} for ${COMPOUND_NAMES[next.compound]}`;
-  const isWingChanged = isWingDamaged && wingChangeInSeconds(damage, laps - next.lap, balance) > 0;
+  const before =
+    started && lapBefore === null ? stopBeforeForecast(timeline.forecastPlan, next) : null;
+  const stop = `Next stop: box on lap ${lap} for ${COMPOUND_NAMES[next.compound]}${
+    before === null ? '' : ` (was ${before})`
+  }`;
+  const isWingChanged =
+    isWingDamaged && wingChangeInSeconds(damage, timeline.laps - next.lap, balance) > 0;
   if (!hasPenalty) {
     if (!isWingDamaged) return `${stop}.`;
     return `${stop}, ${isWingChanged ? 'with' : 'without'} a new front wing.`;
@@ -588,33 +598,33 @@ function planLineOf(
     : `${stop}, with ${penalty} but no new wing.`;
 }
 
-/** A tyre button on the player's pit panel. */
-interface PitTyreView {
-  readonly compound: TyreCompound;
-  /** "S", "M" or "H". */
-  readonly letter: string;
-  /** "Boxing for Soft" or "Box for Soft", for the button's accessible name. */
-  readonly label: string;
-  /** True when the car boxes for this compound on the lap a call is for. */
-  readonly selected: boolean;
+/* The track is wet or damp as the race starts, so the team plans the stops on lap 1. */
+function isWetStart(timeline: RaceTimeline): boolean {
+  return wetnessOnLap(raceForecastOf(timeline), 1) > 0;
 }
 
 /** The player's pit panel: what a call now is for, and what the car is on. */
 export interface PitCallView {
   /** The lap a call made now is for, or null when no call can be made. */
   readonly callLap: number | null;
-  /** "Box this lap for" or "Box next lap for", over the tyres; null when no call can be made. */
+  /** "Box this lap" or "Box next lap"; null when no call can be made. */
   readonly heading: string | null;
-  readonly tyres: readonly PitTyreView[];
+  /** The compound the car boxes for on that lap, or null when it stays out. */
+  readonly boxFor: TyreCompound | null;
   /**
    * "Boxing this lap for Hard." or "Staying out next lap.", as "Your team is boxing this lap for
    * Hard." or "Your team is staying out this lap." when the team has settled it itself, about the
-   * safety car, damage or a penalty; null when no call can be made.
+   * weather, the safety car, damage or a penalty; null when no call can be made.
    */
   readonly callLine: string | null;
   /**
-   * "On Soft, 14 laps old, before its cliff until lap 22.", that it is past its cliff, or that one
-   * is blown.
+   * Who settled it: "Team’s choice" or "Your choice", or "As planned" for a stop that was due then
+   * anyway. Null when no call can be made.
+   */
+  readonly chosenBy: string | null;
+  /**
+   * "On Soft, 14 laps old, before its cliff until lap 22.", that it is past its cliff or lasts to the
+   * flag, or that one is blown.
    */
   readonly tyresLine: string | null;
   /** A warning when the plan no longer meets the pit rules' compounds; null when it does. */
@@ -634,18 +644,16 @@ export interface PitCallView {
   readonly stopCosts: StopCosts;
 }
 
-const PIT_COMPOUNDS: readonly TyreCompound[] = ['soft', 'medium', 'hard'];
-
 /**
- * The player's pit panel at `raceTimeInSeconds`, for a call made now being for `callLap`: a button
- * for each compound, the one the car boxes for on that lap selected, as on a lap the plan stops.
- * It warns when the compounds used and planned fall short of the pit rules, and more strongly on
- * the last lap a stop can be made. Every button is off once no call can be made.
+ * The player's pit panel at `raceTimeInSeconds`, for a call made now being for `callLap`, with the
+ * compound the car boxes for on that lap, as on a lap the plan stops. It warns when the compounds used
+ * and planned fall short of the pit rules, and more strongly on the last lap a stop can be made, but
+ * not on the grid of a wet or damp start, where the stops are still to be planned.
  */
 export function pitCallView(
   career: Career,
   timeline: RaceTimeline,
-  raceTimeInSeconds: number,
+  { raceTimeInSeconds, started }: RaceNow,
   callLap: number | null,
   calls: readonly RaceCall[],
 ): PitCallView {
@@ -655,7 +663,7 @@ export function pitCallView(
   const player = raceAt(timeline, raceTimeInSeconds).running.find(
     ({ car }) => car.entry.driverId === playerDriverId,
   );
-  const car = player && playerCarAt(timeline, player, raceTimeInSeconds);
+  const car = player && playerCarAt(timeline, player, { raceTimeInSeconds, started });
   const wingChange = wingChangeAtStopInSeconds();
   const penalty = penaltyAtNextStopInSeconds();
   /* What a stop takes on top of a normal one, whether the safety car is out or not. */
@@ -665,18 +673,13 @@ export function pitCallView(
     callLap === null
       ? null
       : (car?.plannedStops.find((stop) => stop.lap === callLap)?.compound ?? null);
-  const tyres = PIT_COMPOUNDS.map((compound) => ({
-    compound,
-    letter: COMPOUND_LETTERS[compound],
-    label: `${compound === boxFor ? 'Boxing' : 'Box'} for ${COMPOUND_NAMES[compound]}`,
-    selected: compound === boxFor,
-  }));
   if (!player || !car || callLap === null || !circuit) {
     return {
       callLap: null,
       heading: null,
-      tyres,
+      boxFor: null,
       callLine: null,
+      chosenBy: null,
       tyresLine: null,
       warningLine: null,
       ...cost,
@@ -684,14 +687,16 @@ export function pitCallView(
   }
 
   const when = callLap === player.lapsCompleted + 1 ? 'this lap' : 'next lap';
+  const isCalled = calls.some((call) => call.lap === callLap);
   const isBoxingForPenalty =
     boxFor !== null &&
     lapBeforePenalty(car) !== null &&
     car.stopForPenalty?.lap === callLap &&
-    !calls.some((call) => call.lap === callLap);
+    !isCalled;
   const isTeamsIdea =
     isBoxingForPenalty ||
-    isTeamsChoice(timeline, player.car, calls, { lap: callLap, raceTimeInSeconds });
+    (started && isTeamsChoice(timeline, player.car, calls, { lap: callLap, raceTimeInSeconds }));
+  const isAsPlanned = boxFor !== null && !isTeamsIdea;
   const doing = `${boxFor === null ? 'staying out' : 'boxing'} ${when}${
     boxFor === null ? '' : ` for ${COMPOUND_NAMES[boxFor]}`
   }.`;
@@ -704,16 +709,21 @@ export function pitCallView(
       ? null
       : isTyreBlown
         ? 'New tyres fix the blown one.'
-        : cliffLap !== null && cliffLap > player.lapsCompleted
-          ? `On ${COMPOUND_NAMES[compound]}, ${age}, before its cliff until lap ${cliffLap}.`
-          : `On ${COMPOUND_NAMES[compound]}, ${age}, past its cliff: every lap now costs more.`;
+        : cliffLap !== null && cliffLap >= timeline.laps
+          ? `On ${COMPOUND_NAMES[compound]}, ${age}. They last to the flag.`
+          : cliffLap !== null && cliffLap > player.lapsCompleted
+            ? `On ${COMPOUND_NAMES[compound]}, ${age}, before its cliff until lap ${cliffLap}.`
+            : `On ${COMPOUND_NAMES[compound]}, ${age}, past its cliff: every lap now costs more.`;
 
   const { pitRules } = world.balance;
   const used = compoundsUsed(car);
   const planned = [...used, ...car.plannedStops.map((stop) => stop.compound)];
   const lastLapToStop = timeline.laps - 1;
+  const areStopsToCome = !started && isWetStart(timeline);
   let warningLine: string | null = null;
-  if (!meetsCompoundRule(used, pitRules) && callLap === lastLapToStop && boxFor === null) {
+  if (areStopsToCome) {
+    warningLine = null;
+  } else if (!meetsCompoundRule(used, pitRules) && callLap === lastLapToStop && boxFor === null) {
     warningLine = 'Last lap to stop: box now, or the car is disqualified at the flag.';
   } else if (!meetsCompoundRule(planned, pitRules)) {
     warningLine = `The plan races on fewer than ${pitRules.minimumDryCompounds} compounds: the car will be disqualified at the flag.`;
@@ -721,11 +731,12 @@ export function pitCallView(
 
   return {
     callLap,
-    heading: `Box ${when} for`,
-    tyres,
+    heading: `Box ${when}`,
+    boxFor,
     callLine: isTeamsIdea
       ? `Your team is ${doing}`
       : doing.charAt(0).toUpperCase() + doing.slice(1),
+    chosenBy: isCalled ? 'Your choice' : isAsPlanned ? 'As planned' : 'Team’s choice',
     tyresLine,
     warningLine,
     ...cost,

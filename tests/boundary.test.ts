@@ -114,6 +114,56 @@ describe('context boundaries', { timeout: 30_000 }, () => {
   });
 });
 
+// Guards the subfolders others build on, which must keep the boundaries of the folder they are in.
+describe('subfolder boundaries', { timeout: 30_000 }, () => {
+  const fromLap = "export { breaksDown } from '../lap/breakdowns';";
+
+  it.each(['strategy', 'on-track', 'weather'])(
+    'keeps racing/%s from importing lap',
+    async (name) => {
+      const filePath = `engine/racing/${name}/x.ts`;
+      expect(await violations(fromLap, filePath)).toContain(RESTRICTED_IMPORTS);
+      expect(await violations("export type { LapRun } from '../lap/lapRun';", filePath)).toContain(
+        RESTRICTED_IMPORTS,
+      );
+    },
+  );
+
+  it('lets the top of racing import lap, and lap import the others', async () => {
+    const code = "export { breaksDown } from './lap/breakdowns';";
+    expect(await violations(code, 'engine/racing/x.ts')).toEqual([]);
+    const fromLapItself = "export { tyreEstimates } from '../strategy/tyres';";
+    expect(await violations(fromLapItself, 'engine/racing/lap/x.ts')).toEqual([]);
+  });
+
+  it.each(['circuit-map', 'timing-tower', 'pit-wall', 'toasts', 'weather-strip'])(
+    "keeps the live race's timeline from importing %s",
+    async (name) => {
+      const code = `export { x } from '../${name}/x';`;
+      expect(await violations(code, 'ui/features/live-race/timeline/x.ts')).toContain(
+        RESTRICTED_IMPORTS,
+      );
+    },
+  );
+
+  it('lets the timeline import its own files, and other parts import the timeline', async () => {
+    const own = "export { raceAt } from './raceTimeline';";
+    expect(await violations(own, 'ui/features/live-race/timeline/x.ts')).toEqual([]);
+    const fromTimeline = "export { raceAt } from '../timeline/raceTimeline';";
+    expect(await violations(fromTimeline, 'ui/features/live-race/pit-wall/x.ts')).toEqual([]);
+  });
+
+  it.each([
+    ['engine/racing/weather/x.ts', "export { ageIn } from '../../driver';"],
+    [
+      'ui/features/live-race/timeline/x.ts',
+      "export { careerStats } from '../../../../engine/stats';",
+    ],
+  ])('keeps the other boundaries in %s', async (filePath, code) => {
+    expect(await violations(code, filePath)).toContain(RESTRICTED_IMPORTS);
+  });
+});
+
 // Guards the raw JSON: only its loaders, which check it against a schema, may import it.
 describe('data boundary', { timeout: 30_000 }, () => {
   const fromContext = "export { default } from '../data/drivers.json';";

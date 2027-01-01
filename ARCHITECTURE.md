@@ -99,6 +99,21 @@ A feature folder holds:
 - their tests;
 - `index.ts`, exporting what the app uses.
 
+A feature with too many files to take in at a glance groups them in subfolders, one level deep, with
+the screen, its view and the only `index.ts` left at the top. `live-race` is the one that does:
+
+| Subfolder        | Holds                                                                  |
+| ---------------- | ---------------------------------------------------------------------- |
+| `timeline/`      | The race clock, and what has happened in the race by any moment on it  |
+| `circuit-map/`   | The circuit's drawing, and where each car and the safety car are on it |
+| `timing-tower/`  | The timing table, compact and full                                     |
+| `pit-wall/`      | The player's choice to box or stay out, and the stops their team plans |
+| `toasts/`        | News of the race as it happens                                         |
+| `weather-strip/` | The bar showing rain and how wet the track is, over the whole race     |
+
+What several parts of the screen need about the race goes in `timeline/`, which imports none of the
+other subfolders. What only one part needs goes in that part's subfolder.
+
 ## Where does new code go?
 
 1. **Is it game logic?** It goes in the engine, in the context that owns the concept. If it

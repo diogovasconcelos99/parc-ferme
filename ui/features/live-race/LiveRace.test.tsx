@@ -7,10 +7,10 @@ import { shownText } from '../../testing/shownText';
 import { rowCells } from '../../testing/tables';
 import { LiveRace } from './LiveRace';
 import type { LiveRaceView, PitCallView } from './liveRaceView';
-import { nextCallAt, playerPitEntriesInSeconds, pitChoicesInSeconds } from './pitCalls';
-import type { RaceTimeline } from './raceTimeline';
+import { nextCallAt, playerPitEntriesInSeconds, pitChoicesInSeconds } from './pit-wall/pitCalls';
+import type { RaceTimeline } from './timeline/raceTimeline';
 
-vi.mock('./pitCalls');
+vi.mock('./pit-wall/pitCalls');
 
 const NO_SECTORS = Array.from({ length: 3 }, () => ({ time: '-', mark: null }));
 

@@ -23,19 +23,19 @@ import {
   type RaceCall,
   type TyreCompound,
 } from '../../../engine';
-import { damageAt, damageFigureOf } from './damage';
+import { damageAt, damageFigureOf } from './timeline/damage';
 import { liveRaceView, pitCallView } from './liveRaceView';
-import { fightBacksOf } from './fightBacks';
-import { penaltyAtStopOn, pendingPenaltyAt, placeWithPenalties } from './penalties';
-import { raceTimelineOf, type RaceTimeline } from './raceTimeline';
-import { weatherStripView, type WeatherStripView } from './weatherStripView';
+import { fightBacksOf } from './timeline/fightBacks';
+import { penaltyAtStopOn, pendingPenaltyAt, placeWithPenalties } from './timeline/penalties';
+import { raceTimelineOf, type RaceTimeline } from './timeline/raceTimeline';
+import { weatherStripView, type WeatherStripView } from './weather-strip/weatherStripView';
 
 vi.mock('../../../engine');
 vi.mock('../../shared/names');
-vi.mock('./damage');
-vi.mock('./fightBacks');
-vi.mock('./penalties');
-vi.mock('./weatherStripView');
+vi.mock('./timeline/damage');
+vi.mock('./timeline/fightBacks');
+vi.mock('./timeline/penalties');
+vi.mock('./weather-strip/weatherStripView');
 /* These only read what they are given, so the real functions stand in for the mocks. */
 const engine = await vi.importActual<typeof import('../../../engine')>('../../../engine');
 

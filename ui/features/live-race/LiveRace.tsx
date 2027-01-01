@@ -5,19 +5,19 @@ import screen from '../../shared/components/Screen.module.css';
 import { CompoundBadge } from '../../shared/components/CompoundBadge';
 import { StintBar } from '../../shared/components/StintBar';
 import { finishCell, NO_VALUE } from '../../shared/format';
-import { CircuitMap } from './CircuitMap';
-import { pitStaysOf } from './carPlaces';
-import { CompactTower, type TowerMode } from './CompactTower';
-import { FastestLapLine } from './FastestLapLine';
-import { FullTower } from './FullTower';
-import { useOvertakingDriverIds } from './overtakes';
+import { CircuitMap } from './circuit-map/CircuitMap';
+import { pitStaysOf } from './circuit-map/carPlaces';
+import { CompactTower, type TowerMode } from './timing-tower/CompactTower';
+import { FastestLapLine } from './timing-tower/FastestLapLine';
+import { FullTower } from './timing-tower/FullTower';
+import { useOvertakingDriverIds } from './timing-tower/overtakes';
 import { PauseIcon, PlayIcon } from './PlaybackIcons';
-import { circuitPathsOf } from './circuitPaths';
-import { raceEventsOf } from './raceEvents';
-import { RaceToasts } from './RaceToasts';
-import { damageToAnswerAt } from './damage';
-import { weatherCallAt } from './weatherCalls';
-import { PitCallButtons } from './PitCallButtons';
+import { circuitPathsOf } from './circuit-map/circuitPaths';
+import { raceEventsOf } from './toasts/raceEvents';
+import { RaceToasts } from './toasts/RaceToasts';
+import { damageToAnswerAt } from './timeline/damage';
+import { weatherCallAt } from './timeline/weatherCalls';
+import { PitCallButtons } from './pit-wall/PitCallButtons';
 import styles from './LiveRace.module.css';
 import type { LiveRaceRow, LiveRaceView, PitCallView } from './liveRaceView';
 import {
@@ -25,13 +25,13 @@ import {
   playerPitEntriesInSeconds,
   pitChoicesInSeconds,
   type CallSlot,
-} from './pitCalls';
-import { WeatherStrip } from './WeatherStrip';
+} from './pit-wall/pitCalls';
+import { WeatherStrip } from './weather-strip/WeatherStrip';
 import type { WetTrack } from '../../shared/trackCondition';
-import { PLAYBACK_SPEEDS, useRaceClock } from './raceClock';
-import type { RaceTimeline } from './raceTimeline';
-import type { PitPlans as PitPlansView } from './pitPlansView';
-import { PitPlans } from './PitPlans';
+import { PLAYBACK_SPEEDS, useRaceClock } from './timeline/raceClock';
+import type { RaceTimeline } from './timeline/raceTimeline';
+import type { PitPlans as PitPlansView } from './pit-wall/pitPlansView';
+import { PitPlans } from './pit-wall/PitPlans';
 import { Button } from '../../shared/components/Button';
 
 const PLACE_CHANGE_STYLES = {

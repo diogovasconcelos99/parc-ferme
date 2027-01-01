@@ -117,6 +117,16 @@ describe('UI boundaries', { timeout: 30_000 }, () => {
   it.each([
     ['another feature', "export { Standings } from '../standings';", 'ui/features/calendar/x.ts'],
     [
+      "another feature from a feature's subfolder",
+      "export { Standings } from '../../standings';",
+      'ui/features/live-race/timeline/x.ts',
+    ],
+    [
+      "the app from a feature's subfolder",
+      "export { gameStore } from '../../../app/gameStore';",
+      'ui/features/live-race/timeline/x.ts',
+    ],
+    [
       'the app from a feature',
       "export { gameStore } from '../../app/gameStore';",
       'ui/features/calendar/x.ts',
@@ -162,6 +172,11 @@ describe('UI boundaries', { timeout: 30_000 }, () => {
       'a file of its own feature',
       "export { calendarView } from './calendarView';",
       'ui/features/calendar/x.ts',
+    ],
+    [
+      'a file of another subfolder of its own feature',
+      "export { raceAt } from '../timeline/raceTimeline';",
+      'ui/features/live-race/toasts/x.ts',
     ],
   ])('allows importing %s', async (_label, code, filePath) => {
     expect(await violations(code, filePath)).toEqual([]);

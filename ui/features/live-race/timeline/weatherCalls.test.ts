@@ -201,6 +201,17 @@ describe('teamMessagesOf', () => {
     ]);
   });
 
+  it('does not call a track still wet enough for intermediates dry', () => {
+    const fromFullWets = weatherCall({ lap: 1, from: 'wet', compound: 'intermediate' });
+
+    expect(messagesOf([fromFullWets], null, [0.8, 0.7, 0.6])).toMatchObject([
+      {
+        title: 'Box as it dries?',
+        message: 'Your team wants Intermediate. Track only wet from lap 3.',
+      },
+    ]);
+  });
+
   it('tells the plan the forecast changes on lap 1, and what it was', () => {
     const messageFor = (...plan: Parameters<typeof planOf>) =>
       messagesOf([], planOf(...plan)).map(({ title, message }) => [title, message]);

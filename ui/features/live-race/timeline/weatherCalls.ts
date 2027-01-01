@@ -137,6 +137,12 @@ export function trackReasonOf(
   return null;
 }
 
+/* Intermediates on a drying track are for one still wet, so only slicks are "for the dry". */
+function callTitleOf({ from, compound }: Pick<WeatherCall, 'from' | 'compound'>): string {
+  if (isForWetter(from, compound)) return 'Box for the rain?';
+  return compound === 'intermediate' ? 'Box as it dries?' : 'Box for the dry?';
+}
+
 /** What the team tells the player about the weather, as a toast. */
 export interface TeamMessage {
   readonly id: string;
@@ -163,11 +169,11 @@ export function teamMessagesOf(
   const asked = weatherCalls
     .filter(({ isAsked }) => isAsked)
     .map((call) => {
-      const { lap, from, compound, timeInSeconds } = call;
+      const { lap, compound, timeInSeconds } = call;
       const reason = trackReasonOf(forecast, call, wetTrack);
       return {
         id: `weather-call-${lap}`,
-        title: isForWetter(from, compound) ? 'Box for the rain?' : 'Box for the dry?',
+        title: callTitleOf(call),
         message: `Your team wants ${COMPOUND_NAMES[compound]}.${reason === null ? '' : ` ${reason}.`}`,
         lap,
         timeInSeconds,

@@ -82,6 +82,35 @@ function engineContextBlock(context, allowed) {
   };
 }
 
+/* The only code that may import the JSON in engine/data: each checks it against its schema. */
+const DATA_LOADERS = [
+  'engine/racing/overtakingSpots.ts',
+  'engine/world/circuitOutlines.ts',
+  'engine/world/seed.ts',
+];
+/*
+ * This uses ESLint's own rule, not the typescript-eslint one the other boundaries use: a file's
+ * last matching block replaces a rule's options, so sharing one rule would drop their patterns.
+ */
+const dataBoundary = {
+  files: ['engine/**/*.ts', 'scripts/**/*.ts', 'tests/**/*.ts'],
+  ignores: [...DATA_LOADERS, 'engine/**/*.test.ts'],
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      {
+        patterns: [
+          {
+            regex: '(^|/)data/.+\\.json$',
+            message:
+              'Only the loaders (DATA_LOADERS in eslint.config.js) may import engine/data: use the checked data they export.',
+          },
+        ],
+      },
+    ],
+  },
+};
+
 const UI_ENGINE_API = {
   regex: '(^|/)engine/.',
   message: "The UI uses only the engine's public API: import from engine/index.ts.",
@@ -248,5 +277,6 @@ export default defineConfig(
     },
   },
   ...boundaries,
+  dataBoundary,
   prettier,
 );

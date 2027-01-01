@@ -79,7 +79,7 @@ So a car 0.90 s a lap quicker has an 84% chance right behind, and about 42% from
 The chance above is for a **whole lap**. Each spot holds part of it, according to its **strength**
 from 1 to 3. A long straight with heavy braking (3) holds three times the share of a marginal
 corner (1). Two cars that meet at every spot pass about as often as if the lap had a single
-chance. The spots of every circuit are listed in `engine/racing/data/overtakingSpots.json`.
+chance. The spots of every circuit are listed in `engine/data/overtakingSpots.json`.
 
 ## What helps and hinders
 
@@ -254,12 +254,12 @@ spot, and dirty air, stops and retirements can change what happens.
 
 ## Changing it
 
-| What                               | Where                            | Reaches             |
-| ---------------------------------- | -------------------------------- | ------------------- |
-| Balance values (the figures above) | `engine/world/data/balance.json` | new careers only    |
-| Spots                              | `engine/racing/data/`            | every battle career |
-| Lap noise and following gap noise  | `engine/racing/raceNoise.ts`     | every career        |
-| Curve shapes, rules                | `engine/racing/`                 | every career        |
+| What                               | Where                              | Reaches             |
+| ---------------------------------- | ---------------------------------- | ------------------- |
+| Balance values (the figures above) | `engine/data/balance.json`         | new careers only    |
+| Spots                              | `engine/data/overtakingSpots.json` | every battle career |
+| Lap noise and following gap noise  | `engine/racing/raceNoise.ts`       | every career        |
+| Curve shapes, rules                | `engine/racing/`                   | every career        |
 
 The main files are `traffic.ts` (chances), `battles.ts` (a lap of battles),
 `contact.ts`, `damage.ts`, `penalties.ts` and `errors.ts`. After a change,

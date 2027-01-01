@@ -97,7 +97,7 @@ stopping early does not always pay. Showers (`engine/racing/weather.ts`) can wet
 slows slicks the most, makes intermediates and then full wets the quicker tyre, and brings more
 driver errors. About five races a season are wet, more at some circuits than at others
 (`rainChance` in `circuits.json`). Tuning
-lives in `engine/world/data/balance.json` (`qualifyingNoise`, `raceNoise`, `overtaking`, `tyres`,
+lives in `engine/data/balance.json` (`qualifyingNoise`, `raceNoise`, `overtaking`, `tyres`,
 `weather`),
 and `npm run simulate -- --race-outcomes` counts the races' outcomes, the dry and the wet
 ones apart: wins from pole, the front
@@ -238,7 +238,7 @@ ordinary winter every team closes part of its gap to the top reliability, plus a
 New regulations draw every team's failure rate afresh: most teams land close together, and now and
 then one is very fragile.
 
-Tuning lives under `development` in `engine/world/data/balance.json`.
+Tuning lives under `development` in `engine/data/balance.json`.
 Each season records the ratings it was raced with.
 
 Drivers age too (`engine/driver/ageing.ts`). A driver's age in a season is its year minus their birth
@@ -251,7 +251,7 @@ already varies how a driver performs from year to year.
 Drivers have two skills: race pace and qualifying pace, their one-lap speed, which ages by the same
 rule separately. Skills keep their decimals so small changes add up;
 screens show one decimal. Tuning lives under
-`ageing` in `engine/world/data/balance.json`.
+`ageing` in `engine/data/balance.json`.
 
 After each season AI drivers may retire (`engine/driver/retirement.ts`), on the grid or off it. The chance
 follows a parabola of their age that season, from nothing at 33 to 80% at 49, and every 2 points of
@@ -260,7 +260,7 @@ below double it, so good drivers race on for longer. An AI driver always retires
 raced at 50. The player's driver follows the same rules, and can also choose to retire once a season
 is over. Retired drivers stay in the world,
 marked with the last season they raced, so history keeps their names. Tuning lives under
-`retirement` in `engine/world/data/balance.json`.
+`retirement` in `engine/data/balance.json`.
 
 Every seat has a contract (`contractUntil`, its last season). The 2026 grid starts with the
 contracts known at the end of 2026, such as Ocon to 2026, most drivers to 2027 and Norris to 2030.
@@ -270,7 +270,7 @@ Each winter the driver market (`engine/market/market.ts`) fills the grid:
    free-agent pool, along with drivers who sat the last season out.
 2. Four new prospects join the pool (`engine/driver/rookie.ts`): aged 18 to 21, more often older, with a
    fictional name from one of 35 nationalities, some rarer than others
-   (`engine/world/data/names.json`), and a race pace drawn on arrival.
+   (`engine/data/names.json`), and a race pace drawn on arrival.
 3. Teams pick in order of car rating, best first. Each takes the candidate with the best overall
    pace projected three seasons ahead along the ageing curve while they are still improving (their
    pace now once they are not, so veterans are not marked down for the decline ahead), plus a
@@ -285,7 +285,7 @@ Each winter the driver market (`engine/market/market.ts`) fills the grid:
 The player's driver follows the same market rules, but signs only by choice: once their contract
 ends, every team that wants them makes an offer, and they sign one or sit the season out. A driver
 is a rookie in their debut season. Tuning lives under `market`, `contracts` and `rookies` in
-`engine/world/data/balance.json`.
+`engine/data/balance.json`.
 
 Career stats (wins, podiums, titles, head-to-heads, records) are derived from the stored seasons by
 `engine/stats/stats.ts` whenever a screen needs them, and are never saved. While the game is being
@@ -327,4 +327,4 @@ Parc Fermé is an independent project. It is not affiliated with or endorsed by 
 
 Released under the [MIT License](./LICENSE). You're free to use, modify and distribute this software, provided the copyright notice and license text are included.
 
-The circuit outlines in `engine/world/data/circuitOutlines.json` are simplified from Tomislav Bacinger's circuit data, under the MIT License: see [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
+The circuit outlines in `engine/data/circuitOutlines.json` are simplified from Tomislav Bacinger's circuit data, under the MIT License: see [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).

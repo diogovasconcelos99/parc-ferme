@@ -5,7 +5,7 @@ import {
   circuitOutlinesSchema,
   OUTLINE_GRID_SIZE,
 } from './circuitOutlines';
-import outlines from './data/circuitOutlines.json';
+import outlines from '../data/circuitOutlines.json';
 import { loadSeedWorld } from './seed';
 
 const square = {

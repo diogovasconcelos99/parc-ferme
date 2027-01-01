@@ -13,7 +13,7 @@ folder in brackets is the engine context that owns the term (see [ARCHITECTURE.m
   same market and retirement rules as every other driver. `[career]`
 - **World**: the static data a season is built from: teams, drivers, circuits, seats, balance,
   points and names. It changes only between seasons. `[world]`
-- **Seed data**: the world a new career starts from, in `engine/world/data/`, based on the 2026
+- **Seed data**: the world a new career starts from, in `engine/data/`, based on the 2026
   season. `[world]`
 - **Balance**: every tuning knob of the game, in `balance.json`. Each context owns its section.
   `[world]`

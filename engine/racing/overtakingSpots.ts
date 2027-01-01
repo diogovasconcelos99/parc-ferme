@@ -5,7 +5,7 @@
  */
 import { z } from 'zod';
 import { idSchema, issueReporter } from '../shared';
-import spotsData from './data/overtakingSpots.json';
+import spotsData from '../data/overtakingSpots.json';
 
 /** The most spots a circuit may have: each car's draws on a lap leave room for this many. */
 export const MOST_SPOTS_PER_CIRCUIT = 8;

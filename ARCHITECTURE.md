@@ -38,7 +38,7 @@ market needs the world). Their code stays off-limits to the contexts above them 
 | `team`   | The team and its car, car development, regulation cycles                   | shared                                       |
 | `market` | Seats and contracts, the winter driver market, the player's offers         | shared, driver                               |
 | `season` | The season: calendar, entries, form, ratings, running it race by race      | shared, racing, driver                       |
-| `world`  | World aggregate, composed balance, seed data (`world/data/`), outlines     | shared, racing, driver, team, market, season |
+| `world`  | World aggregate, composed balance, the seed loader, outlines               | shared, racing, driver, team, market, season |
 | `stats`  | Career stats, records, head-to-heads, expected positions                   | shared, racing, season, world                |
 | `career` | A career's seasons, the game state, the off-season, free agents, saves     | everything above                             |
 
@@ -54,6 +54,27 @@ from the contexts' indexes. `engine/testing/` holds helpers for tests only.
 - One file per behaviour (`ageing.ts`, `retirement.ts`, `race.ts`), with its tests next to it.
 - `index.ts`: what other contexts may use. Files inside the context import each other directly,
   never through their own index.
+
+### Game data
+
+All the game's JSON is in `engine/data/`. Only its loaders may import it, as they check it against a
+schema (`DATA_LOADERS` in `eslint.config.js`); tests in the engine may too. Everything else uses
+what the loaders export.
+
+| File                   | Holds                                                  | Loaded by                   | In saves |
+| ---------------------- | ------------------------------------------------------ | --------------------------- | -------- |
+| `balance.json`         | Every tuning value                                     | `world/seed.ts`             | yes      |
+| `circuits.json`        | Circuits: laps, pit loss, tyre stress, chance of rain  | `world/seed.ts`             | yes      |
+| `drivers.json`         | Drivers and their ratings                              | `world/seed.ts`             | yes      |
+| `entries.json`         | Who drives for which team, and contract ends           | `world/seed.ts`             | yes      |
+| `names.json`           | Nationalities and names for generated drivers          | `world/seed.ts`             | yes      |
+| `points.json`          | Points by finishing position                           | `world/seed.ts`             | yes      |
+| `teams.json`           | Teams and their cars                                   | `world/seed.ts`             | yes      |
+| `circuitOutlines.json` | Each circuit's drawing for the live race map           | `world/circuitOutlines.ts`  | no       |
+| `overtakingSpots.json` | Where cars can pass at each circuit, and its pit entry | `racing/overtakingSpots.ts` | no       |
+
+A career starts from its own copy of the saved data, so editing those files reaches new careers
+only. Edits to the last two reach every career.
 
 ## UI layers
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { TeamColourBar } from '../../../shared/components/TeamColourBar';
-import { decimal, lapTime } from '../../../shared/format';
+import { decimal, lapTime, percent } from '../../../shared/format';
 import type { FastestLap } from '../timeline/fastestLaps';
 import type { RaceIncident } from './incidents';
 import type { LiveRaceRow, StopCosts } from '../liveRaceView';
@@ -144,9 +144,9 @@ function SafetyCarToast({
   );
 }
 
-/* "Until lap 30. Track wet from lap 19, very wet from lap 24." */
+/* "Until lap 30, 85% strength. Track wet from lap 19, very wet from lap 24." */
 function RainToast({
-  rain: { rainsUntilLap, wetFrom, staysDamp, lap },
+  rain: { rainsUntilLap, strength, wetFrom, staysDamp, lap },
 }: {
   readonly rain: RainEvent;
 }) {
@@ -158,7 +158,8 @@ function RainToast({
   return (
     <Toast title="Rain" titleClassName={styles.rain} lap={lap}>
       <span className={styles.sentences}>
-        {rainsUntilLap === null ? 'To the flag.' : `Until lap ${rainsUntilLap}.`}
+        {rainsUntilLap === null ? 'To the flag' : `Until lap ${rainsUntilLap}`}
+        {`, ${percent(strength)} strength.`}
         {track !== '' && ` Track ${track}.`}
         {staysDamp && ' The track gets no more than damp.'}
       </span>

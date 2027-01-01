@@ -321,13 +321,21 @@ describe('RaceToasts', () => {
         ...rain,
         id: 'heavy',
         rainsUntilLap: 30,
+        strength: 0.85,
         wetFrom: [
           { condition: 'wet' as const, lap: 19 },
           { condition: 'very-wet' as const, lap: 24 },
         ],
         timeInSeconds: 10,
       },
-      { ...rain, id: 'light', rainsUntilLap: null, staysDamp: true, timeInSeconds: 20 },
+      {
+        ...rain,
+        id: 'light',
+        rainsUntilLap: null,
+        strength: 0.2,
+        staysDamp: true,
+        timeInSeconds: 20,
+      },
     ];
     render(
       <RaceToasts
@@ -342,8 +350,8 @@ describe('RaceToasts', () => {
     moveTo(20);
 
     expect(shownTexts()).toEqual([
-      'Rain Lap 18To the flag. The track gets no more than damp.',
-      'Rain Lap 18Until lap 30. Track wet from lap 19, very wet from lap 24.',
+      'Rain Lap 18To the flag, 20% strength. The track gets no more than damp.',
+      'Rain Lap 18Until lap 30, 85% strength. Track wet from lap 19, very wet from lap 24.',
     ]);
   });
 

@@ -1,5 +1,6 @@
 /** The track and the forecast, as the strip over the pit wall shows them. */
 import { wetnessOnLap } from '../../../../engine';
+import { percent } from '../../../shared/format';
 import {
   TRACK_CONDITION_NAMES,
   trackConditionOf,
@@ -19,7 +20,7 @@ interface TrackStretch {
 interface RainBand {
   readonly fromShare: number;
   readonly toShare: number;
-  /** "Rain, laps 18 to 30". */
+  /** "Rain, laps 18 to 30, 85% strength". */
   readonly label: string;
   /** Where the label has room: nowhere for a short shower close to others. */
   readonly labelGoes: 'inside' | 'after' | 'before' | 'nowhere';
@@ -35,12 +36,12 @@ export interface WeatherStripView {
   readonly rain: readonly RainBand[];
   /** What there is to say where no rain is shown. */
   readonly note: string | null;
-  /** All of it in words: "Forecast: rain, laps 18 to 30. Track: dry to lap 18, wet to lap 58." */
+  /** All of it in words: "Forecast: rain, laps 18 to 30, 85% strength. Track: dry to lap 18." */
   readonly description: string;
 }
 
 /** The least of the strip a label needs. */
-const LABEL_SHARE = 0.16;
+const LABEL_SHARE = 0.2;
 
 /**
  * The strip with the leader on `lap`, 0 on the grid, and the race `finished` or not. The forecast
@@ -108,6 +109,10 @@ export function weatherStripView(
 }
 
 function rainLabelOf(spell: RainSpell, laps: number): string {
+  return `${rainyLapsInWords(spell, laps)}, ${percent(spell.strength)} strength`;
+}
+
+function rainyLapsInWords(spell: RainSpell, laps: number): string {
   const { first, last } = rainyLapsOf(spell);
   const isFromStart = spell.startsAtLap === 0;
   const isToFlag = spell.endsAtLap === laps;

@@ -3,10 +3,10 @@ import { rainyRaceLaps, wetTrack } from '../../../testing/fakeWeather';
 import { raceTimelineOf } from './raceTimeline';
 import { rainEventsOf, rainSpellsOf } from './rain';
 
-const shower = (startsAtLap: number, endsAtLap: number) => ({
+const shower = (startsAtLap: number, endsAtLap: number, strength = 1) => ({
   startsAtLap,
   endsAtLap,
-  strength: 1,
+  strength,
 });
 const spellsOf = (...showers: ReturnType<typeof shower>[]) =>
   rainSpellsOf({ showers, wetnessByLap: [] }, 10);
@@ -14,14 +14,14 @@ const spellsOf = (...showers: ReturnType<typeof shower>[]) =>
 describe('rainSpellsOf', () => {
   it('keeps to the race, leaving out rain that is over before it', () => {
     expect(spellsOf(shower(-4, -1), shower(-0.5, 3), shower(8, 14))).toEqual([
-      { startsAtLap: 0, endsAtLap: 3 },
-      { startsAtLap: 8, endsAtLap: 10 },
+      { startsAtLap: 0, endsAtLap: 3, strength: 1 },
+      { startsAtLap: 8, endsAtLap: 10, strength: 1 },
     ]);
   });
 
-  it('takes showers that overlap as one', () => {
-    expect(spellsOf(shower(1, 6), shower(2, 4), shower(5, 8))).toEqual([
-      { startsAtLap: 1, endsAtLap: 8 },
+  it('takes showers that overlap as one, as strong as the strongest', () => {
+    expect(spellsOf(shower(1, 6, 0.4), shower(2, 4, 0.8), shower(5, 8, 0.6))).toEqual([
+      { startsAtLap: 1, endsAtLap: 8, strength: 0.8 },
     ]);
   });
 });
@@ -31,11 +31,12 @@ describe('rainEventsOf', () => {
     rainEventsOf(raceTimelineOf(rainyRaceLaps(...race)), wetTrack);
 
   it("tells rain as far into the leader's lap as it starts, with what it does to the track", () => {
-    expect(eventsOf([[1.4, 5.6]], [0, 0, 0.3, 0.6, 0.7, 0.8, 0.5, 0.2])).toMatchObject([
+    expect(eventsOf([[1.4, 5.6, 0.85]], [0, 0, 0.3, 0.6, 0.7, 0.8, 0.5, 0.2])).toMatchObject([
       {
         lap: 2,
         timeInSeconds: 140,
         rainsUntilLap: 6,
+        strength: 0.85,
         wetFrom: [
           { condition: 'wet', lap: 3 },
           { condition: 'very-wet', lap: 5 },

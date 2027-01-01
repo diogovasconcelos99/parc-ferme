@@ -123,7 +123,15 @@ it("tells rain starting and the team's messages in their place among the rest", 
   vi.mocked(fastestLapsOf).mockReturnValue([fastestLap(3, 230)]);
   const timeline = timelineWith([]);
   vi.mocked(rainEventsOf).mockReturnValue([
-    { id: 'rain', rainsUntilLap: 9, wetFrom: [], staysDamp: true, lap: 2, timeInSeconds: 170 },
+    {
+      id: 'rain',
+      rainsUntilLap: 9,
+      strength: 0.2,
+      wetFrom: [],
+      staysDamp: true,
+      lap: 2,
+      timeInSeconds: 170,
+    },
   ]);
   vi.mocked(teamMessagesOf).mockReturnValue([
     { id: 'new-plan', title: 'New plan', message: '', lap: 1, timeInSeconds: 1 },

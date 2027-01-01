@@ -13,3 +13,8 @@
   border-radius: var(--radius-round);
   background: transparent;
 }
+
+/* Once one is picked the others step back. They can still be picked, so they light up again. */
+.circles:has([aria-pressed='true']) .circle[aria-pressed='false']:not(:hover, :focus-visible) {
+  opacity: 0.4;
+}

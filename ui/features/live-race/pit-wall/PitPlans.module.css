@@ -44,7 +44,7 @@
   min-height: 1.75rem;
   /* Small enough for the ring around the tyre to box for to clear the stints under it. */
   --compound-button-size: 1.5rem;
-  --box-ring-reach: 3px;
+  --compound-ring-gap: 1px;
   --compound-button-gap: 0.375rem;
 }
 

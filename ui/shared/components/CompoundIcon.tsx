@@ -28,7 +28,7 @@ const LETTER_SHAPES: Readonly<Record<TyreCompound, ReactNode>> = {
 
 interface CompoundIconProps {
   readonly compound: TyreCompound;
-  /** Fills the circle with the compound's colour instead of ringing it. */
+  /** For the picked tyre: fills the circle with the compound's colour, with a white ring around it. */
   readonly filled?: boolean;
 }
 

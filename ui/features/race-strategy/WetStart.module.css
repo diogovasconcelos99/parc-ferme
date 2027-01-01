@@ -30,6 +30,11 @@
   height: 1.5rem;
 }
 
+/* Only the icons of the others step back, as their times are there to compare. */
+.tyre[aria-pressed='false']:not(:hover, :focus-visible) .icon {
+  opacity: 0.4;
+}
+
 .times,
 .behind,
 .quickest {

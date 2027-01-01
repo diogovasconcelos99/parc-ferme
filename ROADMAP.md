@@ -164,7 +164,7 @@ while the race runs; it does not rewrite the race model. No decision ever stops 
 - [x] Safety car, with the player's calls and the AI's reaction to it, on top of the pit calls on any lap
 - [x] Damage from contact, which can force a stop
 - [x] Penalties for causing contact
-- [ ] Weather, with the calls and AI reactions it brings
+- [x] Weather, with the calls and AI reactions it brings
 - [ ] Lapped cars: a car about to be lapped is shown blue flags and lets the leaders by, which can cost both of them time, and a lapped car finishes on the lap it is on when the winner takes the flag (changes results)
 - [ ] Red flags: a serious crash can stop the race, every team can change tyres while it is stopped, and the race restarts from the grid in the order the cars were running (changes results)
 

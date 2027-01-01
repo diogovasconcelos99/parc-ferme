@@ -315,8 +315,8 @@ const safetyCarBalanceSchema = z
     leastGainToBoxInSeconds: z.number(),
     mostGainToBoxInSeconds: z.number(),
     /**
-     * The same for a stop that changes to or from intermediates or full wets, which only has to be
-     * worth more than it costs.
+     * The same for a stop that changes to or from intermediates or full wets, after what the stop
+     * costs. Below 0 a team boxes even at that much of a loss, for the places it may gain.
      */
     leastGainToBoxForWeatherInSeconds: z.number(),
     mostGainToBoxForWeatherInSeconds: z.number(),

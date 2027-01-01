@@ -1,6 +1,6 @@
 /**
- * The seed world with rain turned on, which it is not for now: how often it is wet against how often the
- * game is meant to be, and how the teams race it.
+ * The weather of the seed world: how often it is wet against how often the game is meant to be, and how
+ * the teams race it.
  */
 import { describe, expect, it } from 'vitest';
 import { createRng, loadSeedWorld, SEED_YEAR, type RaceState } from '../engine';
@@ -31,7 +31,7 @@ const CAR_COUNT = 22;
 describe('weather on the seed calendar', () => {
   it('gives about as many wet races, and as wet, as the game is meant to have', () => {
     const { circuits, balance } = loadSeedWorld();
-    const weather = { ...balance.weather, rainChanceMultiplier: 1 };
+    const { weather } = balance;
     const { wetFrom } = balance.tyres.wetTrack;
     let wet = 0;
     let startWet = 0;
@@ -59,7 +59,7 @@ describe('the chance of rain before a race', () => {
     'is as often right as it says, on a dry and on a wet track',
     () => {
       const { circuits, balance } = loadSeedWorld();
-      const weather = { ...balance.weather, rainChanceMultiplier: 1 };
+      const { weather } = balance;
       const [rainiest] = [...circuits].sort((a, b) => b.rainChance - a.rainChance);
       if (!rainiest) throw new Error('The seed world has no circuits');
       const races = Array.from({ length: 6000 }, (_, seed) => {
@@ -85,10 +85,7 @@ describe('the chance of rain before a race', () => {
 
 describe('wet races on the seed calendar', () => {
   const world = loadSeedWorld();
-  const balance = {
-    ...world.balance,
-    weather: { ...world.balance.weather, rainChanceMultiplier: 1 },
-  };
+  const { balance } = world;
   const { entries: grid, form, ratings } = createSeason(world, SEED_YEAR, createRng(1)).season;
   const { wetFrom, veryWetFrom } = balance.tyres.wetTrack;
   /* The wet races of eight rounds of the calendar, on their grids. */

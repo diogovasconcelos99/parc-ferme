@@ -230,9 +230,10 @@ was on, but a wide moment does not. The live race says in the toast for it how m
 A race has about 4.3 wide moments and one spin, and one retirement from an error every three or four
 races. Turning crashes off for a career turns these off too.
 
-A wet track makes errors likelier, on top of the tyres' age. From a wetness of 0.25, wide moments and
-spins are 2 times as likely and retiring 1.5 times. On the wrong tyre, slicks from 0.25 or
-intermediates from 0.65, all three double again. These are starting values: it never rains for now.
+A wet track makes errors likelier, on top of the tyres' age. From a wetness of 0.25, wide moments,
+spins and retiring are each 3 times as likely. On the wrong tyre, slicks from 0.25 or intermediates
+from 0.65, all three double again. A wet race has about 9 wide moments and two or three spins, and a
+retirement from an error in more than every other race.
 
 ### Passing anywhere
 
@@ -277,7 +278,7 @@ Penalties have theirs under `penalties`: `attackerAtFaultShare` (0.5) and `defen
 rest being racing incidents, `contactPenaltyInSeconds` (5), `retiringContactPenaltyInSeconds` (10) and
 `earlierStopWindowInSeconds` (2). Driver errors have theirs under `errors`: `wideMomentChancePerRace` (0.2), `spinChancePerRace` (0.05),
 `retirementChancePerRace` (0.014), `pastCliffTimeLossMultiplier` (2.5), `pastCliffRetirementMultiplier`
-(1.2), `wetTimeLossMultiplier` (2), `wetRetirementMultiplier` (1.5), `wrongTyreMultiplier` (2),
+(1.2), `wetTimeLossMultiplier` (3), `wetRetirementMultiplier` (3), `wrongTyreMultiplier` (2),
 `wideMomentLostTime` (0.5 to 5 s) and `spinLostTime` (2 to 10 s).
 
 The safety car closes the field up, so it sets how much passing follows a restart. Its values are under
@@ -285,6 +286,7 @@ The safety car closes the field up, so it sets how much passing follows a restar
 or more until the queue has closed, `yellowLapMultiplier` (1.3), `queueLapMultiplier` (1.8),
 `catchUpLapMultiplier` (1.1), `queueGapInSeconds` (0.5), `pitLossShare` (0.65) and a gain of 3 to 18 s
 for a team to box. A stop that
-changes tyres for the weather only needs 0 to 8 s, counted after what the stop costs: the team weighs
+changes tyres for the weather needs -4 to 4 s, counted after what the stop costs: the team weighs
 boxing now, while it is cheap, against boxing once racing starts again, so it may take slicks on a track
-that is still a little too wet for them.
+that is still a little too wet for them. Below 0 it boxes at a small loss by the tyre model, a gamble
+on the places it gains.

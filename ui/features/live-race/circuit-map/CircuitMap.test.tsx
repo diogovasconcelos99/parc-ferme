@@ -1,13 +1,21 @@
 // @vitest-environment jsdom
 import { act, cleanup, render } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeCircuitOutline } from '../../../testing/fakeCircuitOutline';
 import { fakeCircuitRaceLaps, fakeCrashRaceLaps } from '../../../testing/fakeCircuitRaceLaps';
+import { fakeLappedRaceLaps } from '../../../testing/fakeLappedRaceLaps';
 import { fakeSafetyCarRaceLaps } from '../../../testing/fakeSafetyCarRaceLaps';
 import { CircuitMap } from './CircuitMap';
 import { circuitPathsOf } from './circuitPaths';
+import { blueFlaggedDriverIdsAt } from '../timeline/blueFlags';
 import type { PreciseRaceTime } from '../timeline/raceClock';
 import { raceTimelineOf } from '../timeline/raceTimeline';
+
+vi.mock('../timeline/blueFlags');
+
+beforeEach(() => {
+  vi.mocked(blueFlaggedDriverIdsAt).mockReturnValue(new Set());
+});
 
 const timeline = raceTimelineOf(fakeCircuitRaceLaps);
 const paths = circuitPathsOf(fakeCircuitOutline);
@@ -99,6 +107,25 @@ describe('CircuitMap', () => {
 
     moveTo(530);
     expect(dotsShown(container)).not.toContain('Safety car');
+  });
+
+  it('puts a ring round a car shown a blue flag, and says so', () => {
+    vi.mocked(blueFlaggedDriverIdsAt).mockImplementation(
+      (_, raceTimeInSeconds) => new Set(raceTimeInSeconds < 211 ? ['carl'] : []),
+    );
+    const { container, moveTo } = renderMap(205, raceTimelineOf(fakeLappedRaceLaps));
+    const ringedDots = () => [...container.querySelectorAll('[class*="blueFlagRing"]')].length;
+
+    expect(dotsShown(container)).toContain('Position 3, blue flag');
+    expect(ringedDots()).toBe(1);
+    /* Over Ana, who is lapping him, and under the player's Bea. */
+    expect([...container.querySelectorAll('svg g > text')].map((text) => text.textContent)).toEqual(
+      ['1', '3', '2'],
+    );
+
+    moveTo(212);
+    expect(dotsShown(container)).toContain('Position 3');
+    expect(ringedDots()).toBe(0);
   });
 
   it('shows no dots once every car is home', () => {

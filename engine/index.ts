@@ -92,6 +92,7 @@ export {
   type Circuit,
   type Entry,
   type Forecast,
+  type BlueFlag,
   type Penalty,
   type PlayerRace,
   type RaceCall,

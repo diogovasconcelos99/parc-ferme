@@ -1,10 +1,11 @@
 import { memo, useMemo } from 'react';
 import { teamColoursOf } from '../../../shared/teamColours';
 import { viewBoxAround } from '../../../shared/viewBox';
-import { carPlacesAt, stoppedCarPlacesAt } from './carPlaces';
+import { carPlacesAt, stoppedCarPlacesAt, type CarPlace } from './carPlaces';
 import styles from './CircuitMap.module.css';
 import type { CircuitPaths, MapPath } from './circuitPaths';
 import type { MapPoint } from './geometry';
+import { blueFlaggedDriverIdsAt, lappingsOf } from '../timeline/blueFlags';
 import { usePreciseRaceTime, type PreciseRaceTime } from '../timeline/raceClock';
 import type { RaceTimeline } from '../timeline/raceTimeline';
 import { safetyCarAt } from '../timeline/safetyCarPeriods';
@@ -24,11 +25,13 @@ const MARGIN = 78;
 const START_FINISH_HALF_LENGTH = 30;
 /* A dot's radius, in grid units. */
 const DOT_RADIUS = 18;
+/* A blue flag's ring, clear of the dot, as team colours can be blue too. */
+const BLUE_FLAG_RING_RADIUS = DOT_RADIUS + 6;
 
 /**
  * The circuit from above, with a dot for each running car where the race clock has it, in its
  * team's colours and labelled with its position. The player's is on top, with a pulse under every
- * dot to find it by. A car that retires is dimmed beside the track with a warning mark until it is
+ * dot to find it by. A car about to be lapped has a blue ring until the other is past. A car that retires is dimmed beside the track with a warning mark until it is
  * cleared away. While the safety car is out the track has yellow edges, and its marker leads the
  * queue. The outline is drawn once; only the dots move. Each dot names its position on
  * hover; the table beside it says the same for screen readers.
@@ -36,14 +39,21 @@ const DOT_RADIUS = 18;
 export function CircuitMap({ paths, timeline, preciseTime, playerDriverId }: CircuitMapProps) {
   const raceTimeInSeconds = usePreciseRaceTime(preciseTime);
   const places = carPlacesAt(timeline, paths, raceTimeInSeconds, playerDriverId);
-  /* The leader after the cars it is passing, so it is on top; the player's car over every other. */
-  const drawingOrder = [...places]
-    .reverse()
-    .sort((first, second) => Number(first.isPlayer) - Number(second.isPlayer));
   const teamIds = useMemo(
     () => new Map(timeline.cars.map(({ entry }) => [entry.driverId, entry.teamId])),
     [timeline],
   );
+  const lappings = useMemo(() => lappingsOf(timeline), [timeline]);
+  const blueFlagged = blueFlaggedDriverIdsAt(lappings, raceTimeInSeconds);
+  /*
+   * The leader after the cars it is passing, so it is on top; a car shown a blue flag over those, as
+   * the one lapping it is so close that it would hide it; the player's car over every other.
+   */
+  const layerOf = ({ driverId, isPlayer }: CarPlace) =>
+    isPlayer ? 2 : Number(blueFlagged.has(driverId));
+  const drawingOrder = [...places]
+    .reverse()
+    .sort((first, second) => layerOf(first) - layerOf(second));
   const playerPlace = places.find(({ isPlayer }) => isPlayer);
   const stoppedCars = stoppedCarPlacesAt(timeline, paths, raceTimeInSeconds, playerDriverId);
   const isSafetyCarOut = safetyCarAt(timeline.safetyCarPeriods, raceTimeInSeconds) !== undefined;
@@ -75,13 +85,29 @@ export function CircuitMap({ paths, timeline, preciseTime, playerDriverId }: Cir
           <text>SC</text>
         </g>
       )}
-      {drawingOrder.map(({ driverId, position, point, isPlayer }) => (
-        <g key={driverId} className={styles.dot} transform={translateTo(point)}>
-          <title>{isPlayer ? `Position ${position}, your car` : `Position ${position}`}</title>
-          <Dot teamId={teamIds.get(driverId) ?? ''} position={position} />
-        </g>
-      ))}
+      {drawingOrder.map(({ driverId, position, point, inPitLane, isPlayer }) => {
+        const isBlueFlagged = blueFlagged.has(driverId) && !inPitLane;
+        return (
+          <g key={driverId} className={styles.dot} transform={translateTo(point)}>
+            <title>
+              {`Position ${position}${isPlayer ? ', your car' : ''}${isBlueFlagged ? ', blue flag' : ''}`}
+            </title>
+            {isBlueFlagged && <BlueFlagRing />}
+            <Dot teamId={teamIds.get(driverId) ?? ''} position={position} />
+          </g>
+        );
+      })}
     </svg>
+  );
+}
+
+/* Round a dot, with a dark gap between the two so that it reads on any team's colours. */
+function BlueFlagRing() {
+  return (
+    <>
+      <circle className={styles.blueFlagGap} r={BLUE_FLAG_RING_RADIUS} />
+      <circle className={styles.blueFlagRing} r={BLUE_FLAG_RING_RADIUS} />
+    </>
   );
 }
 

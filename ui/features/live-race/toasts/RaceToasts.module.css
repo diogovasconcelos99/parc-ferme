@@ -56,6 +56,10 @@
   color: var(--color-positive);
 }
 
+.blueFlag {
+  color: var(--color-blue-flag);
+}
+
 .rain {
   color: var(--color-rain);
 }
@@ -113,6 +117,11 @@
 .reason {
   margin-inline-start: calc(-1 * var(--space-2));
   color: var(--color-text-debug);
+}
+
+/* The second car of a sentence, close to the words before it. */
+.reason + .car {
+  margin-inline-start: calc(-1 * var(--space-2));
 }
 
 /* Set off from the driver's code a little more than "out" is, as it says something new. */

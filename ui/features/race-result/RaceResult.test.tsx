@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { shownText } from '../../testing/shownText';
 import { rowCells } from '../../testing/tables';
 import { RaceResult } from './RaceResult';
 import type { RaceResultView } from './raceResultView';
@@ -273,7 +274,7 @@ describe('RaceResult', () => {
 
     const story = screen.getByRole('region', { name: 'Your race' });
     expect(story.textContent).toContain('You finished 2nd');
-    expect(story.textContent).toContain('1 stopM → box on lap 30 → H');
+    expect(shownText(story)).toContain('1 stopM → box on lap 30 → H');
     expect(story.textContent).not.toContain('Teammate');
   });
 

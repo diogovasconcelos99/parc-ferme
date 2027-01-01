@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { shownText } from '../../testing/shownText';
 import { StintList } from './StintList';
 
 afterEach(cleanup);
@@ -20,14 +21,14 @@ describe('StintList', () => {
       'Medium',
       'Hard',
     ]);
-    expect(container.textContent).toBe('S3M12H40');
+    expect(shownText(container)).toBe('S3M12H40');
     expect(container.querySelector('[title]')).toBeNull();
   });
 
   it('shows only the latest stints when limited, with every one on hover', () => {
     const { container } = render(<StintList stints={stints} latestShown={2} />);
 
-    expect(container.textContent).toBe('…M12H40');
+    expect(shownText(container)).toBe('…M12H40');
     expect(container.querySelector('[title]')?.getAttribute('title')).toBe('S 3 · M 12 · H 40');
   });
 

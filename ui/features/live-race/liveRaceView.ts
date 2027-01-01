@@ -42,6 +42,7 @@ import { sectorCellsOf, type SectorCell, type SectorMark } from './sectorCells';
 import { penaltyAtStopOn, pendingPenaltyAt, placeWithPenalties } from './penalties';
 import { raceAt, type CarTimeline, type RaceTimeline } from './raceTimeline';
 import { isSlowedLap, safetyCarAt, type SafetyCarPeriod } from './safetyCarPeriods';
+import { weatherStripView, type WeatherStripView } from './weatherStripView';
 import { isTeamsChoice, lapBeforePenalty, playerCarAt } from './teamStops';
 
 export interface LiveRaceRow {
@@ -162,6 +163,8 @@ export interface LiveRaceView {
   /** The lap the leader is on, for the progress bar: 0 on the grid, never past `laps`. */
   readonly lap: number;
   readonly laps: number;
+  /** How wet the track is and, from lap 1, the forecast. */
+  readonly weather: WeatherStripView;
   /**
    * The player's race as stints: the sets used so far and the stops still planned. Null once their
    * car has broken down.
@@ -322,6 +325,11 @@ export function liveRaceView(
     playerDriverId,
     raceTimeInSeconds,
   );
+  const lap = finished
+    ? timeline.laps
+    : started
+      ? Math.min((leader?.lapsCompleted ?? 0) + 1, timeline.laps)
+      : 0;
   return {
     year: season.year,
     circuitName: names.circuit(circuitId),
@@ -347,12 +355,9 @@ export function liveRaceView(
         ? placeWithPenaltiesOf(playerRow, penalisedPlace)
         : null,
     damage: playerCar ? damageFigureOf(playerCar.damage) : null,
-    lap: finished
-      ? timeline.laps
-      : started
-        ? Math.min((leader?.lapsCompleted ?? 0) + 1, timeline.laps)
-        : 0,
+    lap,
     laps: timeline.laps,
+    weather: weatherStripView(timeline, { lap, finished }, world.balance.tyres.wetTrack),
     playerStints: playerStintsOf(playerCar, timeline.laps),
     rows: [...runningRows, ...retiredRows, ...disqualifiedRows],
     fastestLap: fastestLap ? fastestLapViewOf(fastestLap) : null,

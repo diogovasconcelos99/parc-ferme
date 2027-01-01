@@ -76,10 +76,11 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
 - **Shower**: a spell of rain in a race, with a start, which can be before the race, a length and a
   strength. The track soaks up to its strength in a few laps, and dries slowly after it. `[racing]`
 - **Rain chance**: how likely rain is in a race at a circuit, on average. Each race draws its
-  own chance around it. `[racing]`
+  own chance around it. What the strategy screen shows before a race is the chance of rain still to
+  come, given whether the track is wet already. `[racing]`
 - **Forecast**: what every team knows of the weather from lap 1: when it rains and how wet the track
-  gets on each lap. It is exact for now. Before the race teams only know how wet the track is.
-  `[racing]`
+  gets on each lap. It is exact for now. Before the race teams only know how wet the track is and the
+  chance of rain. `[racing]`
 - **Weather stop**: a stop that changes to or from intermediates or full wets. Each team finds its best
   lap on the forecast, and misses it by up to a lap either way. `[racing]`
 - **Wet race**: a race with at least one lap on which intermediates were quicker than slicks. Only a

@@ -3,6 +3,7 @@ import { stintsOf, type Strategy } from '../../../engine';
 import { COMPOUND_LETTERS, COMPOUND_NAMES } from '../../shared/compounds';
 import { CompoundBadge } from '../../shared/components/CompoundBadge';
 import { CompoundButtons } from '../../shared/components/CompoundButtons';
+import { RainIcon } from '../../shared/components/RainIcon';
 import { Screen } from '../../shared/components/Screen';
 import screen from '../../shared/components/Screen.module.css';
 import { StintBar } from '../../shared/components/StintBar';
@@ -85,6 +86,12 @@ export function RaceStrategy({
         <Fact label="Laps">{view.laps}</Fact>
         <Fact label="Est. time lost per stop">{view.stopCostInSeconds.toFixed(1)} s</Fact>
         <Fact label="Tyre stress">{view.tyreStress} of 5</Fact>
+        <Fact label="Track now">{view.trackNow}</Fact>
+        {view.rainExpected !== null && (
+          <Fact label="Rain expected" className={styles.rainExpected}>
+            <RainIcon /> {view.rainExpected}
+          </Fact>
+        )}
       </dl>
 
       <div className={`${styles.columns} ${screen.fill}`}>
@@ -276,9 +283,17 @@ function TyreTable({ tyres }: Pick<RaceStrategyView, 'tyres'>) {
   );
 }
 
-function Fact({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+function Fact({
+  label,
+  className,
+  children,
+}: {
+  readonly label: string;
+  readonly className?: string | undefined;
+  readonly children: ReactNode;
+}) {
   return (
-    <div className={styles.fact}>
+    <div className={`${styles.fact} ${className ?? ''}`}>
       <dt>{label}</dt>
       <dd>{children}</dd>
     </div>

@@ -7,6 +7,8 @@ import type { LiveRaceRow, StopCosts } from './liveRaceView';
 import type { PenaltyEvent } from './penalties';
 import { subscribeToEvents, type PreciseRaceTime } from './raceClock';
 import type { RaceEvent, SafetyCarEvent } from './raceEvents';
+import type { RainEvent } from './rain';
+import { TRACK_CONDITION_NAMES } from '../../shared/trackCondition';
 import styles from './RaceToasts.module.css';
 
 /** How long a toast stays up, in milliseconds of screen time, whatever the race's speed. */
@@ -112,6 +114,7 @@ function RaceToast({
   }, [id, paused, onExpire]);
 
   if ('safetyCar' in event) return <SafetyCarToast event={event} stopCosts={stopCosts} />;
+  if ('rainsUntilLap' in event) return <RainToast rain={event} />;
   if ('penaltyInSeconds' in event) return <PenaltyToast penalty={event} rows={rows} />;
   return isFastestLap(event) ? (
     <FastestLapToast fastestLap={event} rows={rows} />
@@ -135,6 +138,28 @@ function SafetyCarToast({
   ) : (
     <Toast title="Green flag" titleClassName={styles.greenFlag} lap={lap}>
       Boxing costs {stopCosts.racing} again
+    </Toast>
+  );
+}
+
+/* "Until lap 30. Track wet from lap 19, very wet from lap 24." */
+function RainToast({
+  rain: { rainsUntilLap, wetFrom, staysDamp, lap },
+}: {
+  readonly rain: RainEvent;
+}) {
+  const track = wetFrom
+    .map(({ condition, lap: fromLap }) => {
+      return `${TRACK_CONDITION_NAMES[condition].toLowerCase()} from lap ${fromLap}`;
+    })
+    .join(', ');
+  return (
+    <Toast title="Rain" titleClassName={styles.rain} lap={lap}>
+      <span className={styles.sentences}>
+        {rainsUntilLap === null ? 'To the flag.' : `Until lap ${rainsUntilLap}.`}
+        {track !== '' && ` Track ${track}.`}
+        {staysDamp && ' The track gets no more than damp.'}
+      </span>
     </Toast>
   );
 }

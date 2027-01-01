@@ -116,7 +116,8 @@ three stops to edit. The weekend is worked out ahead from the career's state wit
 (`upcomingRaceWeekend`), so the race then runs on the same grid, and the player's plan changes no
 other car's strategy or luck. The screen also shows what to expect of each compound at the player's
 own race pace (`tyreEstimates` in `engine/racing/tyres.ts`): its lap on new tyres, what it loses a
-lap and when it reaches its cliff. Next race is offered only while the player has a seat. Sim race
+lap and when it reaches its cliff, and how wet the track is, with the chance of rain during the race from
+40% up (`weatherOutlookOf` in `engine/racing/weather.ts`). Next race is offered only while the player has a seat. Sim race
 runs the next race at once, and Sim to season end every race left; both, and every race the player
 is not in, keep the player's car on its AI strategy.
 
@@ -146,6 +147,10 @@ the next stop forward for it. Under their position it gives the place they would
 added, their own or another driver's: "Est. P6 with penalties". None of it shows before the penalty is
 given. The table keeps the order on the road to the end; the pit wall then says where the penalties not
 served leave the player, as the race result has it.
+
+Across the top of the pit wall a strip has the weather (`WeatherStrip.tsx`): how wet the track is and, from
+lap 1, the forecast for the whole race, when it rains over how wet that leaves the track, with the leader's
+place in it. Rain starting is told in a toast, which changes nothing else.
 
 Contact that damages the player's car leaves the same choice when boxing on that lap would put any of
 it right. With the safety car out on the same lap there is one choice, about both. Staying out then says what the damage costs

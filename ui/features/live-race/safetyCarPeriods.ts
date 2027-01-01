@@ -59,8 +59,8 @@ export function isSlowedLap(
   return periods.some((period) => isSlowedBySafetyCar(period, { lap, endedAtInSeconds }));
 }
 
-/* When the first car crosses the line at the end of a lap, in seconds. Null when none does. */
-function lapEndInSeconds(raceStates: readonly RaceState[], lap: number): number | null {
+/** When the first car crosses the line at the end of a lap, in seconds. Null when none does. */
+export function lapEndInSeconds(raceStates: readonly RaceState[], lap: number): number | null {
   const first = raceStates[lap]?.cars[0];
   return first?.retiredOnLap === null ? first.raceTimeInSeconds : null;
 }

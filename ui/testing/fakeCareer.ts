@@ -83,7 +83,8 @@ export const fakeWorld: World = {
   ],
   entries: [ana, bea, carl, dan].map((entry) => ({ ...entry, contractUntil: 2027 })),
   /* Views never read the tuning; the engine functions that do are mocked in view tests. */
-  balance: {} as World['balance'],
+  /* Only what the screens read themselves. */
+  balance: { tyres: { wetTrack: { wetFrom: 0.25, veryWetFrom: 0.65 } } } as World['balance'],
   points: { race: [10, 6, 4, 3] },
   nationalities: [],
 };

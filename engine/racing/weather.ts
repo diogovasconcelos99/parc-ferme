@@ -42,15 +42,89 @@ export function weatherOf(
   return { showers, wetnessByLap: wetnessByLapOf(showers, laps, balance) };
 }
 
-/* Four times a cubed roll is 1 on average: most races are far from rain, and a few are near it. */
+/** What every team knows of a race's weather before it starts. */
+export interface WeatherOutlook {
+  /** How wet the track is now, as the cars line up: 0 is dry. */
+  readonly wetnessNow: number;
+  /** The chance that it rains at some point of the race, from 0 to 1. Rain before it does not count. */
+  readonly rainChance: number;
+}
+
+/**
+ * What every team knows of the weather of `raceWeatherOf`, for the same arguments, before the race
+ * starts. It gives away none of what is to come: the chance rests only on the race's own rain chance
+ * and on whether the track is wet already.
+ */
+export function weatherOutlookOf(
+  seed: number,
+  circuit: Pick<Circuit, 'laps' | 'rainChance'>,
+  carCount: number,
+  balance: Pick<RaceBalance, 'weather'>,
+): WeatherOutlook {
+  const wetnessNow = wetnessOnLap(raceWeatherOf(seed, circuit, carCount, balance), 1);
+  const chanceRoll = floatAtDraw(seed, firstWeatherDraw(carCount, circuit.laps));
+  const showersChance = Math.min(
+    1,
+    showersChanceOf(chanceRoll, circuit.rainChance, balance.weather),
+  );
+  return {
+    wetnessNow,
+    rainChance: chanceOfRainAhead(showersChance, wetnessNow > 0, circuit.laps, balance.weather),
+  };
+}
+
+/* How many races' showers the chance of rain ahead is counted over: enough to be right to 2%. */
+const SAMPLE_RACES = 2000;
+
+/*
+ * The chance of rain from the start of a race on, for the chance that it has showers at all. They can
+ * be over before the start, and a track that is still dry makes them less likely, so it is counted over
+ * races with showers that start as wet or as dry as this one. Their rolls are always the same ones,
+ * and no race's own.
+ */
+function chanceOfRainAhead(
+  showersChance: number,
+  isWetNow: boolean,
+  laps: number,
+  balance: WeatherBalance,
+): number {
+  if (showersChance === 0) return 0;
+  let alike = 0;
+  let alikeWithRain = 0;
+  for (let sample = 0; sample < SAMPLE_RACES; sample++) {
+    const showers = showersOf(laps, balance, (draw) => floatAtDraw(sample, draw));
+    const wetnessBefore = wetnessBeforeRace(showers, laps, balance);
+    const isWetAtStart = wetnessOnNextLap(wetnessBefore, showers, 0, laps, balance) > 0;
+    if (isWetAtStart !== isWetNow) continue;
+    alike++;
+    if (showers.some(({ endsAtLap }) => endsAtLap > 0)) alikeWithRain++;
+  }
+  /* A wet track has had a shower. A dry one may be in for none. */
+  const withoutShowers = isWetNow ? 0 : 1 - showersChance;
+  const withShowers = (showersChance * alike) / SAMPLE_RACES;
+  const withRain = (showersChance * alikeWithRain) / SAMPLE_RACES;
+  return withRain === 0 ? 0 : withRain / (withoutShowers + withShowers);
+}
+
 function rainsOn(
   chanceRoll: number,
   rainRoll: number,
   rainChance: number,
-  { rainChanceMultiplier }: WeatherBalance,
+  balance: WeatherBalance,
 ): boolean {
-  const chanceInThisRace = rainChance * rainChanceMultiplier * 4 * integerPower(chanceRoll, 3);
-  return rainRoll < chanceInThisRace;
+  return rainRoll < showersChanceOf(chanceRoll, rainChance, balance);
+}
+
+/*
+ * The chance that a race has showers, before, in it or both. Four times a cubed roll is 1 on average:
+ * most races are far from rain, and a few are near it.
+ */
+function showersChanceOf(
+  chanceRoll: number,
+  rainChance: number,
+  { rainChanceMultiplier }: WeatherBalance,
+): number {
+  return rainChance * rainChanceMultiplier * 4 * integerPower(chanceRoll, 3);
 }
 
 /* The showers of a race it rains in, in the order they start. */
@@ -90,26 +164,47 @@ function showersOf(
 export function wetnessByLapOf(
   showers: readonly Shower[],
   laps: number,
-  { soakingShare, dryingPerRace }: Pick<WeatherBalance, 'soakingShare' | 'dryingPerRace'>,
+  balance: DryingBalance,
 ): number[] {
-  const dryingPerLap = dryingPerRace / laps;
+  let wetness = wetnessBeforeRace(showers, laps, balance);
+  return Array.from({ length: laps }, (_, lapsBefore) => {
+    wetness = wetnessOnNextLap(wetness, showers, lapsBefore, laps, balance);
+    return wetness;
+  });
+}
+
+type DryingBalance = Pick<WeatherBalance, 'soakingShare' | 'dryingPerRace'>;
+
+/* How wet showers from before the race have left the track. */
+function wetnessBeforeRace(
+  showers: readonly Shower[],
+  laps: number,
+  { dryingPerRace }: DryingBalance,
+): number {
   let wetness = 0;
   for (const { startsAtLap, endsAtLap, strength } of showers) {
     if (startsAtLap >= 0) continue;
     const lapsSinceItStopped = Math.max(0, -endsAtLap);
-    wetness = Math.max(wetness, strength - dryingPerLap * lapsSinceItStopped);
+    wetness = Math.max(wetness, strength - (dryingPerRace / laps) * lapsSinceItStopped);
   }
-  return Array.from({ length: laps }, (_, lapsBefore) => {
-    let rain = 0;
-    for (const { startsAtLap, endsAtLap, strength } of showers) {
-      if (startsAtLap <= lapsBefore && lapsBefore < endsAtLap) rain = Math.max(rain, strength);
-    }
-    wetness =
-      rain > wetness
-        ? wetness + soakingShare * (rain - wetness)
-        : Math.max(rain, wetness - dryingPerLap);
-    return wetness;
-  });
+  return wetness;
+}
+
+/* How wet the track is on the lap after `lapsBefore` of them, from how wet it was before that lap. */
+function wetnessOnNextLap(
+  wetness: number,
+  showers: readonly Shower[],
+  lapsBefore: number,
+  laps: number,
+  { soakingShare, dryingPerRace }: DryingBalance,
+): number {
+  let rain = 0;
+  for (const { startsAtLap, endsAtLap, strength } of showers) {
+    if (startsAtLap <= lapsBefore && lapsBefore < endsAtLap) rain = Math.max(rain, strength);
+  }
+  return rain > wetness
+    ? wetness + soakingShare * (rain - wetness)
+    : Math.max(rain, wetness - dryingPerRace / laps);
 }
 
 /** How wet the track is on a lap of the race, from 1: 0 is dry. */

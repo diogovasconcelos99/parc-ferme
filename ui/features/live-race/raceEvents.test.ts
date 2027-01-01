@@ -3,15 +3,20 @@ import { fastestLapsOf } from './fastestLaps';
 import { raceIncidentsOf } from './incidents';
 import { penaltyEventsOf } from './penalties';
 import { raceEventsOf, SOON_BEATEN_IN_SECONDS } from './raceEvents';
+import { rainEventsOf } from './rain';
 import type { RaceTimeline } from './raceTimeline';
 import type { SafetyCarPeriod } from './safetyCarPeriods';
 
 vi.mock('./fastestLaps');
 vi.mock('./incidents');
 vi.mock('./penalties');
+vi.mock('./rain');
+
+const wetTrack = { wetFrom: 0.25, veryWetFrom: 0.65 };
 
 beforeEach(() => {
   vi.mocked(penaltyEventsOf).mockReturnValue([]);
+  vi.mocked(rainEventsOf).mockReturnValue([]);
 });
 
 const fastestLap = (lap: number, timeInSeconds: number) => ({
@@ -33,7 +38,7 @@ it('tells incidents and fastest laps in the order they happen, but no fastest la
   ]);
 
   expect(
-    raceEventsOf({ safetyCarPeriods: [] } as unknown as RaceTimeline).map(({ id }) => id),
+    raceEventsOf({ safetyCarPeriods: [] } as unknown as RaceTimeline, wetTrack).map(({ id }) => id),
   ).toEqual(['fastest 2', 'spin', 'fastest 3']);
 });
 
@@ -48,7 +53,7 @@ it('tells only the last of the fastest laps that each soon beat the one before',
   ]);
 
   expect(
-    raceEventsOf({ safetyCarPeriods: [] } as unknown as RaceTimeline).map(
+    raceEventsOf({ safetyCarPeriods: [] } as unknown as RaceTimeline, wetTrack).map(
       ({ timeInSeconds }) => timeInSeconds,
     ),
   ).toEqual([last, last + SOON_BEATEN_IN_SECONDS + 0.001]);
@@ -72,7 +77,7 @@ it('tells the safety car right after what brought it out, then the green flag', 
   ]);
   vi.mocked(fastestLapsOf).mockReturnValue([]);
   const eventsOf = (staysToFlag: boolean) =>
-    raceEventsOf({ safetyCarPeriods: [period(staysToFlag)] } as unknown as RaceTimeline);
+    raceEventsOf({ safetyCarPeriods: [period(staysToFlag)] } as unknown as RaceTimeline, wetTrack);
 
   expect(eventsOf(false)).toMatchObject([
     { id: 'crash' },
@@ -100,6 +105,24 @@ it('tells a penalty as it is given, on top of a fastest lap set at the same line
   ]);
 
   expect(
-    raceEventsOf({ safetyCarPeriods: [] } as unknown as RaceTimeline).map(({ id }) => id),
+    raceEventsOf({ safetyCarPeriods: [] } as unknown as RaceTimeline, wetTrack).map(({ id }) => id),
   ).toEqual(['contact', 'fastest 2', 'penalty']);
+});
+
+it('tells rain starting in its place among the rest', () => {
+  vi.mocked(raceIncidentsOf).mockReturnValue([
+    { id: 'spin', title: 'Spin', lap: 2, timeInSeconds: 150, cars: [] },
+  ]);
+  vi.mocked(fastestLapsOf).mockReturnValue([fastestLap(3, 230)]);
+  const timeline = { safetyCarPeriods: [] } as unknown as RaceTimeline;
+  vi.mocked(rainEventsOf).mockReturnValue([
+    { id: 'rain', rainsUntilLap: 9, wetFrom: [], staysDamp: true, lap: 2, timeInSeconds: 170 },
+  ]);
+
+  expect(raceEventsOf(timeline, wetTrack).map(({ id }) => id)).toEqual([
+    'spin',
+    'rain',
+    'fastest 3',
+  ]);
+  expect(rainEventsOf).toHaveBeenCalledWith(timeline, wetTrack);
 });

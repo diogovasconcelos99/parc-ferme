@@ -1,0 +1,153 @@
+/* The first row of the pit wall, right across it, at one height whatever the weather. */
+.strip {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 4.75rem minmax(0, 1fr);
+  align-items: end;
+  gap: var(--space-4);
+  white-space: nowrap;
+}
+
+.track {
+  margin: 0;
+}
+
+.track dt {
+  color: var(--color-text-debug);
+  font-size: var(--font-size-detail);
+}
+
+.track dd {
+  margin: 0;
+  font-size: var(--font-size-title);
+  font-weight: var(--font-weight-bold);
+}
+
+.race {
+  position: relative;
+  font-size: var(--font-size-detail);
+}
+
+.rain {
+  position: relative;
+  height: 1.125rem;
+  line-height: 0.9375rem;
+}
+
+.note {
+  color: var(--color-text-debug);
+}
+
+/* From the moment it starts raining to the moment it stops. */
+.band {
+  position: absolute;
+  top: 0;
+  box-sizing: border-box;
+  height: 0.9375rem;
+  border-inline: 2px solid var(--color-rain);
+  background: color-mix(in srgb, var(--color-rain) 22%, transparent);
+}
+
+.label {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-inline: 0.375rem;
+}
+
+/* Beside rain too short to hold its label. */
+.after .label {
+  left: 100%;
+}
+
+.before .label {
+  right: 100%;
+}
+
+.nowhere .label {
+  display: none;
+}
+
+.stretches {
+  display: flex;
+  height: 1.75rem;
+}
+
+/* As wide as its laps, gap included, so that the strip lines up with the rain and the mark. */
+.stretch {
+  container-type: inline-size;
+  box-sizing: border-box;
+  flex: none;
+  padding-inline-end: 3px;
+}
+
+.stretch:last-child {
+  padding-inline-end: 0;
+}
+
+.condition {
+  --compound-badge-size: 0.875rem;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 100%;
+  border-bottom: 4px solid;
+  border-radius: var(--radius-small);
+  background: var(--color-surface);
+}
+
+/* Over the mark, so that it never crosses the words out. */
+.name {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding-inline: var(--space-1);
+  background: var(--color-surface);
+}
+
+/* The stretch is too short for its words, then for its tyre too. */
+@container (max-width: 5.75rem) {
+  .word {
+    display: none;
+  }
+}
+
+@container (max-width: 1.75rem) {
+  .name {
+    display: none;
+  }
+}
+
+.dry {
+  border-color: var(--color-track-dry);
+}
+
+.damp {
+  border-color: var(--color-text-debug);
+}
+
+.wet {
+  border-color: var(--color-compound-intermediate);
+}
+
+.very-wet {
+  border-color: var(--color-compound-wet);
+}
+
+/* Where the leader is. */
+.now {
+  position: absolute;
+  z-index: 1;
+  top: 0.9375rem;
+  bottom: -3px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--color-text);
+  box-shadow: 0 0 0 2px var(--color-row-stripe);
+  translate: -50%;
+}

@@ -16,7 +16,7 @@
 
 /* Short enough for the whole field on a 1080p screen, opening up in a taller window. */
 .table td {
-  height: clamp(1.25rem, calc((100dvh - 24rem) / 24), 1.9375rem);
+  height: clamp(1.25rem, calc((100dvh - 27.75rem) / 24), 1.9375rem);
   padding: 0 var(--space-1);
   line-height: 1;
 }

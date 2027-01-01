@@ -67,6 +67,7 @@ const upcoming: UpcomingRaceWeekend = {
     { strategy: teamPlan, timeBehindFastestInSeconds: 0 },
     { strategy: twoStops, timeBehindFastestInSeconds: 4.5 },
   ],
+  weather: { wetnessNow: 0, rainChance: 0 },
 };
 
 beforeEach(() => {
@@ -90,6 +91,21 @@ describe('raceStrategyView', () => {
       gridPosition: 3,
     });
     expect(stopCostInSeconds).toHaveBeenCalledWith(circuit, career.world.balance.tyres);
+  });
+
+  it('says how wet the track is now', () => {
+    const trackAt = (wetnessNow: number) =>
+      raceStrategyView(career, { ...upcoming, weather: { wetnessNow, rainChance: 0 } }).trackNow;
+
+    expect([0, 0.1, 0.25, 0.65].map(trackAt)).toEqual(['Dry', 'Damp', 'Wet', 'Very wet']);
+  });
+
+  it('gives the chance of rain from 40% up, to the nearest 5%', () => {
+    const rainAt = (rainChance: number) =>
+      raceStrategyView(career, { ...upcoming, weather: { wetnessNow: 0, rainChance } })
+        .rainExpected;
+
+    expect([0, 0.37, 0.38, 0.62, 1].map(rainAt)).toEqual([null, null, '40%', '60%', '100%']);
   });
 
   it('writes out what to expect of each compound, with no cliff for a set that lasts the race', () => {

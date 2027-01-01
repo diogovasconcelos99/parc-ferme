@@ -67,7 +67,7 @@
   },
   "safetyCar": {
     "chanceAfterCrash": 0.5,
-    "chanceAfterMechanicalFailure": 0.05,
+    "chanceAfterMechanicalFailure": 0.1,
     "shortestStayInLaps": 3,
     "longestStayInLaps": 5,
     "yellowLapMultiplier": 1.3,

@@ -282,7 +282,7 @@ rest being racing incidents, `contactPenaltyInSeconds` (5), `retiringContactPena
 `wideMomentLostTime` (0.5 to 5 s) and `spinLostTime` (2 to 10 s).
 
 The safety car closes the field up, so it sets how much passing follows a restart. Its values are under
-`safetyCar`: `chanceAfterCrash` (0.5), `chanceAfterMechanicalFailure` (0.05), a stay of 3 to 5 laps,
+`safetyCar`: `chanceAfterCrash` (0.5), `chanceAfterMechanicalFailure` (0.1), a stay of 3 to 5 laps,
 or more until the queue has closed, `yellowLapMultiplier` (1.3), `queueLapMultiplier` (1.8),
 `catchUpLapMultiplier` (1.1), `queueGapInSeconds` (0.5), `pitLossShare` (0.65) and a gain of 3 to 18 s
 for a team to box. A stop that

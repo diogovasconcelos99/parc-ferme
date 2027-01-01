@@ -16,7 +16,7 @@ const stripOf = (
 
 /* Ten laps, with rain from early in lap 3 to late in lap 6. */
 const rainy: Parameters<typeof rainyRaceLaps> = [
-  [[2.25, 5.75]],
+  [[2.25, 5.75, 0.854]],
   [0, 0, 0, 0.4, 0.7, 0.8, 0.5, 0.3, 0.2, 0.1],
 ];
 
@@ -43,10 +43,17 @@ describe('weatherStripView', () => {
         { condition: 'wet', laps: 2 },
         { condition: 'damp', laps: 2 },
       ],
-      rain: [{ fromShare: 0.225, toShare: 0.575, label: 'Rain, laps 3 to 6', labelGoes: 'inside' }],
+      rain: [
+        {
+          fromShare: 0.225,
+          toShare: 0.575,
+          label: 'Rain, laps 3 to 6, 85% strength',
+          labelGoes: 'inside',
+        },
+      ],
       note: null,
       description:
-        'Forecast: rain, laps 3 to 6. Track: dry to lap 3, wet to lap 4, very wet to lap 6, wet to lap 8, damp to lap 10.',
+        'Forecast: rain, laps 3 to 6, 85% strength. Track: dry to lap 3, wet to lap 4, very wet to lap 6, wet to lap 8, damp to lap 10.',
     });
   });
 
@@ -64,9 +71,12 @@ describe('weatherStripView', () => {
     const labelsOf = (...showers: (readonly [number, number])[]) =>
       stripOf([showers, Array<number>(10).fill(0)], 1).rain.map(({ label }) => label);
 
-    expect(labelsOf([-1, 3.5], [6, 12])).toEqual(['Rain until lap 4', 'Rain from lap 7']);
-    expect(labelsOf([-1, 12])).toEqual(['Rain all race']);
-    expect(labelsOf([4.2, 4.8])).toEqual(['Rain, lap 5']);
+    expect(labelsOf([-1, 3.5], [6, 12])).toEqual([
+      'Rain until lap 4, 100% strength',
+      'Rain from lap 7, 100% strength',
+    ]);
+    expect(labelsOf([-1, 12])).toEqual(['Rain all race, 100% strength']);
+    expect(labelsOf([4.2, 4.8])).toEqual(['Rain, lap 5, 100% strength']);
   });
 
   it('puts a label beside rain too short for it, where no other rain or label is', () => {

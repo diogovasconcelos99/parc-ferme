@@ -15,6 +15,8 @@ export interface RainSpell {
   readonly startsAtLap: number;
   /** The race's laps for rain that lasts to the flag. */
   readonly endsAtLap: number;
+  /** How wet it makes the track if it lasts long enough, from 0 to 1: its strongest shower's. */
+  readonly strength: number;
 }
 
 /** Rain starting during the race. */
@@ -22,6 +24,8 @@ export interface RainEvent {
   readonly id: string;
   /** The last lap it rains on, or null when it lasts to the flag. */
   readonly rainsUntilLap: number | null;
+  /** How strong the rain is at its strongest, from 0 to 1. */
+  readonly strength: number;
   /**
    * The laps from which that rain has the track wet, and then very wet, where it was not already.
    * None when the rain is too light for either, or when the track is as wet as it gets.
@@ -49,9 +53,13 @@ export function rainSpellsOf({ showers }: Forecast, laps: number): readonly Rain
     if (endsAtLap <= startsAtLap) continue;
     const last = spells.at(-1);
     if (last && startsAtLap <= last.endsAtLap) {
-      spells[spells.length - 1] = { ...last, endsAtLap: Math.max(last.endsAtLap, endsAtLap) };
+      spells[spells.length - 1] = {
+        ...last,
+        endsAtLap: Math.max(last.endsAtLap, endsAtLap),
+        strength: Math.max(last.strength, shower.strength),
+      };
     } else {
-      spells.push({ startsAtLap, endsAtLap });
+      spells.push({ startsAtLap, endsAtLap, strength: shower.strength });
     }
   }
   return spells;
@@ -89,6 +97,7 @@ export function rainEventsOf(timeline: RaceTimeline, wetTrack: WetTrack): readon
     return {
       id: `rain-${first}`,
       rainsUntilLap: spell.endsAtLap === laps ? null : last,
+      strength: spell.strength,
       wetFrom,
       staysDamp: !isWetter(wettest, 'damp'),
       lap: first,

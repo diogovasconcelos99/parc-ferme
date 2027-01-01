@@ -46,10 +46,14 @@ describe('format', () => {
 
   it('writes decimals and signed offsets', () => {
     expect(decimal(5.26)).toBe('5.3');
+    /* Exactly half way, but held as a number just below 5.35. */
+    expect(decimal(107 / 20)).toBe('5.4');
     expect(decimal(null)).toBe(NO_VALUE);
     expect(signed(1.25)).toBe('+1.3');
     expect(signed(-0.5)).toBe('-0.5');
     expect(signed(0)).toBe('+0.0');
+    expect(signed(-0.04)).toBe('+0.0');
+    expect(signed(-0.06)).toBe('-0.1');
   });
 
   it('writes seconds behind with their sign, and nothing below a twentieth as +0.0', () => {

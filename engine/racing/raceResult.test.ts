@@ -113,6 +113,38 @@ describe('raceResultOf', () => {
     });
     const resultWith = (...penalties: Penalty[]) =>
       raceResultOf({ ...atTheFlag, penalties }, [], balance);
+    /* c crosses the line this far ahead of a, with 5 s to add. */
+    const resultWithLeadOf = (leadInSeconds: number) =>
+      raceResultOf(
+        {
+          ...atTheFlag,
+          penalties: [penaltyOf('c', { sizeInSeconds: 5 })],
+          cars: atTheFlag.cars.map((car) =>
+            car.entry.driverId === a.driverId
+              ? { ...car, raceTimeInSeconds: 900 + leadInSeconds }
+              : car,
+          ),
+        },
+        [],
+        balance,
+      );
+
+    it.each([5, 4.9997, 5.0003])(
+      'keeps a car ahead whose lead of %s s shows as just its penalty',
+      (leadInSeconds) => {
+        const result = resultWithLeadOf(leadInSeconds);
+
+        expect(result.classified).toEqual([c, a]);
+        expect(result.details?.gapsToLeaderInSeconds).toEqual([0, 0]);
+      },
+    );
+
+    it('puts a car behind whose lead shows as a thousandth short of its penalty', () => {
+      const result = resultWithLeadOf(4.9993);
+
+      expect(result.classified).toEqual([a, c]);
+      expect(result.details?.gapsToLeaderInSeconds).toEqual([0, 0.001]);
+    });
 
     it('adds those not served to the time at the flag, for the order and the gaps', () => {
       const penalties = [penaltyOf('c'), penaltyOf('c', { sizeInSeconds: 5 })];

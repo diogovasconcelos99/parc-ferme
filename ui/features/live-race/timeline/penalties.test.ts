@@ -132,6 +132,9 @@ describe('placeWithPenalties', () => {
 
   it('keeps the car ahead on the road ahead on a tie', () => {
     expect(placeOf('bea', [penaltyOf('bea', { sizeInSeconds: 1 })])).toBe(1);
+    /* A tie to the thousandth, as the gaps are shown. */
+    expect(placeOf('bea', [penaltyOf('bea', { sizeInSeconds: 1.0003 })])).toBe(1);
+    expect(placeOf('bea', [penaltyOf('bea', { sizeInSeconds: 1.001 })])).toBe(2);
   });
 
   it('counts a car that has not got to where the leader was as at least that far behind', () => {

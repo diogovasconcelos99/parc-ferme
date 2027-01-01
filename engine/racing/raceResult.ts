@@ -22,8 +22,9 @@ import { isWetRace } from './weather/weather';
  * broke down is retired whatever compounds it used. `disqualified` is left out when no car is.
  * `qualifyingFailures` is recorded as given. The details hold each car's starting compound and
  * the stops it made, as a strategy code, each retired car's lap of retirement, each classified car's
- * gap to the winner (the difference of those times, rounded to the thousandth), the race's fastest
- * lap, its penalties and whether it was a wet race. Throws before the flag, or when the qualifying
+ * gap to the winner, the race's fastest lap, its penalties and whether it was a wet race. Gaps are
+ * taken to the thousandth, as they are shown, before penalties are added: a car level with another
+ * after them stays ahead if it crossed the line first. Throws before the flag, or when the qualifying
  * failures are not the back of the grid, in its order.
  */
 export function raceResultOf(
@@ -37,17 +38,19 @@ export function raceResultOf(
     throw new RangeError('The qualifying failures must be the back of the grid, in grid order');
   }
   const running = race.cars.filter((car) => car.retiredOnLap === null);
-  const timeWithPenaltiesOf = ({ raceTimeInSeconds, entry }: CarState) =>
-    raceTimeInSeconds + pendingPenaltyInSeconds(race.penalties, entry.driverId);
+  const inLineOrder = running.filter((car) => !breaksPitRules(car, pitRules));
+  const firstOverTheLineInSeconds = inLineOrder[0]?.raceTimeInSeconds ?? 0;
+  /* Whole thousandths behind the first car over the line, with any penalty still to be served. */
+  const millisecondsBehind = ({ raceTimeInSeconds, entry }: CarState) =>
+    Math.round((raceTimeInSeconds - firstOverTheLineInSeconds) * 1000) +
+    Math.round(pendingPenaltyInSeconds(race.penalties, entry.driverId) * 1000);
   /* The sort is stable, so on a tie the car that crossed the line first stays ahead. */
-  const classified = running
-    .filter((car) => !breaksPitRules(car, pitRules))
-    .sort((a, b) => timeWithPenaltiesOf(a) - timeWithPenaltiesOf(b));
+  const classified = [...inLineOrder].sort((a, b) => millisecondsBehind(a) - millisecondsBehind(b));
   const disqualified = running.filter((car) => breaksPitRules(car, pitRules));
   const retired = race.cars.filter((car) => car.retiredOnLap !== null);
   const { fastestLap } = race;
   const [winner] = classified;
-  const winnerTimeInSeconds = winner ? timeWithPenaltiesOf(winner) : 0;
+  const winnerMillisecondsBehind = winner ? millisecondsBehind(winner) : 0;
   return {
     circuitId: race.circuit.id,
     grid,
@@ -60,7 +63,7 @@ export function raceResultOf(
       retiredOnLaps: retired.map((car) => car.retiredOnLap ?? 0),
       retirementCauses: retired.map((car) => car.retirementCause ?? 'mechanical'),
       gapsToLeaderInSeconds: classified.map(
-        (car) => Math.round((timeWithPenaltiesOf(car) - winnerTimeInSeconds) * 1000) / 1000,
+        (car) => (millisecondsBehind(car) - winnerMillisecondsBehind) / 1000,
       ),
       fastestLap: fastestLap && {
         driverId: fastestLap.driverId,

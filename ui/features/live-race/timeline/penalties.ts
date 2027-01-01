@@ -77,7 +77,8 @@ export function penaltyAtStopOn(
 
 /**
  * The place a driver would have if every penalty still to be served were added now, from the running
- * cars in race order: an estimate until every car is home, when it is their place in the result.
+ * cars in race order: an estimate until every car is home, when it is their place in the result. Gaps
+ * count to the thousandth, as they do there.
  * Null when they are not among those cars.
  */
 export function placeWithPenalties(
@@ -102,12 +103,13 @@ export function placeWithPenalties(
     const penaltyInSeconds = pendingPenaltyAt(timeline, car.entry.driverId, raceTimeInSeconds);
     return {
       driverId: car.entry.driverId,
-      gapInSeconds: gapAheadInSeconds + penaltyInSeconds,
+      millisecondsBehind:
+        Math.round(gapAheadInSeconds * 1000) + Math.round(penaltyInSeconds * 1000),
     };
   });
   /* The sort is stable, so on a tie the car ahead on the road stays ahead. */
   const place = cars
-    .sort((a, b) => a.gapInSeconds - b.gapInSeconds)
+    .sort((a, b) => a.millisecondsBehind - b.millisecondsBehind)
     .findIndex((car) => car.driverId === driverId);
   return place < 0 ? null : place + 1;
 }

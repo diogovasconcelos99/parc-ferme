@@ -28,14 +28,21 @@ export function ordinal(rank: number): string {
   return `${rank}${suffixes[rank % 10] ?? 'th'}`;
 }
 
-/** One decimal, or NO_VALUE for null: "5.3". */
+/**
+ * One decimal, or NO_VALUE for null: "5.3". An average exactly half way between two goes up, as 5.35
+ * to "5.4": `toFixed` alone gives "5.3", since the nearest number a computer can hold is just below.
+ */
 export function decimal(value: number | null): string {
-  return value === null ? NO_VALUE : value.toFixed(1);
+  return value === null ? NO_VALUE : (Math.round(value * 10) / 10).toFixed(1);
 }
 
-/** One decimal with its sign, for offsets: "+1.3", "-0.5", "+0.0". */
+/**
+ * One decimal with its sign, for offsets: "+1.3", "-0.5", and "+0.0" for anything that rounds to
+ * nothing, either way.
+ */
 export function signed(value: number): string {
-  return (value >= 0 ? '+' : '') + value.toFixed(1);
+  const tenths = Math.round(value * 10);
+  return `${tenths < 0 ? '-' : '+'}${(Math.abs(tenths) / 10).toFixed(1)}`;
 }
 
 /**
@@ -43,9 +50,7 @@ export function signed(value: number): string {
  * rounds to nothing, either way, "-0.4 s" for ahead, or NO_VALUE for null.
  */
 export function secondsBehind(value: number | null): string {
-  if (value === null) return NO_VALUE;
-  const tenths = Math.round(value * 10);
-  return `${tenths < 0 ? '-' : '+'}${(Math.abs(tenths) / 10).toFixed(1)} s`;
+  return value === null ? NO_VALUE : `${signed(value)} s`;
 }
 
 /** Seconds with their sign, to the hundredth, for small differences: "+0.25 s", "-0.07 s". */

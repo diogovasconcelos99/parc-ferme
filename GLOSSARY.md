@@ -31,7 +31,8 @@ folder in brackets is the engine context that owns the term (see [ARCHITECTURE.m
   failure. It starts from the back and does not count in the teammate qualifying head-to-head.
   `[racing]`
 - **Classified**: the cars that finished a race, in finishing order: by race time, with any
-  **penalty** still to be served added. It can differ from the order they crossed the line in.
+  **penalty** still to be served added. It can differ from the order they crossed the line in. Cars
+  level to the thousandth stay in the order they crossed it.
   `[racing]`
 - **Retired from a race**: a car that did not finish (a DNF) and gets no position. Not to be
   confused with a driver retiring from the sport. `[racing]`

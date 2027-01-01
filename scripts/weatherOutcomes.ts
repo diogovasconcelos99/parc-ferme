@@ -29,8 +29,14 @@ export function weatherOutcomesOf(
   for (const [lapsBefore, race] of starts.entries()) {
     const wetness = wetnessOnLap(race.weather, lapsBefore + 1);
     if (wetness >= wetFrom) wetLaps += 1;
+    /* A lapped car finishes on fewer laps than the race. */
+    const finishedEarly = new Set(
+      (laps[lapsBefore + 1]?.cars ?? [])
+        .filter((car) => car.retiredOnLap === null && car.lapsCompleted <= lapsBefore)
+        .map((car) => car.entry.driverId),
+    );
     for (const car of race.cars) {
-      if (car.retiredOnLap !== null) continue;
+      if (car.retiredOnLap !== null || finishedEarly.has(car.entry.driverId)) continue;
       const compound = currentCompound(car);
       if (compound === 'wet') tooWetCarLaps += wetness < veryWetFrom ? 1 : 0;
       else if (compound === 'intermediate') {

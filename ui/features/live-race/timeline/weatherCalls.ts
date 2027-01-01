@@ -66,9 +66,17 @@ export function weatherCallsOf(
   races: readonly PlayerRace[],
   calls: readonly RaceCall[],
 ): readonly WeatherCall[] {
+  const atFlag = races.at(-1);
+  const carAtFlag = atFlag?.race.cars.find(({ entry }) => entry.driverId === atFlag.playerDriverId);
+  /* A lapped car finishes on fewer laps than the race, and has no lap after them to box on. */
+  const isLapped =
+    atFlag !== undefined &&
+    carAtFlag?.retiredOnLap === null &&
+    carAtFlag.lapsCompleted < atFlag.race.lapsCompleted;
+  const lastLap = isLapped ? carAtFlag.lapsCompleted : Infinity;
   return races.flatMap(({ race, playerDriverId, playerStops: [stop] }) => {
     const lap = race.lapsCompleted + 1;
-    if (stop?.lap !== lap) return [];
+    if (stop?.lap !== lap || lap > lastLap) return [];
     const car = race.cars.find(({ entry }) => entry.driverId === playerDriverId);
     const from = car && currentCompound(car);
     if (!from || car.retiredOnLap !== null || !isChangeForWeather(from, stop.compound)) return [];

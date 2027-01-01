@@ -11,7 +11,13 @@ import {
   type Strategy,
 } from '../../../engine';
 import { disqualifiedLine, PIT_RULES_GAP } from '../../shared/compounds';
-import { lapTime, NO_VALUE, raceGap, RETIREMENT_CAUSE_LABELS } from '../../shared/format';
+import {
+  lapsDownGap,
+  lapTime,
+  NO_VALUE,
+  raceGap,
+  RETIREMENT_CAUSE_LABELS,
+} from '../../shared/format';
 import { namesOf } from '../../shared/names';
 import { raceStory, type RaceStory } from './raceStory';
 
@@ -39,8 +45,8 @@ interface ResultRow {
   readonly stints: readonly Stint[];
   /**
    * The race distance for the winner ("58 laps"), the gap to the winner for the other finishers
-   * ("+12.3 s"), why and on which lap a retired car retired ("Crash · lap 34"), and PIT_RULES_GAP
-   * for a
+   * ("+12.3 s", or "+1 lap" for a lapped car), why and on which lap a retired car retired
+   * ("Crash · lap 34"), and PIT_RULES_GAP for a
    * disqualified car. NO_VALUE for a result recorded before gaps were kept.
    */
   readonly gap: string;
@@ -118,9 +124,10 @@ export function raceResultView(
     result.classified
       .map(({ driverId }, index) => ({
         driverId,
+        lapsDown: details?.lapsDown[index] ?? 0,
         gapInSeconds: (details?.gapsToLeaderInSeconds[index] ?? 0) - penaltyAtFlagOf(driverId),
       }))
-      .sort((a, b) => a.gapInSeconds - b.gapInSeconds)
+      .sort((a, b) => a.lapsDown - b.lapsDown || a.gapInSeconds - b.gapInSeconds)
       .findIndex(({ driverId }) => driverId === classifiedDriverId) + 1;
 
   /*
@@ -144,6 +151,10 @@ export function raceResultView(
         : null;
     const code = details?.strategyCodes[indexInResult];
     const strategy = code === undefined ? undefined : strategyOfCode(code);
+    /* The details list the laps down of the classified cars, then those of the disqualified ones. */
+    const lapsDown =
+      details?.lapsDown[isDisqualified ? indexInResult - result.retired.length : indexInResult] ??
+      0;
     const gapInSeconds =
       position === null ? undefined : details?.gapsToLeaderInSeconds[indexInResult];
     return {
@@ -161,10 +172,10 @@ export function raceResultView(
       stints:
         strategy === undefined
           ? []
-          : stintsOf(strategy, retiredOnLap === undefined ? laps : retiredOnLap - 1),
+          : stintsOf(strategy, retiredOnLap === undefined ? laps - lapsDown : retiredOnLap - 1),
       gap: isDisqualified
         ? PIT_RULES_GAP
-        : gapCell({ position, retiredOnLap, retirementCause, gapInSeconds, laps }),
+        : gapCell({ position, retiredOnLap, retirementCause, lapsDown, gapInSeconds, laps }),
       penaltyInSeconds: position === null ? 0 : penaltyAtFlagOf(entry.driverId),
       retirementCause,
       gapTitle:
@@ -233,19 +244,21 @@ function safetyCarLapsOf(
 
 /*
  * What the Gap column shows for a car: why and on which lap a retired car retired, the race
- * distance for the winner, the gap to the winner for the other finishers, or NO_VALUE when the result has no
- * gaps.
+ * distance for the winner, the gap to the winner for the other finishers, in laps for a lapped car, or
+ * NO_VALUE when the result has no gaps.
  */
 function gapCell({
   position,
   retiredOnLap,
   retirementCause,
+  lapsDown,
   gapInSeconds,
   laps,
 }: {
   readonly position: number | null;
   readonly retiredOnLap: number | undefined;
   readonly retirementCause: RetirementCause | null;
+  readonly lapsDown: number;
   readonly gapInSeconds: number | undefined;
   readonly laps: number;
 }): string {
@@ -253,7 +266,8 @@ function gapCell({
     return `${RETIREMENT_CAUSE_LABELS[retirementCause ?? 'mechanical']} · lap ${retiredOnLap}`;
   }
   if (gapInSeconds === undefined) return NO_VALUE;
-  return position === 1 ? `${laps} laps` : raceGap(gapInSeconds);
+  if (position === 1) return `${laps} laps`;
+  return lapsDown > 0 ? lapsDownGap(lapsDown) : raceGap(gapInSeconds);
 }
 
 /* Why a car on this strategy was disqualified: the compounds it raced on, short of the rules. */

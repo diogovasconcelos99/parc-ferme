@@ -12,10 +12,9 @@ import {
   aiStrategies,
   createRace,
   followingGapOf,
-  isRaceFinished,
   pendingPenaltyInSeconds,
   raceResultOf,
-  stepLap,
+  lapsToFlag,
   strategyOfCode,
   type CarState,
   type RaceResult,
@@ -290,9 +289,9 @@ function raceTally(world: World, seasons: number): RaceTally {
 
     const [, secondGap, ...laterGaps] = result.details?.gapsToLeaderInSeconds ?? [];
     if (secondGap !== undefined) winningMargins.push(secondGap);
-    /* The tenth car's gap: the eighth after the first two. */
+    /* The tenth car's gap: the eighth after the first two. A lapped car's is not to the winner. */
     const tenthGap = laterGaps[7];
-    if (tenthGap !== undefined) gapsToTenth.push(tenthGap);
+    if (tenthGap !== undefined && result.details?.lapsDown[9] === 0) gapsToTenth.push(tenthGap);
     const winnerCode = result.details?.strategyCodes[0];
     if (winnerCode !== undefined) {
       const { length } = strategyOfCode(winnerCode).stops;
@@ -410,13 +409,9 @@ function raceTally(world: World, seasons: number): RaceTally {
  */
 function replayedLaps(raceInput: SeasonRace['raceInput'], result: RaceResult): RaceState[] {
   const { balance } = raceInput;
-  let race = createRace({ ...raceInput, strategies: aiStrategies(raceInput) });
-  const laps = [race];
-  while (!isRaceFinished(race)) {
-    race = stepLap(race, balance);
-    laps.push(race);
-  }
-  const replayed = raceResultOf(race, result.qualifyingFailures ?? [], balance);
+  const start = createRace({ ...raceInput, strategies: aiStrategies(raceInput) });
+  const laps = lapsToFlag(start, balance);
+  const replayed = raceResultOf(laps.at(-1) ?? start, result.qualifyingFailures ?? [], balance);
   if (!isDeepStrictEqual(replayed, result)) {
     throw new Error(`The race at ${result.circuitId} did not replay as the season ran it`);
   }

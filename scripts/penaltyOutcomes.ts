@@ -30,7 +30,12 @@ export function penaltyOutcomesOf(
     retiringContactPenaltyInSeconds,
   }: Pick<World['balance']['penalties'], 'retiringContactPenaltyInSeconds'>,
 ): PenaltyOutcomes {
-  const { penalties = [], safetyCars = [], gapsToLeaderInSeconds = [] } = details ?? {};
+  const {
+    penalties = [],
+    safetyCars = [],
+    lapsDown = [],
+    gapsToLeaderInSeconds = [],
+  } = details ?? {};
   const served = penalties.flatMap(({ servedOnLap }) => (servedOnLap === null ? [] : servedOnLap));
   const servedWithSafetyCar = served.filter((lap) =>
     safetyCars.some(({ calledOnLap, lastLap }) => lap >= calledOnLap && lap <= lastLap),
@@ -45,13 +50,17 @@ export function penaltyOutcomesOf(
     addedAtFlag += 1;
   }
 
-  /* The gaps have the added penalties in them, so taking those off gives the order over the line. */
+  /*
+   * The gaps have the added penalties in them, so taking those off gives the order over the line. Each
+   * is to the first car on as many laps.
+   */
   const overTheLine = classified
     .map(({ driverId }, place) => ({
       driverId,
+      lapsDown: lapsDown[place] ?? 0,
       gapInSeconds: (gapsToLeaderInSeconds[place] ?? 0) - (addedInSeconds.get(driverId) ?? 0),
     }))
-    .sort((a, b) => a.gapInSeconds - b.gapInSeconds);
+    .sort((a, b) => a.lapsDown - b.lapsDown || a.gapInSeconds - b.gapInSeconds);
   const changesTop = (places: number) =>
     classified
       .slice(0, places)

@@ -21,6 +21,7 @@ import {
 } from '../../../engine';
 import { COMPOUND_NAMES, disqualifiedLine, PIT_RULES_GAP } from '../../shared/compounds';
 import {
+  lapsDownGap,
   lapTime,
   raceGap,
   NO_VALUE,
@@ -34,6 +35,7 @@ import { driverCodesOf } from './timing-tower/driverCodes';
 import { fastestLapsOf, lapTimesInMilliseconds, type FastestLap } from './timeline/fastestLaps';
 import { fightBacksOf, type FightBack } from './timeline/fightBacks';
 import { sectorCellsOf, type SectorCell, type SectorMark } from './timing-tower/sectorCells';
+import { finalLapOf, lapsDownOf, stintsToFlag } from './timeline/lapsDown';
 import { penaltyAtStopOn, pendingPenaltyAt, placeWithPenalties } from './timeline/penalties';
 import { hasTakenFlag, raceAt, type CarTimeline, type RaceTimeline } from './timeline/raceTimeline';
 import { isSlowedLap, safetyCarAt, type SafetyCarPeriod } from './timeline/safetyCarPeriods';
@@ -244,8 +246,10 @@ export function liveRaceView(
   /* The fight-backs as the passes leave them, worked out once for each lap the cars are on. */
   const fightBacksByLap = new Map<number, ReadonlyMap<string, FightBack>>();
 
+  const lapsDownByPlace = lapsDownOf(timeline, classified);
   const runningRows = classified.map(({ car, lapsCompleted, pointsPassed }, index) => {
     const ahead = classified[index - 1];
+    const lapsDown = lapsDownByPlace[index] ?? 0;
     const timeAt = (other: CarTimeline) => other.timingTimesInSeconds[pointsPassed] ?? 0;
     const intervalInSeconds = ahead ? timeAt(car) - timeAt(ahead.car) : null;
     const tookFlag = hasTakenFlag({ car, lapsCompleted });
@@ -274,7 +278,12 @@ export function liveRaceView(
             )
           : NO_VALUE,
       interval: intervalInSeconds === null ? NO_VALUE : raceGap(intervalInSeconds),
-      gap: leader && index > 0 ? raceGap(timeAt(car) - timeAt(leader.car)) : NO_VALUE,
+      gap:
+        !leader || index === 0
+          ? NO_VALUE
+          : lapsDown > 0
+            ? lapsDownGap(lapsDown)
+            : raceGap(timeAt(car) - timeAt(leader.car)),
     };
   });
   const retiredRows = retired.map((car) => ({
@@ -344,6 +353,7 @@ export function liveRaceView(
     planLine: player
       ? planLineOf(playerCar, {
           timeline,
+          lastLap: finalLapOf(timeline, running, playerDriverId),
           started,
           penaltyInSeconds: playerRow?.penaltyInSeconds ?? 0,
           balance: world.balance.damage,
@@ -357,7 +367,7 @@ export function liveRaceView(
     lap,
     laps: timeline.laps,
     weather: weatherStripView(timeline, { lap, finished }, world.balance.tyres.wetTrack),
-    playerStints: playerStintsOf(playerCar, timeline.laps),
+    playerStints: playerStintsOf(playerCar, finalLapOf(timeline, running, playerDriverId)),
     rows: [...runningRows, ...retiredRows, ...disqualifiedRows],
     fastestLap: fastestLap ? fastestLapViewOf(fastestLap) : null,
     disqualifiedLine: disqualifiedLineOf(
@@ -498,10 +508,10 @@ function tyreSetOf(car: CarState | undefined): Pick<LiveRaceRow, 'compound' | 't
 }
 
 /* A car's whole race as stints: the stops it has made, then the ones it still plans. */
-function playerStintsOf(car: CarState | undefined, laps: number): readonly Stint[] | null {
+function playerStintsOf(car: CarState | undefined, lastLap: number): readonly Stint[] | null {
   if (!car?.startingCompound) return null;
   const { startingCompound, stopsMade, plannedStops } = car;
-  return stintsOf({ startingCompound, stops: [...stopsMade, ...plannedStops] }, laps);
+  return stintsToFlag({ startingCompound, stops: [...stopsMade, ...plannedStops] }, lastLap);
 }
 
 /* Where the race is, from the leader's laps: the lap it is on, never past the last. */
@@ -552,17 +562,20 @@ function planLineOf(
   car: CarState | undefined,
   {
     timeline,
+    lastLap,
     started,
     penaltyInSeconds,
     balance,
   }: {
     readonly timeline: RaceTimeline;
+    /* The last lap the car runs as things stand: it makes no stop planned for later. */
+    readonly lastLap: number;
     readonly started: boolean;
     readonly penaltyInSeconds: number;
     readonly balance: Career['world']['balance']['damage'];
   },
 ): string {
-  const next = car?.plannedStops[0];
+  const next = car?.plannedStops.find((stop) => stop.lap <= lastLap);
   const damage = car?.damage ?? null;
   const isWingDamaged = (damage?.frontWingInSecondsPerLap ?? 0) > 0;
   const hasPenalty = penaltyInSeconds > 0;
@@ -659,9 +672,9 @@ export function pitCallView(
   const { world, season, playerDriverId } = career;
   const circuitId = nextCircuitIdOf(season) ?? '';
   const circuit = byId(world.circuits, circuitId);
-  const player = raceAt(timeline, raceTimeInSeconds).running.find(
-    ({ car }) => car.entry.driverId === playerDriverId,
-  );
+  const { running } = raceAt(timeline, raceTimeInSeconds);
+  const player = running.find(({ car }) => car.entry.driverId === playerDriverId);
+  const lastLap = finalLapOf(timeline, running, playerDriverId);
   const car = player && playerCarAt(timeline, player, { raceTimeInSeconds, started });
   const wingChange = wingChangeAtStopInSeconds();
   const penalty = penaltyAtNextStopInSeconds();
@@ -708,7 +721,7 @@ export function pitCallView(
       ? null
       : isTyreBlown
         ? 'New tyres fix the blown one.'
-        : cliffLap !== null && cliffLap >= timeline.laps
+        : cliffLap !== null && cliffLap >= lastLap
           ? `On ${COMPOUND_NAMES[compound]}, ${age}. They last to the flag.`
           : cliffLap !== null && cliffLap > player.lapsCompleted
             ? `On ${COMPOUND_NAMES[compound]}, ${age}, before its cliff until lap ${cliffLap}.`
@@ -717,7 +730,7 @@ export function pitCallView(
   const { pitRules } = world.balance;
   const used = compoundsUsed(car);
   const planned = [...used, ...car.plannedStops.map((stop) => stop.compound)];
-  const lastLapToStop = timeline.laps - 1;
+  const lastLapToStop = lastLap - 1;
   const areStopsToCome = !started && isWetStart(timeline);
   let warningLine: string | null = null;
   if (areStopsToCome) {

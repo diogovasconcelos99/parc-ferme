@@ -25,6 +25,7 @@ import {
   type LapOptions,
   type LapRun,
   safetyCarRollOf,
+  startsNextLap,
   type WorkingCar,
   type WorkingRace,
 } from './lapRun';
@@ -34,12 +35,13 @@ export function planForWeather(
   race: WorkingRace,
   lap: number,
   balance: RaceBalance,
-  { calledDriverId, safetyCarCall }: LapOptions,
+  { calledDriverId, safetyCarCall, finish }: LapOptions,
 ): void {
   if (!isWetAhead(forecastOf(race.weather), lap)) return;
   for (const car of race.cars) {
     const { driverId } = car.entry;
     if (driverId === calledDriverId || driverId === safetyCarCall?.driverId) continue;
+    if (!startsNextLap(race, car, finish)) continue;
     car.plannedStops = stopsForWeather(race, car, balance) ?? car.plannedStops;
   }
 }

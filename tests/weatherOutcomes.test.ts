@@ -18,11 +18,19 @@ const car = (startingCompound: TyreCompound, stops = 0, retiredOnLap: number | n
     retiredOnLap,
   }) as unknown as CarState;
 
-/* The race on its grid and after each lap of this weather, with the same cars throughout. */
+/* The race on its grid and after each lap of this weather, with the same cars, by grid slot. */
 const lapsOf = (wetnessByLap: number[], cars: CarState[]) =>
   Array.from(
     { length: wetnessByLap.length + 1 },
-    () => ({ weather: { showers: [], wetnessByLap }, cars }) as unknown as RaceState,
+    (_, lapsCompleted) =>
+      ({
+        weather: { showers: [], wetnessByLap },
+        cars: cars.map((raced, slot) => ({
+          ...raced,
+          entry: { driverId: `driver-${slot}` },
+          lapsCompleted: Math.min(lapsCompleted, raced.lapsCompleted ?? Infinity),
+        })),
+      }) as unknown as RaceState,
   );
 
 describe('weatherOutcomesOf', () => {
@@ -54,6 +62,12 @@ describe('weatherOutcomesOf', () => {
     expect(onLaps('medium')).toEqual([2, 0]);
     expect(onLaps('intermediate')).toEqual([1, 1]);
     expect(onLaps('wet')).toEqual([0, 2]);
+  });
+
+  it('leaves out the laps a lapped car does not run', () => {
+    const lapped = { ...car('soft'), lapsCompleted: 2 };
+
+    expect(weatherOutcomesOf(lapsOf([0.5, 0.5, 0.5], [lapped]), WET_TRACK).tooDryCarLaps).toBe(2);
   });
 
   it('leaves out the laps of a retired car, but counts its stops', () => {

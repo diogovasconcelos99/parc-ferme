@@ -119,3 +119,14 @@ describe('penaltyOutcomesOf', () => {
     });
   });
 });
+
+describe('penaltyOutcomesOf with lapped cars', () => {
+  it('keeps cars in order of laps, as no penalty moves a car down a lap', () => {
+    const result = resultWith([penaltyFor('bob')], { ann: 0, bob: 20, cal: 0, dee: 3 });
+    const details = { ...result.details, lapsDown: [0, 0, 1, 1] };
+
+    expect(
+      penaltyOutcomesOf({ ...result, details } as unknown as RaceResult, balance).changesOrder,
+    ).toBe(false);
+  });
+});

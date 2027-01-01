@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fakeCircuitOutline } from '../../../testing/fakeCircuitOutline';
 import { fakeCircuitRaceLaps } from '../../../testing/fakeCircuitRaceLaps';
+import { fakeLappedRaceLaps } from '../../../testing/fakeLappedRaceLaps';
 import { fakeSafetyCarRaceLaps } from '../../../testing/fakeSafetyCarRaceLaps';
 import { pitEntryAtInSeconds } from '../circuit-map/carPlaces';
 import { circuitPathsOf } from '../circuit-map/circuitPaths';
@@ -50,6 +51,14 @@ describe('nextCallAt', () => {
   it('takes no call for the last lap, where no stop can be made, nor for a car that broke down', () => {
     expect(nextCallAt(timeline, paths, 'ana', 191)).toBeNull();
     expect(nextCallAt(timeline, paths, 'carl', 210)).toBeNull();
+  });
+
+  it('takes none for the last lap a lapped car runs, a lap before the race’s', () => {
+    const lapped = raceTimelineOf(fakeLappedRaceLaps);
+
+    /* Carl starts lap 3, his last, at 380 s. Bea starts it at 260 s, with lap 4 still to run. */
+    expect(nextCallAt(lapped, paths, 'carl', 380)).toBeNull();
+    expect(nextCallAt(lapped, paths, 'bea', 260)?.lap).toBe(3);
   });
 
   it('is about the safety car from the call until the car next reaches the pit entry', () => {

@@ -32,7 +32,8 @@ export {
 export { createRace, type RaceSetup } from './createRace';
 export { strategyProblems } from './raceActions';
 export { breaksPitRules, raceResultOf } from './raceResult';
-export { isRaceFinished, lapsToFlag, runToFlag, stepLap } from './raceState';
+export { isFinishNear, isRaceFinished } from './finish';
+export { lapsToFlag, runToFlag, stepLap } from './raceState';
 export { followingGapOf, passOddsOnNextLap } from './lap/passOdds';
 export {
   raceWeatherOf,

@@ -22,6 +22,7 @@ export interface WorkingRace extends Omit<
   | 'safetyCar'
   | 'safetyCars'
   | 'penalties'
+  | 'blueFlags'
   | 'fastestLap'
 > {
   lastLapMoves?: RaceState['lastLapMoves'];
@@ -29,6 +30,7 @@ export interface WorkingRace extends Omit<
   safetyCar?: RaceState['safetyCar'];
   safetyCars: RaceState['safetyCars'];
   penalties: RaceState['penalties'];
+  blueFlags: RaceState['blueFlags'];
   fastestLap: RaceState['fastestLap'];
   lapsCompleted: number;
   cars: WorkingCar[];
@@ -45,6 +47,7 @@ export interface LapRun extends BattleRun {
   pitLossInSeconds: number;
   plannedStops: readonly PlannedStop[];
   damage: CarDamage | null;
+  blueFlagLosses?: BattleRun['blueFlagLosses'];
 }
 
 /** What a lap needs to know besides the race. */

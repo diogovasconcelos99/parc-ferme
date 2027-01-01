@@ -77,6 +77,17 @@ describe('runBattleLap', () => {
     ]);
   });
 
+  it('costs a car the time it loses to blue flags on the stretch it loses it on', () => {
+    const blueFlagLosses = [
+      { at: 0.5, lostTimeInSeconds: 0.5 },
+      { at: 1, lostTimeInSeconds: 0.2 },
+    ];
+    const lap = battle([{ ...runOf('ann', 0, 0), blueFlagLosses }]);
+
+    expect(lap.spotTimesInSeconds.get(0)).toEqual([22.5, 68]);
+    expect(lap.finishers[0]?.finishInSeconds).toBeCloseTo(90.7);
+  });
+
   it('makes the lap of a car that passes no quicker than it would be alone', () => {
     const [passer, passed] = battle([runOf('ann', 0, 0), runOf('bob', 1, 0.9, 1.5)]).finishers;
 
@@ -582,6 +593,18 @@ describe('runBattleLap with the safety car called', () => {
     const calledBetween = called(runs(), 22.8);
     expect(calledBetween.moves).toEqual([]);
     expect(orderOf(calledBetween)).toEqual(['ann', 'bob']);
+  });
+
+  it('costs a car nothing for a blue flag after the call', () => {
+    const blueFlagLosses = [
+      { at: 0.5, lostTimeInSeconds: 1 },
+      { at: 0.9, lostTimeInSeconds: 2 },
+    ];
+    /* Half way round at 45 s, and a second later to 0.9 of the lap, at 82 s. */
+    const lap = called([{ ...runOf('a', 0, 0), blueFlagLosses }], 70);
+
+    expect(lap.spotTimesInSeconds.get(0)).toEqual([22.5, 68.5]);
+    expect(lap.finishers[0]?.finishInSeconds).toBeCloseTo(70 + 2 * 21);
   });
 
   it('lets no driver err after the call', () => {

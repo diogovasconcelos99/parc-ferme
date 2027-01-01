@@ -37,6 +37,9 @@ export interface BattleRun extends TrafficRun {
   readonly outLapLossInSeconds: number;
   /** The stop's pit loss if it pits on the lap, else 0. */
   readonly pitLossInSeconds: number;
+  /** The time it loses to blue flags on the lap, each where it does, from 0 to 1 round the lap. */
+  readonly blueFlagLosses?:
+    readonly { readonly at: number; readonly lostTimeInSeconds: number }[] | undefined;
 }
 
 /* The least of a stretch a car takes to catch the one ahead. */
@@ -324,6 +327,14 @@ export function runBattleLap<Run extends BattleRun>({
         stretch.drivingInSeconds * (to - from) +
         (from === 0 ? run.outLapLossInSeconds : 0) +
         battles.dirtyAirInSecondsPerLap * dirtyAirShare * (to - from);
+      if (run.blueFlagLosses) {
+        stretch.cleanAirFinishInSeconds += blueFlagLossInSeconds(
+          stretch,
+          run.blueFlagLosses,
+          from,
+          to,
+        );
+      }
       if (safetyCar) {
         stretch.cleanAirFinishInSeconds = slowedFinishInSeconds(
           { startInSeconds, finishInSeconds: stretch.cleanAirFinishInSeconds },
@@ -334,6 +345,22 @@ export function runBattleLap<Run extends BattleRun>({
       stretch.finishInSeconds = stretch.cleanAirFinishInSeconds;
       aheadStartInSeconds = startInSeconds;
     }
+  };
+
+  /* What blue flags cost a car on a stretch: nothing once the safety car is called. */
+  const blueFlagLossInSeconds = (
+    { startInSeconds, drivingInSeconds }: Stretch<Run>,
+    losses: NonNullable<BattleRun['blueFlagLosses']>,
+    from: number,
+    to: number,
+  ) => {
+    let lostInSeconds = 0;
+    for (const { at, lostTimeInSeconds } of losses) {
+      if (at <= from || at > to) continue;
+      if (isNeutralised(startInSeconds + drivingInSeconds * (at - from))) continue;
+      lostInSeconds += lostTimeInSeconds;
+    }
+    return lostInSeconds;
   };
 
   const isFightingBack = (attacker: Stretch<Run>, defender: Stretch<Run>) =>

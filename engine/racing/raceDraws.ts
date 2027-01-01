@@ -11,8 +11,8 @@
  * everything else just the same. The safety car's rolls follow, lap by lap: the lap's own, then
  * each car's. Then come each car's rolls for the damage its moves do, to itself and to the car it
  * was passing, and after them the ones for who is to blame for contact in them. The weather's rolls
- * come next, as many whatever it does. Last is how far each car's stops for the weather miss their
- * best lap.
+ * come next, as many whatever it does. After them is how far each car's stops for the weather miss
+ * their best lap. Last is what blue flags cost each pair of cars that could meet, lap by lap.
  */
 import { MOST_SPOTS_PER_CIRCUIT } from './on-track/overtakingSpots';
 import type { CarState, RaceState } from './schema';
@@ -127,5 +127,26 @@ export function weatherStopDrawOf(
     WEATHER_DRAWS +
     gridSlot * circuit.laps +
     stopsMade.length
+  );
+}
+
+/**
+ * Where the roll for what a blue flag costs one of its two cars is: two for each pair of cars on each
+ * of the lapped car's laps, after the rolls for stops for the weather.
+ */
+export function blueFlagDrawOf(
+  { circuit, cars }: Pick<RaceState, 'circuit' | 'cars'>,
+  lap: number,
+  { lapped, lapping }: Readonly<Record<'lapped' | 'lapping', Pick<CarState, 'gridSlot'>>>,
+  role: 'lapped' | 'lapping',
+): number {
+  const carCount = cars.length;
+  const pairsBefore = ((lap - 1) * carCount + lapped.gridSlot) * carCount + lapping.gridSlot;
+  return (
+    firstWeatherDraw(carCount, circuit.laps) +
+    WEATHER_DRAWS +
+    carCount * circuit.laps +
+    2 * pairsBefore +
+    (role === 'lapped' ? 0 : 1)
   );
 }

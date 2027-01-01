@@ -38,6 +38,14 @@ folder in brackets is the engine context that owns the term (see [ARCHITECTURE.m
   every other car finishes on the lap it is on, so a lapped car completes fewer laps. `[racing]`
 - **Laps down**: how many laps a lapped car is behind the leader, or finished behind the winner. It
   shows as its gap, "+1 lap". `[racing]`
+- **Blue flag**: shown to a car as another is about to lap it. The lapped car steps aside, and both
+  lose a little time. Not while the safety car is out. `[racing]`
+- **Meeting point**: how far round the lap a car reaches the one it laps, where the blue flag costs
+  them time. Not to be confused with contact, which is a collision. `[racing]`
+- **Lapping car**: the car going a lap ahead of a **lapped** one. It need not be the leader. `[racing]`
+- **Unlapping**: a lapped car getting back past the car that lapped it. It stays behind unless it is
+  quick enough to pass anywhere, or the other car stops or has an incident. A safety car unlaps every
+  car. `[racing]`
 - **Retired from a race**: a car that did not finish (a DNF) and gets no position. Not to be
   confused with a driver retiring from the sport. `[racing]`
 - **Points system**: the points each finishing position scores. `[racing]`

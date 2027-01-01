@@ -18,6 +18,7 @@ import {
 import { circuitLapValues, type CircuitLapValues } from '../strategy/tyres';
 import { wetnessOnLap } from '../weather/weather';
 import { firstRaceDraw } from '../weekendDraws';
+import { blueFlagsBeforeCall, waveBlueFlags } from './blueFlags';
 import { breaksDown } from './breakdowns';
 import { completeLap, givePenalties } from './completeLap';
 import { crashesOnLap, errorsOnLap } from './incidentRolls';
@@ -148,6 +149,7 @@ function settleAtSpots(
 ): LapRun[] {
   const { circuit, seed } = race;
   const carCount = race.cars.length;
+  waveBlueFlags(race, lap, runs, lapValues, balance);
   const firstBattleDrawOfLap =
     firstBattleDraw(carCount, circuit.laps) + (lap - 1) * carCount * MOST_SPOTS_PER_CIRCUIT;
   const raceLap = (safetyCar?: SafetyCarCall<LapRun>) =>
@@ -185,6 +187,7 @@ function settleAtSpots(
       },
     );
     race.safetyCars = [...race.safetyCars, race.safetyCar];
+    race.blueFlags = blueFlagsBeforeCall(race.blueFlags, lap, called.calledAtInSeconds);
   }
   for (const { car } of runs) {
     const spotTimes = battleLap.spotTimesInSeconds.get(car.gridSlot);

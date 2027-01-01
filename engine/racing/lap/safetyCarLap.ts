@@ -223,6 +223,8 @@ export function advanceSafetyCarLap(
   for (const run of finishers) run.cleanAirFinishInSeconds = run.finishInSeconds;
   completeLap(race, { finishers, finishedBefore, newlyRetired, retiredBefore }, balance);
   prepareNextSafetyCarLap(race, safetyCar, balance, options);
+  /* The field closes up, so lapped cars get their laps back. */
+  if (race.blueFlags.length > 0) race.blueFlags = [];
   race.lastLapMoves = [];
   race.lastLapIncidents = [];
 }

@@ -282,6 +282,18 @@ const errorBalanceSchema = z
   })
   .readonly();
 
+/** What a car about to be lapped and the one lapping it lose as it lets it by (see blueFlags.ts). */
+const blueFlagBalanceSchema = z
+  .strictObject({
+    /** What a lapped car loses, in seconds on average. 0 means a race has no blue flags at all. */
+    lappedCarLossInSeconds: z.number().min(0),
+    /** What the car lapping it loses, in seconds on average. */
+    lappingCarLossInSeconds: z.number().min(0),
+    /** How far either way from the average each loss can be, as a share of it, every amount as likely. */
+    lossVariation: z.number().min(0).max(1),
+  })
+  .readonly();
+
 /** When the safety car comes out, and what it changes (see safetyCar.ts). */
 const safetyCarBalanceSchema = z
   .strictObject({
@@ -496,6 +508,7 @@ export const raceBalanceSchema = z.strictObject({
   damage: damageBalanceSchema,
   penalties: penaltyBalanceSchema,
   errors: errorBalanceSchema,
+  blueFlags: blueFlagBalanceSchema,
   safetyCar: safetyCarBalanceSchema,
   weather: weatherBalanceSchema,
   tyres: tyreBalanceSchema,

@@ -160,7 +160,8 @@ const boundaries = [
     rules: restrictImports([
       UI_ENGINE_API,
       {
-        regex: '^\\.\\./(?!\\.)',
+        // By name, as a feature may have subfolders, whose files import each other through '../' too.
+        regex: `^(\\.\\./)+(features/)?${either(UI_FEATURES.filter((name) => name !== feature))}(/|$)`,
         message: 'A feature must not depend on another feature: move what they share to ui/shared.',
       },
       {

@@ -29,18 +29,18 @@ import {
   secondsDifference,
 } from '../../shared/format';
 import { namesOf } from '../../shared/names';
-import { damageFigureOf, type DamageFigure } from './damage';
-import { driverCodesOf } from './driverCodes';
-import { fastestLapsOf, lapTimesInMilliseconds, type FastestLap } from './fastestLaps';
-import { fightBacksOf, type FightBack } from './fightBacks';
-import { sectorCellsOf, type SectorCell, type SectorMark } from './sectorCells';
-import { penaltyAtStopOn, pendingPenaltyAt, placeWithPenalties } from './penalties';
-import { raceAt, type CarTimeline, type RaceTimeline } from './raceTimeline';
-import { isSlowedLap, safetyCarAt, type SafetyCarPeriod } from './safetyCarPeriods';
-import { weatherStripView, type WeatherStripView } from './weatherStripView';
-import { isTeamsChoice, lapBeforePenalty, playerCarAt, type RaceNow } from './teamStops';
-import { raceForecastOf } from './rain';
-import { stopBeforeForecast } from './weatherCalls';
+import { damageFigureOf, type DamageFigure } from './timeline/damage';
+import { driverCodesOf } from './timing-tower/driverCodes';
+import { fastestLapsOf, lapTimesInMilliseconds, type FastestLap } from './timeline/fastestLaps';
+import { fightBacksOf, type FightBack } from './timeline/fightBacks';
+import { sectorCellsOf, type SectorCell, type SectorMark } from './timing-tower/sectorCells';
+import { penaltyAtStopOn, pendingPenaltyAt, placeWithPenalties } from './timeline/penalties';
+import { raceAt, type CarTimeline, type RaceTimeline } from './timeline/raceTimeline';
+import { isSlowedLap, safetyCarAt, type SafetyCarPeriod } from './timeline/safetyCarPeriods';
+import { weatherStripView, type WeatherStripView } from './weather-strip/weatherStripView';
+import { isTeamsChoice, lapBeforePenalty, playerCarAt, type RaceNow } from './pit-wall/teamStops';
+import { raceForecastOf } from './timeline/rain';
+import { stopBeforeForecast } from './timeline/weatherCalls';
 
 export interface LiveRaceRow {
   /** Null for a car that has broken down, or that took the flag against the pit rules. */

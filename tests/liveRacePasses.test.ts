@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { circuitOutlineOf, createRng, loadSeedWorld, SEED_YEAR } from '../engine';
 import { aiStrategies, createRace, lapsToFlag } from '../engine/racing';
 import { createSeason } from '../engine/season';
-import { raceAt, raceTimelineOf } from '../ui/features/live-race/raceTimeline';
-import { withTimingPoints } from '../ui/features/live-race/timingPoints';
+import { raceAt, raceTimelineOf } from '../ui/features/live-race/timeline/raceTimeline';
+import { withTimingPoints } from '../ui/features/live-race/timeline/timingPoints';
 
 const world = loadSeedWorld();
 const { entries, form, ratings } = createSeason(world, SEED_YEAR, createRng(1)).season;

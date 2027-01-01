@@ -4,7 +4,7 @@
  * The player's race, watched on its race clock until the flag.
  */
 export { LiveRace } from './LiveRace';
-export { liveRaceOf, planAfterCall } from './liveRaceCache';
+export { liveRaceOf, planAfterCall } from './timeline/liveRaceCache';
 export { liveRaceView, pitCallView } from './liveRaceView';
-export { pitPlansView } from './pitPlansView';
-export { withTimingPoints } from './timingPoints';
+export { pitPlansView } from './pit-wall/pitPlansView';
+export { withTimingPoints } from './timeline/timingPoints';

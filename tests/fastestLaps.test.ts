@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { createRng, loadSeedWorld, SEED_YEAR } from '../engine';
 import { aiStrategies, createRace, lapsToFlag, raceResultOf } from '../engine/racing';
 import { createSeason } from '../engine/season';
-import { fastestLapsOf } from '../ui/features/live-race/fastestLaps';
-import { raceTimelineOf } from '../ui/features/live-race/raceTimeline';
+import { fastestLapsOf } from '../ui/features/live-race/timeline/fastestLaps';
+import { raceTimelineOf } from '../ui/features/live-race/timeline/raceTimeline';
 
 const world = loadSeedWorld();
 const { entries, form, ratings } = createSeason(world, SEED_YEAR, createRng(1)).season;

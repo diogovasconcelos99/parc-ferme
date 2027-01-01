@@ -34,24 +34,26 @@ export function PitCallButtons({ call, disabled = false, onCall }: PitCallButton
   );
 }
 
-/** A button per compound, dry and wet, to box for it: the one the car boxes for is filled. */
+/** A button per compound, dry and wet, to box for it: the one the car boxes for is filled and ringed. */
 export function PitCompoundButtons({
   call: { heading, boxFor },
   disabled = false,
   onCall,
 }: PitCallButtonsProps) {
   return (
-    <CompoundButtons
-      groupLabel={`${heading} for`}
-      compounds={[...DRY_COMPOUNDS, ...WET_COMPOUNDS]}
-      value={boxFor ?? undefined}
-      disabled={disabled}
-      labelOf={(compound) =>
-        `${compound === boxFor ? 'Boxing' : 'Box'} for ${COMPOUND_NAMES[compound]}`
-      }
-      onPick={(compound) => {
-        if (compound !== boxFor) onCall(compound);
-      }}
-    />
+    <div className={boxFor === null ? undefined : styles.boxing}>
+      <CompoundButtons
+        groupLabel={`${heading} for`}
+        compounds={[...DRY_COMPOUNDS, ...WET_COMPOUNDS]}
+        value={boxFor ?? undefined}
+        disabled={disabled}
+        labelOf={(compound) =>
+          `${compound === boxFor ? 'Boxing' : 'Box'} for ${COMPOUND_NAMES[compound]}`
+        }
+        onPick={(compound) => {
+          if (compound !== boxFor) onCall(compound);
+        }}
+      />
+    </div>
   );
 }

@@ -6,11 +6,14 @@ import type { CarState } from './schema';
 import {
   compoundsUsed,
   lapTime,
+  isWrongTyreForWet,
   lastLapBeforeCliff,
+  meetsCompoundRule,
   stopCostInSeconds,
   wearMultiplier,
   circuitLapValues,
   tyreEstimates,
+  wetTrackLossInSeconds,
   type LapInput,
 } from './tyres';
 
@@ -22,7 +25,9 @@ const tyres: TyreBalance = {
   referenceLapInSeconds: 90,
   pacePointInSeconds: 0.1,
   stressWearFactor: 2,
+  wetTrack: fakeBalance.tyres.wetTrack,
   compounds: {
+    ...fakeBalance.tyres.compounds,
     soft: {
       paceOffsetInSeconds: 0,
       wearInSecondsPerLap: 0.1,
@@ -51,6 +56,7 @@ const lap = (overrides: Partial<LapInput> = {}) =>
       pace: MAX_RATING,
       compound: 'soft',
       tyreAge: 0,
+      wetness: 0,
       referenceLapInSeconds: 90,
       circuitWearMultiplier: 1,
       noise: 0,
@@ -66,6 +72,70 @@ const stint = (laps: number, overrides: Partial<LapInput> = {}) =>
 /** How much each lap is slower than the one before it. */
 const lapToLap = (times: readonly number[]) =>
   times.slice(1).map((time, i) => time - (times[i] ?? 0));
+
+describe('wetTrackLossInSeconds', () => {
+  const lossOf = (compound: LapInput['compound'], wetness: number) =>
+    wetTrackLossInSeconds(compound, wetness, tyres);
+
+  it('is nothing for slicks on a dry track, and a lot for wet tyres', () => {
+    expect(['soft', 'medium', 'hard'].map((c) => lossOf(c as LapInput['compound'], 0))).toEqual([
+      0, 0, 0,
+    ]);
+    expect(lossOf('intermediate', 0)).toBeCloseTo(4.5);
+    expect(lossOf('wet', 0)).toBeCloseTo(9.05);
+  });
+
+  it('has each tyre overtake the one before where the balance says', () => {
+    expect(lossOf('intermediate', 0.25)).toBeCloseTo(lossOf('soft', 0.25));
+    expect(lossOf('wet', 0.65)).toBeCloseTo(lossOf('intermediate', 0.65));
+    const quickest = (wetness: number) =>
+      (['soft', 'intermediate', 'wet'] as const).reduce((best, compound) =>
+        lossOf(compound, wetness) < lossOf(best, wetness) ? compound : best,
+      );
+    expect([0, 0.24, 0.26, 0.64, 0.66, 1].map(quickest)).toEqual([
+      'soft',
+      'soft',
+      'intermediate',
+      'intermediate',
+      'wet',
+      'wet',
+    ]);
+  });
+
+  it('adds the same to a lap whatever the age of the tyres', () => {
+    for (const tyreAge of [0, 15]) {
+      expect(lap({ tyreAge, wetness: 0.5 }) - lap({ tyreAge })).toBeCloseTo(13.5);
+    }
+  });
+});
+
+describe('isWrongTyreForWet', () => {
+  it('is slicks from wet, and intermediates from very wet', () => {
+    const isWrong = (compound: LapInput['compound']) =>
+      [0, 0.24, 0.25, 0.64, 0.65, 1].map((wetness) => isWrongTyreForWet(compound, wetness, tyres));
+
+    expect(isWrong('hard')).toEqual([false, false, true, true, true, true]);
+    expect(isWrong('intermediate')).toEqual([false, false, false, false, true, true]);
+    expect(isWrong('wet')).toEqual([false, false, false, false, false, false]);
+  });
+});
+
+describe('meetsCompoundRule', () => {
+  const two = { minimumDryCompounds: 2 };
+
+  it('asks for two different dry compounds', () => {
+    expect(meetsCompoundRule(['soft', 'soft'], two)).toBe(false);
+    expect(meetsCompoundRule(['soft', 'hard'], two)).toBe(true);
+  });
+
+  it('exempts a car on intermediates or full wets, even for one stint', () => {
+    expect(meetsCompoundRule(['intermediate'], two)).toBe(true);
+    expect(meetsCompoundRule(['wet'], two)).toBe(true);
+    expect(meetsCompoundRule(['soft', 'intermediate', 'soft'], { minimumDryCompounds: 3 })).toBe(
+      true,
+    );
+  });
+});
 
 describe('stopCostInSeconds', () => {
   it('is the pit loss, plus the out-lap loss where the balance has one', () => {
@@ -147,6 +217,7 @@ const cliffTyres: TyreBalance = {
   ...fakeBalance.tyres,
   stressWearFactor: 2,
   compounds: {
+    ...fakeBalance.tyres.compounds,
     soft: { ...fakeBalance.tyres.compounds.soft, cliffLap: 10 },
     medium: { ...fakeBalance.tyres.compounds.medium, cliffLap: 20 },
     hard: { ...fakeBalance.tyres.compounds.hard, cliffLap: 30 },

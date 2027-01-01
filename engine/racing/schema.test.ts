@@ -20,6 +20,7 @@ const details: RaceDetails = {
   fastestLap: null,
   safetyCars: [],
   penalties: [],
+  wetRace: false,
 };
 
 describe('race result schema', () => {

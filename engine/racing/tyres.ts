@@ -1,10 +1,10 @@
 /**
- * The tyre model: how a car's pace, its compound and the age of its tyres make a lap time, and
- * where a set falls off its cliff. The race state builds on it.
+ * The tyre model: how a car's pace, its compound, the age of its tyres and a wet track make a lap
+ * time, and where a set falls off its cliff. The race state builds on it.
  */
 import { integerPower, MAX_RATING } from '../shared';
-import type { TyreBalance } from './balance';
-import { tyreCompoundSchema, type CarState, type Circuit, type TyreCompound } from './schema';
+import type { RaceBalance, TyreBalance } from './balance';
+import { DRY_COMPOUNDS, type CarState, type Circuit, type TyreCompound } from './schema';
 
 /** The tyre stress the compound values are written for: its wear multiplier is 1. */
 const REFERENCE_TYRE_STRESS = 3;
@@ -25,6 +25,8 @@ export interface LapInput extends CircuitLapValues {
   readonly compound: TyreCompound;
   /** The laps the set has already done: 0 on the first lap of a fresh set. */
   readonly tyreAge: number;
+  /** How wet the track is on the lap, from 0 (dry) to 1. */
+  readonly wetness: number;
   /** This lap's randomness, in seconds, drawn by the caller. */
   readonly noise: number;
 }
@@ -63,14 +65,57 @@ export function isPastCliff(
   return tyreAge * circuitWearMultiplier > tyres.compounds[compound].cliffLap;
 }
 
+/** Whether a compound is for a wet track: intermediates or full wets. */
+export function isWetCompound(compound: TyreCompound): boolean {
+  return compound === 'intermediate' || compound === 'wet';
+}
+
+/**
+ * What a track this wet adds to a lap on a compound, in seconds, whatever the tyres' age: nothing
+ * for slicks on a dry one. It grows in a straight line, steepest for slicks and least for full wets,
+ * and the lines cross where the balance says one tyre becomes quicker than the other.
+ */
+export function wetTrackLossInSeconds(
+  compound: TyreCompound,
+  wetness: number,
+  { wetTrack }: Pick<TyreBalance, 'wetTrack'>,
+): number {
+  const { slickLossInSeconds, intermediateLossInSeconds, wetLossInSeconds } = wetTrack;
+  if (!isWetCompound(compound)) return slickLossInSeconds * wetness;
+  const { wetFrom, veryWetFrom } = wetTrack;
+  const atWet = slickLossInSeconds * wetFrom;
+  if (compound === 'intermediate') return atWet + intermediateLossInSeconds * (wetness - wetFrom);
+  const atVeryWet = atWet + intermediateLossInSeconds * (veryWetFrom - wetFrom);
+  return atVeryWet + wetLossInSeconds * (wetness - veryWetFrom);
+}
+
+/** Whether a wetter tyre is the quicker one on a track this wet. */
+export function isWrongTyreForWet(
+  compound: TyreCompound,
+  wetness: number,
+  { wetTrack }: Pick<TyreBalance, 'wetTrack'>,
+): boolean {
+  if (compound === 'wet') return false;
+  return wetness >= (compound === 'intermediate' ? wetTrack.veryWetFrom : wetTrack.wetFrom);
+}
+
 /**
  * One lap's time, in seconds. A car with the top pace on fresh softs and no noise laps in
- * `referenceLapInSeconds`, and everything else adds to it: the pace it lacks, its compound, and its
- * tyre wear. Wear counts in worn laps, the tyre age stretched by the circuit's wear multiplier, so a
- * circuit that is harder on tyres both wears them faster and brings their cliff sooner.
+ * `referenceLapInSeconds`, and everything else adds to it: the pace it lacks, its compound, its
+ * tyre wear and a wet track. Wear counts in worn laps, the tyre age stretched by the circuit's wear
+ * multiplier, so a circuit that is harder on tyres both wears them faster and brings their cliff
+ * sooner.
  */
 export function lapTime(
-  { pace, compound, tyreAge, referenceLapInSeconds, circuitWearMultiplier, noise }: LapInput,
+  {
+    pace,
+    compound,
+    tyreAge,
+    wetness,
+    referenceLapInSeconds,
+    circuitWearMultiplier,
+    noise,
+  }: LapInput,
   tyres: TyreBalance,
 ): number {
   const { paceOffsetInSeconds, wearInSecondsPerLap, cliffLap, dropOffInSecondsPerLap } =
@@ -83,6 +128,7 @@ export function lapTime(
     paceOffsetInSeconds +
     wearInSecondsPerLap * wornLaps +
     dropOffInSecondsPerLap * lapsPastCliff +
+    wetTrackLossInSeconds(compound, wetness, tyres) +
     noise
   );
 }
@@ -130,8 +176,8 @@ export interface TyreEstimate {
 }
 
 /**
- * What a car of this race pace can expect of each compound at a circuit, softest first, by the
- * tyre model alone: no traffic, no noise and no out-lap on cold tyres.
+ * What a car of this race pace can expect of each dry compound at a circuit, softest first, by the
+ * tyre model alone: a dry track, no traffic, no noise and no out-lap on cold tyres.
  */
 export function tyreEstimates(
   pace: number,
@@ -140,9 +186,12 @@ export function tyreEstimates(
 ): TyreEstimate[] {
   const lapValues = circuitLapValues(circuit, tyres);
   const { circuitWearMultiplier } = lapValues;
-  return tyreCompoundSchema.options.map((compound) => ({
+  return DRY_COMPOUNDS.map((compound) => ({
     compound,
-    newTyreLapInSeconds: lapTime({ pace, compound, tyreAge: 0, ...lapValues, noise: 0 }, tyres),
+    newTyreLapInSeconds: lapTime(
+      { pace, compound, tyreAge: 0, wetness: 0, ...lapValues, noise: 0 },
+      tyres,
+    ),
     wearInSecondsPerLap: tyres.compounds[compound].wearInSecondsPerLap * circuitWearMultiplier,
     lapsBeforeCliff: lapsBeforeCliff(compound, circuitWearMultiplier, tyres),
   }));
@@ -163,6 +212,17 @@ export function compoundsUsed(
   if (car.startingCompound !== null) compounds.add(car.startingCompound);
   for (const stop of car.stopsMade) compounds.add(stop.compound);
   return [...compounds];
+}
+
+/**
+ * Whether these compounds meet the two-compound rule: enough different dry ones, or any intermediates
+ * or full wets, which exempt the car. They are those a car has raced on, or will by its plan.
+ */
+export function meetsCompoundRule(
+  compounds: readonly TyreCompound[],
+  { minimumDryCompounds }: RaceBalance['pitRules'],
+): boolean {
+  return new Set(compounds).size >= minimumDryCompounds || compounds.some(isWetCompound);
 }
 
 /**

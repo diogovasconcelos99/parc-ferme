@@ -32,6 +32,7 @@ const circuit: Circuit = {
   laps: 70,
   pitLossInSeconds: 18,
   tyreStress: 1,
+  rainChance: 0,
 };
 const teamPlan: Strategy = { startingCompound: 'soft', stops: [{ lap: 30, compound: 'medium' }] };
 const twoStops: Strategy = {

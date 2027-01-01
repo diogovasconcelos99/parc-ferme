@@ -230,6 +230,10 @@ was on, but a wide moment does not. The live race says in the toast for it how m
 A race has about 4.3 wide moments and one spin, and one retirement from an error every three or four
 races. Turning crashes off for a career turns these off too.
 
+A wet track makes errors likelier, on top of the tyres' age. From a wetness of 0.25, wide moments and
+spins are 2 times as likely and retiring 1.5 times. On the wrong tyre, slicks from 0.25 or
+intermediates from 0.65, all three double again. These are starting values: it never rains for now.
+
 ### Passing anywhere
 
 A car at least **2.5 s a lap** quicker goes past as soon as it catches the car ahead, even between
@@ -273,7 +277,8 @@ Penalties have theirs under `penalties`: `attackerAtFaultShare` (0.5) and `defen
 rest being racing incidents, `contactPenaltyInSeconds` (5), `retiringContactPenaltyInSeconds` (10) and
 `earlierStopWindowInSeconds` (2). Driver errors have theirs under `errors`: `wideMomentChancePerRace` (0.2), `spinChancePerRace` (0.05),
 `retirementChancePerRace` (0.014), `pastCliffTimeLossMultiplier` (2.5), `pastCliffRetirementMultiplier`
-(1.2), `wideMomentLostTime` (0.5 to 5 s) and `spinLostTime` (2 to 10 s).
+(1.2), `wetTimeLossMultiplier` (2), `wetRetirementMultiplier` (1.5), `wrongTyreMultiplier` (2),
+`wideMomentLostTime` (0.5 to 5 s) and `spinLostTime` (2 to 10 s).
 
 The safety car closes the field up, so it sets how much passing follows a restart. Its values are under
 `safetyCar`: `chanceAfterCrash` (0.5), `chanceAfterMechanicalFailure` (0.05), a stay of 3 to 5 laps,

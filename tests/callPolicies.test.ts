@@ -19,6 +19,7 @@ const balance: typeof world.balance = {
   tyres: {
     ...world.balance.tyres,
     compounds: {
+      ...world.balance.tyres.compounds,
       soft: cliffAfter10('soft'),
       medium: cliffAfter10('medium'),
       hard: cliffAfter10('hard'),
@@ -67,6 +68,7 @@ const raceAfter = (
     safetyCars: [],
     penalties: [],
     fastestLap: null,
+    weather: { showers: [], wetnessByLap: [] },
     cars: cars.map((each) => ({ ...each, tyreAge: lapsCompleted })),
   };
   return { race, playerDriverId: 'me', playerStops };

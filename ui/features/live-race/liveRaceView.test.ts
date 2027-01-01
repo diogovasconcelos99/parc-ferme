@@ -10,6 +10,7 @@ import {
   currentCompound,
   isSlowedBySafetyCar,
   lastLapBeforeCliff,
+  meetsCompoundRule,
   nextCircuitIdOf,
   passOddsOnNextLap,
   safetyCarStopCostInSeconds,
@@ -38,6 +39,7 @@ const engine = await vi.importActual<typeof import('../../../engine')>('../../..
 beforeEach(() => {
   stubById();
   vi.mocked(currentCompound).mockImplementation(engine.currentCompound);
+  vi.mocked(meetsCompoundRule).mockImplementation(engine.meetsCompoundRule);
   vi.mocked(nextCircuitIdOf).mockImplementation(engine.nextCircuitIdOf);
   vi.mocked(passOddsOnNextLap).mockReturnValue({ advantageInSeconds: 0, passChance: null });
   vi.mocked(namesOf).mockReturnValue(fakeNames);
@@ -600,6 +602,12 @@ describe('pitCallView', () => {
     expect(pitCallView(withRules(2, 'ana'), timeline, 50, 1, []).warningLine).toBe(
       'Last lap to stop: box now, or the car is disqualified at the flag.',
     );
+  });
+
+  it('warns of nothing for a car that has raced on wet tyres, which is exempt', () => {
+    vi.mocked(compoundsUsed).mockReturnValue(['intermediate']);
+
+    expect(pitCallView(withRules(2, 'ana'), timeline, 50, 1, []).warningLine).toBeNull();
   });
 
   it('leaves every circle off when no call can be made', () => {

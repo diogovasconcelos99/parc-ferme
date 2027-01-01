@@ -6,7 +6,8 @@
     "laps": 58,
     "pitLossInSeconds": 18.51,
     "tyreStress": 1,
-    "referenceLapInSeconds": 81.659
+    "referenceLapInSeconds": 81.659,
+    "rainChance": 0.1
   },
   {
     "id": "shanghai",
@@ -15,7 +16,8 @@
     "laps": 56,
     "pitLossInSeconds": 23.2,
     "tyreStress": 3,
-    "referenceLapInSeconds": 95.747
+    "referenceLapInSeconds": 95.747,
+    "rainChance": 0.15
   },
   {
     "id": "suzuka",
@@ -24,7 +26,8 @@
     "laps": 53,
     "pitLossInSeconds": 24.16,
     "tyreStress": 5,
-    "referenceLapInSeconds": 92.329
+    "referenceLapInSeconds": 92.329,
+    "rainChance": 0.3
   },
   {
     "id": "miami",
@@ -33,7 +36,8 @@
     "laps": 57,
     "pitLossInSeconds": 23.13,
     "tyreStress": 1,
-    "referenceLapInSeconds": 91.31
+    "referenceLapInSeconds": 91.31,
+    "rainChance": 0.4
   },
   {
     "id": "gilles-villeneuve",
@@ -42,7 +46,8 @@
     "laps": 70,
     "pitLossInSeconds": 24.85,
     "tyreStress": 1,
-    "referenceLapInSeconds": 75.481
+    "referenceLapInSeconds": 75.481,
+    "rainChance": 0.25
   },
   {
     "id": "monaco",
@@ -51,7 +56,8 @@
     "laps": 78,
     "pitLossInSeconds": 25.48,
     "tyreStress": 1,
-    "referenceLapInSeconds": 74.933
+    "referenceLapInSeconds": 74.933,
+    "rainChance": 0.25
   },
   {
     "id": "barcelona-catalunya",
@@ -60,7 +66,8 @@
     "laps": 66,
     "pitLossInSeconds": 22.67,
     "tyreStress": 3,
-    "referenceLapInSeconds": 77.666
+    "referenceLapInSeconds": 77.666,
+    "rainChance": 0.25
   },
   {
     "id": "red-bull-ring",
@@ -69,7 +76,8 @@
     "laps": 71,
     "pitLossInSeconds": 21.55,
     "tyreStress": 1,
-    "referenceLapInSeconds": 68.758
+    "referenceLapInSeconds": 68.758,
+    "rainChance": 0.45
   },
   {
     "id": "silverstone",
@@ -78,7 +86,8 @@
     "laps": 52,
     "pitLossInSeconds": 29.03,
     "tyreStress": 5,
-    "referenceLapInSeconds": 91.635
+    "referenceLapInSeconds": 91.635,
+    "rainChance": 0.2
   },
   {
     "id": "spa-francorchamps",
@@ -87,7 +96,8 @@
     "laps": 44,
     "pitLossInSeconds": 24.13,
     "tyreStress": 3,
-    "referenceLapInSeconds": 108.535
+    "referenceLapInSeconds": 108.535,
+    "rainChance": 0.45
   },
   {
     "id": "hungaroring",
@@ -96,7 +106,8 @@
     "laps": 70,
     "pitLossInSeconds": 21.95,
     "tyreStress": 1,
-    "referenceLapInSeconds": 80.295
+    "referenceLapInSeconds": 80.295,
+    "rainChance": 0.25
   },
   {
     "id": "zandvoort",
@@ -105,7 +116,8 @@
     "laps": 72,
     "pitLossInSeconds": 18.06,
     "tyreStress": 3,
-    "referenceLapInSeconds": 74.01
+    "referenceLapInSeconds": 74.01,
+    "rainChance": 0.25
   },
   {
     "id": "monza",
@@ -114,7 +126,8 @@
     "laps": 53,
     "pitLossInSeconds": 24.96,
     "tyreStress": 1,
-    "referenceLapInSeconds": 85.057
+    "referenceLapInSeconds": 85.057,
+    "rainChance": 0.25
   },
   {
     "id": "madring",
@@ -123,7 +136,8 @@
     "laps": 57,
     "pitLossInSeconds": 31.43,
     "tyreStress": 3,
-    "referenceLapInSeconds": 95.497
+    "referenceLapInSeconds": 95.497,
+    "rainChance": 0.1
   },
   {
     "id": "baku",
@@ -132,7 +146,8 @@
     "laps": 51,
     "pitLossInSeconds": 20.8,
     "tyreStress": 1,
-    "referenceLapInSeconds": 106.627
+    "referenceLapInSeconds": 106.627,
+    "rainChance": 0.06
   },
   {
     "id": "sepang",
@@ -141,7 +156,8 @@
     "laps": 56,
     "pitLossInSeconds": 28.07,
     "tyreStress": 3,
-    "referenceLapInSeconds": 98.935
+    "referenceLapInSeconds": 98.935,
+    "rainChance": 0.8
   },
   {
     "id": "marina-bay",
@@ -150,7 +166,8 @@
     "laps": 62,
     "pitLossInSeconds": 24.35,
     "tyreStress": 1,
-    "referenceLapInSeconds": 95.028
+    "referenceLapInSeconds": 95.028,
+    "rainChance": 0.35
   },
   {
     "id": "circuit-of-the-americas",
@@ -159,7 +176,8 @@
     "laps": 56,
     "pitLossInSeconds": 24.2,
     "tyreStress": 3,
-    "referenceLapInSeconds": 97.796
+    "referenceLapInSeconds": 97.796,
+    "rainChance": 0.15
   },
   {
     "id": "hermanos-rodriguez",
@@ -168,7 +186,8 @@
     "laps": 71,
     "pitLossInSeconds": 22.86,
     "tyreStress": 1,
-    "referenceLapInSeconds": 79.575
+    "referenceLapInSeconds": 79.575,
+    "rainChance": 0.2
   },
   {
     "id": "interlagos",
@@ -177,7 +196,8 @@
     "laps": 71,
     "pitLossInSeconds": 24.41,
     "tyreStress": 1,
-    "referenceLapInSeconds": 73.944
+    "referenceLapInSeconds": 73.944,
+    "rainChance": 0.55
   },
   {
     "id": "las-vegas",
@@ -186,7 +206,8 @@
     "laps": 50,
     "pitLossInSeconds": 22.16,
     "tyreStress": 1,
-    "referenceLapInSeconds": 97.917
+    "referenceLapInSeconds": 97.917,
+    "rainChance": 0.04
   },
   {
     "id": "lusail",
@@ -195,7 +216,8 @@
     "laps": 57,
     "pitLossInSeconds": 28.55,
     "tyreStress": 5,
-    "referenceLapInSeconds": 84.963
+    "referenceLapInSeconds": 84.963,
+    "rainChance": 0.02
   },
   {
     "id": "yas-marina",
@@ -204,6 +226,7 @@
     "laps": 58,
     "pitLossInSeconds": 21.93,
     "tyreStress": 1,
-    "referenceLapInSeconds": 87.314
+    "referenceLapInSeconds": 87.314,
+    "rainChance": 0.02
   }
 ]

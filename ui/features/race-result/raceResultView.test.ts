@@ -150,6 +150,7 @@ describe('raceResultView', () => {
         fastestLap: null,
         safetyCars: stays.map(([calledOnLap = 0, lastLap = 0]) => ({ calledOnLap, lastLap })),
         penalties: [],
+        wetRace: false,
       },
     };
 
@@ -169,6 +170,7 @@ describe('raceResultView', () => {
         fastestLap: { driverId: 'bea', lap: 33, lapTimeInSeconds: 82.096 },
         safetyCars: [],
         penalties: [],
+        wetRace: false,
       },
     };
     const withFastestLap = { ...career, season: fakeSeason(2027, [race]) };
@@ -199,6 +201,7 @@ describe('raceResultView', () => {
         fastestLap: null,
         safetyCars: [],
         penalties,
+        wetRace: false,
       },
     };
     vi.mocked(pendingPenaltyInSeconds).mockImplementation((_penalties, driverId) =>
@@ -279,6 +282,7 @@ describe('raceResultView', () => {
         fastestLap: null,
         safetyCars: [],
         penalties: [],
+        wetRace: false,
       },
     };
     const rowsOf = () =>
@@ -329,6 +333,7 @@ describe('raceResultView', () => {
           fastestLap: null,
           safetyCars: [],
           penalties: [],
+          wetRace: false,
         },
       };
       const world = {

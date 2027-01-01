@@ -60,6 +60,7 @@ import {
   type RaceAction,
   type RaceResult,
   type RaceState,
+  type RaceWeather,
   type SafetyCar,
   type Strategy,
 } from './schema';
@@ -78,10 +79,13 @@ import {
   compoundsUsed,
   currentCompound,
   isPastCliff,
+  isWrongTyreForWet,
   lapTime,
+  meetsCompoundRule,
   stopCostInSeconds,
   type CircuitLapValues,
 } from './tyres';
+import { isWetRace, weatherOf, wetnessOnLap } from './weather';
 import { firstRaceDraw } from './weekendDraws';
 
 export interface RaceSetup {
@@ -151,7 +155,7 @@ interface LapRun extends BattleRun {
  * without crashes or errors draws everything else just the same. The safety car's rolls follow, lap
  * by lap: the lap's own, then each car's. Then come each car's rolls for the damage its moves do, to
  * itself and to the car it was passing, and after them the ones for who is to blame for contact in
- * them.
+ * them. The weather's rolls come last, as many whatever it does.
  */
 const PACE_NOISE_DRAWS = 12;
 const DRAWS_PER_CAR_LAP = 3;
@@ -233,6 +237,23 @@ function blameDrawOf(
     firstDamageDrawOf(race, circuit.laps + 1, { gridSlot: 0 }, 0) +
     spotsBefore * BLAME_DRAWS_PER_SPOT
   );
+}
+
+/**
+ * The weather a race will have, known from its seed before the race exists. Its rolls come after every
+ * other one of the race, so that rain never moves another roll.
+ */
+export function raceWeatherOf(
+  seed: number,
+  circuit: Pick<Circuit, 'laps' | 'rainChance'>,
+  carCount: number,
+  { weather }: Pick<RaceBalance, 'weather'>,
+): RaceWeather {
+  const { laps } = circuit;
+  const firstDraw =
+    firstSafetyCarDrawOfLap(carCount, laps, laps + 1) +
+    laps * carCount * MOST_SPOTS_PER_CIRCUIT * (DAMAGE_DRAWS_PER_SPOT + BLAME_DRAWS_PER_SPOT);
+  return weatherOf(circuit, weather, (draw) => floatAtDraw(seed, firstDraw + draw));
 }
 
 /* One of a car's own rolls for the safety car on a lap: `draw` counts them from 0. */
@@ -360,19 +381,19 @@ export function createRace(setup: RaceSetup): RaceState {
     penalties: [],
     fastestLap: null,
     crashesEnabled,
+    weather: raceWeatherOf(seed, circuit, grid.length, balance),
   };
 }
 
 /**
  * What is wrong with a strategy for a circuit, as sentences: nothing for a strategy that may be
  * raced. Stops must come in lap order, one per lap, before the last lap, and the starting compound
- * and the stops' compounds together must hold at least `minimumDryCompounds` different ones (the
- * two-compound rule).
+ * and the stops' compounds together must meet the two-compound rule (see `meetsCompoundRule`).
  */
 export function strategyProblems(
   { startingCompound, stops }: Strategy,
   { laps }: Pick<Circuit, 'laps'>,
-  { minimumDryCompounds }: RaceBalance['pitRules'],
+  pitRules: RaceBalance['pitRules'],
 ): string[] {
   const problems: string[] = [];
   let previousLap = 0;
@@ -386,10 +407,10 @@ export function strategyProblems(
     }
     previousLap = lap;
   }
-  const compounds = new Set([startingCompound, ...stops.map((stop) => stop.compound)]);
-  if (compounds.size < minimumDryCompounds) {
+  const compounds = [startingCompound, ...stops.map((stop) => stop.compound)];
+  if (!meetsCompoundRule(compounds, pitRules)) {
     problems.push(
-      `It uses ${compounds.size} dry compound(s), fewer than the ${minimumDryCompounds} the pit rules require`,
+      `It uses ${new Set(compounds).size} dry compound(s), fewer than the ${pitRules.minimumDryCompounds} the pit rules require`,
     );
   }
   /* Two stops can be wrong in the same way, and saying it once is enough. */
@@ -548,13 +569,13 @@ export function lapsToFlag(race: RaceState, balance: RaceBalance): RaceState[] {
  * `qualifyingFailures` is recorded as given. The details hold each car's starting compound and
  * the stops it made, as a strategy code, each retired car's lap of retirement, each classified car's
  * gap to the winner (the difference of those times, rounded to the thousandth), the race's fastest
- * lap and its penalties. Throws before the flag, or when the qualifying failures are not the back of
- * the grid, in its order.
+ * lap, its penalties and whether it was a wet race. Throws before the flag, or when the qualifying
+ * failures are not the back of the grid, in its order.
  */
 export function raceResultOf(
   race: RaceState,
   qualifyingFailures: readonly Entry[],
-  pitRules: RaceBalance['pitRules'],
+  { pitRules, tyres }: Pick<RaceBalance, 'pitRules' | 'tyres'>,
 ): RaceResult {
   if (!isRaceFinished(race)) throw new RangeError('The race is not over yet');
   const grid = [...race.cars].sort((a, b) => a.gridSlot - b.gridSlot).map((car) => car.entry);
@@ -594,20 +615,21 @@ export function raceResultOf(
       },
       safetyCars: race.safetyCars.map(({ calledOnLap, lastLap }) => ({ calledOnLap, lastLap })),
       penalties: race.penalties,
+      wetRace: isWetRace(race.weather, tyres),
     },
   };
 }
 
 /**
- * Whether a car took the chequered flag against the pit rules: running at the flag on fewer
- * different dry compounds than `minimumDryCompounds` (the two-compound rule), the one it is on
- * included. A car that broke down breaks no rule, since it is not classified anyway.
+ * Whether a car took the chequered flag against the pit rules: running at the flag on compounds that
+ * do not meet the two-compound rule (see `meetsCompoundRule`), the one it is on included. A car that
+ * broke down breaks no rule, since it is not classified anyway.
  */
 export function breaksPitRules(
   car: Pick<CarState, 'retiredOnLap' | 'startingCompound' | 'stopsMade'>,
-  { minimumDryCompounds }: RaceBalance['pitRules'],
+  pitRules: RaceBalance['pitRules'],
 ): boolean {
-  return car.retiredOnLap === null && compoundsUsed(car).length < minimumDryCompounds;
+  return car.retiredOnLap === null && !meetsCompoundRule(compoundsUsed(car), pitRules);
 }
 
 /* A car's starting compound and the stops it made, as a strategy code. */
@@ -644,6 +666,7 @@ function advanceLap(race: WorkingRace, balance: RaceBalance, options: LapOptions
       (PACE_NOISE_DRAWS + circuit.laps * DRAWS_PER_CAR_LAP + (lap - 1) * PASS_DRAWS_PER_CAR_LAP);
   const passRollOf: PassRoll = ({ gridSlot }) => floatAtDraw(seed, firstPassDrawOfLap + gridSlot);
   const lapValues = circuitLapValues(circuit, balance.tyres);
+  const wetness = wetnessOnLap(race.weather, lap);
 
   /* Every running car's lap, in running order. */
   const runs: LapRun[] = [];
@@ -662,7 +685,12 @@ function advanceLap(race: WorkingRace, balance: RaceBalance, options: LapOptions
       continue;
     }
     const draw = firstDrawOfLap + car.gridSlot * DRAWS_PER_CAR_LAP;
-    const lapWithoutNoiseInSeconds = nextLapWithoutNoiseInSeconds(car, lapValues, balance.tyres);
+    const lapWithoutNoiseInSeconds = nextLapWithoutNoiseInSeconds(
+      car,
+      lapValues,
+      wetness,
+      balance.tyres,
+    );
     const triangular = floatAtDraw(seed, draw + 1) + floatAtDraw(seed, draw + 2) - 1;
     const noise =
       triangular * TRIANGULAR_SCALE * lapNoiseDeviationInSeconds(lapValues.referenceLapInSeconds);
@@ -1357,7 +1385,7 @@ function crashesOnLap(
  * has none, so such a race draws nothing for them.
  */
 function errorsOnLap(
-  { seed, circuit, cars }: Pick<RaceState, 'seed' | 'circuit' | 'cars'>,
+  { seed, circuit, cars, weather }: Pick<RaceState, 'seed' | 'circuit' | 'cars' | 'weather'>,
   lap: number,
   spotCount: number,
   { errors, tyres }: Pick<RaceBalance, 'errors' | 'tyres'>,
@@ -1370,6 +1398,8 @@ function errorsOnLap(
   const firstDrawOfLap =
     firstErrorDraw(carCount, circuit.laps) + (lap - 1) * carCount * ERROR_DRAWS_PER_CAR_LAP;
   const { circuitWearMultiplier } = circuitLapValues(circuit, tyres);
+  const wetness = wetnessOnLap(weather, lap);
+  const isWet = wetness >= tyres.wetTrack.wetFrom;
   return {
     errorOf: ({ car }) => {
       const first = firstDrawOfLap + car.gridSlot * ERROR_DRAWS_PER_CAR_LAP;
@@ -1380,13 +1410,18 @@ function errorsOnLap(
         retirement: car.retiringErrorChancePerLap,
       };
       /* Nearly every lap ends here, which keeps races fast. */
-      if (outcomeRoll >= highestErrorChanceOf(chances, errors)) return null;
+      if (outcomeRoll >= highestErrorChanceOf(chances, isWet, errors)) return null;
       const compound = currentCompound(car);
       const error = errorOutcomeOf(
         { outcome: outcomeRoll, lostTime: floatAtDraw(seed, first + 2) },
         chances,
-        compound !== null &&
-          isPastCliff({ compound, tyreAge: car.tyreAge }, circuitWearMultiplier, tyres),
+        {
+          isPastCliff:
+            compound !== null &&
+            isPastCliff({ compound, tyreAge: car.tyreAge }, circuitWearMultiplier, tyres),
+          isWet,
+          isOnWrongTyre: compound !== null && isWrongTyreForWet(compound, wetness, tyres),
+        },
         errors,
       );
       if (!error) return null;
@@ -1397,11 +1432,13 @@ function errorsOnLap(
 
 /*
  * A car's next lap in clean air, without the lap's noise or a stop, in seconds: its pace on the day,
- * its tyres and its damage, with the out-lap loss on the lap after a stop. Throws for a car with no tyres.
+ * its tyres on a track this wet and its damage, with the out-lap loss on the lap after a stop. Throws
+ * for a car with no tyres.
  */
 function nextLapWithoutNoiseInSeconds(
   car: CarState,
   lapValues: CircuitLapValues,
+  wetness: number,
   tyres: TyreBalance,
 ): number {
   const compound = currentCompound(car);
@@ -1412,7 +1449,7 @@ function nextLapWithoutNoiseInSeconds(
   return (
     /* Named one by one: every car does this on every lap, and spreading the values is slower. */
     lapTime(
-      { pace, compound, tyreAge, referenceLapInSeconds, circuitWearMultiplier, noise: 0 },
+      { pace, compound, tyreAge, wetness, referenceLapInSeconds, circuitWearMultiplier, noise: 0 },
       tyres,
     ) +
     (isOutLap ? (tyres.outLapLossInSeconds ?? 0) : 0) +
@@ -1456,18 +1493,25 @@ export interface PassOdds {
  * A car's odds of passing the car ahead of it on their next lap if neither stops on it, worked out
  * as the race works them out, unless a car stopping, breaking down or changing places ahead of
  * them leaves it another car to pass. With battles they are the chance of passing at one of the
- * circuit's spots or another, from the gap the lap starts with.
+ * circuit's spots or another, from the gap the lap starts with. `wetness` is how wet the track is on
+ * that lap (see `wetnessOnLap`).
  */
 export function passOddsOnNextLap(
   car: CarState,
   ahead: CarState,
-  circuit: Pick<Circuit, 'id' | 'tyreStress' | 'referenceLapInSeconds'>,
+  {
+    circuit,
+    wetness,
+  }: {
+    readonly circuit: Pick<Circuit, 'id' | 'tyreStress' | 'referenceLapInSeconds'>;
+    readonly wetness: number;
+  },
   { overtaking, tyres }: Pick<RaceBalance, 'overtaking' | 'tyres'>,
 ): PassOdds {
   const lapValues = circuitLapValues(circuit, tyres);
   const advantageInSeconds =
-    nextLapWithoutNoiseInSeconds(ahead, lapValues, tyres) -
-    nextLapWithoutNoiseInSeconds(car, lapValues, tyres);
+    nextLapWithoutNoiseInSeconds(ahead, lapValues, wetness, tyres) -
+    nextLapWithoutNoiseInSeconds(car, lapValues, wetness, tyres);
   const gapInSeconds = car.raceTimeInSeconds - ahead.raceTimeInSeconds;
   const { battles } = overtaking;
   const spots = battles ? overtakingSpotsOf(circuit.id) : [];

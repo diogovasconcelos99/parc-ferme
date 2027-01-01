@@ -1,8 +1,8 @@
 /**
  * The AI's race strategies. Plans are judged by the tyre model alone: their lap times on a car
- * running on its own with no noise, plus what their stops cost. A car's pace adds the same time to
- * every lap, so the same plans are fastest for every car, and one list per circuit serves the
- * whole grid and the player's suggestion.
+ * running on its own on a dry track with no noise, plus what their stops cost. A car's pace adds
+ * the same time to every lap, so the same plans are fastest for every car, and one list per circuit
+ * serves the whole grid and the player's suggestion.
  *
  * AI cars then vary around the fastest plan, with draws from the race seed taken after qualifying's
  * (see weekendDraws.ts), by grid slot, so a car's strategy depends only on the race seed and its
@@ -15,7 +15,7 @@ import { clamp, floatAtDraw, MAX_RATING, weightedIndexAt } from '../shared';
 import type { RaceBalance, TyreBalance } from './balance';
 import { damageAfterStop } from './damage';
 import {
-  tyreCompoundSchema,
+  DRY_COMPOUNDS,
   type CarDamage,
   type Circuit,
   type Entry,
@@ -23,7 +23,7 @@ import {
   type Strategy,
   type TyreCompound,
 } from './schema';
-import { circuitLapValues, lapTime, stopCostInSeconds } from './tyres';
+import { circuitLapValues, lapTime, meetsCompoundRule, stopCostInSeconds } from './tyres';
 import { firstStrategyDraw, STRATEGY_DRAWS_PER_CAR } from './weekendDraws';
 
 /** A plan for a circuit, with how it compares to the fastest one. */
@@ -252,8 +252,10 @@ export function replanStops(
     return LATER_COMPOUND_SETS.filter(
       (later) => later.length === 0 || later.length + firstStintLaps <= lapsLeft,
     ).flatMap((later) => {
-      const compounds = new Set([...usedCompounds, tyresOn.compound, ...later]);
-      const meetsRules = compounds.size >= balance.pitRules.minimumDryCompounds;
+      const meetsRules = meetsCompoundRule(
+        [...usedCompounds, tyresOn.compound, ...later],
+        balance.pitRules,
+      );
       const planWith = (firstStintLossInSecondsPerLap: number, extraInSeconds: number) => {
         const { stints, timeInSeconds } = fastestStints(
           [
@@ -317,7 +319,10 @@ export function stopsWithNextBroughtForward(
   if (!nextStop) return plannedStops;
   const lapValues = circuitLapValues(circuit, balance.tyres);
   const lapInSeconds = (compound: TyreCompound, tyreAge: number) =>
-    lapTime({ pace: MAX_RATING, compound, tyreAge, ...lapValues, noise: 0 }, balance.tyres);
+    lapTime(
+      { pace: MAX_RATING, compound, tyreAge, wetness: 0, ...lapValues, noise: 0 },
+      balance.tyres,
+    );
   const nextStintLaps = (laterStops[0]?.lap ?? circuit.laps) - nextStop.lap;
   let earliestLap = nextStop.lap;
   let extraInSeconds = 0;
@@ -406,7 +411,7 @@ export function stopOnLapPlanner(
     let quickest: RepairPlan | null = null;
     for (const later of LATER_COMPOUND_SETS) {
       if (later.length > mostStops || later.length + 1 > lapsLeft) continue;
-      if (new Set([...used, ...later]).size < balance.pitRules.minimumDryCompounds) continue;
+      if (!meetsCompoundRule([...used, ...later], balance.pitRules)) continue;
       const sets = [
         { compound, startingTyreAge: tyreAge },
         ...later.map((laterCompound) => ({ compound: laterCompound, startingTyreAge: 0 })),
@@ -441,7 +446,7 @@ export function stopOnLapPlanner(
 
   return ({ tyresOn, lap, usedCompounds, damage }) => {
     let boxing: StintsPlan | null = null;
-    for (const compound of tyreCompoundSchema.options) {
+    for (const compound of DRY_COMPOUNDS) {
       const plan = quickestPlanAfter(
         lap,
         { compound, tyreAge: 0 },
@@ -497,9 +502,9 @@ function changeCompoundAtFirstStop(stints: readonly StintPlan[]): readonly Stint
   return [first, nextStint, ...later.filter((stint) => stint !== nextStint)];
 }
 
-/* Every set of `size` compounds, repeats allowed, from the softest to the hardest within each. */
+/* Every set of `size` dry compounds, repeats allowed, softest to hardest within each. */
 function compoundSetsOfSize(size: number): TyreCompound[][] {
-  const compounds = tyreCompoundSchema.options;
+  const compounds = DRY_COMPOUNDS;
   const sets: TyreCompound[][] = [];
   const extend = (set: TyreCompound[], from: number) => {
     if (set.length === size) {
@@ -537,7 +542,7 @@ function compoundSets(minimumDryCompounds: number): TyreCompound[][] {
     .filter((set) => new Set(set).size >= minimumDryCompounds);
 }
 
-/* Each compound's lap times at a circuit, in seconds, by tyre age: from 0 to the race's laps - 1. */
+/* Each compound's lap times on a dry track, in seconds, by tyre age: 0 to the race's laps - 1. */
 type LapTimesByTyreAge = Readonly<Record<TyreCompound, readonly number[]>>;
 
 /*
@@ -551,9 +556,16 @@ function workOutLapTimesByTyreAge(circuit: Circuit, tyres: TyreBalance): LapTime
   const lapValues = circuitLapValues(circuit, tyres);
   const stint = (compound: TyreCompound) =>
     Array.from({ length: circuit.laps }, (_, tyreAge) =>
-      lapTime({ pace: MAX_RATING, compound, tyreAge, ...lapValues, noise: 0 }, tyres),
+      lapTime({ pace: MAX_RATING, compound, tyreAge, wetness: 0, ...lapValues, noise: 0 }, tyres),
     );
-  return { soft: stint('soft'), medium: stint('medium'), hard: stint('hard') };
+  return {
+    soft: stint('soft'),
+    medium: stint('medium'),
+    hard: stint('hard'),
+    /* Never planned, but a car may be on them as the track dries. */
+    intermediate: stint('intermediate'),
+    wet: stint('wet'),
+  };
 }
 
 /*
@@ -633,7 +645,7 @@ function strategyTimeInSeconds(
   for (const stintEndLap of [...stops.map((stop) => stop.lap), circuit.laps]) {
     for (let tyreAge = 0; tyreAge < stintEndLap - stintStartLap; tyreAge++) {
       timeInSeconds += lapTime(
-        { pace: MAX_RATING, compound, tyreAge, ...lapValues, noise: 0 },
+        { pace: MAX_RATING, compound, tyreAge, wetness: 0, ...lapValues, noise: 0 },
         tyres,
       );
     }

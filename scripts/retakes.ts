@@ -4,7 +4,7 @@
  * A pass whose two cars had no fair chance to fight it out, because contact harmed one of them,
  * is left out of the retakes.
  */
-import { passOddsOnNextLap, type RaceState } from '../engine/racing';
+import { passOddsOnNextLap, wetnessOnLap, type RaceState } from '../engine/racing';
 
 /** A retake counts when it comes this many laps after the pass, at most. */
 export const RETAKE_LAPS = 3;
@@ -60,12 +60,16 @@ export function passesOf(
   return laps.slice(2).flatMap((after, index) => {
     const before = laps[index + 1];
     if (!before) return [];
+    const track = {
+      circuit: after.circuit,
+      wetness: wetnessOnLap(after.weather, after.lapsCompleted),
+    };
     const cars = new Map(before.cars.map((car) => [car.entry.driverId, car]));
     return (after.lastLapMoves ?? []).flatMap(({ passed, attackerDriverId, defenderDriverId }) => {
       const attacker = cars.get(attackerDriverId);
       const defender = cars.get(defenderDriverId);
       if (!passed || !attacker || !defender) return [];
-      const { advantageInSeconds } = passOddsOnNextLap(attacker, defender, after.circuit, balance);
+      const { advantageInSeconds } = passOddsOnNextLap(attacker, defender, track, balance);
       return [
         {
           lap: after.lapsCompleted,

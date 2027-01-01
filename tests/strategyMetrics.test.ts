@@ -46,6 +46,7 @@ const resultAt = (circuitId: string, codes: string[]): RaceResult => {
       fastestLap: null,
       safetyCars: [],
       penalties: [],
+      wetRace: false,
     },
   };
 };

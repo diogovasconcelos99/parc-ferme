@@ -93,8 +93,12 @@ its pace and its tyres (`engine/racing/tyres.ts`), pit stops and mechanical fail
 gets past the one ahead when it starts the lap close behind and is quicker on pace and tyres: the
 quicker it is, the better its chance each lap, so qualifying matters: pole wins about two in five
 races. New tyres are cold on the lap after a stop, so
-stopping early does not always pay. Tuning
-lives in `engine/world/data/balance.json` (`qualifyingNoise`, `raceNoise`, `overtaking`, `tyres`),
+stopping early does not always pay. Showers (`engine/racing/weather.ts`) can wet the track, which
+slows slicks the most, makes intermediates and then full wets the quicker tyre, and brings more
+driver errors. Rain is off for now (`rainChanceMultiplier` is 0 under `weather` in the balance),
+until teams and the player can react to it. Tuning
+lives in `engine/world/data/balance.json` (`qualifyingNoise`, `raceNoise`, `overtaking`, `tyres`,
+`weather`),
 and `npm run simulate -- --race-outcomes` counts the races' outcomes: wins from pole and the front
 row, places moved, cars not classified, contact and the damage it does, penalties and the results they change,
 driver errors, safety cars, overtakes, places taken back, cars held up, lead changes, the winner's margin

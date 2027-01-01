@@ -4,11 +4,13 @@ import {
   byId,
   compoundsUsed,
   lastLapBeforeCliff,
+  meetsCompoundRule,
   nextCircuitIdOf,
   passOddsOnNextLap,
   safetyCarStopCostInSeconds,
   stintsOf,
   stopCostInSeconds,
+  wetnessOnLap,
   wingChangeInSeconds,
   type Career,
   type CarState,
@@ -379,11 +381,12 @@ export function liveRaceView(
   ): string {
     const state = car.lapStates[lapsCompleted];
     if (!circuit || !state || !ahead || lapsCompleted >= timeline.laps) return NO_VALUE;
+    const weather = timeline.raceStates[0]?.weather;
     const { passChance, advantageInSeconds } = passOddsOnNextLap(
       { ...state, fightBack: fightBackOf(car.entry.driverId, lapsCompleted) },
       /* The engine reads the gap from the two race times. */
       { ...ahead, raceTimeInSeconds: state.raceTimeInSeconds - intervalInSeconds },
-      circuit,
+      { circuit, wetness: weather ? wetnessOnLap(weather, lapsCompleted + 1) : 0 },
       world.balance,
     );
     const chance = passChance === null ? NO_VALUE : percent(passChance, 1);
@@ -700,15 +703,15 @@ export function pitCallView(
           ? `On ${COMPOUND_NAMES[compound]}, ${age}, before its cliff until lap ${cliffLap}.`
           : `On ${COMPOUND_NAMES[compound]}, ${age}, past its cliff: every lap now costs more.`;
 
-  const required = world.balance.pitRules.minimumDryCompounds;
+  const { pitRules } = world.balance;
   const used = compoundsUsed(car);
-  const planned = new Set([...used, ...car.plannedStops.map((stop) => stop.compound)]);
+  const planned = [...used, ...car.plannedStops.map((stop) => stop.compound)];
   const lastLapToStop = timeline.laps - 1;
   let warningLine: string | null = null;
-  if (used.length < required && callLap === lastLapToStop && boxFor === null) {
+  if (!meetsCompoundRule(used, pitRules) && callLap === lastLapToStop && boxFor === null) {
     warningLine = 'Last lap to stop: box now, or the car is disqualified at the flag.';
-  } else if (planned.size < required) {
-    warningLine = `The plan races on fewer than ${required} compounds: the car will be disqualified at the flag.`;
+  } else if (!meetsCompoundRule(planned, pitRules)) {
+    warningLine = `The plan races on fewer than ${pitRules.minimumDryCompounds} compounds: the car will be disqualified at the flag.`;
   }
 
   return {

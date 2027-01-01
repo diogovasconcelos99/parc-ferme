@@ -29,6 +29,7 @@ const circuit: Circuit = {
   laps: 40,
   pitLossInSeconds: 21,
   tyreStress: 4,
+  rainChance: 0,
 };
 const CAR_COUNT = 10;
 const PLAYER = 'e';
@@ -89,7 +90,7 @@ const callsFor = (seed: number): RaceCall[] =>
 
 /* What a finished race records, and how each car got there. */
 const outcomeOf = (race: RaceState) => ({
-  result: raceResultOf(race, [], balance.pitRules),
+  result: raceResultOf(race, [], balance),
   cars: race.cars.map(({ entry, raceTimeInSeconds, stopsMade, retiredOnLap }) => ({
     driverId: entry.driverId,
     raceTimeInSeconds,
@@ -378,13 +379,13 @@ describe('the two-compound rule at the flag', () => {
   }));
 
   it('disqualifies no car in a race with no calls: the result is the one a one-compound rule gives', () => {
-    const oneCompound = { minimumDryCompounds: 1 };
+    const oneCompound = { ...balance, pitRules: { minimumDryCompounds: 1 } };
     for (const seed of SEEDS) {
       for (const atFlag of [
         runToFlag(raceOn(seed), balance),
         runRace(playerRaceOf(raceOn(seed), PLAYER), balance, []),
       ]) {
-        const result = raceResultOf(atFlag, [], balance.pitRules);
+        const result = raceResultOf(atFlag, [], balance);
         expect(result).not.toHaveProperty('disqualified');
         expect(result).toEqual(raceResultOf(atFlag, [], oneCompound));
       }
@@ -396,7 +397,7 @@ describe('the two-compound rule at the flag', () => {
     for (const seed of SEEDS) {
       const atFlag = runRace(playerRaceOf(raceOn(seed), PLAYER), balance, stayingOutEveryLap);
       const player = playerOf(atFlag);
-      const result = raceResultOf(atFlag, [], balance.pitRules);
+      const result = raceResultOf(atFlag, [], balance);
 
       expect(player.stopsMade).toEqual([]);
       expect(result.classified).not.toContainEqual(player.entry);

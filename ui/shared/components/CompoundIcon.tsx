@@ -20,6 +20,10 @@ const LETTER_SHAPES: Readonly<Record<TyreCompound, ReactNode>> = {
   hard: (
     <path className={styles.line} strokeWidth="1.9" d="M-2.9-4.75V4.75M2.9-4.75V4.75M-2.9 0H2.9" />
   ),
+  intermediate: <path className={styles.line} strokeWidth="1.9" d="M0-4.75V4.75" />,
+  wet: (
+    <polygon points="-5.4,-4.75 -3.5,-4.75 -2.25,1.7 -0.8,-3.9 0.8,-3.9 2.25,1.7 3.5,-4.75 5.4,-4.75 3.2,4.75 1.4,4.75 0,-0.9 -1.4,4.75 -3.2,4.75" />
+  ),
 };
 
 interface CompoundIconProps {

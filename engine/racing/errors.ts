@@ -31,15 +31,34 @@ export function errorChancesPerLapOf(laps: number, errors: ErrorBalance): ErrorC
   };
 }
 
+/** What makes a driver likelier to err on a lap. */
+export interface ErrorConditions {
+  readonly isPastCliff: boolean;
+  /** Whether the track is wet enough for intermediates. */
+  readonly isWet: boolean;
+  /** Whether a wetter tyre than the one on the car is the quicker one. */
+  readonly isOnWrongTyre: boolean;
+}
+
 /**
  * The most a car's chance of erring on a lap can be, whatever its tyres. A roll at or above it is no
  * error, which settles nearly every lap without a look at the tyres.
  */
-export function highestErrorChanceOf(chances: ErrorChances, errors: ErrorBalance): number {
-  return (
-    (chances.retirement + chances.spin + chances.wideMoment) *
-    Math.max(1, errors.pastCliffTimeLossMultiplier, errors.pastCliffRetirementMultiplier)
+export function highestErrorChanceOf(
+  chances: ErrorChances,
+  isWet: boolean,
+  errors: ErrorBalance,
+): number {
+  const pastCliff = Math.max(
+    1,
+    errors.pastCliffTimeLossMultiplier,
+    errors.pastCliffRetirementMultiplier,
   );
+  const inTheWet = isWet
+    ? Math.max(1, errors.wetTimeLossMultiplier, errors.wetRetirementMultiplier) *
+      Math.max(1, errors.wrongTyreMultiplier)
+    : 1;
+  return (chances.retirement + chances.spin + chances.wideMoment) * pastCliff * inTheWet;
 }
 
 /** The rolls a car takes for its errors on a lap, each uniform in [0, 1). */
@@ -57,18 +76,27 @@ export interface DriverError extends IncidentOutcome {
 }
 
 /**
- * A car's error on a lap, or null when it makes none. Tyres past their cliff multiply the chance of
- * each kind by its own factor.
+ * A car's error on a lap, or null when it makes none. Tyres past their cliff and a wet track each
+ * multiply the chance of each kind by its own factor, and the wrong tyre for a wet track multiplies
+ * them all again.
  */
 export function errorOutcomeOf(
   { outcome, lostTime }: Pick<ErrorRolls, 'outcome' | 'lostTime'>,
   chances: ErrorChances,
-  isPastCliff: boolean,
+  { isPastCliff, isWet, isOnWrongTyre }: ErrorConditions,
   errors: ErrorBalance,
 ): DriverError | null {
-  const retirement = chances.retirement * (isPastCliff ? errors.pastCliffRetirementMultiplier : 1);
+  const wrongTyreMultiplier = isOnWrongTyre ? errors.wrongTyreMultiplier : 1;
+  const retirement =
+    chances.retirement *
+    (isPastCliff ? errors.pastCliffRetirementMultiplier : 1) *
+    (isWet ? errors.wetRetirementMultiplier : 1) *
+    wrongTyreMultiplier;
   if (outcome < retirement) return { kind: 'error', retired: true, lostTimeInSeconds: 0 };
-  const timeLossMultiplier = isPastCliff ? errors.pastCliffTimeLossMultiplier : 1;
+  const timeLossMultiplier =
+    (isPastCliff ? errors.pastCliffTimeLossMultiplier : 1) *
+    (isWet ? errors.wetTimeLossMultiplier : 1) *
+    wrongTyreMultiplier;
   const costingTime = (
     kind: DriverError['kind'],
     lostTimeRange: ErrorBalance['spinLostTime'],

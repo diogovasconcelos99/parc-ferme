@@ -1,4 +1,4 @@
-import type { TyreCompound } from '../../../engine';
+import { DRY_COMPOUNDS, type TyreCompound } from '../../../engine';
 import { COMPOUND_NAMES } from '../compounds';
 import styles from './CompoundButtons.module.css';
 import { CompoundIcon } from './CompoundIcon';
@@ -11,8 +11,6 @@ interface CompoundButtonsProps {
   readonly onPick: (compound: TyreCompound) => void;
 }
 
-const COMPOUNDS = Object.keys(COMPOUND_NAMES) as TyreCompound[];
-
 /** A round button per dry compound, in the compound's colour, with its letter. */
 export function CompoundButtons({
   groupLabel,
@@ -22,7 +20,7 @@ export function CompoundButtons({
 }: CompoundButtonsProps) {
   return (
     <div className={styles.circles} role="group" aria-label={groupLabel}>
-      {COMPOUNDS.map((compound) => (
+      {DRY_COMPOUNDS.map((compound) => (
         <button
           key={compound}
           type="button"

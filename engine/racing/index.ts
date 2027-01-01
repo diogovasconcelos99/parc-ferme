@@ -35,12 +35,12 @@ export {
   lapsToFlag,
   passOddsOnNextLap,
   raceResultOf,
-  raceWeatherOf,
   runToFlag,
   stepLap,
   strategyProblems,
 } from './raceState';
-export { wetnessOnLap } from './weather';
+export { raceWeatherOf, wetnessOnLap } from './weather';
+export { forecastOf, type Forecast } from './forecast';
 export {
   circuitSchema,
   DRY_COMPOUNDS,

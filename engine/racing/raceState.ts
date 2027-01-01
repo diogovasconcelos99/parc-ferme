@@ -6,7 +6,7 @@
  * race result: seasons race this way, through `simulateRace`.
  *
  * All of a race's randomness comes from its seed, after the draws qualifying and the AI strategies
- * take from it (see weekendDraws.ts), and each car's draws on each lap are picked by its grid slot
+ * take from it (see raceDraws.ts), and each car's draws on each lap are picked by its grid slot
  * and the lap alone (`floatAtDraw`), so the same seed and actions always give the same race, and
  * changing one car's strategy never changes another car's luck.
  */
@@ -28,6 +28,7 @@ import {
   wingChangeInSeconds,
 } from './damage';
 import { errorChancesPerLapOf, errorOutcomeOf, highestErrorChanceOf } from './errors';
+import { forecastOf, isWetAhead } from './forecast';
 import {
   MOST_SPOTS_PER_CIRCUIT,
   overtakingSpotsOf,
@@ -36,14 +37,33 @@ import {
 } from './overtakingSpots';
 import { carAndDriverPace, carRatingsOf } from './pace';
 import { penaltiesAfterStop, penaltyForContact, pendingPenaltyInSeconds } from './penalties';
+import {
+  blameDrawOf,
+  CONTACT_DRAWS_PER_SPOT,
+  DRAWS_PER_CAR_LAP,
+  ERROR_DRAWS_PER_CAR_LAP,
+  firstBattleDraw,
+  firstDamageDrawOf,
+  firstErrorDraw,
+  firstGapDraw,
+  firstSafetyCarDrawOfLap,
+  PACE_NOISE_DRAWS,
+  PASS_DRAWS_PER_CAR_LAP,
+  SAFETY_CAR_DRAWS_PER_CAR_LAP,
+  SAFETY_CAR_DRAWS_PER_LAP,
+  weatherStopDrawOf,
+} from './raceDraws';
 import { lapNoiseDeviationInSeconds, noisyFollowingGapInSeconds } from './raceNoise';
 import {
+  gainToBoxForWeatherInSeconds,
   gainToBoxInSeconds,
   isSlowedBySafetyCar,
   lastLapPitLossInSeconds,
+  racingAgainFromLap,
   safetyCarAfterCall,
   safetyCarBroughtOut,
   safetyCarPitLossInSeconds,
+  safetyCarStopCostInSeconds,
   safetyCarUntilQueueCloses,
   settleSafetyCarLap,
   slowedFinishInSeconds,
@@ -60,13 +80,17 @@ import {
   type RaceAction,
   type RaceResult,
   type RaceState,
-  type RaceWeather,
   type SafetyCar,
   type Strategy,
 } from './schema';
 import { strategyCode } from './strategyCode';
 import { stopsAfterStayingOut } from './stayingOut';
-import { stopOnLapPlanner, stopsWithNextBroughtForward } from './strategyOptions';
+import {
+  replanStops,
+  stopOnLapPlanner,
+  stopsWithNextBroughtForward,
+  withNextStopMissed,
+} from './strategyOptions';
 import {
   gapShareOf,
   passChanceOf,
@@ -78,6 +102,7 @@ import {
   circuitLapValues,
   compoundsUsed,
   currentCompound,
+  isChangeForWeather,
   isPastCliff,
   isWrongTyreForWet,
   lapTime,
@@ -85,7 +110,7 @@ import {
   stopCostInSeconds,
   type CircuitLapValues,
 } from './tyres';
-import { isWetRace, weatherOf, wetnessOnLap } from './weather';
+import { isWetRace, raceWeatherOf, wetnessOnLap } from './weather';
 import { firstRaceDraw } from './weekendDraws';
 
 export interface RaceSetup {
@@ -145,116 +170,8 @@ interface LapRun extends BattleRun {
   damage: CarDamage | null;
 }
 
-/*
- * The draws a race takes from its seed, from `firstRaceDraw` on: first each car's pace noise for
- * the race, in grid order, then, lap by lap, each car's failure roll and lap noise. After those of
- * every lap come each car's pass rolls, one a lap, so races without a pass chance never use them.
- * The sector times' draws follow, then each car's rolls at the overtaking spots, and then, one a
- * lap, how close each car follows when it is held up. Last come each car's rolls for contact at
- * the overtaking spots, and after them each car's rolls for its own errors, lap by lap, so a race
- * without crashes or errors draws everything else just the same. The safety car's rolls follow, lap
- * by lap: the lap's own, then each car's. Then come each car's rolls for the damage its moves do, to
- * itself and to the car it was passing, and after them the ones for who is to blame for contact in
- * them. The weather's rolls come last, as many whatever it does.
- */
-const PACE_NOISE_DRAWS = 12;
-const DRAWS_PER_CAR_LAP = 3;
-const PASS_DRAWS_PER_CAR_LAP = 1;
-const CONTACT_DRAWS_PER_SPOT = 5;
-const ERROR_DRAWS_PER_CAR_LAP = 3;
-/* Whether it comes out, then two for how long it stays. */
-const SAFETY_CAR_DRAWS_PER_LAP = 3;
-/* Where a car that breaks down on the lap stops, and how much its team must gain to box. */
-const SAFETY_CAR_DRAWS_PER_CAR_LAP = 2;
-/* The kind of damage and how bad it is, for each of the two cars. */
-const DAMAGE_DRAWS_PER_SPOT = 4;
-/* Whose fault it was. */
-const BLAME_DRAWS_PER_SPOT = 1;
-/** The draws each car's sector times take on each lap, after every other draw of the race. */
-export const SECTOR_DRAWS_PER_CAR_LAP = 3;
 /* Two uniform draws minus 1 spread with a standard deviation of 1 / sqrt(6): this makes it 1. */
 const TRIANGULAR_SCALE = Math.sqrt(6);
-
-/** Where the draws for sector times start: after every draw the race itself takes. */
-export function firstSectorDraw(carCount: number, laps: number): number {
-  return (
-    firstRaceDraw(carCount) +
-    carCount * (PACE_NOISE_DRAWS + laps * (DRAWS_PER_CAR_LAP + PASS_DRAWS_PER_CAR_LAP))
-  );
-}
-
-/* Where the rolls at overtaking spots start: after the sector times' draws. */
-function firstBattleDraw(carCount: number, laps: number): number {
-  return firstSectorDraw(carCount, laps) + carCount * laps * SECTOR_DRAWS_PER_CAR_LAP;
-}
-
-/* Where the rolls for how close held-up cars follow start: after the rolls at spots. */
-function firstGapDraw(carCount: number, laps: number): number {
-  return firstBattleDraw(carCount, laps) + carCount * laps * MOST_SPOTS_PER_CIRCUIT;
-}
-
-/* Where the rolls for drivers' errors start: after the rolls for contact. */
-function firstErrorDraw(carCount: number, laps: number): number {
-  return (
-    firstGapDraw(carCount, laps) +
-    carCount * laps * (1 + MOST_SPOTS_PER_CIRCUIT * CONTACT_DRAWS_PER_SPOT)
-  );
-}
-
-/* Where the safety car's rolls for a lap start: after the rolls for drivers' errors. */
-function firstSafetyCarDrawOfLap(carCount: number, laps: number, lap: number): number {
-  return (
-    firstErrorDraw(carCount, laps) +
-    carCount * laps * ERROR_DRAWS_PER_CAR_LAP +
-    (lap - 1) * (SAFETY_CAR_DRAWS_PER_LAP + carCount * SAFETY_CAR_DRAWS_PER_CAR_LAP)
-  );
-}
-
-/* Where a car's rolls for damage at a spot start: after the safety car's rolls for every lap. */
-function firstDamageDrawOf(
-  { circuit, cars }: Pick<RaceState, 'circuit' | 'cars'>,
-  lap: number,
-  { gridSlot }: Pick<CarState, 'gridSlot'>,
-  spotIndex: number,
-): number {
-  const spotsBefore = ((lap - 1) * cars.length + gridSlot) * MOST_SPOTS_PER_CIRCUIT + spotIndex;
-  return (
-    firstSafetyCarDrawOfLap(cars.length, circuit.laps, circuit.laps + 1) +
-    spotsBefore * DAMAGE_DRAWS_PER_SPOT
-  );
-}
-
-/* Where a car's roll for the blame at a spot is: after the rolls for damage on every lap. */
-function blameDrawOf(
-  race: Pick<RaceState, 'circuit' | 'cars'>,
-  lap: number,
-  { gridSlot }: Pick<CarState, 'gridSlot'>,
-  spotIndex: number,
-): number {
-  const { circuit, cars } = race;
-  const spotsBefore = ((lap - 1) * cars.length + gridSlot) * MOST_SPOTS_PER_CIRCUIT + spotIndex;
-  return (
-    firstDamageDrawOf(race, circuit.laps + 1, { gridSlot: 0 }, 0) +
-    spotsBefore * BLAME_DRAWS_PER_SPOT
-  );
-}
-
-/**
- * The weather a race will have, known from its seed before the race exists. Its rolls come after every
- * other one of the race, so that rain never moves another roll.
- */
-export function raceWeatherOf(
-  seed: number,
-  circuit: Pick<Circuit, 'laps' | 'rainChance'>,
-  carCount: number,
-  { weather }: Pick<RaceBalance, 'weather'>,
-): RaceWeather {
-  const { laps } = circuit;
-  const firstDraw =
-    firstSafetyCarDrawOfLap(carCount, laps, laps + 1) +
-    laps * carCount * MOST_SPOTS_PER_CIRCUIT * (DAMAGE_DRAWS_PER_SPOT + BLAME_DRAWS_PER_SPOT);
-  return weatherOf(circuit, weather, (draw) => floatAtDraw(seed, firstDraw + draw));
-}
 
 /* One of a car's own rolls for the safety car on a lap: `draw` counts them from 0. */
 function safetyCarRollOf(
@@ -650,12 +567,11 @@ export function isRaceFinished(race: Pick<RaceState, 'lapsCompleted' | 'circuit'
 function advanceLap(race: WorkingRace, balance: RaceBalance, options: LapOptions = {}): void {
   const { circuit, seed } = race;
   const lap = race.lapsCompleted + 1;
+  if (race.safetyCar && lap > race.safetyCar.lastLap) race.safetyCar = undefined;
+  planForWeather(race, lap, balance, options);
   if (race.safetyCar) {
-    if (lap <= race.safetyCar.lastLap) {
-      advanceSafetyCarLap(race, race.safetyCar, balance, options);
-      return;
-    }
-    race.safetyCar = undefined;
+    advanceSafetyCarLap(race, race.safetyCar, balance, options);
+    return;
   }
   const carCount = race.cars.length;
   const firstDrawOfLap =
@@ -804,6 +720,43 @@ function advanceLap(race: WorkingRace, balance: RaceBalance, options: LapOptions
   completeLap(race, { finishers, newlyRetired, retiredBefore }, balance);
   givePenalties(race, spots, balance);
   if (race.safetyCar) prepareNextSafetyCarLap(race, race.safetyCar, balance, options);
+}
+
+/*
+ * While the track is wet or rain is ahead, every team plans its stops to the flag on the forecast,
+ * when its car starts a lap on new tyres: at the start of the race, when the forecast comes in, and
+ * after each stop. Each misses the best lap for its next one by a random lap or so (see
+ * `withNextStopMissed`). A player's call for the lap comes first.
+ */
+function planForWeather(
+  race: WorkingRace,
+  lap: number,
+  balance: RaceBalance,
+  { calledDriverId, safetyCarCall }: LapOptions,
+): void {
+  const { circuit, seed } = race;
+  const forecast = forecastOf(race.weather);
+  if (!isWetAhead(forecast, lap)) return;
+  /* Behind the safety car every tyre laps the same, so they plan from when they expect to race. */
+  const fromLap = race.safetyCar ? racingAgainFromLap(race.safetyCar, lap, balance.safetyCar) : lap;
+  if (fromLap > circuit.laps) return;
+  for (const car of race.cars) {
+    if (car.retiredOnLap !== null || car.tyreAge !== 0) continue;
+    const { driverId } = car.entry;
+    if (driverId === calledDriverId || driverId === safetyCarCall?.driverId) continue;
+    const compound = currentCompound(car);
+    if (compound === null) continue;
+    const stops = replanStops(
+      { compound, tyreAge: fromLap - lap },
+      fromLap,
+      compoundsUsed(car),
+      circuit,
+      balance,
+      { damage: car.damage, forecast },
+    );
+    const roll = floatAtDraw(seed, weatherStopDrawOf(race, car));
+    car.plannedStops = withNextStopMissed(stops, fromLap, roll, circuit, balance.aiStrategy);
+  }
 }
 
 /* Clears what a car's stop on the lap before left for its timing. */
@@ -955,6 +908,7 @@ function givePenalties(
         fromLap: lap + 1,
         plannedStops,
         windowInSeconds: balance.penalties.earlierStopWindowInSeconds,
+        forecast: forecastOf(race.weather),
       },
       circuit,
       balance,
@@ -1058,7 +1012,7 @@ function safetyCarCallOf(
   balance: RaceBalance,
   { calledDriverId, safetyCarCall }: LapOptions,
 ): SafetyCarCall<LapRun> {
-  const stopsOf = teamStopsOnLap(race, calledOnLap, balance);
+  const stopsOf = teamStopsOnLap(race, { calledOnLap }, calledOnLap, balance);
   /* When a car that stays out puts damage done earlier on the lap right, if it does. */
   const repairStopsOf = ({ car, damage }: LapRun) =>
     damage && damage !== car.damage
@@ -1120,13 +1074,14 @@ function pitLossOf(
  */
 function planStopsOnNextLap(
   race: WorkingRace,
-  { firstPitEntryLaps }: SafetyCar,
+  safetyCar: SafetyCar,
   balance: RaceBalance,
   { safetyCarCall }: LapOptions,
 ): void {
+  const { firstPitEntryLaps } = safetyCar;
   const nextLap = race.lapsCompleted + 1;
   if (!Object.values(firstPitEntryLaps).includes(nextLap)) return;
-  const stopsOf = teamStopsOnLap(race, nextLap, balance);
+  const stopsOf = teamStopsOnLap(race, safetyCar, nextLap, balance);
   for (const car of race.cars) {
     const { driverId } = car.entry;
     if (car.retiredOnLap !== null || driverId === safetyCarCall?.driverId) continue;
@@ -1169,16 +1124,24 @@ function prepareNextSafetyCarLap(
 
 /*
  * How each team decides whether to box on a lap with the safety car out, before that lap ends: the
- * car's stops when it does, or null to keep its plan. A car already stopping on the lap keeps it.
- * A penalty to serve is one more reason to box: the field closes up afterwards, so serving it now
+ * car's stops when it does, or null to keep its plan. A car already stopping on the lap keeps it. A
+ * penalty to serve is one more reason to box: the field closes up afterwards, so serving it now
  * costs next to nothing, and later or at the flag all of it.
+ *
+ * A stop that changes tyres for the weather would be made anyway, now or once racing starts again,
+ * so the team compares the two: what the cheaper stop saves against what the wrong tyre costs after
+ * the restart. It wants less of a gain for it than for any other stop.
  */
 function teamStopsOnLap(
   race: WorkingRace,
+  safetyCar: Pick<SafetyCar, 'calledOnLap'>,
   lap: number,
   balance: RaceBalance,
 ): (car: WorkingCar, damage: CarDamage | null) => readonly PlannedStop[] | null {
-  const stopOf = stopOnLapPlanner(race.circuit, balance);
+  const { circuit } = race;
+  const forecast = forecastOf(race.weather);
+  const stopOf = stopOnLapPlanner(circuit, balance, { forecast, safetyCar });
+  const isOutLapRaced = racingAgainFromLap(safetyCar, lap, balance.safetyCar) === lap + 1;
   return (car, damage) => {
     const compound = currentCompound(car);
     if (compound === null || isStoppingOn(car, lap)) return null;
@@ -1192,6 +1155,13 @@ function teamStopsOnLap(
     const roll = safetyCarRollOf(race, lap, car, 1);
     const gainInSeconds =
       stop.gainInSeconds + pendingPenaltyInSeconds(race.penalties, car.entry.driverId);
+    const [nextStop] = stop.stops;
+    if (nextStop && isChangeForWeather(compound, nextStop.compound)) {
+      const costInSeconds = safetyCarStopCostInSeconds(circuit, balance, { isOutLapRaced });
+      return gainInSeconds - costInSeconds > gainToBoxForWeatherInSeconds(roll, balance.safetyCar)
+        ? stop.stops
+        : null;
+    }
     return gainInSeconds > gainToBoxInSeconds(roll, balance.safetyCar) ? stop.stops : null;
   };
 }
@@ -1211,7 +1181,7 @@ interface DamagePlans {
  * weigh: no stop helps floor damage, and a car already stopping on the lap keeps its plan.
  */
 function damagePlansOf(
-  { circuit }: Pick<WorkingRace, 'circuit'>,
+  { circuit, weather }: Pick<WorkingRace, 'circuit' | 'weather'>,
   lap: number,
   car: WorkingCar,
   damage: CarDamage,
@@ -1220,10 +1190,7 @@ function damagePlansOf(
   const compound = currentCompound(car);
   if (compound === null || isStoppingOn(car, lap)) return null;
   if (damage.frontWingInSecondsPerLap === 0 && damage.blownTyreInSecondsPerLap === 0) return null;
-  const stop = stopOnLapPlanner(
-    circuit,
-    balance,
-  )({
+  const stop = stopOnLapPlanner(circuit, balance, { forecast: forecastOf(weather) })({
     tyresOn: { compound, tyreAge: car.tyreAge },
     lap,
     usedCompounds: compoundsUsed(car),
@@ -1245,13 +1212,16 @@ function damagePlansOf(
  * team that would have boxed waits a while before its next stop (`stopsAfterStayingOut`).
  */
 function stopsOfPlayerStayingOut(
-  { circuit }: Pick<WorkingRace, 'circuit'>,
+  { circuit, weather }: Pick<WorkingRace, 'circuit' | 'weather'>,
   lap: number,
   { car, damage, plannedStops }: Pick<LapRun, 'car' | 'damage' | 'plannedStops'>,
   { stayingOut, wouldBox }: Pick<DamagePlans, 'stayingOut'> & { readonly wouldBox: boolean },
   balance: RaceBalance,
 ): readonly PlannedStop[] {
-  if (wouldBox) return stopsAfterStayingOut({ circuit, lap, car, damage }, balance);
+  if (wouldBox) {
+    const forecast = forecastOf(weather);
+    return stopsAfterStayingOut({ circuit, lap, car, damage, forecast }, balance);
+  }
   return stayingOut ?? plannedStops;
 }
 

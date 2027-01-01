@@ -6,6 +6,7 @@ import {
   byId,
   compoundsUsed,
   currentCompound,
+  forecastOf,
   damageLossInSecondsPerLap,
   nextCircuitIdOf,
   safetyCarStopCostInSeconds,
@@ -126,9 +127,12 @@ export function pitPlansView(
 
   function teamsCompound(): TyreCompound | undefined {
     if (!circuit || !atLapStart || !tyresOn) return undefined;
+    const atStart = timeline.raceStates[0];
+    const outlook = atStart && { forecast: forecastOf(atStart.weather), safetyCar };
     const stop = stopOnLapPlanner(
       circuit,
       balance,
+      outlook,
     )({
       tyresOn: { compound: tyresOn, tyreAge: atLapStart.tyreAge },
       lap,

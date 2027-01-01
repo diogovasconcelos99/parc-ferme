@@ -3,19 +3,29 @@
  * is as wet as one value from 0 to 1, which every car gets alike on the same lap. What a wet track
  * costs each tyre is in tyres.ts, and what it does to drivers in errors.ts.
  */
-import { integerPower, wholeRoot } from '../shared';
+import { floatAtDraw, integerPower, wholeRoot } from '../shared';
 import type { RaceBalance, WeatherBalance } from './balance';
+import {
+  firstWeatherDraw,
+  MOST_SHOWERS,
+  WEATHER_DRAWS_PER_RACE,
+  WEATHER_DRAWS_PER_SHOWER,
+} from './raceDraws';
 import type { Circuit, RaceWeather, Shower } from './schema';
 
-/* A race has two showers at the most, and takes the rolls of both whatever the weather. */
-const MOST_SHOWERS = 2;
-/* The race's rain chance, whether it rains, and whether a second shower comes. */
-const DRAWS_PER_RACE = 3;
-/* Its length, its start, and two for its strength. */
-const DRAWS_PER_SHOWER = 4;
-
-/** The rolls a race takes for its weather: always as many, so rolls after them never move. */
-export const WEATHER_DRAWS = DRAWS_PER_RACE + MOST_SHOWERS * DRAWS_PER_SHOWER;
+/**
+ * The weather a race will have, known from its seed before the race exists. Its rolls come after
+ * every roll of its laps, so that rain never moves another one.
+ */
+export function raceWeatherOf(
+  seed: number,
+  circuit: Pick<Circuit, 'laps' | 'rainChance'>,
+  carCount: number,
+  { weather }: Pick<RaceBalance, 'weather'>,
+): RaceWeather {
+  const firstDraw = firstWeatherDraw(carCount, circuit.laps);
+  return weatherOf(circuit, weather, (draw) => floatAtDraw(seed, firstDraw + draw));
+}
 
 /**
  * A race's weather, from its rolls: `rollOf` gives roll number `draw`, from 0 up to
@@ -52,7 +62,7 @@ function showersOf(
   const between = (least: number, most: number, share: number) => least + (most - least) * share;
   const count = rollOf(2) < balance.secondShowerChance ? MOST_SHOWERS : 1;
   return Array.from({ length: count }, (_, index): Shower => {
-    const firstDraw = DRAWS_PER_RACE + index * DRAWS_PER_SHOWER;
+    const firstDraw = WEATHER_DRAWS_PER_RACE + index * WEATHER_DRAWS_PER_SHOWER;
     const startsAtLap =
       laps * between(balance.earliestStartShare, balance.latestStartShare, rollOf(firstDraw + 1));
     /* The roll to the power 1.8, so that long showers are rarer than short ones. */

@@ -76,7 +76,9 @@
     "queueGapInSeconds": 0.5,
     "pitLossShare": 0.65,
     "leastGainToBoxInSeconds": 3,
-    "mostGainToBoxInSeconds": 18
+    "mostGainToBoxInSeconds": 18,
+    "leastGainToBoxForWeatherInSeconds": 0,
+    "mostGainToBoxForWeatherInSeconds": 8
   },
   "weather": {
     "rainChanceMultiplier": 0,
@@ -140,7 +142,8 @@
   },
   "aiStrategy": {
     "planWindowInSeconds": 2,
-    "maxStopLapShift": 1
+    "maxStopLapShift": 1,
+    "maxWeatherStopLapShift": 1
   },
   "seasonForm": 2,
   "development": {

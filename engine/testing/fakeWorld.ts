@@ -67,6 +67,8 @@ export const fakeBalance: Balance = {
     pitLossShare: 0.65,
     leastGainToBoxInSeconds: 2,
     mostGainToBoxInSeconds: 20,
+    leastGainToBoxForWeatherInSeconds: 0,
+    mostGainToBoxForWeatherInSeconds: 8,
   },
   weather: {
     rainChanceMultiplier: 0,
@@ -125,7 +127,7 @@ export const fakeBalance: Balance = {
     },
   },
   pitRules: { minimumDryCompounds: 2 },
-  aiStrategy: { planWindowInSeconds: 2, maxStopLapShift: 1 },
+  aiStrategy: { planWindowInSeconds: 2, maxStopLapShift: 1, maxWeatherStopLapShift: 2 },
   seasonForm: 2.5,
   development: {
     yearlySwing: 1,

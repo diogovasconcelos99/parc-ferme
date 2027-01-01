@@ -12,6 +12,7 @@ vi.mock('./tyres');
 
 const circuit = { id: 'ring', laps: 50 } as Circuit;
 const car = { tyreAge: 11 } as CarState;
+const dry = { showers: [], wetnessByLap: Array<number>(50).fill(0) };
 const plan = [{ lap: 30, compound: 'hard' as const }];
 const bentWing: CarDamage = {
   permanentInSecondsPerLap: 0,
@@ -21,8 +22,8 @@ const bentWing: CarDamage = {
 const blownTyre: CarDamage = { ...bentWing, blownTyreInSecondsPerLap: 24.5 };
 
 /* The first lap the team may stop on, for a car that stayed out on lap 12. */
-const earliestStopLapWith = (damage: CarDamage | null) => {
-  stopsAfterStayingOut({ circuit, lap: 12, car, damage }, fakeBalance);
+const earliestStopLapWith = (damage: CarDamage | null, forecast = dry) => {
+  stopsAfterStayingOut({ circuit, lap: 12, car, damage, forecast }, fakeBalance);
   return vi.mocked(replanStops).mock.lastCall?.[5]?.earliestStopLap;
 };
 
@@ -36,16 +37,16 @@ beforeEach(() => {
 
 describe('stopsAfterStayingOut', () => {
   it('plans the laps after the one stayed out on, on tyres a lap older, with the damage', () => {
-    expect(stopsAfterStayingOut({ circuit, lap: 12, car, damage: bentWing }, fakeBalance)).toBe(
-      plan,
-    );
+    const input = { circuit, lap: 12, car, damage: bentWing, forecast: dry };
+
+    expect(stopsAfterStayingOut(input, fakeBalance)).toBe(plan);
     expect(replanStops).toHaveBeenCalledExactlyOnceWith(
       { compound: 'soft', tyreAge: 12 },
       13,
       ['soft'],
       circuit,
       fakeBalance,
-      { earliestStopLap: 40, damage: bentWing },
+      { earliestStopLap: 40, damage: bentWing, forecast: dry },
     );
   });
 
@@ -68,8 +69,21 @@ describe('stopsAfterStayingOut', () => {
     expect(earliestStopLapWith(blownTyre)).toBe(13);
   });
 
+  it("waits only a few laps with rain ahead, which the tyres' cliff says nothing about", () => {
+    const wetFrom = (firstWetLap: number) => ({
+      showers: [],
+      wetnessByLap: dry.wetnessByLap.map((_, index) => (index + 1 === firstWetLap ? 0.4 : 0)),
+    });
+
+    expect(earliestStopLapWith(null, wetFrom(20))).toBe(12 + LAPS_TO_WAIT_AFTER_STAYING_OUT);
+    expect(earliestStopLapWith(blownTyre, wetFrom(20))).toBe(13);
+    expect(earliestStopLapWith(null, wetFrom(12))).toBe(40);
+  });
+
   it('plans none after the last lap', () => {
-    expect(stopsAfterStayingOut({ circuit, lap: 50, car, damage: null }, fakeBalance)).toEqual([]);
+    const input = { circuit, lap: 50, car, damage: null, forecast: dry };
+
+    expect(stopsAfterStayingOut(input, fakeBalance)).toEqual([]);
     expect(replanStops).not.toHaveBeenCalled();
   });
 });

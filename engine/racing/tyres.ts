@@ -89,6 +89,20 @@ export function wetTrackLossInSeconds(
   return atVeryWet + wetLossInSeconds * (wetness - veryWetFrom);
 }
 
+/** The quickest tyre of the two for a wet track, or null where slicks are quicker than both. */
+export function wetTyreFor(
+  wetness: number,
+  { wetTrack }: Pick<TyreBalance, 'wetTrack'>,
+): 'intermediate' | 'wet' | null {
+  if (wetness < wetTrack.wetFrom) return null;
+  return wetness < wetTrack.veryWetFrom ? 'intermediate' : 'wet';
+}
+
+/** Whether a change of tyres is one for the weather: to or from intermediates or full wets. */
+export function isChangeForWeather(from: TyreCompound, to: TyreCompound): boolean {
+  return from !== to && (isWetCompound(from) || isWetCompound(to));
+}
+
 /** Whether a wetter tyre is the quicker one on a track this wet. */
 export function isWrongTyreForWet(
   compound: TyreCompound,

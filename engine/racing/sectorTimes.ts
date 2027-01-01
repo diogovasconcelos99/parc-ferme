@@ -7,7 +7,7 @@ import { floatAtDraw } from '../shared';
 import type { RaceBalance } from './balance';
 import { overtakingSpotsOf } from './overtakingSpots';
 import { lapNoiseDeviationInSeconds } from './raceNoise';
-import { firstSectorDraw, SECTOR_DRAWS_PER_CAR_LAP } from './raceState';
+import { firstSectorDraw, SECTOR_DRAWS_PER_CAR_LAP } from './raceDraws';
 import { lastLapPitLossInSeconds } from './safetyCar';
 import type { CarDamage, CarState, Incident, OvertakingMove, RaceState } from './schema';
 import { circuitLapValues } from './tyres';

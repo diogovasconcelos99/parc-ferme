@@ -31,11 +31,15 @@ function car(driverId: string, gridSlot: number, raceTimeInSeconds: number): Car
   } as unknown as CarState;
 }
 
+/* The race after a lap, each car with the laps it has completed by then. */
 function race(lapsCompleted: number, cars: CarState[], seed = 7): RaceState {
   return {
     seed,
     lapsCompleted,
-    cars,
+    cars: cars.map((raceCar) => ({
+      ...raceCar,
+      lapsCompleted: raceCar.retiredOnLap === null ? lapsCompleted : raceCar.retiredOnLap - 1,
+    })),
     circuit: { laps: 50, pitLossInSeconds: PIT_LOSS, tyreStress: 3 },
   } as unknown as RaceState;
 }
@@ -312,7 +316,7 @@ describe('a lap with contact', () => {
 
     it('does not hold up a car behind it before the spot', () => {
       vi.mocked(lapNoiseDeviationInSeconds).mockReturnValue(0);
-      const bob = { ...car('bob', 1, 92), lastLapSpotTimesInSeconds: [38] };
+      const bob = { ...car('bob', 1, 92), lapsCompleted: 1, lastLapSpotTimesInSeconds: [38] };
 
       const times = lapTimingPointsOf(
         race(0, [car('ann', 0, 0), car('bob', 1, 2)]),

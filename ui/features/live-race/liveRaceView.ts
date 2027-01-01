@@ -35,7 +35,7 @@ import { fastestLapsOf, lapTimesInMilliseconds, type FastestLap } from './timeli
 import { fightBacksOf, type FightBack } from './timeline/fightBacks';
 import { sectorCellsOf, type SectorCell, type SectorMark } from './timing-tower/sectorCells';
 import { penaltyAtStopOn, pendingPenaltyAt, placeWithPenalties } from './timeline/penalties';
-import { raceAt, type CarTimeline, type RaceTimeline } from './timeline/raceTimeline';
+import { hasTakenFlag, raceAt, type CarTimeline, type RaceTimeline } from './timeline/raceTimeline';
 import { isSlowedLap, safetyCarAt, type SafetyCarPeriod } from './timeline/safetyCarPeriods';
 import { weatherStripView, type WeatherStripView } from './weather-strip/weatherStripView';
 import { isTeamsChoice, lapBeforePenalty, playerCarAt, type RaceNow } from './pit-wall/teamStops';
@@ -60,7 +60,7 @@ export interface LiveRaceRow {
    * for none, and for a car that is out or disqualified.
    */
   readonly penaltyInSeconds: number;
-  /** True once a car has run every lap. */
+  /** True once a car has run its last lap. */
   readonly tookFlag: boolean;
   /** The winner's time for the whole race, "1:31:04.2", once they take the flag. Null otherwise. */
   readonly raceTime: string | null;
@@ -248,13 +248,12 @@ export function liveRaceView(
     const ahead = classified[index - 1];
     const timeAt = (other: CarTimeline) => other.timingTimesInSeconds[pointsPassed] ?? 0;
     const intervalInSeconds = ahead ? timeAt(car) - timeAt(ahead.car) : null;
+    const tookFlag = hasTakenFlag({ car, lapsCompleted });
     return {
       ...namesOfCar(car),
-      tookFlag: lapsCompleted === timeline.laps,
+      tookFlag,
       raceTime:
-        index === 0 && lapsCompleted === timeline.laps
-          ? raceTimeOf(car.lineTimesInSeconds[lapsCompleted] ?? 0)
-          : null,
+        index === 0 && tookFlag ? raceTimeOf(car.lineTimesInSeconds[lapsCompleted] ?? 0) : null,
       position: index + 1,
       placesGained: (car.lapStates[lapsCompleted]?.gridSlot ?? index) - index,
       disqualified: false,
@@ -266,7 +265,7 @@ export function liveRaceView(
       lastLapBest: lastLapBestOf(timeline, car, lapsCompleted, fastestLap),
       cleanAirLap: cleanAirLapOf(car.lapStates[lapsCompleted]),
       passChance:
-        ahead && intervalInSeconds !== null && !safetyCar
+        ahead && intervalInSeconds !== null && !safetyCar && !tookFlag
           ? passChanceOf(
               car,
               lapsCompleted,
@@ -385,7 +384,7 @@ export function liveRaceView(
     intervalInSeconds: number,
   ): string {
     const state = car.lapStates[lapsCompleted];
-    if (!circuit || !state || !ahead || lapsCompleted >= timeline.laps) return NO_VALUE;
+    if (!circuit || !state || !ahead) return NO_VALUE;
     const weather = timeline.raceStates[0]?.weather;
     const { passChance, advantageInSeconds } = passOddsOnNextLap(
       { ...state, fightBack: fightBackOf(car.entry.driverId, lapsCompleted) },
@@ -775,7 +774,7 @@ export function pitCallView(
     PitCallView,
     'stopCost' | 'stopCostNote' | 'stopCostIncludes' | 'isStopCheaper'
   > {
-    if (!player || !car || !circuit || player.lapsCompleted >= timeline.laps) {
+    if (!player || !car || !circuit || hasTakenFlag(player)) {
       return { stopCost: null, stopCostNote: null, stopCostIncludes: null, isStopCheaper: false };
     }
     const included = [

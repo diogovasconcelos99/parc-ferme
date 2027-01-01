@@ -13,6 +13,7 @@ export const car = (
   wideMomentChancePerLap: 0,
   spinChancePerLap: 0,
   retiringErrorChancePerLap: 0,
+  lapsCompleted: 0,
   raceTimeInSeconds: 0,
   cleanAirLastLapInSeconds: null,
   startingCompound: 'soft',
@@ -25,7 +26,10 @@ export const car = (
   ...overrides,
 });
 
-/** Builds the states of one race of `laps` laps: the cars after so many of them. */
+/**
+ * Builds the states of one race of `laps` laps: the cars after so many of them, each with the laps it
+ * has completed by then.
+ */
 export const raceRoundEast =
   (laps: number) =>
   (lapsCompleted: number, cars: CarState[]): RaceState => ({
@@ -40,7 +44,10 @@ export const raceRoundEast =
     },
     seed: 1,
     lapsCompleted,
-    cars,
+    cars: cars.map((raceCar) => ({
+      ...raceCar,
+      lapsCompleted: raceCar.retiredOnLap === null ? lapsCompleted : raceCar.retiredOnLap - 1,
+    })),
     safetyCars: [],
     penalties: [],
     fastestLap: null,

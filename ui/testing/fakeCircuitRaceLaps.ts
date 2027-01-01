@@ -56,6 +56,7 @@ export const fakeCrashRaceLaps: RaceState[] = fakeCircuitRaceLaps.map((lapState)
   const cars = lapState.cars.map((raceCar) =>
     raceCar.entry.driverId === 'carl'
       ? car('carl', 2, {
+          lapsCompleted: 1,
           raceTimeInSeconds: 104,
           tyreAge: 1,
           retiredOnLap: 2,

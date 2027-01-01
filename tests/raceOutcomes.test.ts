@@ -9,7 +9,7 @@ import {
   undercutsOf,
 } from '../scripts/raceOutcomes';
 
-/* A car known only by its id, with the stops it has made and whether it has broken down. */
+/* A car after a lap, known only by its id, with its stops and whether it broke down on that lap. */
 const car = (id: string, stops = 0, retiredOnLap: number | null = null): CarState => ({
   entry: { driverId: id, teamId: `team-${id}` },
   gridSlot: 0,
@@ -18,6 +18,7 @@ const car = (id: string, stops = 0, retiredOnLap: number | null = null): CarStat
   wideMomentChancePerLap: 0,
   spinChancePerLap: 0,
   retiringErrorChancePerLap: 0,
+  lapsCompleted: retiredOnLap === null ? 1 : 0,
   raceTimeInSeconds: 0,
   cleanAirLastLapInSeconds: null,
   startingCompound: 'medium',
@@ -41,7 +42,7 @@ const raceOf = (...cars: CarState[]): RaceState => ({
     rainChance: 0,
   },
   seed: 1,
-  lapsCompleted: 0,
+  lapsCompleted: 1,
   crashesEnabled: true,
   safetyCars: [],
   penalties: [],

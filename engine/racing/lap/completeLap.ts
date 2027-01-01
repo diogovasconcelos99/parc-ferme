@@ -38,6 +38,7 @@ export function completeLap(
       recordIfFastest(race, run, lap);
     }
     car.cleanAirLastLapInSeconds = run.cleanAirFinishInSeconds - run.startInSeconds;
+    car.lapsCompleted = lap;
     car.raceTimeInSeconds = finishInSeconds;
     const [stop, ...laterStops] = run.plannedStops;
     car.damage = run.damage;

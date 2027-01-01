@@ -107,6 +107,11 @@ const carStateSchema = z
     /** The chance of a mechanical failure on each lap, which over the race leaves its reliability. */
     failureChancePerLap: z.number().min(0).max(1),
     /**
+     * The laps the car has completed: as many as the race while it is running, and one fewer than the
+     * lap it retired on once it has.
+     */
+    lapsCompleted: z.number().int().min(0),
+    /**
      * How long the car has taken over the laps completed, in seconds, from the start, where each
      * grid slot sits a little behind the one ahead. Gaps are differences between these.
      */
@@ -297,7 +302,10 @@ export const raceStateSchema = z
     circuit: circuitSchema,
     /** The race seed: all of the race's randomness comes from it. */
     seed: z.number().int().min(0),
-    /** The laps run so far: 0 before the start, the circuit's laps at the flag. */
+    /**
+     * The laps run so far: 0 before the start, the circuit's laps at the flag. Each car has its own
+     * count, which stops when it does.
+     */
     lapsCompleted: z.number().int().min(0),
     /**
      * Every car: the running ones in running order, which is the order of their race times, then

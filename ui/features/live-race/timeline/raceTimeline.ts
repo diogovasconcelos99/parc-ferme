@@ -180,8 +180,7 @@ export function raceTimelineOf(laps: readonly RaceState[]): RaceTimeline {
   const cars = last.cars.map((finalCar): CarTimeline => {
     const { driverId } = finalCar.entry;
     const { retiredOnLap } = finalCar;
-    const lapsRun = retiredOnLap === null ? laps.length - 1 : retiredOnLap - 1;
-    const lapStates = statesById.slice(0, lapsRun + 1).map((states) => {
+    const lapStates = statesById.slice(0, finalCar.lapsCompleted + 1).map((states) => {
       const car = states.get(driverId);
       if (!car) throw new RangeError(`${driverId} is missing from a lap`);
       return car;
@@ -291,7 +290,7 @@ function shareReachedAt(
     .sort((a, b) => a.away - b.away);
   for (const { car } of nearestFirst) {
     const ranTo = after.cars.find((other) => other.entry.driverId === car.entry.driverId);
-    if (ranTo?.retiredOnLap !== null) continue;
+    if (!ranTo || ranTo.lapsCompleted < lap) continue;
     let from = { share: 0, elapsed: 0 };
     for (const to of placesTimedOnTrack(after, ranTo, car.raceTimeInSeconds)) {
       if (elapsedInSeconds <= to.elapsed && to.elapsed > from.elapsed) {
@@ -381,6 +380,14 @@ export function raceAt(timeline: RaceTimeline, raceTimeInSeconds: number): RaceM
   applyPasses(running, timeline.passes, raceTimeInSeconds);
   /* `cars` keeps the retirements the latest first already, as the finished race does. */
   return { running, retired };
+}
+
+/** Whether a running car has taken the flag: it has completed every lap it runs. */
+export function hasTakenFlag({
+  car,
+  lapsCompleted,
+}: Pick<CarOnTrack, 'car' | 'lapsCompleted'>): boolean {
+  return car.retiredOnLap === null && lapsCompleted === car.lapStates.length - 1;
 }
 
 /*

@@ -4,7 +4,7 @@
  * A race weekend: circuits, entries, qualifying and the race, their results, points and standings.
  */
 export { raceBalanceSchema } from './balance';
-export { overtakingSpotsOf, pitEntryAtOf, type OvertakingSpot } from './overtakingSpots';
+export { overtakingSpotsOf, pitEntryAtOf, type OvertakingSpot } from './on-track/overtakingSpots';
 export { carAndDriverPace } from './pace';
 export { simulateQualifying } from './qualifying';
 export { raceOnGrid, simulateRace, type PlayerStrategy, type RaceInput } from './race';
@@ -20,15 +20,15 @@ export {
   type PlayerRace,
   type RaceCall,
 } from './playerRace';
-export { endsFightBack, fightBackStartedByPass } from './battles';
-export { damageLossInSecondsPerLap, wingChangeInSeconds, withDamage } from './damage';
-export { pendingPenaltyInSeconds } from './penalties';
-export { planTimeInSeconds } from './planTime';
+export { endsFightBack, fightBackStartedByPass } from './on-track/battles';
+export { damageLossInSecondsPerLap, wingChangeInSeconds, withDamage } from './on-track/damage';
+export { pendingPenaltyInSeconds } from './on-track/penalties';
+export { planTimeInSeconds } from './strategy/planTime';
 export {
   isSlowedBySafetyCar,
   lastLapPitLossInSeconds,
   safetyCarStopCostInSeconds,
-} from './safetyCar';
+} from './on-track/safetyCar';
 export {
   breaksPitRules,
   createRace,
@@ -41,8 +41,13 @@ export {
   stepLap,
   strategyProblems,
 } from './raceState';
-export { raceWeatherOf, weatherOutlookOf, wetnessOnLap, type WeatherOutlook } from './weather';
-export { forecastOf, type Forecast } from './forecast';
+export {
+  raceWeatherOf,
+  weatherOutlookOf,
+  wetnessOnLap,
+  type WeatherOutlook,
+} from './weather/weather';
+export { forecastOf, type Forecast } from './weather/forecast';
 export {
   circuitSchema,
   DRY_COMPOUNDS,
@@ -72,7 +77,7 @@ export {
   strategyOptions,
   strategyTimeBehindFastestInSeconds,
   type StrategyOption,
-} from './strategyOptions';
+} from './strategy/strategyOptions';
 export {
   lapIncidentsOf,
   lapPassesOf,
@@ -85,8 +90,8 @@ export {
   type TimeLoss,
   type TimedPass,
 } from './sectorTimes';
-export { stintsOf, type Stint } from './stints';
-export { strategyOfCode } from './strategyCode';
+export { stintsOf, type Stint } from './strategy/stints';
+export { strategyOfCode } from './strategy/strategyCode';
 export {
   compoundsUsed,
   isChangeForWeather,
@@ -96,5 +101,5 @@ export {
   currentCompound,
   tyreEstimates,
   type TyreEstimate,
-} from './tyres';
+} from './strategy/tyres';
 export { constructorStandings, driverStandings, type Standing } from './standings';

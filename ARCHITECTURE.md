@@ -55,23 +55,35 @@ from the contexts' indexes. `engine/testing/` holds helpers for tests only.
 - `index.ts`: what other contexts may use. Files inside the context import each other directly,
   never through their own index.
 
+A context with too many files to take in at a glance groups some in subfolders, one level deep, with
+its only `index.ts` left at the top. `racing` is the one that does:
+
+| Subfolder   | Holds                                                                                                       |
+| ----------- | ----------------------------------------------------------------------------------------------------------- |
+| `strategy/` | Tyres, and when to stop: planning stops, and planning them again during a race                              |
+| `on-track/` | What happens between cars on a lap: battles, traffic, contact, errors, damage, the safety car and penalties |
+| `weather/`  | The rain in a race, how wet it leaves the track, and the forecast                                           |
+
+The rest stays at the top: the schema and balance, qualifying, standings, and the race that runs all
+three.
+
 ### Game data
 
 All the game's JSON is in `engine/data/`. Only its loaders may import it, as they check it against a
 schema (`DATA_LOADERS` in `eslint.config.js`); tests in the engine may too. Everything else uses
 what the loaders export.
 
-| File                   | Holds                                                  | Loaded by                   | In saves |
-| ---------------------- | ------------------------------------------------------ | --------------------------- | -------- |
-| `balance.json`         | Every tuning value                                     | `world/seed.ts`             | yes      |
-| `circuits.json`        | Circuits: laps, pit loss, tyre stress, chance of rain  | `world/seed.ts`             | yes      |
-| `drivers.json`         | Drivers and their ratings                              | `world/seed.ts`             | yes      |
-| `entries.json`         | Who drives for which team, and contract ends           | `world/seed.ts`             | yes      |
-| `names.json`           | Nationalities and names for generated drivers          | `world/seed.ts`             | yes      |
-| `points.json`          | Points by finishing position                           | `world/seed.ts`             | yes      |
-| `teams.json`           | Teams and their cars                                   | `world/seed.ts`             | yes      |
-| `circuitOutlines.json` | Each circuit's drawing for the live race map           | `world/circuitOutlines.ts`  | no       |
-| `overtakingSpots.json` | Where cars can pass at each circuit, and its pit entry | `racing/overtakingSpots.ts` | no       |
+| File                   | Holds                                                  | Loaded by                            | In saves |
+| ---------------------- | ------------------------------------------------------ | ------------------------------------ | -------- |
+| `balance.json`         | Every tuning value                                     | `world/seed.ts`                      | yes      |
+| `circuits.json`        | Circuits: laps, pit loss, tyre stress, chance of rain  | `world/seed.ts`                      | yes      |
+| `drivers.json`         | Drivers and their ratings                              | `world/seed.ts`                      | yes      |
+| `entries.json`         | Who drives for which team, and contract ends           | `world/seed.ts`                      | yes      |
+| `names.json`           | Nationalities and names for generated drivers          | `world/seed.ts`                      | yes      |
+| `points.json`          | Points by finishing position                           | `world/seed.ts`                      | yes      |
+| `teams.json`           | Teams and their cars                                   | `world/seed.ts`                      | yes      |
+| `circuitOutlines.json` | Each circuit's drawing for the live race map           | `world/circuitOutlines.ts`           | no       |
+| `overtakingSpots.json` | Where cars can pass at each circuit, and its pit entry | `racing/on-track/overtakingSpots.ts` | no       |
 
 A career starts from its own copy of the saved data, so editing those files reaches new careers
 only. Edits to the last two reach every career.

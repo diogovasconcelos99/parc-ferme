@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { overtakingSpotsOf } from './overtakingSpots';
+import { overtakingSpotsOf } from './on-track/overtakingSpots';
 import { lapNoiseDeviationInSeconds } from './raceNoise';
 import {
   lapIncidentsOf,
@@ -10,7 +10,7 @@ import {
 } from './sectorTimes';
 import type { CarState, RaceState } from './schema';
 
-vi.mock('./overtakingSpots');
+vi.mock('./on-track/overtakingSpots');
 vi.mock('./raceNoise');
 beforeEach(() => void vi.mocked(lapNoiseDeviationInSeconds).mockReturnValue(0.15));
 vi.mocked(overtakingSpotsOf).mockReturnValue([{ at: 0.4, strength: 2 }]);

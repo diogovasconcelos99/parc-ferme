@@ -5,12 +5,12 @@
  */
 import { floatAtDraw } from '../shared';
 import type { RaceBalance } from './balance';
-import { overtakingSpotsOf } from './overtakingSpots';
+import { overtakingSpotsOf } from './on-track/overtakingSpots';
 import { lapNoiseDeviationInSeconds } from './raceNoise';
 import { firstSectorDraw, SECTOR_DRAWS_PER_CAR_LAP } from './raceDraws';
-import { lastLapPitLossInSeconds } from './safetyCar';
+import { lastLapPitLossInSeconds } from './on-track/safetyCar';
 import type { CarDamage, CarState, Incident, OvertakingMove, RaceState } from './schema';
-import { circuitLapValues } from './tyres';
+import { circuitLapValues } from './strategy/tyres';
 
 /** The timing points in each of a lap's three sectors, its end included. */
 export const TIMING_POINTS_PER_SECTOR = 2;

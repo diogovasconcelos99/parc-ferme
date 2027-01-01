@@ -89,11 +89,11 @@ Each race weekend has a qualifying session (`engine/racing/qualifying.ts`) and a
 numbers. Qualifying ranks the cars by their car rating and the drivers' qualifying pace, plus a
 little noise, to set the grid; a car can fail to set a time and start at the back. The race then
 runs lap by lap (`engine/racing/raceState.ts`): every car on a tyre strategy, its lap times from
-its pace and its tyres (`engine/racing/tyres.ts`), pit stops and mechanical failures. A car only
+its pace and its tyres (`engine/racing/strategy/tyres.ts`), pit stops and mechanical failures. A car only
 gets past the one ahead when it starts the lap close behind and is quicker on pace and tyres: the
 quicker it is, the better its chance each lap, so qualifying matters: pole wins about two in five
 races. New tyres are cold on the lap after a stop, so
-stopping early does not always pay. Showers (`engine/racing/weather.ts`) can wet the track, which
+stopping early does not always pay. Showers (`engine/racing/weather/weather.ts`) can wet the track, which
 slows slicks the most, makes intermediates and then full wets the quicker tyre, and brings more
 driver errors. About five races a season are wet, more at some circuits than at others
 (`rainChance` in `circuits.json`). Tuning
@@ -109,7 +109,7 @@ the wrong kind of tyre and the stops. That report and `--strategy-metrics` also 
 against the tuning targets (`scripts/targets.ts`); dry and wet races have their own.
 
 Every AI car races a strategy picked around the circuit's fastest plans
-(`engine/racing/strategyOptions.ts`). On a wet start every car starts on the tyre for the
+(`engine/racing/strategy/strategyOptions.ts`). On a wet start every car starts on the tyre for the
 track instead, with no stop planned. From lap 1, while the track is wet or rain is ahead, every team
 plans its stops on the forecast (`forecastPlanner.ts`), again after each one. The player plans their own after qualifying: Next race opens
 the strategy screen on the grid, with the team plan (the player's car's own AI strategy) filled in,
@@ -117,9 +117,9 @@ the five fastest plans with their time behind the fastest, and the starting comp
 three stops to edit. The weekend is worked out ahead from the career's state without saving anything
 (`upcomingRaceWeekend`), so the race then runs on the same grid, and the player's plan changes no
 other car's strategy or luck. The screen also shows what to expect of each compound at the player's
-own race pace (`tyreEstimates` in `engine/racing/tyres.ts`): its lap on new tyres, what it loses a
+own race pace (`tyreEstimates` in `engine/racing/strategy/tyres.ts`): its lap on new tyres, what it loses a
 lap and when it reaches its cliff, and how wet the track is, with the chance of rain during the race from
-40% up (`weatherOutlookOf` in `engine/racing/weather.ts`). On a wet or damp track it offers only the
+40% up (`weatherOutlookOf` in `engine/racing/weather/weather.ts`). On a wet or damp track it offers only the
 starting tyre (`WetStart.tsx`), intermediates and full wets too, each with its lap on the track as it is,
 and no stops to plan. Next race is offered only while the player has a seat. Sim race
 runs the next race at once, and Sim to season end every race left; both, and every race the player
@@ -221,7 +221,7 @@ flag against the pit rules is disqualified (DSQ): `raceResultOf` lists it in the
 no position or points, so the cars behind move up; its Gap reads "Pit rules", with the reason in
 its title, and it counts as a start but not a DNF. Results keep the stints and gaps in
 their `details`, written short to keep saves small: each car's strategy as raced as a strategy
-code (`engine/racing/strategyCode.ts`, "M27H" for medium, then hard from lap 28), each retired
+code (`engine/racing/strategy/strategyCode.ts`, "M27H" for medium, then hard from lap 28), each retired
 car's lap of retirement, each finisher's gap, to the thousandth, the race's fastest lap, which
 the screen shows above the result, and the laps each safety car was out. Other laps are never stored, and results saved before the details
 were kept show "-" in their place.

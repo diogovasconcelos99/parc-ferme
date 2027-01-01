@@ -71,9 +71,9 @@ vi.mock('../racing/pace', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../racing/pace')>()),
   carAndDriverPace: vi.fn(),
 }));
-vi.mock('../racing/strategyOptions');
-vi.mock('../racing/tyres', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../racing/tyres')>()),
+vi.mock('../racing/strategy/strategyOptions');
+vi.mock('../racing/strategy/tyres', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../racing/strategy/tyres')>()),
   tyreEstimates: vi.fn(),
 }));
 vi.mock('../racing/raceState', async (importOriginal) => ({

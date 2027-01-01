@@ -20,23 +20,27 @@ import {
   type BattleLap,
   type BattleRun,
   type SafetyCarCall,
-} from './battles';
+} from './on-track/battles';
 import {
   damageAfterStop,
   damageFromContact,
   damageLossInSecondsPerLap,
   wingChangeInSeconds,
-} from './damage';
-import { errorChancesPerLapOf, errorOutcomeOf, highestErrorChanceOf } from './errors';
-import { forecastOf, isWetAhead } from './forecast';
+} from './on-track/damage';
+import { errorChancesPerLapOf, errorOutcomeOf, highestErrorChanceOf } from './on-track/errors';
+import { forecastOf, isWetAhead } from './weather/forecast';
 import {
   MOST_SPOTS_PER_CIRCUIT,
   overtakingSpotsOf,
   pitEntryAtOf,
   type OvertakingSpot,
-} from './overtakingSpots';
+} from './on-track/overtakingSpots';
 import { carAndDriverPace, carRatingsOf } from './pace';
-import { penaltiesAfterStop, penaltyForContact, pendingPenaltyInSeconds } from './penalties';
+import {
+  penaltiesAfterStop,
+  penaltyForContact,
+  pendingPenaltyInSeconds,
+} from './on-track/penalties';
 import {
   blameDrawOf,
   CONTACT_DRAWS_PER_SPOT,
@@ -69,7 +73,7 @@ import {
   slowedFinishInSeconds,
   type SafetyCarCalled,
   type SafetyCarCause,
-} from './safetyCar';
+} from './on-track/safetyCar';
 import {
   failuresAreBackOfGrid,
   type CarDamage,
@@ -83,21 +87,21 @@ import {
   type SafetyCar,
   type Strategy,
 } from './schema';
-import { strategyCode } from './strategyCode';
-import { stopsAfterStayingOut } from './stayingOut';
+import { strategyCode } from './strategy/strategyCode';
+import { stopsAfterStayingOut } from './strategy/stayingOut';
 import {
   replanStops,
   stopOnLapPlanner,
   stopsWithNextBroughtForward,
   withNextStopMissed,
-} from './strategyOptions';
+} from './strategy/strategyOptions';
 import {
   gapShareOf,
   passChanceOf,
   settleTraffic,
   spotAdvantageInSeconds,
   type TrafficRun,
-} from './traffic';
+} from './on-track/traffic';
 import {
   circuitLapValues,
   compoundsUsed,
@@ -109,8 +113,8 @@ import {
   meetsCompoundRule,
   stopCostInSeconds,
   type CircuitLapValues,
-} from './tyres';
-import { isWetRace, raceWeatherOf, wetnessOnLap } from './weather';
+} from './strategy/tyres';
+import { isWetRace, raceWeatherOf, wetnessOnLap } from './weather/weather';
 import { firstRaceDraw } from './weekendDraws';
 
 export interface RaceSetup {

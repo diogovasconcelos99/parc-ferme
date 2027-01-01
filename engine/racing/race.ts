@@ -9,7 +9,7 @@ import type { RaceBalance } from './balance';
 import { playerRaceOf, runRace, type RaceCall } from './playerRace';
 import { createRace, raceResultOf, runToFlag, type RaceSetup } from './raceState';
 import type { Circuit, Entry, RaceResult, RaceState, Strategy } from './schema';
-import { aiStrategies } from './strategyOptions';
+import { aiStrategies } from './strategy/strategyOptions';
 
 /** The strategy the player planned for their car, in place of its AI strategy. */
 export interface PlayerStrategy {

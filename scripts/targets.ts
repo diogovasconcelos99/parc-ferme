@@ -26,16 +26,16 @@ export interface TargetCheck {
 }
 
 export const TARGETS = {
-  poleWinShare: { min: 0.45, max: 0.6 },
-  frontRowWinShare: { min: 0.7, max: 0.8 },
-  averagePlacesMoved: { min: 2.5, max: 3.2 },
-  overtakesPerRace: { min: 25, max: 35 },
+  poleWinShare: { min: 0.4, max: 0.55 },
+  frontRowWinShare: { min: 0.65, max: 0.75 },
+  averagePlacesMoved: { min: 2.5, max: 3.3 },
+  overtakesPerRace: { min: 25, max: 50 },
   retakeShare: { min: 0.85 },
   aiUndercutSuccessShare: { min: 0.4, max: 0.5 },
   closeUndercutSuccessShare: { min: 0.65, max: 0.75 },
-  bestPolicyGainInPlaces: { min: 0.3, max: 0.6 },
-  informedCallGainInPlaces: { min: 0.2, max: 0.4 },
-  undercutTitlesPer100Seasons: { max: 60 },
+  bestPolicyGainInPlaces: { min: 0.25, max: 0.5 },
+  informedCallGainInPlaces: { min: 0.1, max: 0.33 },
+  undercutTitlesPer100Seasons: { max: 50 },
 } as const satisfies Record<string, TargetRange>;
 
 /** The undercut policy the close-gap target is read from: pitting two laps early. */

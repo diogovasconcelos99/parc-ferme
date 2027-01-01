@@ -248,6 +248,9 @@ function planStopsOnNextLap(
     const { driverId } = car.entry;
     if (car.retiredOnLap !== null || driverId === safetyCarCall?.driverId) continue;
     if (firstPitEntryLaps[driverId] !== nextLap) continue;
-    car.plannedStops = stopsOf(car, car.damage) ?? car.plannedStops;
+    const stops = stopsOf(car, car.damage);
+    if (!stops) continue;
+    car.stopsBeforeSafetyCar = car.plannedStops;
+    car.plannedStops = stops;
   }
 }

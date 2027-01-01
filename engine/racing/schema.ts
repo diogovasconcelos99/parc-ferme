@@ -164,6 +164,12 @@ const carStateSchema = z
       .readonly()
       .optional(),
     /**
+     * The car's planned stops before its team changed them for a safety car, when it weighed a stop on
+     * the next lap. Until that lap. The car may start it before the safety car comes out, as a car well
+     * behind can bring it out late on the lap before: until then this is still the plan.
+     */
+    stopsBeforeSafetyCar: z.array(plannedStopSchema).readonly().optional(),
+    /**
      * The slower car that passed this one and that it is fighting to get back past, with the laps
      * still to come on which it does. Only in a race with battles.
      */

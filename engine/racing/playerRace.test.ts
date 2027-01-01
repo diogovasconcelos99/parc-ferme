@@ -619,6 +619,22 @@ describe('a race with a safety car', () => {
     }
   });
 
+  it("keeps the plan for a usual call to stay out, made before the team's answer shows", () => {
+    const later = teamStops.filter(({ lap, safetyCar }) => lap > safetyCar.calledOnLap);
+    expect(later.length).toBeGreaterThan(0);
+    for (const { seed, lap } of later) {
+      const planned = playerPlan.stops.filter((stop) => stop.lap >= lap);
+      const start = playerRaceOf(startOf(seed), PLAYER);
+      const before = playRace(start, boxing, [])[lap - 2];
+      const usual: RaceCall = { lap, boxFor: null, safetyCarCalledOnLap: null };
+
+      expect(before?.playerStops[0]?.lap).toBe(lap);
+      expect(before && playerOf(before.race).stopsBeforeSafetyCar).toEqual(planned);
+      expect(before && stopsAfterCall(before, usual, boxing)).toEqual(planned);
+      expect(playRace(start, boxing, [usual])[lap - 1]?.playerStops).toEqual(planned);
+    }
+  });
+
   it('boxes the player for another compound than the team would', () => {
     for (const teamStop of teamStops) {
       const { seed, lap } = teamStop;

@@ -103,7 +103,8 @@ export function raceWithPlayerStops({ race, playerDriverId, playerStops }: Playe
  * a planned lap drops that stop; either way the team re-plans every lap after it (`replanStops`).
  * After staying out, the team waits before it plans the next stop (`stopsAfterStayingOut`). While the
  * track is wet or rain is ahead, the plan after a stop is the one the team makes as the car rejoins
- * (`stopsForWeather`). A car that has broken down takes no calls. Throws for a call that is not for
+ * (`stopsForWeather`). A usual call comes before the team's answer to a safety car, so it changes the
+ * plan from before that answer. A car that has broken down takes no calls. Throws for a call that is not for
  * the next lap, or that boxes on the last lap, where no stop can be made.
  */
 export function stopsAfterCall(
@@ -111,7 +112,7 @@ export function stopsAfterCall(
   call: RaceCall,
   balance: RaceBalance,
 ): readonly PlannedStop[] {
-  const { race, playerDriverId, playerStops } = playerRace;
+  const { race, playerDriverId } = playerRace;
   if (call.lap !== race.lapsCompleted + 1) {
     throw new RangeError(`A call for lap ${call.lap} comes after lap ${race.lapsCompleted}`);
   }
@@ -120,6 +121,13 @@ export function stopsAfterCall(
   }
   const car = race.cars.find((candidate) => candidate.entry.driverId === playerDriverId);
   if (!car) throw new RangeError(`${playerDriverId} is not in this race`);
+  /* A plan made for the weather as the lap starts has already taken the place of that answer. */
+  const playerStops =
+    car.stopsBeforeSafetyCar &&
+    call.safetyCarCalledOnLap === null &&
+    !stopsForWeather(race, car, balance)
+      ? car.stopsBeforeSafetyCar
+      : playerRace.playerStops;
   const compound = currentCompound(car);
   if (car.retiredOnLap !== null || compound === null) return playerStops;
 

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { SafetyCarBalance } from './balance';
 import {
+  gainToBoxForWeatherInSeconds,
   gainToBoxInSeconds,
   isSlowedBySafetyCar,
   lastLapPitLossInSeconds,
+  racingAgainFromLap,
   safetyCarAfterCall,
   safetyCarBroughtOut,
   safetyCarStopCostInSeconds,
@@ -26,6 +28,8 @@ const balance: SafetyCarBalance = {
   pitLossShare: 0.6,
   leastGainToBoxInSeconds: 2,
   mostGainToBoxInSeconds: 12,
+  leastGainToBoxForWeatherInSeconds: 1,
+  mostGainToBoxForWeatherInSeconds: 9,
 };
 const REFERENCE_LAP = 100;
 
@@ -289,5 +293,22 @@ describe('gainToBoxInSeconds', () => {
   it('spreads teams evenly between the least and the most', () => {
     expect(gainToBoxInSeconds(0, balance)).toBe(2);
     expect(gainToBoxInSeconds(0.5, balance)).toBe(7);
+  });
+});
+
+describe('gainToBoxForWeatherInSeconds', () => {
+  it('spreads teams evenly over its own range', () => {
+    expect(gainToBoxForWeatherInSeconds(0, balance)).toBe(1);
+    expect(gainToBoxForWeatherInSeconds(0.5, balance)).toBe(5);
+  });
+});
+
+describe('racingAgainFromLap', () => {
+  it('is after the shortest stay, or the next lap once it has stayed that long', () => {
+    const lapsSeenOn = [10, 11, 12, 13].map((lap) =>
+      racingAgainFromLap({ calledOnLap: 10 }, lap, balance),
+    );
+
+    expect(lapsSeenOn).toEqual([13, 13, 13, 14]);
   });
 });

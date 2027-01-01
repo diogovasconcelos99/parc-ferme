@@ -102,6 +102,11 @@ const aiStrategyBalanceSchema = z
      * random. 0 keeps every stop on its planned lap.
      */
     maxStopLapShift: z.number().int().min(0),
+    /**
+     * The same for a stop planned while the track is wet or rain is ahead, from its best lap in the
+     * forecast. Each car draws it once for each of those stops.
+     */
+    maxWeatherStopLapShift: z.number().int().min(0),
   })
   .readonly();
 
@@ -303,6 +308,12 @@ const safetyCarBalanceSchema = z
      */
     leastGainToBoxInSeconds: z.number(),
     mostGainToBoxInSeconds: z.number(),
+    /**
+     * The same for a stop that changes to or from intermediates or full wets, which only has to be
+     * worth more than it costs.
+     */
+    leastGainToBoxForWeatherInSeconds: z.number(),
+    mostGainToBoxForWeatherInSeconds: z.number(),
   })
   .refine(
     ({ shortestStayInLaps, longestStayInLaps }) => shortestStayInLaps <= longestStayInLaps,
@@ -320,6 +331,11 @@ const safetyCarBalanceSchema = z
     ({ leastGainToBoxInSeconds, mostGainToBoxInSeconds }) =>
       leastGainToBoxInSeconds <= mostGainToBoxInSeconds,
     'The least gain to box cannot be more than the most',
+  )
+  .refine(
+    ({ leastGainToBoxForWeatherInSeconds, mostGainToBoxForWeatherInSeconds }) =>
+      leastGainToBoxForWeatherInSeconds <= mostGainToBoxForWeatherInSeconds,
+    'The least gain to box for the weather cannot be more than the most',
   )
   .readonly();
 

@@ -3,8 +3,8 @@
  * state, in a `PlayerRace`, and each goes into the race as a `pit` action just before its lap. A
  * call says, for one lap, whether the player boxes on it and for which compound; one that changes
  * the plan has the team re-plan the laps left (`replanStops`). The race model is unchanged: a lap
- * reads only the stop planned for it, never when that stop was planned, so a race with no calls
- * is the one its plan gives, and one with calls is the one the plan they leave gives.
+ * reads only the stop planned for it, never when that stop was planned, so a race with no calls is
+ * the one its plan gives, and one with calls is the one the plan they leave gives.
  *
  * The live race view and the recording of a race both run it through `playRace`, so the race
  * recorded is always the race watched. Only the player's car takes calls; AI cars keep the plans
@@ -12,9 +12,12 @@
  *
  * With the safety car out, the player's team weighs a stop as every AI team does, and changes the
  * player's stops to match. A call for a lap always comes before the team's choice for it, and one
- * made about the safety car itself takes the place of that choice.
+ * made about the safety car itself takes the place of that choice. The same goes for the weather:
+ * while the track is wet or rain is ahead, the team plans the player's stops as the AI teams plan
+ * theirs.
  */
 import type { RaceBalance } from './balance';
+import { forecastOf } from './forecast';
 import { isRaceFinished, stepLap } from './raceState';
 import type { PlannedStop, RaceState, TyreCompound } from './schema';
 import { stopsAfterStayingOut } from './stayingOut';
@@ -120,14 +123,22 @@ export function stopsAfterCall(
   if (call.boxFor === (planned?.compound ?? null)) return playerStops;
   const used = compoundsUsed(car);
   const nextLap = call.lap + 1;
+  const forecast = forecastOf(race.weather);
   if (call.boxFor !== null) {
     const stop: PlannedStop = { lap: call.lap, compound: call.boxFor };
     if (nextLap > race.circuit.laps) return [stop];
     const tyresOn = { compound: call.boxFor, tyreAge: 0 };
-    return [stop, ...replanStops(tyresOn, nextLap, [...used, call.boxFor], race.circuit, balance)];
+    const usedAfterStop = [...used, call.boxFor];
+    return [
+      stop,
+      ...replanStops(tyresOn, nextLap, usedAfterStop, race.circuit, balance, { forecast }),
+    ];
   }
   const { circuit } = race;
-  return stopsAfterStayingOut({ circuit, lap: call.lap, car, damage: car.damage }, balance);
+  return stopsAfterStayingOut(
+    { circuit, lap: call.lap, car, damage: car.damage, forecast },
+    balance,
+  );
 }
 
 /**

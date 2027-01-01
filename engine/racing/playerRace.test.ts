@@ -314,7 +314,16 @@ describe('stopsAfterCall', () => {
     const stops = stopsAfterCall(damaged, call, balance);
 
     expect(stops).toEqual(
-      stopsAfterStayingOut({ circuit, lap: 12, car: playerOf(damaged.race), damage }, balance),
+      stopsAfterStayingOut(
+        {
+          circuit,
+          lap: 12,
+          car: playerOf(damaged.race),
+          damage,
+          forecast: damaged.race.weather,
+        },
+        balance,
+      ),
     );
     expect(stops[0]?.lap).toBe(13);
   });

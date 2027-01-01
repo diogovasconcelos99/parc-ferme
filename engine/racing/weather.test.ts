@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { fakeBalance } from '../testing/fakeWorld';
 import type { WeatherBalance } from './balance';
+import { WEATHER_DRAWS } from './raceDraws';
 import type { Shower } from './schema';
-import { isWetRace, WEATHER_DRAWS, weatherOf, wetnessByLapOf, wetnessOnLap } from './weather';
+import { isWetRace, weatherOf, wetnessByLapOf, wetnessOnLap } from './weather';
 
 /* Round values, so that each lap can be worked out by hand: a 10-lap race dries 0.1 a lap. */
 const balance: WeatherBalance = {

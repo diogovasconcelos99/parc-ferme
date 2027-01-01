@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { fakeBalance } from '../testing/fakeWorld';
 import type { RaceBalance } from './balance';
 import { strategyProblems } from './raceState';
-import type { CarDamage, Circuit, Entry, Strategy } from './schema';
+import type { CarDamage, Circuit, Entry, PlannedStop, Strategy, TyreCompound } from './schema';
 import {
   aiStrategies,
   MOST_STRATEGY_OPTIONS,
@@ -11,7 +11,9 @@ import {
   strategyOptions,
   stopsWithNextBroughtForward,
   strategyTimeBehindFastestInSeconds,
+  withNextStopMissed,
 } from './strategyOptions';
+import { raceWeatherOf, wetnessOnLap } from './weather';
 
 /*
  * Round values set here, so retuning balance.json cannot break these tests. At tyre stress 3 the
@@ -26,7 +28,7 @@ import {
 const balance: RaceBalance = {
   ...fakeBalance,
   pitRules: { minimumDryCompounds: 2 },
-  aiStrategy: { planWindowInSeconds: 0, maxStopLapShift: 0 },
+  aiStrategy: { planWindowInSeconds: 0, maxStopLapShift: 0, maxWeatherStopLapShift: 2 },
   tyres: {
     referenceLapInSeconds: 90,
     pacePointInSeconds: 0.1,
@@ -83,9 +85,11 @@ const gridOf = (count: number): Entry[] =>
     return { driverId: id, teamId: `team-${id}` };
   });
 
-const withAiStrategy = (aiStrategy: RaceBalance['aiStrategy']): RaceBalance => ({
+const withAiStrategy = (
+  aiStrategy: Omit<RaceBalance['aiStrategy'], 'maxWeatherStopLapShift'>,
+): RaceBalance => ({
   ...balance,
-  aiStrategy,
+  aiStrategy: { ...balance.aiStrategy, ...aiStrategy },
 });
 
 /* The strategies of one grid over consecutive race seeds, all cars together. */
@@ -326,6 +330,41 @@ describe('aiStrategies', () => {
   });
 });
 
+describe('aiStrategies on a wet start', () => {
+  const rainy: RaceBalance = {
+    ...balance,
+    weather: { ...balance.weather, rainChanceMultiplier: 10 },
+  };
+  const rainyCircuit = { ...circuit, rainChance: 1 };
+  /* Every race of a hundred seeds: how wet it starts, and how its cars do. */
+  const starts = Array.from({ length: 100 }, (_, seed) => ({
+    wetness: wetnessOnLap(raceWeatherOf(seed, rainyCircuit, 4, rainy), 1),
+    strategies: aiStrategies({ seed, circuit: rainyCircuit, grid: gridOf(4), balance: rainy }),
+    inTheDry: aiStrategies({ seed, circuit: rainyCircuit, grid: gridOf(4), balance }),
+  }));
+  const { wetFrom, veryWetFrom } = balance.tyres.wetTrack;
+
+  it('has every car on the tyre for it, with no stop planned before there is a forecast', () => {
+    const wetStarts = starts.filter(({ wetness }) => wetness >= wetFrom);
+
+    for (const { wetness, strategies } of wetStarts) {
+      const startingCompound = wetness >= veryWetFrom ? 'wet' : 'intermediate';
+      for (const strategy of Object.values(strategies)) {
+        expect(strategy).toEqual({ startingCompound, stops: [] });
+      }
+    }
+    expect(wetStarts.some(({ wetness }) => wetness >= veryWetFrom)).toBe(true);
+    expect(wetStarts.some(({ wetness }) => wetness < veryWetFrom)).toBe(true);
+  });
+
+  it('keeps the plans for a dry race otherwise, whatever rain is to come', () => {
+    const dryStarts = starts.filter(({ wetness }) => wetness < wetFrom);
+
+    expect(dryStarts.length).toBeGreaterThan(0);
+    for (const { strategies, inTheDry } of dryStarts) expect(strategies).toEqual(inTheDry);
+  });
+});
+
 describe('replanStops', () => {
   it('plans a fresh set from the start as the fastest pre-race option on that compound', () => {
     expect(replanStops({ compound: 'soft', tyreAge: 0 }, 1, [], circuit, balance)).toEqual(
@@ -455,6 +494,62 @@ describe('replanStops', () => {
   });
 });
 
+describe('replanStops on a forecast', () => {
+  const replanned = (wetnessByLap: readonly number[], earliestStopLap?: number) =>
+    replanStops({ compound: 'soft', tyreAge: 2 }, 3, ['soft'], circuit, balance, {
+      forecast: { showers: [], wetnessByLap },
+      ...(earliestStopLap === undefined ? {} : { earliestStopLap }),
+    });
+  const inTheDry = replanStops({ compound: 'soft', tyreAge: 2 }, 3, ['soft'], circuit, balance);
+
+  it('is the plan for a dry track when no rain is left, however wet it was', () => {
+    expect(replanned([0.9, 0.5, 0, 0, 0, 0, 0, 0, 0, 0])).toEqual(inTheDry);
+  });
+
+  it('boxes for the tyre the rain needs, as the track gets wet enough for it', () => {
+    /* From lap 6 on it costs slicks 13.5 s a lap more than full wets, for a 20 s stop. */
+    expect(replanned([0, 0, 0, 0, 0, 1, 1, 1, 1, 1])).toEqual([{ lap: 5, compound: 'wet' }]);
+  });
+
+  it('waits until the last lap a stop can be made when the pit rules still need one', () => {
+    expect(replanned([0, 0, 0, 0, 0, 0, 0, 0, 0.1, 0.1], 10)).toMatchObject([{ lap: 9 }]);
+  });
+
+  it('plans what it can when the rules cannot be met any more', () => {
+    const forecast = { showers: [], wetnessByLap: Array<number>(10).fill(0.1) };
+
+    expect(
+      replanStops({ compound: 'soft', tyreAge: 9 }, 10, ['soft'], circuit, balance, { forecast }),
+    ).toEqual([]);
+  });
+});
+
+describe('withNextStopMissed', () => {
+  const stops = [
+    { lap: 5, compound: 'intermediate' },
+    { lap: 8, compound: 'soft' },
+  ] as const;
+  const nextLaps = (planned: readonly PlannedStop[], fromLap = 1) =>
+    [0, 0.2, 0.4, 0.6, 0.8].map(
+      (roll) => withNextStopMissed(planned, fromLap, roll, circuit, balance.aiStrategy)[0]?.lap,
+    );
+
+  it('moves the next stop by up to the most laps either way, each as likely', () => {
+    expect(nextLaps(stops)).toEqual([3, 4, 5, 6, 7]);
+  });
+
+  it('leaves every stint a lap at least, and the later stops as they are', () => {
+    expect(nextLaps(stops, 4)).toEqual([4, 4, 5, 6, 7]);
+    expect(nextLaps([stops[0], { lap: 6, compound: 'soft' }])).toEqual([3, 4, 5, 5, 5]);
+    expect(nextLaps([{ lap: 9, compound: 'soft' }])).toEqual([7, 8, 9, 9, 9]);
+    expect(withNextStopMissed(stops, 1, 0, circuit, balance.aiStrategy)[1]).toBe(stops[1]);
+  });
+
+  it('has nothing to move without a stop', () => {
+    expect(withNextStopMissed([], 1, 0, circuit, balance.aiStrategy)).toEqual([]);
+  });
+});
+
 describe('stopOnLapPlanner', () => {
   const stopFor = (
     compound: 'soft' | 'medium' | 'hard',
@@ -546,6 +641,52 @@ describe('stopOnLapPlanner', () => {
     expect(plannedInTurn).toEqual(plannedAlone);
   });
 
+  describe('with a forecast', () => {
+    const stopIn = (
+      wetnessByLap: readonly number[],
+      compound: TyreCompound,
+      safetyCar?: { readonly calledOnLap: number },
+    ) =>
+      stopOnLapPlanner(circuit, balance, { forecast: { showers: [], wetnessByLap }, safetyCar })({
+        tyresOn: { compound, tyreAge: 3 },
+        lap: 4,
+        usedCompounds: [compound],
+        damage: null,
+      });
+    /* 18 s a lap between slicks and intermediates at wetness 1, so 4.5 s either way from 0.25. */
+    const dryFromLap5 = [0.5, 0.5, 0.5, 0.5, 0.001, 0, 0, 0, 0, 0];
+
+    it('is the same as without one when the track stays dry', () => {
+      expect(stopIn([1, 1, 1, 1, 0, 0, 0, 0, 0, 0], 'soft')).toEqual(stopFor('soft', 3, 4));
+    });
+
+    it('boxes for slicks on a track that has dried, against doing so a lap later', () => {
+      const stop = stopIn(dryFromLap5, 'intermediate');
+
+      expect(stop?.stops[0]).toMatchObject({ lap: 4, compound: 'soft' });
+      /* A lap on old intermediates in place of the sixth on softs, and the stop itself. */
+      expect(stop?.gainInSeconds).toBeGreaterThan(20);
+      expect(stop?.gainInSeconds).toBeLessThan(26);
+    });
+
+    it('counts only the laps after the safety car, where the wrong tyre costs time', () => {
+      /* Still too wet for slicks on the three laps it is out, and dry after them. */
+      const dryFromLap7 = [1, 1, 1, 1, 1, 1, 0.001, 0, 0, 0];
+
+      expect(stopIn(dryFromLap7, 'intermediate')?.stops[0]?.compound).not.toBe('soft');
+      expect(stopIn(dryFromLap7, 'intermediate', { calledOnLap: 4 })?.stops).toEqual([
+        { lap: 4, compound: 'soft' },
+      ]);
+    });
+
+    it('can box for the rain before it comes, and is the only way out with no lap left to stop', () => {
+      const rainFromLap8 = [0, 0, 0, 0, 0, 0, 0, 1, 1, 1];
+
+      expect(stopIn(rainFromLap8, 'soft', { calledOnLap: 4 })?.stops[0]?.compound).toBe('wet');
+      expect(stopIn(rainFromLap8, 'soft', { calledOnLap: 8 })?.gainInSeconds).toBe(Infinity);
+    });
+  });
+
   describe('with a damaged car', () => {
     /*
      * On softs after lap 4 of 10, both compounds raced. Boxing leaves 6 fresh soft laps, 3.0 s.
@@ -633,6 +774,25 @@ describe('stopsWithNextBroughtForward', () => {
     }
     /* A hard lap in place of the sixth, fifth and fourth soft ones: 0.1 s, 0.3 s and 0.5 s. */
     expect(broughtForward(softThenHard, { windowInSeconds: 1 })[0]?.lap).toBe(3);
+  });
+
+  it('counts the weather of the laps the new set takes over', () => {
+    const laps = (wetnessByLap: readonly number[]) =>
+      stopsWithNextBroughtForward(
+        {
+          tyresOn: { compound: 'soft', tyreAge: 0 },
+          fromLap: 1,
+          plannedStops: [{ lap: 6, compound: 'intermediate' }],
+          windowInSeconds: 5,
+          forecast: { showers: [], wetnessByLap },
+        },
+        circuit,
+        balance,
+      )[0]?.lap;
+
+    /* A dry lap on intermediates costs 4.5 s; from a wetness of 0.25 on they gain time. */
+    expect(laps([0, 0, 0, 0, 0, 0, 1, 1, 1, 1])).toBe(5);
+    expect(laps([0, 0, 0.3, 0.3, 0.3, 0.3, 1, 1, 1, 1])).toBeLessThan(4);
   });
 
   it('never moves it to a lap already run', () => {

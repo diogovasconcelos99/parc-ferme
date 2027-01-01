@@ -14,7 +14,6 @@ import {
   lapsToFlag,
   passOddsOnNextLap,
   raceResultOf,
-  raceWeatherOf,
   runToFlag,
   stepLap,
   strategyActions,
@@ -32,7 +31,8 @@ import {
   type RaceState,
   type Strategy,
 } from './schema';
-import { currentCompound, lapTime } from './tyres';
+import { currentCompound, isWetCompound, lapTime } from './tyres';
+import { raceWeatherOf } from './weather';
 
 vi.mock('./overtakingSpots', { spy: true });
 vi.mock('./raceNoise');
@@ -1386,7 +1386,9 @@ describe('weather', () => {
 
   it('gives every car the same track on a lap, and slows it by what its tyres lose there', () => {
     const strategies = { b: { startingCompound: 'intermediate', stops: [] } } as const;
-    const race = onWetness(createRace(setupOf({ strategies })), 0.5);
+    /* Stops too slow for a team to make one. */
+    const noStopsHere = { ...circuit, pitLossInSeconds: 1000 };
+    const race = onWetness(createRace(setupOf({ strategies, circuit: noStopsHere })), 0.5);
     const after = stepLap(race, oneCompound);
 
     expect(carOf(after, 'a').cleanAirLastLapInSeconds).toBeCloseTo(softLap(80) + 13.5);
@@ -1431,6 +1433,71 @@ describe('weather', () => {
 
     expect(inRain.weather).not.toEqual(inTheDry.weather);
     expect(inRain.cars).toEqual(inTheDry.cars);
+  });
+
+  describe('has each team plan its stops on the forecast', () => {
+    /* Dry for five laps, then very wet: full wets gain 20 s or more a lap on slicks. */
+    const rainFromLap6 = Array.from({ length: circuit.laps }, (_, index) => (index < 5 ? 0 : 1));
+    const inRain = (race: RaceState): RaceState => ({
+      ...race,
+      weather: { showers: [], wetnessByLap: rainFromLap6 },
+    });
+    const missingBy = (maxWeatherStopLapShift: number): RaceBalance => ({
+      ...oneCompound,
+      aiStrategy: { ...oneCompound.aiStrategy, maxWeatherStopLapShift },
+    });
+    const paces = [80, 80, 80, 80, 80, 80];
+    const nextStops = (race: RaceState) => race.cars.map((car) => car.plannedStops[0]);
+
+    it('as the race starts, whatever it planned before it', () => {
+      const exact = missingBy(0);
+      const strategies = Object.fromEntries(
+        gridOf(paces.length).map(({ driverId }) => [driverId, oneStop(3)]),
+      );
+      const start = inRain(createRace(setupOf({ paces, strategies })));
+
+      expect(nextStops(start).every((stop) => stop?.lap === 3)).toBe(true);
+      expect(nextStops(stepLap(start, exact))).toEqual(
+        paces.map(() => ({ lap: 5, compound: 'wet' })),
+      );
+      expect(runToFlag(start, exact).cars.map((car) => car.stopsMade.length)).toEqual(
+        paces.map(() => 1),
+      );
+    });
+
+    it('missing the best lap by its own roll, the same for the same seed', () => {
+      const missing = missingBy(2);
+      const lapsOn = (seed: number) =>
+        nextStops(stepLap(inRain(createRace(setupOf({ paces, seed }))), missing)).map(
+          (stop) => stop?.lap ?? 0,
+        );
+      const laps = Array.from({ length: 20 }, (_, seed) => lapsOn(seed));
+
+      expect(lapsOn(3)).toEqual(laps[3]);
+      expect(new Set(laps.flat())).toEqual(new Set([3, 4, 5, 6, 7]));
+      expect(laps.some((ofRace) => new Set(ofRace).size > 1)).toBe(true);
+    });
+
+    it('again after each stop, for the rain still to come', () => {
+      const exact = missingBy(0);
+      const strategies = { a: oneStop(2) };
+      const start = inRain(createRace(setupOf({ strategies })));
+      /* Its player has it keep to the plan as the race starts. */
+      const afterFirst = stepLap(start, exact, { calledDriverId: 'a' });
+      const afterStop = stepLaps(afterFirst, 1, exact);
+
+      expect(carOf(afterFirst, 'a').plannedStops).toEqual(oneStop(2).stops);
+      expect(carOf(afterStop, 'a').stopsMade).toHaveLength(1);
+      expect(carOf(stepLap(afterStop, exact), 'a').plannedStops).toEqual([
+        { lap: 5, compound: 'wet' },
+      ]);
+    });
+
+    it('and leaves the plans alone once the track stays dry', () => {
+      const start = createRace(setupOf({ strategies: { a: oneStop(3) } }));
+
+      expect(carOf(stepLap(start, missingBy(2)), 'a').plannedStops).toEqual(oneStop(3).stops);
+    });
   });
 
   it('plays out the same lap by lap or straight to the flag', () => {
@@ -2333,6 +2400,59 @@ describe('the safety car', () => {
       expect(stopsOf(after)).toEqual(stopsOf(before));
       expect(stopsOf(called)).not.toEqual(stopsOf(before));
     }
+  });
+
+  describe('on a drying track', () => {
+    /* Every car starts on intermediates, and slicks are quicker from lap 20 on. */
+    const wetnessByLap = Array.from({ length: albertPark.laps }, (_, index) =>
+      Math.max(0, 0.63 - 0.02 * index),
+    );
+    const strategies = Object.fromEntries(
+      gridOf(paces.length).map(({ driverId }) => [
+        driverId,
+        { startingCompound: 'intermediate', stops: [] } as const,
+      ]),
+    );
+    /* How many cars change to slicks behind a safety car called late enough to think of it. */
+    const changedBehindIt = (gainInSeconds: number) => {
+      const weighing = withSafetyCar({
+        leastGainToBoxForWeatherInSeconds: gainInSeconds,
+        mostGainToBoxForWeatherInSeconds: gainInSeconds,
+      });
+      /* Planned stops come on their best lap, well after those safety cars. */
+      const aiStrategy = { ...weighing.aiStrategy, maxWeatherStopLapShift: 0 };
+      const raceBalance = { ...weighing, aiStrategy };
+      let changed = 0;
+      let weighed = 0;
+      for (let seed = 0; seed < 60; seed++) {
+        const setup = setupOf({
+          paces,
+          balance: raceBalance,
+          circuit: albertPark,
+          strategies,
+          seed,
+        });
+        const start = { ...createRace(setup), weather: { showers: [], wetnessByLap } };
+        const laps = lapsToFlag(start, raceBalance);
+        const safetyCar = callOf(laps)?.safetyCar;
+        if (!safetyCar || safetyCar.calledOnLap < 12 || safetyCar.calledOnLap > 15) continue;
+        for (const car of running(laps[safetyCar.calledOnLap + 1])) {
+          weighed += 1;
+          const last = car.stopsMade.at(-1);
+          if (last && last.lap >= safetyCar.calledOnLap && !isWetCompound(last.compound)) {
+            changed += 1;
+          }
+        }
+      }
+      expect(weighed).toBeGreaterThan(10);
+      return changed / weighed;
+    };
+
+    it('has teams gamble on slicks for less of a gain than another stop takes', () => {
+      /* No other stop is ever worth it here (see `withSafetyCar`). */
+      expect(changedBehindIt(-1000)).toBe(1);
+      expect(changedBehindIt(1000)).toBe(0);
+    });
   });
 
   it('leaves the stops alone when no team gains enough', () => {

@@ -284,4 +284,7 @@ The safety car closes the field up, so it sets how much passing follows a restar
 `safetyCar`: `chanceAfterCrash` (0.5), `chanceAfterMechanicalFailure` (0.05), a stay of 3 to 5 laps,
 or more until the queue has closed, `yellowLapMultiplier` (1.3), `queueLapMultiplier` (1.8),
 `catchUpLapMultiplier` (1.1), `queueGapInSeconds` (0.5), `pitLossShare` (0.65) and a gain of 3 to 18 s
-for a team to box.
+for a team to box. A stop that
+changes tyres for the weather only needs 0 to 8 s, counted after what the stop costs: the team weighs
+boxing now, while it is cheap, against boxing once racing starts again, so it may take slicks on a track
+that is still a little too wet for them.

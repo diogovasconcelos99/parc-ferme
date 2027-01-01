@@ -96,7 +96,7 @@ races. New tyres are cold on the lap after a stop, so
 stopping early does not always pay. Showers (`engine/racing/weather.ts`) can wet the track, which
 slows slicks the most, makes intermediates and then full wets the quicker tyre, and brings more
 driver errors. Rain is off for now (`rainChanceMultiplier` is 0 under `weather` in the balance),
-until teams and the player can react to it. Tuning
+until the player can see it and react to it. Tuning
 lives in `engine/world/data/balance.json` (`qualifyingNoise`, `raceNoise`, `overtaking`, `tyres`,
 `weather`),
 and `npm run simulate -- --race-outcomes` counts the races' outcomes: wins from pole and the front
@@ -107,7 +107,9 @@ damage, a penalty or a safety car had a part in. That report and
 `--strategy-metrics` also check the figures against the tuning targets (`scripts/targets.ts`).
 
 Every AI car races a strategy picked around the circuit's fastest plans
-(`engine/racing/strategyOptions.ts`). The player plans their own after qualifying: Next race opens
+(`engine/racing/strategyOptions.ts`). On a wet start every car starts on the tyre for the
+track instead, with no stop planned. From lap 1, while the track is wet or rain is ahead, every team
+plans its stops on the forecast (`forecastPlanner.ts`), again after each one. The player plans their own after qualifying: Next race opens
 the strategy screen on the grid, with the team plan (the player's car's own AI strategy) filled in,
 the five fastest plans with their time behind the fastest, and the starting compound and up to
 three stops to edit. The weekend is worked out ahead from the career's state without saving anything

@@ -293,3 +293,29 @@ export function gainToBoxInSeconds(
 ): number {
   return leastGainToBoxInSeconds + roll * (mostGainToBoxInSeconds - leastGainToBoxInSeconds);
 }
+
+/**
+ * How much time over the rest of the race a team wants from a stop for the weather behind the
+ * safety car, in seconds, by its roll. What the stop costs is already taken off what it gains.
+ */
+export function gainToBoxForWeatherInSeconds(
+  roll: number,
+  { leastGainToBoxForWeatherInSeconds, mostGainToBoxForWeatherInSeconds }: SafetyCarBalance,
+): number {
+  return (
+    leastGainToBoxForWeatherInSeconds +
+    roll * (mostGainToBoxForWeatherInSeconds - leastGainToBoxForWeatherInSeconds)
+  );
+}
+
+/**
+ * The lap teams expect to race again from, on a lap the safety car is out: the one after its
+ * shortest stay, or the next one once it has stayed that long.
+ */
+export function racingAgainFromLap(
+  { calledOnLap }: Pick<SafetyCar, 'calledOnLap'>,
+  lap: number,
+  { shortestStayInLaps }: SafetyCarBalance,
+): number {
+  return Math.max(calledOnLap + shortestStayInLaps, lap + 1);
+}

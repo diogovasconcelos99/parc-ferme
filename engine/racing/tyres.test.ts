@@ -15,6 +15,8 @@ import {
   tyreEstimates,
   wetTrackLossInSeconds,
   type LapInput,
+  isChangeForWeather,
+  wetTyreFor,
 } from './tyres';
 
 /*
@@ -327,5 +329,26 @@ describe('compoundsUsed', () => {
       }),
     ).toEqual(['soft', 'medium']);
     expect(compoundsUsed({ startingCompound: null, stopsMade: [] })).toEqual([]);
+  });
+});
+
+describe('wetTyreFor', () => {
+  it('is none where slicks are quickest, then intermediates, then full wets', () => {
+    const { wetFrom, veryWetFrom } = tyres.wetTrack;
+
+    expect(wetTyreFor(0, tyres)).toBeNull();
+    expect(wetTyreFor(wetFrom - 0.01, tyres)).toBeNull();
+    expect(wetTyreFor(wetFrom, tyres)).toBe('intermediate');
+    expect(wetTyreFor(veryWetFrom, tyres)).toBe('wet');
+  });
+});
+
+describe('isChangeForWeather', () => {
+  it('is any change to or from a wet tyre, but not one between slicks or for the same tyre', () => {
+    expect(isChangeForWeather('soft', 'intermediate')).toBe(true);
+    expect(isChangeForWeather('wet', 'intermediate')).toBe(true);
+    expect(isChangeForWeather('intermediate', 'hard')).toBe(true);
+    expect(isChangeForWeather('soft', 'hard')).toBe(false);
+    expect(isChangeForWeather('intermediate', 'intermediate')).toBe(false);
   });
 });

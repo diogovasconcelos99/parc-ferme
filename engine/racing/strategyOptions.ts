@@ -10,20 +10,41 @@
  *
  * With the safety car out, or a damaged car, a team weighs a stop by the same tyre model (see
  * `stopOnLapPlanner`).
+ *
+ * All of this is for a dry track. From lap 1, while the track is wet or the forecast has rain, the
+ * plans for the laps left come from the forecast instead (see forecastPlanner.ts).
  */
 import { clamp, floatAtDraw, MAX_RATING, weightedIndexAt } from '../shared';
 import type { RaceBalance, TyreBalance } from './balance';
 import { damageAfterStop } from './damage';
+import { isWetAhead, type Forecast } from './forecast';
+import { quickestForecastPlan, type ForecastPlan } from './forecastPlanner';
+import {
+  lapTimesByTyreAge,
+  oncePerCircuit,
+  type LapTimesByTyreAge,
+  type TyresOn,
+} from './lapTimeTables';
+import { racingAgainFromLap } from './safetyCar';
 import {
   DRY_COMPOUNDS,
   type CarDamage,
   type Circuit,
   type Entry,
   type PlannedStop,
+  type SafetyCar,
   type Strategy,
   type TyreCompound,
+  tyreCompoundSchema,
 } from './schema';
-import { circuitLapValues, lapTime, meetsCompoundRule, stopCostInSeconds } from './tyres';
+import {
+  circuitLapValues,
+  lapTime,
+  meetsCompoundRule,
+  stopCostInSeconds,
+  wetTyreFor,
+} from './tyres';
+import { raceWeatherOf, wetnessOnLap } from './weather';
 import { firstStrategyDraw, STRATEGY_DRAWS_PER_CAR } from './weekendDraws';
 
 /** A plan for a circuit, with how it compares to the fastest one. */
@@ -75,37 +96,6 @@ interface StintsPlan {
 /* The same for a car that may be damaged, and whether a stop of it puts any of that right. */
 interface RepairPlan extends StintsPlan {
   readonly isRepairing: boolean;
-}
-
-/** The set a car is on, for planning the laps it has left. */
-export interface TyresOn {
-  readonly compound: TyreCompound;
-  /** The set's age at the start of the first lap to plan. */
-  readonly tyreAge: number;
-}
-
-/*
- * Works something out the first time a circuit and a balance are asked for, and gives that same
- * value back every time after. Circuits and balances are replaced, never changed in place, so it
- * cannot go stale, and an object that is no longer used takes its entries with it.
- */
-function oncePerCircuit<Balance extends object, Value extends object>(
-  workOut: (circuit: Circuit, balance: Balance) => Value,
-): (circuit: Circuit, balance: Balance) => Value {
-  const byCircuit = new WeakMap<Circuit, WeakMap<Balance, Value>>();
-  return (circuit, balance) => {
-    let byBalance = byCircuit.get(circuit);
-    if (!byBalance) {
-      byBalance = new WeakMap();
-      byCircuit.set(circuit, byBalance);
-    }
-    let value = byBalance.get(balance);
-    if (!value) {
-      value = workOut(circuit, balance);
-      byBalance.set(balance, value);
-    }
-    return value;
-  };
 }
 
 /**
@@ -176,6 +166,9 @@ export function strategyTimeBehindFastestInSeconds(
  * 1 minus its time behind over the window, so the fastest is likeliest. Then each stop moves by a
  * whole number of laps from -`maxStopLapShift` to +`maxStopLapShift`, each as likely, kept so that
  * every stint lasts at least a lap. Throws when no plan fits the circuit.
+ *
+ * On a wet start every car starts on the tyre for it instead, with no stop planned: teams know how
+ * wet the track is, but have no forecast before lap 1, when they plan the race (see `replanStops`).
  */
 export function aiStrategies({
   seed,
@@ -183,6 +176,12 @@ export function aiStrategies({
   grid,
   balance,
 }: AiStrategySetup): Record<string, Strategy> {
+  const weather = raceWeatherOf(seed, circuit, grid.length, balance);
+  const wetTyre = wetTyreFor(wetnessOnLap(weather, 1), balance.tyres);
+  if (wetTyre) {
+    const strategy: Strategy = { startingCompound: wetTyre, stops: [] };
+    return Object.fromEntries(grid.map(({ driverId }) => [driverId, strategy]));
+  }
   const { planWindowInSeconds, maxStopLapShift } = balance.aiStrategy;
   const options = strategyOptions(circuit, balance);
   const [fastest] = options;
@@ -212,15 +211,17 @@ export function aiStrategies({
 interface ReplanOptions {
   readonly earliestStopLap?: number;
   readonly damage?: CarDamage | null;
+  /** What the team knows of the weather. Without it, the track stays dry. */
+  readonly forecast?: Forecast;
 }
 
 /**
- * The team's plan for the laps a car has left, from `fromLap` to the flag, on the set it is on:
- * the stops of the quickest plan in the tyre model with up to two more stops, each on new tyres,
- * that uses enough compounds for the pit rules counting `usedCompounds`, the compounds the car
- * has raced on so far. When no plan can meet the rules any more, the quickest plan at all. The
- * set runs `fromLap` at least, so a stop on `fromLap` is its in-lap. A car that has raced on one
- * compound only changes it at the next stop when the plan can (see `changeCompoundAtFirstStop`).
+ * The team's plan for the laps a car has left, from `fromLap` to the flag, on the set it is on: the
+ * stops of the quickest plan in the tyre model with up to two more stops, each on new tyres, that
+ * uses enough compounds for the pit rules counting `usedCompounds`, the compounds the car has raced
+ * on so far. When no plan can meet the rules any more, the quickest plan at all. The set runs
+ * `fromLap` at least, so a stop on `fromLap` is its in-lap. A car that has raced on one compound
+ * only changes it at the next stop when the plan can (see `changeCompoundAtFirstStop`).
  *
  * It counts what `damage` costs the car until a stop puts it right, and changes a front wing at the
  * first stop when that pays off.
@@ -229,6 +230,9 @@ interface ReplanOptions {
  * the player chose to extend. The pit rules come first: when waiting that long leaves no plan that
  * meets them, the team waits only until the last lap a stop can be made. Throws for a lap the race
  * does not have.
+ *
+ * With a wet track or rain ahead in the `forecast`, the quickest plan is the one for that weather,
+ * which may also use intermediates and full wets.
  */
 export function replanStops(
   tyresOn: TyresOn,
@@ -236,10 +240,32 @@ export function replanStops(
   usedCompounds: readonly TyreCompound[],
   circuit: Circuit,
   balance: RaceBalance,
-  { earliestStopLap = fromLap, damage = null }: ReplanOptions = {},
+  { earliestStopLap = fromLap, damage = null, forecast }: ReplanOptions = {},
 ): PlannedStop[] {
   if (!Number.isInteger(fromLap) || fromLap < 1 || fromLap > circuit.laps) {
     throw new RangeError(`Lap ${fromLap} is not a lap of ${circuit.id}`);
+  }
+  if (forecast && isWetAhead(forecast, fromLap)) {
+    const planFrom = (firstStopLap: number, meetsRules: boolean) =>
+      quickestForecastPlan(
+        {
+          tyresOn,
+          fromLap,
+          usedCompounds,
+          mostStops: MOST_STOPS,
+          earliestStopLap: firstStopLap,
+          damage,
+          meetsRules,
+        },
+        forecast,
+        circuit,
+        balance,
+      );
+    const plan =
+      planFrom(earliestStopLap, true) ??
+      planFrom(Math.min(earliestStopLap, circuit.laps - 1), true) ??
+      planFrom(earliestStopLap, false);
+    return plan ? [...plan.stops] : [];
   }
   const lapsLeft = circuit.laps - fromLap + 1;
   const lapTimes = lapTimesByTyreAge(circuit, balance.tyres);
@@ -293,6 +319,26 @@ export function replanStops(
   return [...strategyOfStints(stints, fromLap - 1).stops];
 }
 
+/**
+ * A plan for the weather as a team makes it: its next stop misses the best lap by a whole number of
+ * laps from -`maxWeatherStopLapShift` to +`maxWeatherStopLapShift`, each as likely, picked by
+ * `roll`. Every stint still lasts at least a lap. The stops after it stay, as the team plans them
+ * again by then.
+ */
+export function withNextStopMissed(
+  stops: readonly PlannedStop[],
+  fromLap: number,
+  roll: number,
+  { laps }: Pick<Circuit, 'laps'>,
+  { maxWeatherStopLapShift }: RaceBalance['aiStrategy'],
+): readonly PlannedStop[] {
+  const [nextStop, ...laterStops] = stops;
+  if (!nextStop) return stops;
+  const latestLap = (laterStops[0]?.lap ?? laps) - 1;
+  const lap = clamp(nextStop.lap + lapShift(roll, maxWeatherStopLapShift), fromLap, latestLap);
+  return [{ ...nextStop, lap }, ...laterStops];
+}
+
 /** What a team has to go on when it brings a stop forward. */
 export interface EarlierStopInput {
   /** The set the car is on, at its age at the start of `fromLap`. */
@@ -303,6 +349,8 @@ export interface EarlierStopInput {
   readonly plannedStops: readonly PlannedStop[];
   /** The most time it gives up for an earlier stop, in seconds. */
   readonly windowInSeconds: number;
+  /** What the team knows of the weather. Without it, the track stays dry. */
+  readonly forecast?: Forecast;
 }
 
 /**
@@ -311,16 +359,16 @@ export interface EarlierStopInput {
  * keeps to the pit rules. It adds no stop: a car with none planned gets none.
  */
 export function stopsWithNextBroughtForward(
-  { tyresOn, fromLap, plannedStops, windowInSeconds }: EarlierStopInput,
+  { tyresOn, fromLap, plannedStops, windowInSeconds, forecast }: EarlierStopInput,
   circuit: Circuit,
   balance: RaceBalance,
 ): readonly PlannedStop[] {
   const [nextStop, ...laterStops] = plannedStops;
   if (!nextStop) return plannedStops;
   const lapValues = circuitLapValues(circuit, balance.tyres);
-  const lapInSeconds = (compound: TyreCompound, tyreAge: number) =>
+  const lapInSeconds = (compound: TyreCompound, tyreAge: number, wetness: number) =>
     lapTime(
-      { pace: MAX_RATING, compound, tyreAge, wetness: 0, ...lapValues, noise: 0 },
+      { pace: MAX_RATING, compound, tyreAge, wetness, ...lapValues, noise: 0 },
       balance.tyres,
     );
   const nextStintLaps = (laterStops[0]?.lap ?? circuit.laps) - nextStop.lap;
@@ -330,8 +378,11 @@ export function stopsWithNextBroughtForward(
     /* One lap earlier: the set on the car loses its last lap, and the next one gains a lap. */
     const oldSetAge = tyresOn.tyreAge + (lap + 1 - fromLap);
     const newSetAge = nextStintLaps + (nextStop.lap - lap - 1);
+    /* The new set's extra lap is its last in the sum, but in the weather of the lap it takes over. */
+    const wetness = forecast ? wetnessOnLap(forecast, lap + 1) : 0;
     extraInSeconds +=
-      lapInSeconds(nextStop.compound, newSetAge) - lapInSeconds(tyresOn.compound, oldSetAge);
+      lapInSeconds(nextStop.compound, newSetAge, wetness) -
+      lapInSeconds(tyresOn.compound, oldSetAge, wetness);
     if (extraInSeconds <= windowInSeconds) earliestLap = lap;
   }
   return earliestLap === nextStop.lap
@@ -376,14 +427,108 @@ export interface StopOnLapInput {
   readonly damage: CarDamage | null;
 }
 
+/** What a team knows of the laps to come when it weighs a stop. */
+export interface StopOutlook {
+  readonly forecast: Forecast;
+  /** The safety car, when it is out. */
+  readonly safetyCar?: Pick<SafetyCar, 'calledOnLap'> | undefined;
+}
+
 /**
  * Works out the best stop a car can make on a lap, for a team that has reason to think again: the
  * safety car is out, or its car is damaged. Null when no lap is left after it, or no plan can meet
- * the pit rules. Plans allow for the stops still to come, which cost what they do in racing, and for
- * what damage costs until a stop puts it right. One planner serves every car while the safety car is
- * out, as cars on the same tyres share their plans.
+ * the pit rules. Plans allow for the stops still to come, which cost what they do in racing, and
+ * for what damage costs until a stop puts it right. One planner serves every car while the safety
+ * car is out, as cars on the same tyres share their plans.
+ *
+ * With a wet track or rain ahead in the `outlook`, the plans are the ones for that weather. Laps
+ * behind the safety car then cost nothing, as every tyre laps at its pace, and staying out is
+ * stopping once racing starts again, which teams take to be after its shortest stay. They leave out
+ * that tyres still age behind it: counting it would take away nearly all a stop for the weather
+ * gains there. Without an outlook, the track stays dry.
  */
 export function stopOnLapPlanner(
+  circuit: Circuit,
+  balance: RaceBalance,
+  outlook?: StopOutlook,
+): (input: StopOnLapInput) => StopOnLap | null {
+  const plannerInTheDry = dryStopOnLapPlanner(circuit, balance);
+  if (!outlook) return plannerInTheDry;
+  const plannerForWeather = weatherStopOnLapPlanner(circuit, balance, outlook);
+  return (input) =>
+    isWetAhead(outlook.forecast, input.lap + 1) ? plannerForWeather(input) : plannerInTheDry(input);
+}
+
+/* `stopOnLapPlanner` while the track is wet or rain is ahead. */
+function weatherStopOnLapPlanner(
+  circuit: Circuit,
+  balance: RaceBalance,
+  { forecast, safetyCar }: StopOutlook,
+): (input: StopOnLapInput) => StopOnLap | null {
+  const plansOnNewTyres = new Map<string, WeatherStop | null>();
+
+  /* The quickest plan on a new set of any compound, raced from `fromLap` on. */
+  const quickestOnNewTyres = (
+    lap: number,
+    fromLap: number,
+    usedCompounds: readonly TyreCompound[],
+  ): WeatherStop | null => {
+    const key = [lap, ...[...new Set(usedCompounds)].sort()].join(' ');
+    const planned = plansOnNewTyres.get(key);
+    if (planned !== undefined) return planned;
+    let quickest: WeatherStop | null = null;
+    for (const compound of tyreCompoundSchema.options) {
+      const plan = quickestForecastPlan(
+        { tyresOn: { compound, tyreAge: 0 }, fromLap, usedCompounds, mostStops: MOST_STOPS - 1 },
+        forecast,
+        circuit,
+        balance,
+      );
+      if (plan && (!quickest || plan.timeInSeconds < quickest.plan.timeInSeconds)) {
+        quickest = { compound, plan };
+      }
+    }
+    plansOnNewTyres.set(key, quickest);
+    return quickest;
+  };
+
+  return ({ tyresOn, lap, usedCompounds, damage }) => {
+    const fromLap = safetyCar ? racingAgainFromLap(safetyCar, lap, balance.safetyCar) : lap + 1;
+    const boxing = quickestOnNewTyres(lap, fromLap, [...usedCompounds, tyresOn.compound]);
+    if (!boxing) return null;
+    const stayingOut = quickestForecastPlan(
+      {
+        tyresOn: { compound: tyresOn.compound, tyreAge: tyresOn.tyreAge + 1 },
+        fromLap,
+        usedCompounds,
+        mostStops: MOST_STOPS,
+        damage,
+      },
+      forecast,
+      circuit,
+      balance,
+    );
+    /* A wing not worth changing on the stop still costs its time on every raced lap after it. */
+    const wingLossAfterStop =
+      damageAfterStop(damage, circuit.laps - lap, balance.damage)?.frontWingInSecondsPerLap ?? 0;
+    const boxingInSeconds =
+      boxing.plan.timeInSeconds + wingLossAfterStop * (circuit.laps - fromLap + 1);
+    return {
+      stops: [{ lap, compound: boxing.compound }, ...boxing.plan.stops],
+      gainInSeconds: stayingOut ? stayingOut.timeInSeconds - boxingInSeconds : Infinity,
+      stopsForRepair: stayingOut?.isRepairing ? stayingOut.stops : null,
+    };
+  };
+}
+
+/* A new set of tyres, and the quickest plan that starts on it. */
+interface WeatherStop {
+  readonly compound: TyreCompound;
+  readonly plan: ForecastPlan;
+}
+
+/* `stopOnLapPlanner` for a track that is dry to the flag. */
+function dryStopOnLapPlanner(
   circuit: Circuit,
   balance: RaceBalance,
 ): (input: StopOnLapInput) => StopOnLap | null {
@@ -542,32 +687,6 @@ function compoundSets(minimumDryCompounds: number): TyreCompound[][] {
     .filter((set) => new Set(set).size >= minimumDryCompounds);
 }
 
-/* Each compound's lap times on a dry track, in seconds, by tyre age: 0 to the race's laps - 1. */
-type LapTimesByTyreAge = Readonly<Record<TyreCompound, readonly number[]>>;
-
-/*
- * Each compound's lap times for every tyre age a race can reach, for a car with the top pace and no
- * noise. Every car's pace adds the same time to all of its laps, so these rank plans for any car.
- * Teams ask for them after every contact that damages a car, so they are worked out only once.
- */
-const lapTimesByTyreAge = oncePerCircuit(workOutLapTimesByTyreAge);
-
-function workOutLapTimesByTyreAge(circuit: Circuit, tyres: TyreBalance): LapTimesByTyreAge {
-  const lapValues = circuitLapValues(circuit, tyres);
-  const stint = (compound: TyreCompound) =>
-    Array.from({ length: circuit.laps }, (_, tyreAge) =>
-      lapTime({ pace: MAX_RATING, compound, tyreAge, wetness: 0, ...lapValues, noise: 0 }, tyres),
-    );
-  return {
-    soft: stint('soft'),
-    medium: stint('medium'),
-    hard: stint('hard'),
-    /* Never planned, but a car may be on them as the track dries. */
-    intermediate: stint('intermediate'),
-    wet: stint('wet'),
-  };
-}
-
 /*
  * The quickest way to share `laps` laps between stints on these sets, in order, and its time in
  * seconds with what its stops cost. The first stint starts with `firstStintLaps` laps (at most all
@@ -684,10 +803,18 @@ function shiftStops(
 ): PlannedStop[] {
   let previousLap = 0;
   return stops.map((stop, stopIndex) => {
-    const shift = Math.floor(drawForStop(stopIndex) * (2 * maxShift + 1)) - maxShift;
     const latestLap = laps - (stops.length - stopIndex);
-    const lap = clamp(stop.lap + shift, previousLap + 1, latestLap);
+    const lap = clamp(
+      stop.lap + lapShift(drawForStop(stopIndex), maxShift),
+      previousLap + 1,
+      latestLap,
+    );
     previousLap = lap;
     return { ...stop, lap };
   });
+}
+
+/* A whole number of laps from -`maxShift` to +`maxShift`, each as likely, picked by a roll. */
+function lapShift(roll: number, maxShift: number): number {
+  return Math.floor(roll * (2 * maxShift + 1)) - maxShift;
 }

@@ -1,7 +1,24 @@
-/** The seed world's weather, with rain turned on, against how often the game is meant to be wet. */
+/**
+ * The seed world with rain turned on, which it is not for now: how often it is wet against how often the
+ * game is meant to be, and how the teams race it.
+ */
 import { describe, expect, it } from 'vitest';
-import { loadSeedWorld } from '../engine';
-import { raceWeatherOf } from '../engine/racing';
+import { createRng, loadSeedWorld, SEED_YEAR, type RaceState } from '../engine';
+import {
+  aiStrategies,
+  breaksPitRules,
+  createRace,
+  currentCompound,
+  playerRaceOf,
+  lapsToFlag,
+  raceResultOf,
+  raceWeatherOf,
+  runRace,
+  runToFlag,
+  wetnessOnLap,
+} from '../engine/racing';
+import { createSeason } from '../engine/season';
+import { LONG_TEST_TIMEOUT_MS } from './timeouts';
 
 const SEASONS = 4000;
 const CAR_COUNT = 22;
@@ -30,4 +47,70 @@ describe('weather on the seed calendar', () => {
     expect(Math.abs(startWet / wet - 0.4)).toBeLessThan(0.03);
     expect(Math.abs(wetThroughout / wet - 0.175)).toBeLessThan(0.02);
   });
+});
+
+describe('wet races on the seed calendar', () => {
+  const world = loadSeedWorld();
+  const balance = {
+    ...world.balance,
+    weather: { ...world.balance.weather, rainChanceMultiplier: 1 },
+  };
+  const { entries: grid, form, ratings } = createSeason(world, SEED_YEAR, createRng(1)).season;
+  const { wetFrom, veryWetFrom } = balance.tyres.wetTrack;
+  /* The wet races of eight rounds of the calendar, on their grids. */
+  const wetRaces = Array.from({ length: 8 }, (_, seed) => seed).flatMap((seed) =>
+    world.circuits.flatMap((circuit): RaceState[] => {
+      const { wetnessByLap } = raceWeatherOf(seed, circuit, grid.length, balance);
+      if (!wetnessByLap.some((wetness) => wetness >= wetFrom)) return [];
+      const strategies = aiStrategies({ seed, circuit, grid, balance });
+      return [createRace({ seed, circuit, grid, strategies, balance, form, ratings })];
+    }),
+  );
+
+  it(
+    'has cars on the right kind of tyre on nearly every lap, and none disqualified',
+    () => {
+      let carLaps = 0;
+      let onTooDryTyres = 0;
+      let onTooWetTyres = 0;
+      for (const race of wetRaces) {
+        const laps = lapsToFlag(race, balance);
+        for (const [lapsBefore, { cars }] of laps.slice(0, -1).entries()) {
+          const wetness = wetnessOnLap(race.weather, lapsBefore + 1);
+          for (const car of cars) {
+            if (car.retiredOnLap !== null) continue;
+            const compound = currentCompound(car);
+            carLaps += 1;
+            if (compound === 'wet') onTooWetTyres += wetness < veryWetFrom ? 1 : 0;
+            else if (compound === 'intermediate') {
+              onTooWetTyres += wetness < wetFrom ? 1 : 0;
+              onTooDryTyres += wetness >= veryWetFrom ? 1 : 0;
+            } else onTooDryTyres += wetness >= wetFrom ? 1 : 0;
+          }
+        }
+        const atFlag = laps.at(-1)?.cars ?? [];
+        expect(atFlag.filter((car) => breaksPitRules(car, balance.pitRules))).toEqual([]);
+      }
+
+      expect(wetRaces.length).toBeGreaterThan(20);
+      expect(onTooDryTyres / carLaps).toBeLessThan(0.05);
+      expect(onTooWetTyres / carLaps).toBeLessThan(0.07);
+    },
+    LONG_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    'gives the same race for the same seed, watched with no calls or straight to the flag',
+    () => {
+      const player = grid[7]?.driverId ?? '';
+      for (const race of wetRaces) {
+        const atFlag = runToFlag(race, balance);
+
+        expect(runToFlag(race, balance)).toEqual(atFlag);
+        const watched = runRace(playerRaceOf(race, player), balance, []);
+        expect(raceResultOf(watched, [], balance)).toEqual(raceResultOf(atFlag, [], balance));
+      }
+    },
+    LONG_TEST_TIMEOUT_MS,
+  );
 });

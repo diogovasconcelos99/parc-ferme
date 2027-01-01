@@ -44,6 +44,7 @@ export {
   currentCompound,
   driverStandings,
   firstLapChangedBy,
+  forecastOf,
   lastLapBeforeCliff,
   meetsCompoundRule,
   passOddsOnNextLap,

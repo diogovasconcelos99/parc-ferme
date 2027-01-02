@@ -45,6 +45,7 @@ const resultAt = (circuitId: string, codes: string[]): RaceResult => {
       lapsDown: codes.map(() => 0),
       gapsToLeaderInSeconds: codes.map((_, index) => index),
       fastestLap: null,
+      redFlags: [],
       safetyCars: [],
       penalties: [],
       wetRace: false,

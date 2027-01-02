@@ -7,6 +7,7 @@ import {
   overtakingSpotsOf,
   pitEntryAtOf,
 } from '../on-track/overtakingSpots';
+import { isRestartLap } from '../on-track/redFlag';
 import { safetyCarAfterCall } from '../on-track/safetyCar';
 import { settleTraffic } from '../on-track/traffic';
 import {
@@ -34,7 +35,21 @@ import {
 } from './lapRun';
 import { followingGapOf, nextLapWithoutNoiseInSeconds, overtakes, type PassRoll } from './passOdds';
 import { changeLap, racedPitLossInSeconds } from './pitLoss';
-import { prepareNextSafetyCarLap, safetyCarCalledOn, safetyCarCallOf } from './safetyCarLap';
+import {
+  redFlagAfterSafetyCar,
+  redFlagCalledOn,
+  redFlagCallOf,
+  suspendIfStopping,
+} from './redFlagLap';
+import {
+  prepareNextSafetyCarLap,
+  retiringCrashesOf,
+  safetyCarCalledOn,
+  safetyCarCallOf,
+} from './safetyCarLap';
+
+/* Nearly every lap has none. */
+const NO_CRASHES: ReturnType<typeof retiringCrashesOf> = [];
 
 /* The cars of a lap as it starts: a run for each one running, in running order. */
 interface StartedLap {
@@ -46,7 +61,10 @@ interface StartedLap {
   readonly retiredBefore: readonly WorkingCar[];
 }
 
-/** Runs a whole lap raced from its start, on a working copy. The safety car may come out on it. */
+/**
+ * Runs a whole lap raced from its start, on a working copy. A safety car or a red flag may come out on
+ * it.
+ */
 export function advanceRacedLap(
   race: WorkingRace,
   balance: RaceBalance,
@@ -69,7 +87,9 @@ export function advanceRacedLap(
   const { finishedBefore, newlyRetired, retiredBefore } = started;
   completeLap(race, { finishers, finishedBefore, newlyRetired, retiredBefore }, balance);
   givePenalties(race, spots, balance);
-  if (race.safetyCar) prepareNextSafetyCarLap(race, race.safetyCar, balance, options);
+  if (race.safetyCar && !race.redFlag)
+    prepareNextSafetyCarLap(race, race.safetyCar, balance, options);
+  suspendIfStopping(race, balance);
 }
 
 /* Every car's lap before traffic: whether it breaks down, and otherwise its time in clean air. */
@@ -80,7 +100,10 @@ function startLap(
   balance: RaceBalance,
   { finish }: LapOptions,
 ): StartedLap {
-  const wetness = wetnessOnLap(race.weather, lap);
+  const conditions = {
+    wetness: wetnessOnLap(race.weather, lap),
+    isRestartLap: isRestartLap(race, lap),
+  };
   const runs: LapRun[] = [];
   const finishedBefore: WorkingCar[] = [];
   const newlyRetired: WorkingCar[] = [];
@@ -104,14 +127,14 @@ function startLap(
     const lapWithoutNoiseInSeconds = nextLapWithoutNoiseInSeconds(
       car,
       lapValues,
-      wetness,
+      conditions,
       balance.tyres,
     );
     const noise = lapNoiseInSeconds(race, lap, car, lapValues.referenceLapInSeconds);
     const isPitting = isStoppingOn(car, lap);
     const pitLossInSeconds = isPitting ? racedPitLossInSeconds(race, lap, car, balance) : 0;
     const lapInSeconds = lapWithoutNoiseInSeconds + noise + pitLossInSeconds;
-    const isOutLap = car.tyreAge === 0 && car.stopsMade.length > 0;
+    const isOutLap = car.tyreAge === 0 && car.stopsMade.length > 0 && !conditions.isRestartLap;
     const run: LapRun = {
       car,
       startInSeconds: car.raceTimeInSeconds,
@@ -165,14 +188,42 @@ function settleAtSpots(
       errors: race.crashesEnabled ? errorsOnLap(race, lap, spots.length, balance) : undefined,
     });
   let battleLap = raceLap();
-  const called = safetyCarCalledOn(race, lap, { battleLap, newlyRetired, spots }, balance, options);
-  if (called) {
-    /* The lap again, with everything before the call just as it was. */
+  const crashes =
+    battleLap.incidents.length > 0 ? retiringCrashesOf(race, battleLap, spots) : NO_CRASHES;
+  const called = safetyCarCalledOn(race, lap, { crashes, newlyRetired }, balance, options);
+  const { finishers } = battleLap;
+  const redFlag = redFlagCalledOn(race, lap, { crashes, finishers }, balance);
+  const pitEntryAt = pitEntryAtOf(circuit.id);
+  if (called || redFlag) {
     for (const run of runs) {
       if (run.damage !== run.car.damage) changeLap(run, run.car, race, lap, balance);
     }
-    const pitEntryAt = pitEntryAtOf(circuit.id);
-    battleLap = raceLap(safetyCarCallOf(race, called, pitEntryAt, balance, options));
+  }
+  /*
+   * The red flag stands from the start when it is the earliest, or when one crash could bring out both.
+   * After a safety car it takes over from it. Either way it is the lap again, with everything before the
+   * first call just as it was.
+   */
+  if (redFlag && redFlag.calledAtInSeconds <= (called?.calledAtInSeconds ?? Infinity)) {
+    battleLap = raceLap(redFlagCallOf(redFlag, pitEntryAt, balance));
+    race.redFlag = redFlag;
+    race.blueFlags = blueFlagsBeforeCall(race.blueFlags, lap, redFlag.calledAtInSeconds);
+  } else if (called) {
+    const safetyCarCall = safetyCarCallOf(race, called, pitEntryAt, balance, options);
+    const laterCrash =
+      redFlag && crashes.find((crash) => crash.happenedAtInSeconds === redFlag.calledAtInSeconds);
+    const takingOver =
+      laterCrash &&
+      redFlagAfterSafetyCar(
+        race,
+        lap,
+        laterCrash,
+        safetyCarCall,
+        { runs, raceLap, crashesOf: (raced) => retiringCrashesOf(race, raced, spots) },
+        balance,
+      );
+    battleLap = raceLap(takingOver?.call ?? safetyCarCall);
+    race.redFlag = takingOver?.redFlag;
     race.safetyCar = safetyCarAfterCall(
       called,
       battleLap.finishers.map(({ car, finishInSeconds }) => ({
@@ -205,7 +256,7 @@ function settleAtSpots(
       run.cleanAirFinishInSeconds += battleLap.lostTimesInSeconds.get(run.car.gridSlot) ?? 0;
     }
   }
-  if (race.safetyCar) {
+  if (race.safetyCar || race.redFlag) {
     for (const run of battleLap.finishers) run.cleanAirFinishInSeconds = run.finishInSeconds;
   }
   return [...battleLap.finishers];

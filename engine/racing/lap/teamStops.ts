@@ -3,6 +3,7 @@ import { floatAtDraw } from '../../shared';
 import type { RaceBalance } from '../balance';
 import { wingChangeInSeconds } from '../on-track/damage';
 import { pendingPenaltyInSeconds } from '../on-track/penalties';
+import { isRestartLap } from '../on-track/redFlag';
 import {
   gainToBoxForWeatherInSeconds,
   gainToBoxInSeconds,
@@ -50,10 +51,14 @@ export function planForWeather(
  * A car's stops to the flag as its team plans them on the forecast before the race's next lap. Teams
  * do so while the track is wet or rain is ahead, as their car starts a lap on new tyres: at the start
  * of the race, when the forecast comes in, and after each stop. Each misses the best lap for its next
- * one by a random lap or so (see `withNextStopMissed`). Null when the team keeps the plan it has.
+ * one by a random lap or so (see `withNextStopMissed`). Null when the team keeps the plan it has, as on
+ * the lap of a restart, which it has just planned the rest of the race for (see restartPlan.ts).
  */
 export function stopsForWeather(
-  race: Pick<RaceState, 'circuit' | 'seed' | 'cars' | 'weather' | 'lapsCompleted' | 'safetyCar'>,
+  race: Pick<
+    RaceState,
+    'circuit' | 'seed' | 'cars' | 'weather' | 'lapsCompleted' | 'safetyCar' | 'redFlags'
+  >,
   car: Pick<
     CarState,
     'gridSlot' | 'startingCompound' | 'stopsMade' | 'tyreAge' | 'damage' | 'retiredOnLap'
@@ -64,6 +69,7 @@ export function stopsForWeather(
   const lap = race.lapsCompleted + 1;
   const compound = currentCompound(car);
   if (car.retiredOnLap !== null || car.tyreAge !== 0 || compound === null) return null;
+  if (isRestartLap(race, lap)) return null;
   const forecast = forecastOf(race.weather);
   if (!isWetAhead(forecast, lap)) return null;
   /* Behind the safety car every tyre laps the same, so they plan from when they expect to race. */

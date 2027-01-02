@@ -1,4 +1,5 @@
 import type { RaceBalance } from '../balance';
+import { isRestartLap } from '../on-track/redFlag';
 import type { CarState, PlannedStop, RaceState } from '../schema';
 import { circuitLapValues } from '../strategy/tyres';
 import { wetnessOnLap } from '../weather/weather';
@@ -36,7 +37,7 @@ export interface CleanAirLap {
  * starts from the car after the one before, so this looks as many laps ahead as needed.
  */
 export function lapInCleanAir(
-  race: Pick<RaceState, 'circuit' | 'seed' | 'cars' | 'weather' | 'penalties'>,
+  race: Pick<RaceState, 'circuit' | 'seed' | 'cars' | 'weather' | 'penalties' | 'redFlags'>,
   car: CarToCome,
   lap: number,
   balance: RaceBalance,
@@ -46,7 +47,7 @@ export function lapInCleanAir(
   const lapWithoutNoiseInSeconds = nextLapWithoutNoiseInSeconds(
     car,
     lapValues,
-    wetnessOnLap(race.weather, lap),
+    { wetness: wetnessOnLap(race.weather, lap), isRestartLap: isRestartLap(race, lap) },
     balance.tyres,
   );
   const pitLossInSeconds = stop ? racedPitLossInSeconds(race, lap, car, balance) : 0;

@@ -35,10 +35,18 @@ export function followingGapOf(
   return noisyFollowingGapInSeconds(followingGapInSeconds, roll);
 }
 
+/** What a lap is like for every car. */
+export interface LapConditions {
+  /** How wet the track is, from 0 (dry) to 1 (see `wetnessOnLap`). */
+  readonly wetness: number;
+  /** Whether it is the first after a race suspension (see `isRestartLap`). */
+  readonly isRestartLap: boolean;
+}
+
 /**
  * A car's next lap in clean air, without the lap's noise or a stop, in seconds: its pace on the day,
- * its tyres on a track this wet and its damage, with the out-lap loss on the lap after a stop. Throws
- * for a car with no tyres.
+ * its tyres on a track this wet and its damage, with the out-lap loss on the lap after a stop, unless
+ * that is a restart. Throws for a car with no tyres.
  */
 export function nextLapWithoutNoiseInSeconds(
   car: Pick<
@@ -46,14 +54,14 @@ export function nextLapWithoutNoiseInSeconds(
     'entry' | 'racePace' | 'startingCompound' | 'tyreAge' | 'stopsMade' | 'damage'
   >,
   lapValues: CircuitLapValues,
-  wetness: number,
+  { wetness, isRestartLap }: LapConditions,
   tyres: TyreBalance,
 ): number {
   const compound = currentCompound(car);
   if (compound === null) throw new RangeError(`${car.entry.driverId} has no starting tyre`);
   const { racePace: pace, tyreAge, stopsMade } = car;
   const { referenceLapInSeconds, circuitWearMultiplier } = lapValues;
-  const isOutLap = tyreAge === 0 && stopsMade.length > 0;
+  const isOutLap = tyreAge === 0 && stopsMade.length > 0 && !isRestartLap;
   return (
     /* Named one by one: every car does this on every lap, and spreading the values is slower. */
     lapTime(
@@ -101,25 +109,23 @@ export interface PassOdds {
  * A car's odds of passing the car ahead of it on their next lap if neither stops on it, worked out
  * as the race works them out, unless a car stopping, breaking down or changing places ahead of
  * them leaves it another car to pass. With battles they are the chance of passing at one of the
- * circuit's spots or another, from the gap the lap starts with. `wetness` is how wet the track is on
- * that lap (see `wetnessOnLap`).
+ * circuit's spots or another, from the gap the lap starts with.
  */
 export function passOddsOnNextLap(
   car: CarState,
   ahead: CarState,
   {
     circuit,
-    wetness,
-  }: {
+    ...conditions
+  }: LapConditions & {
     readonly circuit: Pick<Circuit, 'id' | 'tyreStress' | 'referenceLapInSeconds'>;
-    readonly wetness: number;
   },
   { overtaking, tyres }: Pick<RaceBalance, 'overtaking' | 'tyres'>,
 ): PassOdds {
   const lapValues = circuitLapValues(circuit, tyres);
   const advantageInSeconds =
-    nextLapWithoutNoiseInSeconds(ahead, lapValues, wetness, tyres) -
-    nextLapWithoutNoiseInSeconds(car, lapValues, wetness, tyres);
+    nextLapWithoutNoiseInSeconds(ahead, lapValues, conditions, tyres) -
+    nextLapWithoutNoiseInSeconds(car, lapValues, conditions, tyres);
   const gapInSeconds = car.raceTimeInSeconds - ahead.raceTimeInSeconds;
   const { battles } = overtaking;
   const spots = battles ? overtakingSpotsOf(circuit.id) : [];

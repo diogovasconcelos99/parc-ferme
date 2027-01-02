@@ -4,7 +4,7 @@
  *
  * There are three kinds. Floor damage is permanent: it stays to the flag. A damaged front wing stays
  * until a stop changes it, which the team does only when the laps left win back the time it takes. A
- * blown tyre is gone with the next set of tyres. Damage costs nothing behind the safety car, where
+ * blown tyre is gone with the next set of tyres. A race suspension puts both right. Damage costs nothing behind the safety car, where
  * every car keeps to its pace.
  */
 import type { DamageBalance } from '../balance';
@@ -116,4 +116,10 @@ export function damageAfterStop(
     blownTyreInSecondsPerLap: 0,
   };
   return damageLossInSecondsPerLap(left) > 0 ? left : null;
+}
+
+/** What a race suspension leaves of a car's damage: every wing and tyre is put right, the floor is not. */
+export function damageAfterSuspension(damage: CarDamage | null): CarDamage | null {
+  if (damage === null || damage.permanentInSecondsPerLap === 0) return null;
+  return { ...NO_LOSS, permanentInSecondsPerLap: damage.permanentInSecondsPerLap };
 }

@@ -112,7 +112,9 @@ function stopsFrom(
     next && isBroughtForward
       ? [{ ...next, lap: stopForPenalty.plannedForLap }, ...laterStops]
       : plannedStops;
-  return [...stopsMade.filter((made) => made.lap === lap), ...stopsLeft];
+  const isBoxOnLap = (made: CarState['stopsMade'][number]) =>
+    made.lap === lap && !made.duringSuspension;
+  return [...stopsMade.filter(isBoxOnLap), ...stopsLeft];
 }
 
 /**

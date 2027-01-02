@@ -13,6 +13,7 @@ import {
   createRace,
   followingGapOf,
   pendingPenaltyInSeconds,
+  pitStopsOf,
   raceResultOf,
   lapsToFlag,
   strategyOfCode,
@@ -71,6 +72,9 @@ export interface RaceOutcomes {
   /** Cars their driver's own error retired, a race. */
   readonly errorRetirementsPerRace: number;
   readonly safetyCarsPerRace: number;
+  readonly redFlagsPerRace: number;
+  /** Share of races with at least one red flag. */
+  readonly redFlagRaceShare: number;
   /** Share of races with at least one safety car. */
   readonly safetyCarRaceShare: number;
   /** Share of the cars running with a safety car out that stopped under it: null with none. */
@@ -201,6 +205,8 @@ function raceTally(world: World, seasons: number): RaceTally {
   let errorRetirements = 0;
   let safetyCars = 0;
   let safetyCarRaces = 0;
+  let redFlags = 0;
+  let redFlagRaces = 0;
   const safetyCarStops = { cars: 0, stopped: 0 };
   let overtakes = 0;
   let overtakesOnLapOne = 0;
@@ -243,6 +249,9 @@ function raceTally(world: World, seasons: number): RaceTally {
     const stopsByPeriod = safetyCarStopsOf(laps);
     safetyCars += stopsByPeriod.length;
     if (stopsByPeriod.length > 0) safetyCarRaces += 1;
+    const raceRedFlags = result.details?.redFlags.length ?? 0;
+    redFlags += raceRedFlags;
+    if (raceRedFlags > 0) redFlagRaces += 1;
     for (const { cars, stopped } of stopsByPeriod) {
       safetyCarStops.cars += cars;
       safetyCarStops.stopped += stopped;
@@ -294,7 +303,7 @@ function raceTally(world: World, seasons: number): RaceTally {
     if (tenthGap !== undefined && result.details?.lapsDown[9] === 0) gapsToTenth.push(tenthGap);
     const winnerCode = result.details?.strategyCodes[0];
     if (winnerCode !== undefined) {
-      const { length } = strategyOfCode(winnerCode).stops;
+      const { length } = pitStopsOf(strategyOfCode(winnerCode).stops);
       winnersByStops[length <= 1 ? 'one' : length === 2 ? 'two' : 'threeOrMore'] += 1;
     }
 
@@ -364,6 +373,8 @@ function raceTally(world: World, seasons: number): RaceTally {
     errorRetirementsPerRace: errorRetirements / races,
     safetyCarsPerRace: safetyCars / races,
     safetyCarRaceShare: safetyCarRaces / races,
+    redFlagsPerRace: redFlags / races,
+    redFlagRaceShare: redFlagRaces / races,
     safetyCarStopShare:
       safetyCarStops.cars === 0 ? null : safetyCarStops.stopped / safetyCarStops.cars,
     overtakesPerRace:
@@ -455,7 +466,7 @@ export function safetyCarStopsOf(
     const atItsEnd = laps[lastLap];
     const running = atItsEnd ? carsThatRanLastLap(atItsEnd) : [];
     const stopped = running.filter((car) =>
-      car.stopsMade.some(({ lap }) => lap >= calledOnLap && lap <= lastLap),
+      pitStopsOf(car.stopsMade).some(({ lap }) => lap >= calledOnLap && lap <= lastLap),
     );
     return { cars: running.length, stopped: stopped.length };
   });
@@ -474,9 +485,9 @@ export interface Undercut {
  * policy to aim at and with as many stops made, stays out and stops on a later lap. Left out when
  * either car breaks down before both have stopped, and for stops with the safety car out, which
  * follow it rather than a rival. Also left out when the safety car comes out between the two stops,
- * as the cheaper second stop decides it, when either car has damage before both have stopped, and
- * when either serves a penalty at its stop: those change when a car stops, how long it takes or how
- * quick the car is. `laps[i]` is the race after i laps.
+ * as the cheaper second stop decides it, when a red flag stops the race by then, when either car has
+ * damage before both have stopped, and when either serves a penalty at its stop: those change when a
+ * car stops, how long it takes or how quick the car is. `laps[i]` is the race after i laps.
  */
 export function undercutsOf(laps: readonly RaceState[]): Undercut[] {
   return laps.slice(1).flatMap((after, index) => {
@@ -484,21 +495,26 @@ export function undercutsOf(laps: readonly RaceState[]): Undercut[] {
     if (!before || after.safetyCar) return [];
     const lap = index + 1;
     const stopsIn = (race: RaceState, driverId: string) =>
-      race.cars.find((car) => car.entry.driverId === driverId)?.stopsMade.length ?? 0;
+      pitStopsOf(race.cars.find((car) => car.entry.driverId === driverId)?.stopsMade ?? []).length;
     return before.cars.flatMap((car, place) => {
       const target = before.cars[place - 1];
       if (!target || car.retiredOnLap !== null || target.retiredOnLap !== null) return [];
       const { driverId } = car.entry;
       const targetDriverId = target.entry.driverId;
       const gapInSeconds = car.raceTimeInSeconds - target.raceTimeInSeconds;
-      const stops = car.stopsMade.length;
-      if (gapInSeconds > CLOSE_GAP_IN_SECONDS || target.stopsMade.length !== stops) return [];
+      const stops = pitStopsOf(car.stopsMade).length;
+      if (gapInSeconds > CLOSE_GAP_IN_SECONDS || stopsIn(before, targetDriverId) !== stops)
+        return [];
       if (stopsIn(after, driverId) === stops || stopsIn(after, targetDriverId) !== stops) return [];
       const targetStopLap = laps.findIndex((race) => stopsIn(race, targetDriverId) > stops);
       if (targetStopLap < 0) return [];
-      const isInterrupted = laps
-        .at(-1)
-        ?.safetyCars.some(({ calledOnLap }) => calledOnLap > lap && calledOnLap <= targetStopLap);
+      const { safetyCars = [], redFlags = [] } = laps.at(-1) ?? {};
+      const isInterrupted =
+        safetyCars.some(({ calledOnLap }) => calledOnLap > lap && calledOnLap <= targetStopLap) ||
+        redFlags.some(
+          ({ calledOnLap, stoppedAfterLap }) =>
+            stoppedAfterLap >= lap && calledOnLap <= targetStopLap,
+        );
       if (isInterrupted) return [];
       const lapsToBothStops = laps.slice(index, targetStopLap + 1);
       if (hasDamageIn(lapsToBothStops, driverId)) return [];
@@ -534,7 +550,9 @@ function servesPenaltyOn(laps: readonly RaceState[], lap: number, driverId: stri
  */
 export function onTrackPasses(before: RaceState, after: RaceState): number {
   const placeBefore = new Map(before.cars.map((car, place) => [car.entry.driverId, place]));
-  const stopsBefore = new Map(before.cars.map((car) => [car.entry.driverId, car.stopsMade.length]));
+  const stopsBefore = new Map(
+    before.cars.map((car) => [car.entry.driverId, pitStopsOf(car.stopsMade).length]),
+  );
   const delayedDriverIds = new Set(
     (after.lastLapIncidents ?? [])
       .flatMap((incident) => incident.cars)
@@ -543,7 +561,7 @@ export function onTrackPasses(before: RaceState, after: RaceState): number {
   );
   const raced = carsThatRanLastLap(after).filter(
     (car) =>
-      car.stopsMade.length === stopsBefore.get(car.entry.driverId) &&
+      pitStopsOf(car.stopsMade).length === stopsBefore.get(car.entry.driverId) &&
       !delayedDriverIds.has(car.entry.driverId),
   );
   /* `after.cars` is in running order, so the cars listed after a car are behind it. */

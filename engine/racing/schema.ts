@@ -61,6 +61,18 @@ const plannedStopSchema = z
   })
   .readonly();
 
+/** A stop a car has made, or a change of tyres while the race was suspended, which is not a pit stop. */
+const madeStopSchema = plannedStopSchema
+  .unwrap()
+  .extend({
+    /**
+     * Set when the car changed tyres only while the race was suspended after `lap`: it lost no time
+     * in the pits. Left out for a pit stop, even one whose new set was changed again in a suspension.
+     */
+    duringSuspension: z.literal(true).optional(),
+  })
+  .readonly();
+
 /**
  * A car's plan for a race: its starting compound and its stops, in lap order. Whether it fits a
  * circuit and the pit rules is checked by `strategyProblems`, which needs the circuit's laps.
@@ -126,8 +138,11 @@ const carStateSchema = z
     startingCompound: tyreCompoundSchema.nullable(),
     /** The laps done on the set the car is on: 0 when it is fresh. */
     tyreAge: z.number().int().min(0),
-    /** The stops already made, in lap order. With the starting compound they make the stints. */
-    stopsMade: z.array(plannedStopSchema).readonly(),
+    /**
+     * The stops already made, in lap order, one a lap at most, with the changes of tyres while the race
+     * was suspended. With the starting compound they make the stints.
+     */
+    stopsMade: z.array(madeStopSchema).readonly(),
     /** The stops still planned, in lap order. */
     plannedStops: z.array(plannedStopSchema).readonly(),
     /** The lap on which the car retired, or null while it is running or once it has finished. */
@@ -267,6 +282,39 @@ const safetyCarSchema = z
   })
   .readonly();
 
+/** A red flag as it is called: the race runs on at the yellow flag pace until it stops. */
+const redFlagCalledShape = {
+  /** The lap of the crash. */
+  calledOnLap: z.number().int().min(1),
+  /**
+   * The race time of the crash, in seconds. Every car slows from then, or from the call of a safety car
+   * that came out earlier on the lap.
+   */
+  calledAtInSeconds: z.number().min(0),
+};
+const redFlagCalledSchema = z.strictObject(redFlagCalledShape).readonly();
+
+/** The laps of a red flag: the one of the crash, and the one at whose end the race stopped. */
+const redFlagLapsShape = {
+  calledOnLap: redFlagCalledShape.calledOnLap,
+  /** The lap the leader was on at the time of the crash. The restart is on the next one. */
+  stoppedAfterLap: z.number().int().min(1),
+};
+
+const redFlagSchema = z
+  .strictObject({
+    ...redFlagCalledShape,
+    ...redFlagLapsShape,
+    /** By driver id, the race time each running car got to the pit lane at, in seconds. */
+    arrivalTimesInSeconds: z.record(id, z.number().min(0)).readonly(),
+    /**
+     * The race time of the restart, in seconds: when the last car was in, as a suspension adds no race
+     * time. Each car starts again a little after it, by its place in the queue.
+     */
+    restartsAtInSeconds: z.number().min(0),
+  })
+  .readonly();
+
 /** A car let by as it laps another, which both lose a little time to (see blueFlags.ts). */
 const blueFlagSchema = z
   .strictObject({
@@ -348,9 +396,14 @@ export const raceStateSchema = z
      * for the result: the race never reads it.
      */
     safetyCars: z.array(safetyCarSchema).readonly(),
+    /** The red flag called, until the race stops for it. Only in a race with battles. */
+    redFlag: redFlagCalledSchema.optional(),
+    /** Every red flag the race has stopped for so far, in order. */
+    redFlags: z.array(redFlagSchema).readonly(),
     /**
-     * Every blue flag since the start or the last safety car, which gives lapped cars their laps
-     * back. They tell who has let whom by, and what the lapping cars lose on laps still to come.
+     * Every blue flag since the start, the last safety car or the last restart, as the last two give
+     * lapped cars their laps back. They tell who has let whom by, and what the lapping cars lose on laps
+     * still to come.
      */
     blueFlags: z.array(blueFlagSchema).readonly(),
     /**
@@ -360,8 +413,8 @@ export const raceStateSchema = z
     penalties: z.array(penaltySchema).readonly(),
     /**
      * The fastest lap so far, with the race time it was completed at, in seconds. Laps the safety
-     * car slowed do not count. Null before a car completes one that does. Kept for the result: the
-     * race never reads it.
+     * car or a red flag slowed do not count. Null before a car completes one that does. Kept for the
+     * result: the race never reads it.
      */
     fastestLap: z
       .strictObject({ ...fastestLapShape, completedAtInSeconds: z.number().min(0) })
@@ -399,9 +452,10 @@ export const raceActionSchema = z.discriminatedUnion('type', [
 /**
  * A car's strategy as it was raced, written short to keep saves small: the starting compound's
  * letter, then each stop made as its in-lap and the new compound's letter, such as "M27H" for
- * medium, then hard from lap 28. `strategyCode` writes one and `strategyOfCode` reads it.
+ * medium, then hard from lap 28. An R before the letter marks a change of tyres while the race was
+ * suspended: "M27RH". `strategyCode` writes one and `strategyOfCode` reads it.
  */
-export const strategyCodeSchema = z.string().regex(/^[SMHIW](?:[1-9]\d*[SMHIW])*$/);
+export const strategyCodeSchema = z.string().regex(/^[SMHIW](?:[1-9]\d*R?[SMHIW])*$/);
 
 /**
  * How each car's race went, beyond its position, in the order of the result's own lists: the
@@ -431,11 +485,13 @@ const raceDetailsSchema = z
     gapsToLeaderInSeconds: z.array(z.number().min(0)).readonly(),
     /**
      * By any car, one that later retired or was disqualified included. Null if none completed a lap
-     * the safety car did not slow.
+     * that no safety car or red flag slowed.
      */
     fastestLap: z.strictObject(fastestLapShape).readonly().nullable(),
     /** The laps each safety car was out, in order: empty for a race without one. */
     safetyCars: z.array(z.strictObject(safetyCarLapsShape).readonly()).readonly(),
+    /** The laps of each red flag, in order: empty for a race without one. */
+    redFlags: z.array(z.strictObject(redFlagLapsShape).readonly()).readonly(),
     /** Every penalty of the race, in the order given: empty for a race without one. */
     penalties: z.array(penaltySchema).readonly(),
     /** Whether intermediates were quicker than slicks on at least one lap. */
@@ -502,6 +558,7 @@ export type TyreCompound = z.infer<typeof tyreCompoundSchema>;
 export type Circuit = z.infer<typeof circuitSchema>;
 export type Entry = z.infer<typeof entrySchema>;
 export type PlannedStop = z.infer<typeof plannedStopSchema>;
+export type MadeStop = z.infer<typeof madeStopSchema>;
 export type Strategy = z.infer<typeof strategySchema>;
 export type CarDamage = z.infer<typeof carDamageSchema>;
 export type CarState = z.infer<typeof carStateSchema>;
@@ -512,6 +569,8 @@ export type OvertakingMove = z.infer<typeof overtakingMoveSchema>;
 export type RaceState = z.infer<typeof raceStateSchema>;
 export type BlueFlag = z.infer<typeof blueFlagSchema>;
 export type SafetyCar = z.infer<typeof safetyCarSchema>;
+export type RedFlag = z.infer<typeof redFlagSchema>;
+export type RedFlagCalled = z.infer<typeof redFlagCalledSchema>;
 export type Shower = z.infer<typeof showerSchema>;
 export type RaceWeather = z.infer<typeof raceWeatherSchema>;
 export type RaceAction = z.infer<typeof raceActionSchema>;

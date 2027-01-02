@@ -184,14 +184,8 @@ export function aiStrategies({
   }
   const { planWindowInSeconds, maxStopLapShift } = balance.aiStrategy;
   const options = strategyOptions(circuit, balance);
-  const [fastest] = options;
-  if (!fastest) throw new RangeError(`No strategy fits ${circuit.id}`);
-  const choices = options.filter(
-    (option) => option === fastest || option.timeBehindFastestInSeconds < planWindowInSeconds,
-  );
-  const weights = choices.map((option) =>
-    planWindowInSeconds === 0 ? 1 : 1 - option.timeBehindFastestInSeconds / planWindowInSeconds,
-  );
+  if (options.length === 0) throw new RangeError(`No strategy fits ${circuit.id}`);
+  const { choices, weights } = weighedChoices(options, planWindowInSeconds);
 
   const firstDrawOfAll = firstStrategyDraw(grid.length);
   return Object.fromEntries(
@@ -200,12 +194,34 @@ export function aiStrategies({
       const choice = choices[weightedIndexAt(weights, floatAtDraw(seed, firstDraw))];
       if (!choice) throw new RangeError(`No strategy to pick for ${circuit.id}`);
       const { strategy } = choice;
-      const stops = shiftStops(strategy.stops, circuit.laps, maxStopLapShift, (stopIndex) =>
-        floatAtDraw(seed, firstDraw + 1 + stopIndex),
+      const stops = shiftStops(
+        strategy.stops,
+        { fromLap: 1, laps: circuit.laps },
+        maxStopLapShift,
+        (stopIndex) => floatAtDraw(seed, firstDraw + 1 + stopIndex),
       );
       return [entry.driverId, { ...strategy, stops }];
     }),
   );
+}
+
+/**
+ * The plans a team picks from, out of some in order of time, the fastest first, and how likely it is to
+ * pick each: those less than `planWindowInSeconds` behind the fastest, each with a weight of 1 minus its
+ * time behind over the window. The fastest alone when the window is 0.
+ */
+export function weighedChoices<Option extends Pick<StrategyOption, 'timeBehindFastestInSeconds'>>(
+  options: readonly Option[],
+  planWindowInSeconds: number,
+): { readonly choices: readonly Option[]; readonly weights: readonly number[] } {
+  const [fastest] = options;
+  const choices = options.filter(
+    (option) => option === fastest || option.timeBehindFastestInSeconds < planWindowInSeconds,
+  );
+  const weights = choices.map((option) =>
+    planWindowInSeconds === 0 ? 1 : 1 - option.timeBehindFastestInSeconds / planWindowInSeconds,
+  );
+  return { choices, weights };
 }
 
 interface ReplanOptions {
@@ -790,18 +806,18 @@ function strategyOfStints(stints: readonly StintPlan[], lapsBefore: number): Str
   return { startingCompound: first.compound, stops };
 }
 
-/*
+/**
  * The stops, each moved by a whole number of laps from -`maxShift` to +`maxShift`, picked by its
- * draw. Each stop stays after the one before it and leaves at least a lap for every stint after
- * it, so the strategy keeps to the pit rules.
+ * draw. None comes before `fromLap`. Each stop stays after the one before it and leaves at least a
+ * lap for every stint after it, so the strategy keeps to the pit rules.
  */
-function shiftStops(
+export function shiftStops(
   stops: readonly PlannedStop[],
-  laps: number,
+  { fromLap, laps }: { readonly fromLap: number; readonly laps: number },
   maxShift: number,
   drawForStop: (stopIndex: number) => number,
 ): PlannedStop[] {
-  let previousLap = 0;
+  let previousLap = fromLap - 1;
   return stops.map((stop, stopIndex) => {
     const latestLap = laps - (stops.length - stopIndex);
     const lap = clamp(

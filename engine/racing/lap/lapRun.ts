@@ -21,6 +21,8 @@ export interface WorkingRace extends Omit<
   | 'lastLapIncidents'
   | 'safetyCar'
   | 'safetyCars'
+  | 'redFlag'
+  | 'redFlags'
   | 'penalties'
   | 'blueFlags'
   | 'fastestLap'
@@ -29,6 +31,8 @@ export interface WorkingRace extends Omit<
   lastLapIncidents?: RaceState['lastLapIncidents'];
   safetyCar?: RaceState['safetyCar'];
   safetyCars: RaceState['safetyCars'];
+  redFlag?: RaceState['redFlag'];
+  redFlags: RaceState['redFlags'];
   penalties: RaceState['penalties'];
   blueFlags: RaceState['blueFlags'];
   fastestLap: RaceState['fastestLap'];

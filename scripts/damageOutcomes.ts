@@ -2,7 +2,7 @@
  * What damage from contact does over a race: how many cars carry on from contact, what it leaves them
  * with, and the stops that follow from it.
  */
-import type { CarDamage, RaceState } from '../engine/racing';
+import { pitStopsOf, type CarDamage, type RaceState } from '../engine/racing';
 
 export interface DamageOutcomes {
   /** Cars contact did not retire. One hit twice counts twice, here and for the damage. */
@@ -17,7 +17,7 @@ export interface DamageOutcomes {
    * safety car out as well, damage may not be the only reason for them.
    */
   readonly unplannedStops: number;
-  /** Stops that changed a damaged front wing. */
+  /** Pit stops that changed a damaged front wing. */
   readonly newFrontWings: number;
 }
 
@@ -38,7 +38,9 @@ export function damageOutcomesOf(laps: readonly RaceState[]): DamageOutcomes {
     for (const car of after.cars) {
       const { driverId } = car.entry;
       const before = carsBefore.get(driverId);
-      if (!before || car.stopsMade.length === before.stopsMade.length) continue;
+      const madeStop =
+        before && pitStopsOf(car.stopsMade).length > pitStopsOf(before.stopsMade).length;
+      if (!madeStop) continue;
       const damageOnLap = damageOnLastLapOf(after, driverId);
       const isPlanned = before.plannedStops.some(({ lap }) => lap === after.lapsCompleted);
       if (damageOnLap.length > 0 && !isPlanned) unplannedStops += 1;

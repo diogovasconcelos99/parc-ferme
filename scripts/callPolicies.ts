@@ -8,6 +8,7 @@ import {
   compoundsUsed,
   meetsCompoundRule,
   lastLapBeforeCliff,
+  pitStopsOf,
   playRace,
   type CarState,
   type PlayerRace,
@@ -111,6 +112,11 @@ function playerCar({ race, playerDriverId }: PlayerRace): CarState {
   return car;
 }
 
+/* How many pit stops a car has made: a change of tyres in a race suspension is not one. */
+function pitStopsBy({ stopsMade }: CarState): number {
+  return pitStopsOf(stopsMade).length;
+}
+
 /*
  * The running cars directly ahead of and behind the player's, where they are within
  * `CLOSE_GAP_IN_SECONDS`. A race state keeps its running cars first, in running order.
@@ -131,7 +137,7 @@ function closeCars(playerRace: PlayerRace) {
 /* The close car ahead, if it has made as many stops as the player: it still has this one to make. */
 function targetAhead(playerRace: PlayerRace): CallAim | undefined {
   const { ahead } = closeCars(playerRace);
-  if (!ahead || ahead.car.stopsMade.length !== playerCar(playerRace).stopsMade.length) {
+  if (!ahead || pitStopsBy(ahead.car) !== pitStopsBy(playerCar(playerRace))) {
     return undefined;
   }
   return { targetDriverId: ahead.car.entry.driverId, gapInSeconds: ahead.gapInSeconds };
@@ -218,14 +224,14 @@ const cover: CallPolicy = {
     const { now, stop, lap } = nextStop(history);
     const before = history.at(-2);
     if (!before || !stop || stop.lap <= lap || stop.lap - lap > COVER_WINDOW_IN_LAPS) return null;
-    const stopsMadeBefore = playerCar(before).stopsMade.length;
-    if (playerCar(now).stopsMade.length !== stopsMadeBefore) return null;
+    const stopsMadeBefore = pitStopsBy(playerCar(before));
+    if (pitStopsBy(playerCar(now)) !== stopsMadeBefore) return null;
     const { ahead, behind } = closeCars(before);
     for (const rival of [ahead, behind]) {
-      if (!rival || rival.car.stopsMade.length !== stopsMadeBefore) continue;
+      if (!rival || pitStopsBy(rival.car) !== stopsMadeBefore) continue;
       const targetDriverId = rival.car.entry.driverId;
       const rivalNow = now.race.cars.find((car) => car.entry.driverId === targetDriverId);
-      if (rivalNow && rivalNow.stopsMade.length > stopsMadeBefore) {
+      if (rivalNow && pitStopsBy(rivalNow) > stopsMadeBefore) {
         return {
           boxFor: stop.compound,
           aim: { targetDriverId, gapInSeconds: rival.gapInSeconds },

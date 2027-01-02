@@ -44,6 +44,15 @@ describe('raceResultOf', () => {
    */
   const atTheFlag: RaceState = {
     ...finished,
+    redFlags: [
+      {
+        calledOnLap: 4,
+        calledAtInSeconds: 350,
+        stoppedAfterLap: 5,
+        arrivalTimesInSeconds: { c: 470, a: 480 },
+        restartsAtInSeconds: 480,
+      },
+    ],
     safetyCars: [
       { calledOnLap: 1, calledAtInSeconds: 60, lastLap: 3, firstPitEntryLaps: {}, joinsOnLap: 2 },
     ],
@@ -91,6 +100,7 @@ describe('raceResultOf', () => {
       lapsDown: [0, 0],
       gapsToLeaderInSeconds: [0, 12.346],
       fastestLap: { driverId: 'a', lap: 2, lapTimeInSeconds: 88.123 },
+      redFlags: [{ calledOnLap: 4, stoppedAfterLap: 5 }],
       safetyCars: [{ calledOnLap: 1, lastLap: 3 }],
       penalties: [],
       wetRace: false,
@@ -287,6 +297,7 @@ describe('raceResultOf', () => {
         lapsDown: [0, 0, 0],
         gapsToLeaderInSeconds: [0, 10.5],
         fastestLap: { driverId: 'a', lap: 2, lapTimeInSeconds: 88.123 },
+        redFlags: [{ calledOnLap: 4, stoppedAfterLap: 5 }],
         safetyCars: [{ calledOnLap: 1, lastLap: 3 }],
         penalties: [],
         wetRace: false,

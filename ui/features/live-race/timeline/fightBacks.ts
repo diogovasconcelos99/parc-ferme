@@ -6,6 +6,7 @@ import {
   endsFightBack,
   fightBackStartedByPass,
   lapIncidentsOf,
+  isRestartLap,
   passOddsOnNextLap,
   wetnessOnLap,
   type Career,
@@ -52,8 +53,12 @@ export function fightBacksOf({
   const incidents = (afterLap ? lapIncidentsOf(afterLap) : []).filter(
     ({ kind, timeInSeconds }) => endsFightBack(kind) && timeInSeconds <= raceTimeInSeconds,
   );
-  const grid = timeline.raceStates[0];
-  const track = { circuit, wetness: grid ? wetnessOnLap(grid.weather, lap) : 0 };
+  const before = timeline.raceStates[lapsCompleted];
+  const track = {
+    circuit,
+    wetness: before ? wetnessOnLap(before.weather, lap) : 0,
+    isRestartLap: before ? isRestartLap(before, lap) : false,
+  };
   const replayPass = ({ attackerDriverId, defenderDriverId }: (typeof passes)[number]) => {
     const attacker = lineStates.get(attackerDriverId);
     const defender = lineStates.get(defenderDriverId);

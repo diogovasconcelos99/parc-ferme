@@ -14,7 +14,8 @@
  * player's stops to match. A call for a lap always comes before the team's choice for it, and one
  * made about the safety car itself takes the place of that choice. The same goes for the weather:
  * while the track is wet or rain is ahead, the team plans the player's stops as the AI teams plan
- * theirs.
+ * theirs. In a race suspension it plans the player's restart and stops as AI teams do theirs, in place
+ * of the ones left.
  */
 import type { RaceBalance } from './balance';
 import { damageAfterStop } from './on-track/damage';

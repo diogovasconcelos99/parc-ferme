@@ -632,6 +632,36 @@ describe('runBattleLap with the safety car called', () => {
     expect(orderOf(lap)).toEqual(['a']);
   });
 
+  it('still has a crash bad enough to stop the race, at the pace the call leaves', () => {
+    const laterCrash = {
+      kind: 'error',
+      at: spots[1]?.at ?? 1,
+      cars: [{ driverId: 'a', retired: true, lostTimeInSeconds: 0 }],
+    } as const;
+    const lapWith = (crash?: typeof laterCrash) =>
+      runBattleLap({
+        runs: [runOf('a', 0, 0), runOf('b', 1, 10)],
+        spots,
+        overtaking,
+        battles: quiet,
+        rollOf: () => 0.999,
+        safetyCar: {
+          calledAtInSeconds: 30,
+          yellowLapMultiplier: 2,
+          pitEntryAt: 0.9,
+          onPitEntry: () => undefined,
+          laterCrash: crash,
+        },
+      });
+    const lap = lapWith(laterCrash);
+    const without = lapWith();
+
+    expect(lap.incidents).toEqual([laterCrash]);
+    expect(lap.crashed.map(({ car }) => car.entry.driverId)).toEqual(['a']);
+    expect(lap.spotTimesInSeconds.get(0)).toEqual(without.spotTimesInSeconds.get(0));
+    expect(orderOf(lap)).toEqual(['b']);
+  });
+
   it('tells when each car reaches the pit entry, and pits those it sends in', () => {
     const reached: Record<string, number> = {};
     const lap = called([runOf('a', 0, 0), runOf('b', 1, 10)], 85, (run, reachedInSeconds) => {

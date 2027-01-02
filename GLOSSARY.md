@@ -39,13 +39,13 @@ folder in brackets is the engine context that owns the term (see [ARCHITECTURE.m
 - **Laps down**: how many laps a lapped car is behind the leader, or finished behind the winner. It
   shows as its gap, "+1 lap". `[racing]`
 - **Blue flag**: shown to a car as another is about to lap it. The lapped car steps aside, and both
-  lose a little time. Not while the safety car is out. `[racing]`
+  lose a little time. Not while the safety car is out, nor under a red flag. `[racing]`
 - **Meeting point**: how far round the lap a car reaches the one it laps, where the blue flag costs
   them time. Not to be confused with contact, which is a collision. `[racing]`
 - **Lapping car**: the car going a lap ahead of a **lapped** one. It need not be the leader. `[racing]`
 - **Unlapping**: a lapped car getting back past the car that lapped it. It stays behind unless it is
   quick enough to pass anywhere, or the other car stops or has an incident. A safety car unlaps every
-  car. `[racing]`
+  car, and so does a **race suspension**. `[racing]`
 - **Retired from a race**: a car that did not finish (a DNF) and gets no position. Not to be
   confused with a driver retiring from the sport. `[racing]`
 - **Points system**: the points each finishing position scores. `[racing]`
@@ -72,17 +72,18 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
 - **Tyre wear**: the lap time a set loses as it ages. Past its **cliff** it loses far more each
   lap (**drop-off**). How hard a circuit is on tyres is its **tyre stress**. A longer lap also
   wears them more, by the circuit's reference lap. `[racing]`
-- **Stint**: the laps a car runs on one set of tyres, from the start or a pit stop to the next
-  stop or the flag. A race is a sequence of stints. `[racing]`
+- **Stint**: the laps a car runs on one set of tyres, from the start, a pit stop or a change of
+  tyres in a **race suspension** to the next one or the flag. A race is a sequence of stints. `[racing]`
 - **Pit stop**: a car leaving the track to change tyres, which starts a new stint. It costs the
-  circuit's **pit loss**, the time lost against staying out. `[racing]`
+  circuit's **pit loss**, the time lost against staying out. A change of tyres in a **race
+  suspension** is not one. `[racing]`
 - **In-lap** and **out-lap**: the lap a car ends by stopping, through the pit lane, and the lap
   it starts there after the stop. For now the whole pit loss goes on the in-lap. The new tyres are
   cold on the out-lap, which costs it an **out-lap loss**.
   `[racing]`
 - **Two-compound rule**: every car must use at least two different dry compounds, so each makes at
-  least one stop. A car that has raced on intermediates or full wets is exempt; the others are not,
-  even if it rained. Part of the ruleset. `[racing]`
+  least one stop, or changes tyres in a **race suspension**. A car that has raced on
+  intermediates or full wets is exempt; the others are not, even if it rained. Part of the ruleset. `[racing]`
 - **Wetness**: how wet the track is on a lap, from 0 (dry) to 1, the same all round the circuit and
   for every car. The track is **damp** above 0, **wet** from 0.25, where intermediates become quicker
   than slicks, and **very wet** from 0.65, where full wets become quicker than intermediates.
@@ -152,16 +153,16 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
   are on pace, the likelier it is. A career can turn it off. `[racing]`
 - **Damage**: what contact can leave a car that carries on with, which makes its laps slower. It is
   a damaged **floor**, which lasts to the flag, a damaged **front wing**, which a stop can change
-  for some extra time, or a **blown tyre**, gone with the next set of tyres. The team changes a wing
-  only when the laps left win that time back, and boxes at once when that is the quicker plan.
+  for some extra time, or a **blown tyre**, gone with the next set of tyres. A **race suspension** puts
+  the last two right for free. The team changes a wing only when the laps left win that time back, and boxes at once when that is the quicker plan.
   `[racing]`
 - **At fault**: the driver blamed for a contact, either the one attacking or the one being passed. A
   contact that is nobody's fault is a **racing incident**. `[racing]`
 - **Penalty**: time a driver at fault for contact must give up, more when the other car is out of the
   race. It is given as their car ends the lap of the contact, and none is when that car is out itself.
   A car serves all of its penalties at once, at its next stop, which takes that much longer, with the
-  safety car out too. Any not **served** by the flag are added to its race time there. Until then they
-  are **pending**, and change nothing on track. The team brings the next stop forward when that costs
+  safety car out too, but not in a **race suspension**. Any not **served** by the flag are added to
+  its race time there. Until then they are **pending**, and change nothing on track. The team brings the next stop forward when that costs
   little, but never adds one. `[racing]`
 - **Place with penalties**: where a driver would be if every pending penalty, theirs and everyone
   else's, were added now. The pit wall gives it as an estimate, "Est. P6 with penalties", until every
@@ -179,6 +180,19 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
   while those further back catch up. It stays out until the last car is in the queue. Nobody passes. In the live race it slows the playback to 1x for the player to choose. The
   **green flag** is racing starting again, as the leader crosses the line after its last lap.
   `[racing]`
+- **Red flag**: stops the race after some crashes that retire a car, likelier when both cars are out.
+  Never for a mechanical failure, nor with the leader on the last lap. A crash can also stop the race when the
+  safety car has just come out for an earlier one on the same lap. From the
+  crash every car keeps to the **yellow flag pace** and nobody passes. The race stops at the end of
+  the lap the leader is on, when every car drives into the pit lane. `[racing]`
+- **Race suspension**: the race standing still after a red flag, with the cars in the pit lane in the
+  order they arrived. It adds no race time. Lapped cars get their laps back, and each car can change
+  tyres for free. That is no pit stop: it costs no time and serves no penalty. `[racing]`
+- **Restart**: the standing start after a race suspension, in the order the cars arrived in the pit
+  lane, for the laps still to run. `[racing]`
+- **Restart plan**: what a team plans in a race suspension for the rest of the race: the tyre to restart
+  on, which can be the set on the car, and the stops after it. Teams pick at random among plans close
+  to the quickest, as before the race. `[racing]`
 - **Race state**: a race in progress: lap, gaps, each car's tyres and its strategy. It moves on
   only through race actions, so the same seed and actions always give the same race. `[racing]`
 - **Race action**: a choice that changes a race state, such as choosing the starting compound or

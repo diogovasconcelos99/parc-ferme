@@ -40,6 +40,7 @@ function race(lapsCompleted: number, cars: CarState[], seed = 7): RaceState {
       ...raceCar,
       lapsCompleted: raceCar.retiredOnLap === null ? lapsCompleted : raceCar.retiredOnLap - 1,
     })),
+    redFlags: [],
     circuit: { laps: 50, pitLossInSeconds: PIT_LOSS, tyreStress: 3 },
   } as unknown as RaceState;
 }
@@ -95,6 +96,27 @@ describe('lapTimingPointsOf', () => {
 
     expect(inLap?.[3]).toBeCloseTo(90 * 0.65);
     expect(outLap?.[1]).toBeCloseTo(110 + 90 * 0.3 + 0.7);
+  });
+
+  it('has neither loss for a change of tyres in a race suspension', () => {
+    const changed = {
+      ...car('ann', 0, 110),
+      stopsMade: [{ lap: 1, compound: 'hard' as const, duringSuspension: true as const }],
+    };
+    const redFlags = [{ stoppedAfterLap: 1 }] as unknown as RaceState['redFlags'];
+    vi.mocked(lapNoiseDeviationInSeconds).mockReturnValue(0);
+    const pointsOf = (before: RaceState, after: RaceState) =>
+      lapTimingPointsOf({ ...before, redFlags }, { ...after, redFlags }, SECTOR_ENDS, balance)[
+        'ann'
+      ];
+    const lastLap = pointsOf(race(0, [car('ann', 0, 0)]), race(1, [changed]));
+    const restartLap = pointsOf(
+      race(1, [changed]),
+      race(2, [{ ...changed, raceTimeInSeconds: 200 }]),
+    );
+
+    expect(lastLap?.[3]).toBeCloseTo(110 * 0.65);
+    expect(restartLap?.[1]).toBeCloseTo(110 + 90 * 0.3);
   });
 
   it('has no out-lap loss on a whole lap behind the safety car', () => {

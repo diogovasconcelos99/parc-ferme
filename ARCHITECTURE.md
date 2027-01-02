@@ -143,6 +143,6 @@ other subfolders. What only one part needs goes in that part's subfolder.
 5. **Does the UI need something new from the engine?** Export it from the owning context's
    `index.ts`, then from `engine/index.ts`.
 
-Upcoming milestones fit in as follows: race events (safety car, weather, crashes) grow
-inside `racing`; feeder series and rulesets fit in `racing` and `world`; team principal mode is
-a second set of actions in `career`, sharing every other context.
+Upcoming milestones fit in as follows: qualifying as a session grows inside `racing`; feeder series
+and rulesets fit in `racing` and `world`; team principal mode is a second set of actions in
+`career`, sharing every other context.

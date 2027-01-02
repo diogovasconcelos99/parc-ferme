@@ -41,7 +41,13 @@ import {
   type StrategyGains,
 } from './strategyMetrics';
 import { renderTable, type Table } from './table';
-import { callTargetChecks, raceTargetChecks, targetsTable, wetRaceTargetChecks } from './targets';
+import {
+  callTargetChecks,
+  raceTargetChecks,
+  seasonTargetChecks,
+  targetsTable,
+  wetRaceTargetChecks,
+} from './targets';
 
 const { values } = parseArgs({
   options: {
@@ -605,6 +611,7 @@ function printRaceOutcomes(world: World) {
   });
   if (dry) printTable('Race targets, dry races', targetsTable(raceTargetChecks(dry)));
   if (wet) printTable('Race targets, wet races', targetsTable(wetRaceTargetChecks(wet)));
+  printTable('Season targets, all races', targetsTable(seasonTargetChecks({ dry, wet })));
 }
 
 /* The outcomes of dry or of wet races, each as its name and its value. */

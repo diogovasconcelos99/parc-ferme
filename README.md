@@ -106,7 +106,8 @@ driver errors, safety cars, red flags, overtakes, places taken back, cars held u
 and gap to 10th, the winners' stops and how often the AI's undercuts work, leaving out those that
 damage, a penalty, a safety car or a red flag had a part in. It also counts how many races are wet, the laps on
 the wrong kind of tyre and the stops. That report and `--strategy-metrics` also check the figures
-against the tuning targets (`scripts/targets.ts`); dry and wet races have their own.
+against the tuning targets (`scripts/targets.ts`); dry and wet races have their own, and
+red flags a season are counted over both.
 
 Every AI car races a strategy picked around the circuit's fastest plans
 (`engine/racing/strategy/strategyOptions.ts`). On a wet start every car starts on the tyre for the

@@ -1,0 +1,106 @@
+/* The race's figures, one box each. */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+}
+
+.fact {
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-button);
+  background: var(--color-row-stripe);
+}
+
+.fact dt {
+  color: var(--color-text-debug);
+  font-size: var(--font-size-detail);
+}
+
+.fact dd {
+  margin: 0;
+  font-weight: var(--font-weight-strong);
+}
+
+/* The plan, the tyres over the suggestions, and the grid side by side, a third of the width each. */
+.columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+/* The tyres keep their height, and the suggestions take what is left. */
+.tyresAndPlans {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  min-height: 0;
+}
+
+.tyresAndPlans > :first-child {
+  flex: none;
+}
+
+.tyresAndPlans > :last-child {
+  flex: 1;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-4);
+  border-radius: var(--radius-button);
+  background: var(--color-row-stripe);
+}
+
+.panel table caption,
+.panelHeader h2 {
+  margin: 0;
+  font-size: var(--font-size-title);
+}
+
+.panelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+/* A list and a table take the height their panel has, and scroll inside it. */
+.panel > ul,
+.panel > div:has(table) {
+  flex: 1;
+  min-height: 0;
+  margin-bottom: 0;
+  overflow: auto;
+}
+
+.panel thead th {
+  position: sticky;
+  top: 0;
+  background: var(--color-row-stripe);
+}
+
+/* The plan's parts keep their height; the panel scrolls when they do not fit. */
+.panel > * {
+  flex-shrink: 0;
+}
+
+.panel > button {
+  align-self: flex-start;
+}
+
+.panel > p.quiet {
+  margin-bottom: var(--space-2);
+}
+
+.quiet {
+  color: var(--color-text-debug);
+  font-size: var(--font-size-detail);
+}

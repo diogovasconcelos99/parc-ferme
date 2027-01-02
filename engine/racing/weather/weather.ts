@@ -166,6 +166,8 @@ export function wetnessByLapOf(
   laps: number,
   balance: DryingBalance,
 ): number[] {
+  /* Most races are dry: there is nothing to work out. */
+  if (showers.length === 0) return new Array<number>(laps).fill(0);
   let wetness = wetnessBeforeRace(showers, laps, balance);
   return Array.from({ length: laps }, (_, lapsBefore) => {
     wetness = wetnessOnNextLap(wetness, showers, lapsBefore, laps, balance);

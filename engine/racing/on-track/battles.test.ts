@@ -84,7 +84,7 @@ describe('runBattleLap', () => {
     ];
     const lap = battle([{ ...runOf('ann', 0, 0), blueFlagLosses }]);
 
-    expect(lap.spotTimesInSeconds.get(0)).toEqual([22.5, 68]);
+    expect(lap.spotTimesInSeconds[0]).toEqual([22.5, 68]);
     expect(lap.finishers[0]?.finishInSeconds).toBeCloseTo(90.7);
   });
 
@@ -197,7 +197,7 @@ describe('runBattleLap', () => {
       expect(withoutIt.moves.map((move) => move.attackerDriverId)).toEqual(['bob']);
       expect(lap.moves.map((move) => move.attackerDriverId)).toEqual(['bob', 'ann']);
       /* The fight is over once the place is back. */
-      expect(lap.fightBacks.size).toBe(0);
+      expect(lap.fightBacks).toEqual([]);
     });
 
     it('keeps a new fight-back for the laps of the balance', () => {
@@ -210,7 +210,7 @@ describe('runBattleLap', () => {
         rollOf: () => 0,
       });
 
-      expect([...lap.fightBacks]).toEqual([[0, { againstDriverId: 'bob', lapsLeft: 3 }]]);
+      expect(lap.fightBacks).toEqual([{ againstDriverId: 'bob', lapsLeft: 3 }]);
     });
 
     it('uses up a lap of it on each later lap, then drops it', () => {
@@ -220,15 +220,15 @@ describe('runBattleLap', () => {
           runOf('ann', 0, 5, 0.1, { fightBack: { againstDriverId: 'bob', lapsLeft } }),
         ]).fightBacks;
 
-      expect([...fighting(3)]).toEqual([[0, { againstDriverId: 'bob', lapsLeft: 2 }]]);
-      expect(fighting(1).size).toBe(0);
+      expect(fighting(3)).toEqual([{ againstDriverId: 'bob', lapsLeft: 2 }]);
+      expect(fighting(1)).toEqual([]);
     });
 
     it('starts none for a car passed by a quicker one', () => {
       const lap = battle([runOf('ann', 0, 0), runOf('bob', 1, 0.5, 2)], { battles: { fightBack } });
 
       expect(orderOf(lap)).toEqual(['bob', 'ann']);
-      expect(lap.fightBacks.size).toBe(0);
+      expect(lap.fightBacks).toEqual([]);
     });
 
     it('ends it when the car pits', () => {
@@ -243,7 +243,7 @@ describe('runBattleLap', () => {
         { battles: { fightBack } },
       );
 
-      expect(lap.fightBacks.size).toBe(0);
+      expect(lap.fightBacks).toEqual([]);
     });
 
     it('keeps it up to the pit entry, so a stop changes no earlier move', () => {
@@ -388,7 +388,7 @@ describe('runBattleLap with driver errors', () => {
     expect(lap.crashed.map((run) => run.car.entry.driverId)).toEqual(['ann']);
     expect(lap.incidents[0]?.at).toBe(0.75);
     /* It got through the first spot, and its times end at the second. */
-    expect(lap.spotTimesInSeconds.get(0)).toHaveLength(2);
+    expect(lap.spotTimesInSeconds[0]).toHaveLength(2);
   });
 });
 
@@ -414,13 +414,13 @@ describe('runBattleLap with a car on a fight-back that errs', () => {
   it('keeps it after a wide moment, which still costs the car its time', () => {
     const lap = lapWithError('wide-moment');
 
-    expect([...lap.fightBacks]).toEqual([[0, { againstDriverId: 'bob', lapsLeft: 2 }]]);
+    expect(lap.fightBacks).toEqual([{ againstDriverId: 'bob', lapsLeft: 2 }]);
     expect(lap.lostTimesInSeconds.get(0)).toBe(2);
     expect(lap.incidents[0]?.kind).toBe('wide-moment');
   });
 
   it('ends it after a spin', () => {
-    expect(lapWithError('error').fightBacks.size).toBe(0);
+    expect(lapWithError('error').fightBacks).toEqual([]);
   });
 });
 
@@ -475,8 +475,8 @@ describe('runBattleLap with crashes', () => {
       },
     ]);
     /* Its spot times end where it retired. */
-    expect(lap.spotTimesInSeconds.get(1)).toHaveLength(1);
-    expect(lap.spotTimesInSeconds.get(0)).toHaveLength(2);
+    expect(lap.spotTimesInSeconds[1]).toHaveLength(1);
+    expect(lap.spotTimesInSeconds[0]).toHaveLength(2);
   });
 
   it('drops delayed cars back by their lost time, holding nobody up', () => {
@@ -568,7 +568,7 @@ describe('runBattleLap with the safety car called', () => {
   it('slows every car from the call on, and leaves what came before as it was', () => {
     const lap = called([runOf('a', 0, 0), runOf('b', 1, 10)], 45);
 
-    expect(lap.spotTimesInSeconds.get(0)?.[0]).toBe(22.5);
+    expect(lap.spotTimesInSeconds[0]?.[0]).toBe(22.5);
     /* Half its lap raced, then half slowed. */
     expect(lap.finishers.map((run) => run.finishInSeconds)).toEqual([135, 155]);
   });
@@ -603,7 +603,7 @@ describe('runBattleLap with the safety car called', () => {
     /* Half way round at 45 s, and a second later to 0.9 of the lap, at 82 s. */
     const lap = called([{ ...runOf('a', 0, 0), blueFlagLosses }], 70);
 
-    expect(lap.spotTimesInSeconds.get(0)).toEqual([22.5, 68.5]);
+    expect(lap.spotTimesInSeconds[0]).toEqual([22.5, 68.5]);
     expect(lap.finishers[0]?.finishInSeconds).toBeCloseTo(70 + 2 * 21);
   });
 
@@ -658,7 +658,7 @@ describe('runBattleLap with the safety car called', () => {
 
     expect(lap.incidents).toEqual([laterCrash]);
     expect(lap.crashed.map(({ car }) => car.entry.driverId)).toEqual(['a']);
-    expect(lap.spotTimesInSeconds.get(0)).toEqual(without.spotTimesInSeconds.get(0));
+    expect(lap.spotTimesInSeconds[0]).toEqual(without.spotTimesInSeconds[0]);
     expect(orderOf(lap)).toEqual(['b']);
   });
 

@@ -61,7 +61,8 @@ export function waveBlueFlags(
 
   if (race.blueFlags.length > 0) keepBlueFlags(race, lap, runs);
 
-  const lapsToCome = new Map<LapRun, LapToCome[]>();
+  /* By grid slot. */
+  const lapsToCome: (LapToCome[] | undefined)[] = [];
   const waved: BlueFlag[] = [];
   for (const lapped of runs) {
     const { startInSeconds } = lapped;
@@ -121,8 +122,7 @@ export function waveBlueFlags(
   }
 
   function lapToCome(run: LapRun, lapsAhead: number): LapToCome {
-    let laps = lapsToCome.get(run);
-    if (!laps) lapsToCome.set(run, (laps = []));
+    const laps = (lapsToCome[run.car.gridSlot] ??= []);
     while (laps.length < lapsAhead) {
       const before = laps.at(-1)?.carAfter ?? afterThisLap(run);
       const toCome = lapInCleanAir(race, before, lap + laps.length + 1, lapValues, balance);
@@ -191,11 +191,14 @@ function afterThisLap({
  * lapped by it again.
  */
 function keepBlueFlags(race: WorkingRace, lap: number, runs: readonly LapRun[]): void {
-  const runByDriverId = new Map<string, LapRun>();
-  for (const run of runs) runByDriverId.set(run.car.entry.driverId, run);
+  /* Looking through the cars is quicker here than indexing them all on every lap. */
+  const runOf = (driverId: string) => {
+    for (const run of runs) if (run.car.entry.driverId === driverId) return run;
+    return undefined;
+  };
   const kept = race.blueFlags.filter((flag) => {
-    const lapped = runByDriverId.get(flag.lappedDriverId);
-    const lapping = runByDriverId.get(flag.lappingDriverId);
+    const lapped = runOf(flag.lappedDriverId);
+    const lapping = runOf(flag.lappingDriverId);
     if (!lapped || !lapping) return false;
     const metOnLap = flag.lap + flag.lapsAhead;
     if (metOnLap === lap) addLoss(lapping, flag.at, flag.lappingCarLostTimeInSeconds);

@@ -83,13 +83,28 @@ export function advanceRacedLap(
       : settleOverTheLap(race, lap, started.runs, balance);
 
   /* In finishing order. The sort is stable, so on a tie a car on track stays ahead of a pitting one. */
-  const finishers = settled.sort((a, b) => a.finishInSeconds - b.finishInSeconds);
+  const finishers = sortByFinish(settled);
   const { finishedBefore, newlyRetired, retiredBefore } = started;
   completeLap(race, { finishers, finishedBefore, newlyRetired, retiredBefore }, balance);
   givePenalties(race, spots, balance);
   if (race.safetyCar && !race.redFlag)
     prepareNextSafetyCarLap(race, race.safetyCar, balance, options);
   suspendIfStopping(race, balance, options);
+}
+
+/* Insertion sort: cars on track are in order already, which leaves only the pitting ones to move. */
+function sortByFinish(runs: LapRun[]): LapRun[] {
+  for (let index = 1; index < runs.length; index++) {
+    const run = runs[index] as LapRun;
+    let place = index;
+    for (; place > 0; place--) {
+      const ahead = runs[place - 1] as LapRun;
+      if (ahead.finishInSeconds <= run.finishInSeconds) break;
+      runs[place] = ahead;
+    }
+    runs[place] = run;
+  }
+  return runs;
 }
 
 /* Every car's lap before traffic: whether it breaks down, and otherwise its time in clean air. */
@@ -241,9 +256,9 @@ function settleAtSpots(
     race.blueFlags = blueFlagsBeforeCall(race.blueFlags, lap, called.calledAtInSeconds);
   }
   for (const { car } of runs) {
-    const spotTimes = battleLap.spotTimesInSeconds.get(car.gridSlot);
+    const spotTimes = battleLap.spotTimesInSeconds[car.gridSlot];
     if (spotTimes) car.lastLapSpotTimesInSeconds = spotTimes;
-    const fightBack = battleLap.fightBacks.get(car.gridSlot);
+    const fightBack = battleLap.fightBacks[car.gridSlot];
     if (fightBack) car.fightBack = fightBack;
     /* Cleared rather than deleted: deleting a property slows the object down for good. */
     else if (car.fightBack) car.fightBack = undefined;

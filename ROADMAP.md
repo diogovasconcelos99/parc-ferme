@@ -89,7 +89,8 @@ Each milestone ends with something playable or testable, and each one adds a lay
 Built in two phases. Phase A makes strategy playable with a plan chosen before the race; phase B
 adds decisions while the race runs. A pre-race plan is already a list of race actions
 (`chooseStartingTyre`, then `pit(compound)` on a given lap), so phase B only lets the plan change
-while the race runs; it does not rewrite the race model. No decision ever stops the race.
+while the race runs; it does not rewrite the race model. No decision ever stops the race, except the
+choice of tyres and stops after a red flag, when it has stopped already.
 
 **Design decisions**
 

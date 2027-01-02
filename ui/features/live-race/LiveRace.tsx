@@ -1,5 +1,11 @@
-import { useMemo, useState, type ReactNode } from 'react';
-import type { CircuitOutline, RaceCall, TyreCompound } from '../../../engine';
+import { Activity, useMemo, useState, type ReactNode } from 'react';
+import type {
+  CircuitOutline,
+  RaceCall,
+  RestartChoice,
+  Strategy,
+  TyreCompound,
+} from '../../../engine';
 import { Screen } from '../../shared/components/Screen';
 import screen from '../../shared/components/Screen.module.css';
 import { CompoundBadge } from '../../shared/components/CompoundBadge';
@@ -18,6 +24,10 @@ import { raceEventsOf } from './toasts/raceEvents';
 import { RaceToasts } from './toasts/RaceToasts';
 import { damageToAnswerAt } from './timeline/damage';
 import { weatherCallAt } from './timeline/weatherCalls';
+import { isSamePlan } from '../../shared/plans';
+import { RestartMenu } from './restart-menu/RestartMenu';
+import type { RestartMenuView } from './restart-menu/restartMenuView';
+import { everyCarInAtInSeconds, type RedFlagPeriod } from './timeline/redFlagPeriods';
 import { PitCallButtons } from './pit-wall/PitCallButtons';
 import styles from './LiveRace.module.css';
 import type { LiveRaceRow, LiveRaceView, PitCallView } from './liveRaceView';
@@ -73,6 +83,15 @@ interface LiveRaceProps {
   ) => PitPlansView | null;
   /** Makes a pit call: the race is worked out again from the lap it is for. */
   readonly onCall: (call: RaceCall) => void;
+  /**
+   * What the player chooses from in a race suspension their car is in, once every car has come in.
+   */
+  readonly restartMenuFor: (redFlag: RedFlagPeriod) => RestartMenuView;
+  /**
+   * Starts the race again after a suspension: the race is worked out again from there on the
+   * player's choice, or stays on their team's plan with none.
+   */
+  readonly onRestart: (stoppedAfterLap: number, choice: RestartChoice | null) => void;
   /** Buttons that change the game are disabled while true. */
   readonly busy?: boolean;
   /** Records the race and opens its result, from the flag: the only way off this screen. */
@@ -84,24 +103,28 @@ interface LiveRaceProps {
  * a timing tower of every car in race order, with the player's pit wall across the screen under
  * both. The tower shows position, driver code, tyre and one value of the player's choosing until
  * asked for the full timing, where Debug adds the columns for balancing the game. It starts paused
- * on the grid, at 1x; the player can play, pause and pick a speed.
- * A button for each compound boxes the player's car for it, on the lap it is on until it reaches
- * the pit entry and on the next lap after, and Stay out keeps it on track: the one it is doing is
- * already marked. When the car starts a lap its team would box on for the weather, the safety car
- * comes out, or contact does damage worth boxing for, the race slows down to 1x, and until the
- * player's car next reaches the pit entry the pit wall is outlined, with boxing and staying out as two
- * cards and the team's choice marked, for the player to change or let be. Sim to flag jumps to the end of the race, still on this screen. The
- * race's fastest lap stays over the tower. Crashes, driver errors, breakdowns, new fastest laps not
- * about to be beaten, penalties, the safety car, rain starting and what the team plans for it pop up as
- * toasts over the map as they happen. Rain starting only tells: it never slows the race down. A strip across the top of the pit wall has
- * how wet the track is and, from lap 1, the forecast for the whole race. The tower's header says when
- * the safety car is out and when it goes in. A red flag slows the race down to 1x too: the header says so
- * until the restart, each car's gap makes way for PIT LANE as it comes in, and no call can be made. The
- * race then pauses with the cars on the grid, on the plan each team has made, until the player presses Play. A penalty still to be served
- * is marked in the tower, and the pit wall has the place it would leave the player in and counts it in
- * what a stop costs. The player leaves only through Race
- * result, at the flag, which records the race with the calls made, so how it was watched never
- * changes how it ends.
+ * on the grid, at 1x; the player can play, pause and pick a speed. A button for each compound boxes
+ * the player's car for it, on the lap it is on until it reaches the pit entry and on the next lap
+ * after, and Stay out keeps it on track: the one it is doing is already marked. When the car starts
+ * a lap its team would box on for the weather, the safety car comes out, or contact does damage
+ * worth boxing for, the race slows down to 1x, and until the player's car next reaches the pit
+ * entry the pit wall is outlined, with boxing and staying out as two cards and the team's choice
+ * marked, for the player to change or let be. Sim to flag jumps to the end of the race, still on
+ * this screen. The race's fastest lap stays over the tower. Crashes, driver errors, breakdowns, new
+ * fastest laps not about to be beaten, penalties, the safety car, rain starting and what the team
+ * plans for it pop up as toasts over the map as they happen. Rain starting only tells: it never
+ * slows the race down. A strip across the top of the pit wall has how wet the track is and, from
+ * lap 1, the forecast for the whole race. The tower's header says when the safety car is out and
+ * when it goes in. A red flag slows the race down to 1x too: the header says so until the restart,
+ * each car's gap makes way for PIT LANE as it comes in, and no call can be made. Once the last car
+ * is in, the race pauses. Plan the restart on the pit wall, or Play, then opens the restart menu in
+ * place of this screen, for the player to choose their tyre and the stops left: the one decision the
+ * race waits for. Restart race brings the race back, paused on the grid until the player presses Play. A player whose car is out gets
+ * no menu, only the pause, and Sim to flag goes past every red flag on the team's plan. A penalty
+ * still to be served is marked in the tower, and the pit wall has the place it would leave the
+ * player in and counts it in what a stop costs. The player leaves only through Race result, at the
+ * flag, which records the race with the calls made, so how it was watched never changes how it
+ * ends.
  */
 export function LiveRace({
   timeline,
@@ -112,6 +135,8 @@ export function LiveRace({
   pitCallAt,
   pitPlansFor,
   onCall,
+  restartMenuFor,
+  onRestart,
   busy = false,
   onFinish,
 }: LiveRaceProps) {
@@ -129,6 +154,7 @@ export function LiveRace({
           ...playerPitEntriesInSeconds(timeline, paths, playerDriverId),
           ...timeline.weatherCalls.map(({ timeInSeconds }) => timeInSeconds),
           ...pitStays.flatMap((stay) => [stay.fromInSeconds, stay.toInSeconds]),
+          ...timeline.redFlagPeriods.map(everyCarInAtInSeconds),
         ]),
       ].sort((a, b) => a - b),
     [timeline, paths, playerDriverId, pitStays],
@@ -137,10 +163,17 @@ export function LiveRace({
     () => slowDownsInSeconds(timeline, paths, playerDriverId),
     [timeline, paths, playerDriverId],
   );
-  /* As at the start of the race, the cars wait on the grid at a restart for the player to press Play. */
+  /*
+   * With every car in, the race waits for the player to go on to the restart menu. As at the start of
+   * the race, the cars then wait on the grid for them to press Play.
+   */
   const pausesAtInSeconds = useMemo(
-    () => timeline.redFlagPeriods.map(({ restartsAtInSeconds }) => restartsAtInSeconds),
-    [timeline],
+    () =>
+      timeline.redFlagPeriods.flatMap((redFlag) => [
+        ...(isPlayerIn(redFlag, playerDriverId) ? [everyCarInAtInSeconds(redFlag)] : []),
+        redFlag.restartsAtInSeconds,
+      ]),
+    [timeline, playerDriverId],
   );
   const clock = useRaceClock(
     momentsInSeconds,
@@ -177,6 +210,19 @@ export function LiveRace({
   const call = (boxFor: TyreCompound | null) => {
     if (callSlot) onCall({ ...callSlot, boxFor });
   };
+  /* The latest restart the player has chosen for, so that the race is back on the grid. */
+  const [chosenRestartInSeconds, setChosenRestartInSeconds] = useState(0);
+  const suspension = timeline.redFlagPeriods.find(
+    (redFlag) =>
+      redFlag.restartsAtInSeconds === clock.shownTimeInSeconds &&
+      redFlag.restartsAtInSeconds > chosenRestartInSeconds &&
+      isPlayerIn(redFlag, playerDriverId),
+  );
+  const isRestartPlanDue = timeline.redFlagPeriods.some(
+    (redFlag) =>
+      everyCarInAtInSeconds(redFlag) === clock.shownTimeInSeconds &&
+      isPlayerIn(redFlag, playerDriverId),
+  );
   const [fullTiming, setFullTiming] = useState(false);
   const [debug, setDebug] = useState(false);
   const [towerMode, setTowerMode] = useState<TowerMode>('interval');
@@ -190,7 +236,18 @@ export function LiveRace({
         ? styles.flagOut
         : '';
 
-  return (
+  const restart = (
+    { calledOnLap, stoppedAfterLap, restartsAtInSeconds }: RedFlagPeriod,
+    plan: Strategy,
+    teamPlan: Strategy,
+  ) => {
+    setChosenRestartInSeconds(restartsAtInSeconds);
+    /* The team's plan is what the race has already. */
+    const choice = isSamePlan(plan, teamPlan) ? null : { calledOnLap, stoppedAfterLap, plan };
+    onRestart(stoppedAfterLap, choice);
+  };
+
+  const race = (
     <Screen
       wide
       fillsWindow
@@ -366,7 +423,21 @@ export function LiveRace({
                   </div>
                 </section>
               )}
-              {isStopped && player && player.position !== null && (
+              {isRestartPlanDue && (
+                <div className={styles.restartPlanDue}>
+                  <div>
+                    <p>
+                      <strong>Every car is in the pit lane.</strong>
+                    </p>
+                    <p>Choose your tyres and the stops left.</p>
+                  </div>
+                  {/* The restart is a moment away on the clock, and the menu opens there. */}
+                  <Button variant="primary" disabled={busy} onClick={clock.play}>
+                    Plan the restart
+                  </Button>
+                </div>
+              )}
+              {isStopped && !isRestartPlanDue && player && player.position !== null && (
                 <div>
                   <p>
                     <strong>Red flag: no stops until the restart.</strong>
@@ -391,6 +462,27 @@ export function LiveRace({
       </div>
     </Screen>
   );
+  const menu = suspension && restartMenuFor(suspension);
+
+  /* Under the menu the race keeps its place, its toasts and how the tower is set. */
+  return (
+    <>
+      <Activity mode={menu ? 'hidden' : 'visible'}>{race}</Activity>
+      {suspension && menu && (
+        <RestartMenu
+          key={suspension.restartsAtInSeconds}
+          view={menu}
+          busy={busy}
+          onRestart={(plan) => restart(suspension, plan, menu.teamPlan)}
+        />
+      )}
+    </>
+  );
+}
+
+/* Whether the player's car came in for a red flag, rather than being out of the race by then. */
+function isPlayerIn({ arrivalTimesInSeconds }: RedFlagPeriod, playerDriverId: string): boolean {
+  return arrivalTimesInSeconds[playerDriverId] !== undefined;
 }
 
 /* "5 of 19 cars in the pit lane.", of the cars still running. */

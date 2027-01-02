@@ -3,6 +3,7 @@ import {
   isSeasonComplete,
   nextCircuitIdOf,
   type RaceCall,
+  type RestartChoice,
   type Season,
 } from '../../engine';
 import { Calendar, calendarView, seasonSummaryView } from '../features/calendar';
@@ -14,6 +15,8 @@ import {
   pitCallView,
   planAfterCall,
   pitPlansView,
+  restartMenuView,
+  restartPlanOf,
   withTimingPoints,
 } from '../features/live-race';
 import { History, historyView, Records, recordsView } from '../features/history';
@@ -48,15 +51,17 @@ interface ScreenContext extends ViewContext {
   readonly teams: readonly TeamOption[];
   readonly onRace: (round: number) => void;
   readonly onPitCall: (call: RaceCall) => void;
+  readonly onRestartRace: (stoppedAfterLap: number, choice: RestartChoice | null) => void;
 }
 
 /** The open screen, or null when the game has nothing for it to show. */
 export function renderScreen({
-  navigation: { screen, raceRound, livePlan, liveCalls },
+  navigation: { screen, raceRound, livePlan, liveCalls, liveRestartChoices },
   actions,
   teams,
   onRace,
   onPitCall,
+  onRestartRace,
   game,
   career,
   saving,
@@ -148,7 +153,7 @@ export function renderScreen({
       const circuitId = nextCircuitIdOf(career.season) ?? '';
       const outline = circuitOutlineOf(circuitId);
       const timeline = withTimingPoints(
-        liveRaceOf(game, livePlan, liveCalls),
+        liveRaceOf(game, livePlan, liveCalls, liveRestartChoices),
         outline.sectorEnds,
         career.world.balance,
       );
@@ -167,12 +172,28 @@ export function renderScreen({
           }
           pitPlansFor={(callSlot, situation) =>
             pitPlansView(career, timeline, callSlot, situation, (boxFor, options) =>
-              planAfterCall(game, livePlan, liveCalls, { ...callSlot, boxFor }, options),
+              planAfterCall(
+                game,
+                livePlan,
+                liveCalls,
+                liveRestartChoices,
+                { ...callSlot, boxFor },
+                options,
+              ),
             )
           }
           onCall={onPitCall}
+          restartMenuFor={(redFlag) =>
+            restartMenuView(
+              career,
+              timeline,
+              redFlag,
+              restartPlanOf(game, livePlan, liveCalls, liveRestartChoices, redFlag.stoppedAfterLap),
+            )
+          }
+          onRestart={onRestartRace}
           busy={saving}
-          onFinish={() => actions.finishRace(livePlan, liveCalls)}
+          onFinish={() => actions.finishRace(livePlan, liveCalls, liveRestartChoices)}
         />
       );
     }

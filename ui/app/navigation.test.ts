@@ -20,6 +20,7 @@ describe('navigate', () => {
       raceRound: null,
       livePlan: null,
       liveCalls: [],
+      liveRestartChoices: [],
     });
   });
 
@@ -106,6 +107,28 @@ describe('navigate', () => {
           { kind: 'pit-call', call: aboutSafetyCar },
         ]).liveCalls,
       ).toEqual([usual, aboutSafetyCar]);
+    });
+
+    it('starts the race again on a restart choice, without the calls for laps after the red flag', () => {
+      const plan: Strategy = { startingCompound: 'soft', stops: [{ lap: 20, compound: 'hard' }] };
+      const callOn = (lap: number) => ({ lap, boxFor: null, safetyCarCalledOnLap: null });
+      const choice = { calledOnLap: 16, stoppedAfterLap: 17, plan: { ...plan, stops: [] } };
+      const restarted = after([
+        { kind: 'start-race', plan },
+        { kind: 'pit-call', call: callOn(16) },
+        { kind: 'pit-call', call: callOn(18) },
+        { kind: 'restart-race', stoppedAfterLap: 17, choice },
+      ]);
+
+      expect(restarted).toMatchObject({
+        screen: 'live-race',
+        liveCalls: [callOn(16)],
+        liveRestartChoices: [choice],
+      });
+      /* With no choice, the team's plan: what was chosen before stays. */
+      const again = after([{ kind: 'restart-race', stoppedAfterLap: 30, choice: null }], restarted);
+      expect(again.liveRestartChoices).toEqual([choice]);
+      expect(after([{ kind: 'race-run' }], again).liveRestartChoices).toEqual([]);
     });
 
     it('opens a round of the season on view', () => {

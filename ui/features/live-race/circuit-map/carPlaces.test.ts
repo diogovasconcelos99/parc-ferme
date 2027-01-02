@@ -231,6 +231,12 @@ describe('a race with a red flag', () => {
     expect(placesAt(229, stopped)).toMatchObject([{ driverId: 'bea', position: 2 }]);
   });
 
+  it('has no car on the map once the last one is in, until the restart', () => {
+    expect(driversAt(229.998)).toEqual(['bea']);
+    expect(driversAt(229.9995)).toEqual([]);
+    expect(driversAt(230)).toEqual(['ana', 'bea']);
+  });
+
   it('has every car on the grid from the restart, at its offset behind the line', () => {
     /* Bea starts 0.5 s after Ana: 16 behind the line, at the pace of her lap. */
     const [ana, bea] = placesAt(230, stopped);

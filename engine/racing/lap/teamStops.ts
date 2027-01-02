@@ -31,17 +31,21 @@ import {
   type WorkingRace,
 } from './lapRun';
 
-/** Plans the stops of every car for the weather as a lap starts. A player's call for it comes first. */
+/**
+ * Plans the stops of every car for the weather as a lap starts. A player's call for it comes first,
+ * and so do the stops they chose in a race suspension.
+ */
 export function planForWeather(
   race: WorkingRace,
   lap: number,
   balance: RaceBalance,
-  { calledDriverId, safetyCarCall, finish }: LapOptions,
+  { calledDriverId, chosenStopsDriverId, safetyCarCall, finish }: LapOptions,
 ): void {
   if (!isWetAhead(forecastOf(race.weather), lap)) return;
   for (const car of race.cars) {
     const { driverId } = car.entry;
     if (driverId === calledDriverId || driverId === safetyCarCall?.driverId) continue;
+    if (driverId === chosenStopsDriverId) continue;
     if (!startsNextLap(race, car, finish)) continue;
     car.plannedStops = stopsForWeather(race, car, balance) ?? car.plannedStops;
   }

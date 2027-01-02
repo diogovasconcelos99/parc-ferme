@@ -15,7 +15,7 @@
  * made about the safety car itself takes the place of that choice. The same goes for the weather:
  * while the track is wet or rain is ahead, the team plans the player's stops as the AI teams plan
  * theirs. In a race suspension it plans the player's restart and stops as AI teams do theirs, in place
- * of the ones left.
+ * of the ones left, unless the player chooses both (`RestartChoice`).
  */
 import type { RaceBalance } from './balance';
 import { damageAfterStop } from './on-track/damage';
@@ -24,7 +24,7 @@ import { stopsForWeather } from './lap/teamStops';
 import { isRaceFinished, lapsToSettledFinish } from './finish';
 import type { FinishOptions } from './lap/lapRun';
 import { stepLap } from './raceState';
-import type { PlannedStop, RaceState, TyreCompound } from './schema';
+import type { PlannedStop, RaceState, Strategy, TyreCompound } from './schema';
 import { stopsAfterStayingOut } from './strategy/stayingOut';
 import { replanStops } from './strategy/strategyOptions';
 import { compoundsUsed, currentCompound } from './strategy/tyres';
@@ -50,6 +50,20 @@ export interface RaceCall {
   readonly safetyCarCalledOnLap: number | null;
 }
 
+/**
+ * The tyre and stops the player chose while the race was suspended, in place of their team's plan.
+ * It counts only for the very suspension it was made in: in a race with none after that lap, or one
+ * for a red flag called on another, the team plans as ever.
+ */
+export interface RestartChoice {
+  /** The lap the red flag was called on. */
+  readonly calledOnLap: number;
+  /** The last lap before the race was suspended. */
+  readonly stoppedAfterLap: number;
+  /** The tyre to restart on, as its starting compound, then the stops for the laps left. */
+  readonly plan: Strategy;
+}
+
 /* The order calls come in: by lap, a usual call before one about the safety car. */
 function compareCalls(a: RaceCall, b: RaceCall): number {
   const isAboutSafetyCar = (call: RaceCall) => (call.safetyCarCalledOnLap === null ? 0 : 1);
@@ -71,6 +85,46 @@ export function withCall(calls: readonly RaceCall[], call: RaceCall): readonly R
  */
 export function firstLapChangedBy({ lap, safetyCarCalledOnLap }: RaceCall): number {
   return safetyCarCalledOnLap ?? lap;
+}
+
+/**
+ * The first lap a choice for a restart can change: the one the race stops after, as the lap ends.
+ */
+export function firstLapChangedByRestart({ stoppedAfterLap }: RestartChoice): number {
+  return stoppedAfterLap;
+}
+
+/**
+ * Whether the player's stops to come are the ones they chose in the last race suspension. Their
+ * team then leaves them alone, where it would plan them again for the weather after every stop,
+ * until a call, the safety car or damage changes them. A stop brought forward for a penalty is
+ * still one of them.
+ */
+export function isOnChosenStops(
+  { race, playerDriverId, playerStops }: PlayerRace,
+  restartChoices: readonly RestartChoice[],
+): boolean {
+  const redFlag = race.redFlags.at(-1);
+  if (!redFlag || restartChoices.length === 0) return false;
+  const { calledOnLap, stoppedAfterLap } = redFlag;
+  const choice = restartChoices.find(
+    (made) => made.calledOnLap === calledOnLap && made.stoppedAfterLap === stoppedAfterLap,
+  );
+  const car = race.cars.find(({ entry }) => entry.driverId === playerDriverId);
+  if (!choice || !car) return false;
+  const { stops } = choice.plan;
+  const made = car.stopsMade.filter((stop) => stop.lap > stoppedAfterLap);
+  if (made.length + playerStops.length !== stops.length) return false;
+  return stops.every(({ lap, compound }, index) => {
+    const stopMade = made[index];
+    if (stopMade) return stopMade.compound === compound;
+    const stop = playerStops[index - made.length];
+    const plannedLap =
+      index === made.length && stop?.lap === car.stopForPenalty?.lap
+        ? car.stopForPenalty?.plannedForLap
+        : stop?.lap;
+    return stop?.compound === compound && plannedLap === lap;
+  });
 }
 
 /**
@@ -171,9 +225,15 @@ export function stopsAfterCall(
 /**
  * The race with the player's stops as their team plans them for the weather before the next lap, when
  * it plans them again then (`stopsForWeather`). The race plans them just the same as it runs the
- * lap: this is for what comes before that, the player's call for the lap and the screen.
+ * lap: this is for what comes before that, the player's call for the lap and the screen. Stops the
+ * player chose in a race suspension stay (see `isOnChosenStops`).
  */
-export function withWeatherPlan(playerRace: PlayerRace, balance: RaceBalance): PlayerRace {
+export function withWeatherPlan(
+  playerRace: PlayerRace,
+  balance: RaceBalance,
+  restartChoices: readonly RestartChoice[],
+): PlayerRace {
+  if (isOnChosenStops(playerRace, restartChoices)) return playerRace;
   const { race, playerDriverId, playerStops } = playerRace;
   const car = race.cars.find((candidate) => candidate.entry.driverId === playerDriverId);
   const forWeather = car && !isRaceFinished(race) ? stopsForWeather(race, car, balance) : null;
@@ -189,12 +249,19 @@ export function withWeatherPlan(playerRace: PlayerRace, balance: RaceBalance): P
  * change when the winner takes the flag, so once the finish is near (`isFinishNear`) the race is only
  * right from the first lap it was. Throws for
  * calls out of order (see `withCall`) or two of the same kind for one lap.
+ *
+ * Each of the `restartChoices` takes the place of the team's plan in the suspension it was made in.
+ * Like the calls they can be given whole, and one for a suspension that does not happen changes
+ * nothing. Throws for one with a stop the laps left cannot have. Whether it meets the two-compound
+ * rule is for the screen to check (`restartProblems`), as with calls.
  */
 export function playRace(
   playerRace: PlayerRace,
   balance: RaceBalance,
   calls: readonly RaceCall[],
+  restartChoices: readonly RestartChoice[] = [],
 ): PlayerRace[] {
+  for (const choice of restartChoices) assertDrivable(choice, playerRace.race.circuit);
   for (const [index, call] of calls.entries()) {
     const previous = calls[index - 1];
     if (previous && compareCalls(previous, call) >= 0) {
@@ -205,32 +272,54 @@ export function playRace(
     playerRace,
     {
       raceOf: ({ race }) => race,
-      runLap: (before, finish) => runLap(before, balance, calls, finish),
+      runLap: (before, finish) => runLap(before, balance, { calls, restartChoices }, finish),
     },
     balance,
   );
 }
 
 /**
- * The race at the flag with the player's calls, as `playRace` runs it. With no calls it is the
- * race the plan gives.
+ * The race at the flag with the player's calls and restart choices, as `playRace` runs it. With
+ * none of them it is the race the plan gives.
  */
 export function runRace(
   playerRace: PlayerRace,
   balance: RaceBalance,
   calls: readonly RaceCall[],
+  restartChoices: readonly RestartChoice[] = [],
 ): RaceState {
-  return (playRace(playerRace, balance, calls).at(-1) ?? playerRace).race;
+  return (playRace(playerRace, balance, calls, restartChoices).at(-1) ?? playerRace).race;
+}
+
+/* Throws unless a choice's stops come one a lap, in order, between the restart and the last lap. */
+function assertDrivable(
+  { stoppedAfterLap, plan }: RestartChoice,
+  { laps }: RaceState['circuit'],
+): void {
+  let previousLap = stoppedAfterLap;
+  for (const { lap } of plan.stops) {
+    if (!Number.isInteger(lap) || lap <= previousLap || lap >= laps) {
+      throw new RangeError(`A stop on lap ${lap} does not fit a restart after ${stoppedAfterLap}`);
+    }
+    previousLap = lap;
+  }
 }
 
 /*
- * The race after its next lap, with the calls for it. The player's stops go into the race for the
- * lap, as a safety car may change them on it, and come back off their car after it.
+ * The race after its next lap, with the calls for it, and the choice for a restart after it. The
+ * player's stops go into the race for the lap, as a safety car may change them on it, and come back
+ * off their car after it.
  */
 function runLap(
   playerRace: PlayerRace,
   balance: RaceBalance,
-  calls: readonly RaceCall[],
+  {
+    calls,
+    restartChoices,
+  }: {
+    readonly calls: readonly RaceCall[];
+    readonly restartChoices: readonly RestartChoice[];
+  },
   finish: FinishOptions | undefined,
 ): PlayerRace {
   const { playerDriverId, race } = playerRace;
@@ -243,7 +332,9 @@ function runLap(
   );
   const waitsForPitEntry = safetyCarCall?.lap === lap && safetyCarCall.safetyCarCalledOnLap === lap;
 
-  let beforeLap = withWeatherPlan(playerRace, balance);
+  const restartChoice = restartChoices.find(({ stoppedAfterLap }) => stoppedAfterLap === lap);
+
+  let beforeLap = withWeatherPlan(playerRace, balance, restartChoices);
   for (const call of calls) {
     if (call.lap !== lap || (call === safetyCarCall && waitsForPitEntry)) continue;
     beforeLap = { ...beforeLap, playerStops: stopsAfterCall(beforeLap, call, balance) };
@@ -251,6 +342,12 @@ function runLap(
   const after = stepLap(raceWithPlayerStops(beforeLap), balance, {
     finish,
     calledDriverId: isCalled ? playerDriverId : undefined,
+    chosenStopsDriverId: isOnChosenStops(playerRace, restartChoices) ? playerDriverId : undefined,
+    restartChoice: restartChoice && {
+      driverId: playerDriverId,
+      calledOnLap: restartChoice.calledOnLap,
+      plan: restartChoice.plan,
+    },
     safetyCarCall: safetyCarCall && {
       driverId: playerDriverId,
       stopsFromPitEntry: waitsForPitEntry

@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
-import { stintsOf, type Strategy } from '../../../engine';
+import type { Stint, Strategy, TyreCompound } from '../../../engine';
 import { secondsBehind } from '../format';
 import {
   canAddStop,
   isDrivable,
+  plannedStints,
   withStartingCompound,
   withStopAdded,
   withStopChanged,
@@ -22,6 +23,10 @@ interface PlanEditorProps {
   readonly teamPlan: Strategy;
   readonly teamPlanSummary: string;
   readonly laps: number;
+  /** The stints raced before the plan, when it is for a restart. None for a whole race. */
+  readonly racedStints?: readonly Stint[];
+  /** The compounds to choose from: the dry ones unless told otherwise. */
+  readonly compounds?: readonly TyreCompound[];
   readonly check: PlanCheck;
   /** Shown between how the plan compares and its stops. */
   readonly note?: ReactNode;
@@ -30,17 +35,21 @@ interface PlanEditorProps {
 
 /**
  * The player's plan in a panel: its stints, its problems or how it compares with the fastest plan, then
- * the tyre to start on and each stop, to change, add or remove.
+ * the tyre to start or restart on and each stop, to change, add or remove.
  */
 export function PlanEditor({
   plan,
   teamPlan,
   teamPlanSummary,
   laps,
+  racedStints = [],
+  compounds,
   check: { problems, timeBehindFastestInSeconds },
   note,
   onPlan,
 }: PlanEditorProps) {
+  const lapsBefore = racedStints.reduce((total, stint) => total + stint.laps, 0);
+  const start = lapsBefore > 0 ? 'Restart' : 'Start';
   return (
     <section className={panels.panel} aria-labelledby="your-plan">
       <div className={panels.panelHeader}>
@@ -50,7 +59,9 @@ export function PlanEditor({
         </Button>
       </div>
       <p className={panels.quiet}>Team plan: {teamPlanSummary}</p>
-      {isDrivable(plan, laps) && <StintBar stints={stintsOf(plan, laps)} />}
+      {isDrivable(plan, laps, lapsBefore) && (
+        <StintBar racedStints={racedStints} stints={plannedStints(plan, laps, lapsBefore)} />
+      )}
       <div className={styles.comparison}>
         {problems.length > 0 ? (
           <ul className={styles.problems} aria-label="Problems with the plan">
@@ -66,10 +77,11 @@ export function PlanEditor({
       </div>
       {note}
       <div className={styles.stint}>
-        <strong>Start</strong>
-        <span className={panels.quiet}>Lap 1</span>
+        <strong>{start}</strong>
+        <span className={panels.quiet}>Lap {lapsBefore + 1}</span>
         <CompoundButtons
-          groupLabel="Starting tyre"
+          groupLabel={lapsBefore > 0 ? 'Restart tyre' : 'Starting tyre'}
+          compounds={compounds}
           value={plan.startingCompound}
           onPick={(compound) => onPlan(withStartingCompound(plan, compound))}
         />
@@ -84,12 +96,14 @@ export function PlanEditor({
               <LapStepper
                 name={name}
                 lap={stop.lap}
+                firstLap={lapsBefore + 1}
                 lastLap={laps - 1}
                 onLap={(lap) => onPlan(withStopChanged(plan, index, { lap }))}
               />
             </div>
             <CompoundButtons
               groupLabel={`${name} tyre`}
+              compounds={compounds}
               value={stop.compound}
               onPick={(compound) => onPlan(withStopChanged(plan, index, { compound }))}
             />
@@ -103,7 +117,10 @@ export function PlanEditor({
           </div>
         );
       })}
-      <Button onClick={() => onPlan(withStopAdded(plan, laps))} disabled={!canAddStop(plan, laps)}>
+      <Button
+        onClick={() => onPlan(withStopAdded(plan, laps, lapsBefore))}
+        disabled={!canAddStop(plan, laps, lapsBefore)}
+      >
         Add stop
       </Button>
     </section>
@@ -126,23 +143,28 @@ interface LapStepperProps {
   /** The stop's name, such as "Stop 1". */
   readonly name: string;
   readonly lap: number;
+  readonly firstLap: number;
   readonly lastLap: number;
   readonly onLap: (lap: number) => void;
 }
 
-/* The lap to pit on: typed, or moved a lap at a time within the race. */
-function LapStepper({ name, lap, lastLap, onLap }: LapStepperProps) {
+/* The lap to box on: typed, or moved a lap at a time within the laps of the plan. */
+function LapStepper({ name, lap, firstLap, lastLap, onLap }: LapStepperProps) {
   const step = (change: number) =>
-    onLap(Math.min(lastLap, Math.max(1, (Number.isNaN(lap) ? 0 : lap) + change)));
+    onLap(Math.min(lastLap, Math.max(firstLap, (Number.isNaN(lap) ? 0 : lap) + change)));
   return (
     <span className={styles.stepper}>
-      <Button aria-label={`${name} a lap earlier`} disabled={lap <= 1} onClick={() => step(-1)}>
+      <Button
+        aria-label={`${name} a lap earlier`}
+        disabled={lap <= firstLap}
+        onClick={() => step(-1)}
+      >
         −
       </Button>
       <input
         type="number"
         aria-label={`${name} lap`}
-        min={1}
+        min={firstLap}
         max={lastLap}
         value={Number.isNaN(lap) ? '' : lap}
         onChange={(event) => onLap(event.target.valueAsNumber)}

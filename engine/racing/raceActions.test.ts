@@ -74,6 +74,41 @@ describe('strategyProblems', () => {
   });
 });
 
+describe('strategyProblems after a restart', () => {
+  const pitRules = { minimumDryCompounds: 2 };
+  const problemsOf = (plan: Strategy, fromLap: number) =>
+    strategyProblems(plan, { laps: 10 }, pitRules, {
+      isWetStart: false,
+      fromLap,
+      usedCompounds: ['medium'],
+    });
+  const stoppingOn = (lap: number): Strategy => ({
+    startingCompound: 'soft',
+    stops: [{ lap, compound: 'hard' }],
+  });
+
+  it('takes stops from the restart lap on only', () => {
+    expect(problemsOf(stoppingOn(6), 6)).toEqual([]);
+    expect(problemsOf(stoppingOn(5), 6)).toEqual([
+      'A stop on lap 5 is not between lap 6 and lap 9',
+    ]);
+    expect(problemsOf(stoppingOn(Number.NaN), 6)).toEqual([
+      'A stop has no lap: choose one between lap 6 and lap 9',
+    ]);
+  });
+
+  it('takes no stop with one lap left', () => {
+    expect(problemsOf(stoppingOn(10), 10)).toEqual([
+      'A stop on lap 10 is not possible with one lap left',
+    ]);
+  });
+
+  it('counts the compounds already raced on', () => {
+    expect(problemsOf({ startingCompound: 'soft', stops: [] }, 6)).toEqual([]);
+    expect(problemsOf({ startingCompound: 'medium', stops: [] }, 6)).toHaveLength(1);
+  });
+});
+
 describe('strategyActions', () => {
   it('is the starting tyre, then a pit for each stop', () => {
     expect(strategyActions('a', oneStop(4))).toEqual([

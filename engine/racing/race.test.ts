@@ -90,14 +90,17 @@ describe('simulateRace', () => {
     );
   });
 
-  it('runs a race the player watched with their pit calls', () => {
+  it('runs a race the player watched with their pit calls and restart choices', () => {
     const plan: Strategy = { startingCompound: 'medium', stops: [{ lap: 6, compound: 'hard' }] };
     const calls = [{ lap: 5, boxFor: 'soft', safetyCarCalledOnLap: null } as const];
-    const race = input({ playerStrategy: { driverId: 'a', strategy: plan, calls } });
+    const choices = [{ calledOnLap: 7, stoppedAfterLap: 7, plan: { ...plan, stops: [] } }];
+    const race = input({
+      playerStrategy: { driverId: 'a', strategy: plan, calls, restartChoices: choices },
+    });
 
     expect(simulateRace(race)).toBe(result);
     expect(playerRaceOf).toHaveBeenCalledExactlyOnceWith(startingRace, 'a');
-    expect(runRace).toHaveBeenCalledExactlyOnceWith(playerRace, fakeBalance, calls);
+    expect(runRace).toHaveBeenCalledExactlyOnceWith(playerRace, fakeBalance, calls, choices);
     expect(runToFlag).not.toHaveBeenCalled();
     expect(raceResultOf).toHaveBeenCalledExactlyOnceWith(
       finishedRace,

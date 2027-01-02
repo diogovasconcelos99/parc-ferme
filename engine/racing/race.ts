@@ -6,7 +6,7 @@
  */
 import type { Season } from '../season';
 import type { RaceBalance } from './balance';
-import { playerRaceOf, runRace, type RaceCall } from './playerRace';
+import { playerRaceOf, runRace, type RaceCall, type RestartChoice } from './playerRace';
 import { createRace, type RaceSetup } from './createRace';
 import { raceResultOf } from './raceResult';
 import { runToFlag } from './raceState';
@@ -23,6 +23,8 @@ export interface PlayerStrategy {
    * `runRace`), which gives the same race when no call changes the plan.
    */
   readonly calls?: readonly RaceCall[] | undefined;
+  /** What the player chose each time the race was suspended, with the calls. */
+  readonly restartChoices?: readonly RestartChoice[] | undefined;
 }
 
 export interface RaceInput {
@@ -93,7 +95,12 @@ export function simulateRace(input: RaceInput): RaceResult {
   const { balance, playerStrategy, qualifyingFailures } = input;
   const start = raceOnGrid(input);
   const atFlag = playerStrategy?.calls
-    ? runRace(playerRaceOf(start, playerStrategy.driverId), balance, playerStrategy.calls)
+    ? runRace(
+        playerRaceOf(start, playerStrategy.driverId),
+        balance,
+        playerStrategy.calls,
+        playerStrategy.restartChoices,
+      )
     : runToFlag(start, balance);
   return raceResultOf(atFlag, qualifyingFailures, balance);
 }

@@ -151,11 +151,22 @@ and the team's choice ticked, for the player to change or let be. The speed is t
 Laps and sectors it slowed count towards no best.
 
 A red flag slows the race down to 1x too. A red strip over the table says so until the restart, the
-track has red edges, and nobody may box. Each car drives into the pit lane at the end of the lap, where
-the table has "PIT LANE" for its gap, and its dot goes as it reaches the line. When the last car is in,
-every car is on the grid on its team's plan, the player's included, its new tyres now in the table. The
-race pauses there, as at the start, until the player presses Play. The time a car waits in the pit lane counts towards
-no lap, and a safety car that was out goes in as the red flag is called (`timeline/redFlagPeriods.ts`).
+track has red edges, and nobody may box. Each car drives into the pit lane at the end of the lap,
+where the table has "PIT LANE" for its gap, and its dot goes as it reaches the line. When the last
+car is in, the race pauses, and **Plan the restart** on the pit wall (or Play) opens the restart
+menu (`restart-menu/RestartMenu.tsx`) in place of the live race, laid out as the strategy screen is.
+Every car restarts on a new set, which costs no time: the player picks the tyre and the stops for
+the laps left, starting from their team's plan, beside what to expect of each tyre on the restart
+lap, the quickest plan on each and the order of the restart, with what each car came in on. A plan
+has to meet the two-compound rule, with the compounds already raced on, and its stops have to fit
+the laps left (`restartProblems`). When the track is wet or rain is ahead, the forecast is there too
+and all five compounds are on offer. **Restart race** goes back to the live race, paused on the grid
+with every car's new tyres in the table, until the player presses Play. The choice (`RestartChoice`)
+goes into the race as the calls do, and the team then leaves the chosen stops alone, but for a call,
+the safety car, damage or a penalty. Calls made before the red flag for the laps after it are
+dropped. Without the player's car in the restart there is no menu, only the pause, and Sim to flag
+leaves every restart to the team. The time a car waits in the pit lane counts towards no lap, and a
+safety car that was out goes in as the red flag is called (`timeline/redFlagPeriods.ts`).
 
 A driver given a penalty has it told in a toast and marked in the table, "+5", until they have served it
 at a stop. For the player, the pit wall counts it in what a stop costs, and says when the team has brought
@@ -179,26 +190,27 @@ Contact that damages the player's car leaves the same choice when boxing on that
 it right. With the safety car out on the same lap there is one choice, about both. Staying out then says what the damage costs
 until the next stop.
 
-In the pit wall, a tyre circle for each compound (S, M, H, I, W) makes a **pit call** for the player's
-car: selecting one boxes for that compound, on the lap the car is on until it reaches the pit entry
-on the map and on the next lap after. On a lap the plan stops, the planned compound is already
-selected, and **Stay out**, ticked on every other lap, calls it off. After a call that changes the plan, the team re-plans the
-laps left on the best plan in the tyre model (`replanStops`). After staying out, it plans no stop
-before the tyres' cliff, or for `LAPS_TO_WAIT_AFTER_STAYING_OUT` laps on tyres already past it, so the
-player isn't asked again every lap; a damaged front wing brings that forward to those few laps, a track too
-wet for the tyres to `LAPS_TO_WAIT_ON_TYRES_TOO_DRY`, a blown tyre to the next lap, and the pit rules
-still come first. The panel shows the tyres' age and
-their cliff, and warns when the plan races on fewer compounds than the pit rules ask for, more
-strongly on the last lap a stop can be made: the player may still do it, and the car is then
-disqualified after the flag (`breaksPitRules`), marked DSQ in the table with the reason in the
-panel. The race never stops by itself for a call; AI cars keep their pre-race plans.
+In the pit wall, a tyre circle for each compound (S, M, H, I, W) makes a **pit call** for the
+player's car: selecting one boxes for that compound, on the lap the car is on until it reaches the
+pit entry on the map and on the next lap after. On a lap the plan stops, the planned compound is
+already selected, and **Stay out**, ticked on every other lap, calls it off. After a call that
+changes the plan, the team re-plans the laps left on the best plan in the tyre model
+(`replanStops`). After staying out, it plans no stop before the tyres' cliff, or for
+`LAPS_TO_WAIT_AFTER_STAYING_OUT` laps on tyres already past it, so the player isn't asked again
+every lap; a damaged front wing brings that forward to those few laps, a track too wet for the tyres
+to `LAPS_TO_WAIT_ON_TYRES_TOO_DRY`, a blown tyre to the next lap, and the pit rules still come
+first. The panel shows the tyres' age and their cliff, and warns when the plan races on fewer
+compounds than the pit rules ask for, more strongly on the last lap a stop can be made: the player
+may still do it, and the car is then disqualified after the flag (`breaksPitRules`), marked DSQ in
+the table with the reason in the panel. The race never stops by itself for a call, only for the
+restart menu after a red flag; AI cars keep their pre-race plans.
 
 The race is worked out lap by lap ahead of the clock, from the same starting state the quick sim
-runs (`raceAtStart`), with the player's calls (`playRace`), and again from the lap a new call is
-for, so the speed and pausing never change how it ends. Nothing is saved until the player leaves:
-Sim to flag, or Race result at the flag, records the race through `advanceRace` with the same plan
-and the calls made, which runs the very race the player watched, and opens its result. A refresh
-mid-race starts the weekend again.
+runs (`raceAtStart`), with the player's calls and restart choices (`playRace`), and again from the
+lap a new one is for, so the speed and pausing never change how it ends. Nothing is saved until the
+player leaves: Sim to flag, or Race result at the flag, records the race through `advanceRace` with
+the same plan, calls and restart choices, which runs the very race the player watched, and opens its
+result. A refresh mid-race starts the weekend again.
 
 `npm run simulate -- --strategy-metrics` measures how much those plans matter
 (`scripts/strategyMetrics.ts`). Every race of 20 independent seasons (or `--seasons`) is raced

@@ -2,12 +2,13 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeCircuitOutline } from '../../testing/fakeCircuitOutline';
-import type { TyreCompound } from '../../../engine';
+import type { Strategy, TyreCompound } from '../../../engine';
 import { shownText } from '../../testing/shownText';
 import { rowCells } from '../../testing/tables';
 import { LiveRace } from './LiveRace';
 import type { LiveRaceView, PitCallView } from './liveRaceView';
 import { nextCallAt, playerPitEntriesInSeconds, slowDownsInSeconds } from './pit-wall/pitCalls';
+import type { RestartMenuView } from './restart-menu/restartMenuView';
 import type { RaceTimeline } from './timeline/raceTimeline';
 
 vi.mock('./pit-wall/pitCalls');
@@ -122,6 +123,47 @@ const withoutWarning = (...at: Parameters<typeof pitCallAt>): PitCallView => ({
   warningLine: null,
 });
 const noPlans = () => null;
+const noMenu = () => {
+  throw new Error('The race is not waiting for a choice');
+};
+
+/* A red flag on lap 1 whose restart is at 5 s, with the player's car in it. */
+const redFlag = {
+  calledOnLap: 1,
+  calledAtInSeconds: 1,
+  stoppedAfterLap: 1,
+  arrivalTimesInSeconds: { ana: 4 },
+  suspendedAtInSeconds: 2,
+  restartsAtInSeconds: 5,
+};
+const teamPlan: Strategy = { startingCompound: 'hard', stops: [] };
+const restartMenu: RestartMenuView = {
+  year: 2027,
+  circuitName: 'East',
+  country: 'Eastland',
+  round: 3,
+  rounds: 3,
+  suspensionLine: 'Red flag on lap 1, race suspended after lap 1',
+  laps: 10,
+  lapsLeft: 9,
+  restartPosition: 1,
+  racedStints: [{ compound: 'soft', laps: 1 }],
+  usedCompounds: ['soft'],
+  stopCostInSeconds: 20,
+  floorDamage: 'None',
+  penalties: 'None',
+  trackNow: 'Dry',
+  weather: null,
+  tyres: [
+    { compound: 'medium', newTyreLap: '1:30.000', lossPerLap: '+0.100 s', cliffAfter: 'None' },
+    { compound: 'hard', newTyreLap: '1:31.000', lossPerLap: '+0.100 s', cliffAfter: 'None' },
+  ],
+  teamPlan,
+  teamPlanSummary: 'restart on Hard, no stops',
+  options: [],
+  order: [],
+  checkPlan: () => ({ problems: [], timeBehindFastestInSeconds: 0 }),
+};
 const stintsOn = (compound: TyreCompound) => [{ compound, laps: 2 }];
 
 const button = (name: string) => screen.getByRole('button', { name });
@@ -153,6 +195,8 @@ describe('LiveRace', () => {
         pitCallAt={pitCallAt}
         pitPlansFor={noPlans}
         onCall={vi.fn()}
+        restartMenuFor={noMenu}
+        onRestart={vi.fn()}
         onFinish={vi.fn()}
       />,
     );
@@ -172,6 +216,8 @@ describe('LiveRace', () => {
         pitCallAt={pitCallAt}
         pitPlansFor={noPlans}
         onCall={vi.fn()}
+        restartMenuFor={noMenu}
+        onRestart={vi.fn()}
         onFinish={onFinish}
       />,
     );
@@ -198,6 +244,8 @@ describe('LiveRace', () => {
         pitCallAt={pitCallAt}
         pitPlansFor={noPlans}
         onCall={vi.fn()}
+        restartMenuFor={noMenu}
+        onRestart={vi.fn()}
         onFinish={vi.fn()}
       />,
     );
@@ -207,35 +255,84 @@ describe('LiveRace', () => {
     expect(screen.getByText('0 of 1 cars in the pit lane.')).toBeTruthy();
   });
 
-  it('pauses at the restart after a red flag, until Play is pressed', () => {
-    const redFlag = {
-      calledOnLap: 1,
-      calledAtInSeconds: 1,
-      stoppedAfterLap: 1,
-      arrivalTimesInSeconds: {},
-      suspendedAtInSeconds: 2,
-      restartsAtInSeconds: 5,
+  describe('at the restart after a red flag', () => {
+    const renderRace = (arrivalTimesInSeconds: Readonly<Record<string, number>>) => {
+      const onRestart = vi.fn();
+      render(
+        <LiveRace
+          timeline={{ ...timeline, redFlagPeriods: [{ ...redFlag, arrivalTimesInSeconds }] }}
+          outline={fakeCircuitOutline}
+          playerDriverId="ana"
+          wetTrack={wetTrack}
+          viewAt={viewAt}
+          pitCallAt={pitCallAt}
+          pitPlansFor={noPlans}
+          onCall={vi.fn()}
+          restartMenuFor={() => restartMenu}
+          onRestart={onRestart}
+          onFinish={vi.fn()}
+        />,
+      );
+      return onRestart;
     };
-    render(
-      <LiveRace
-        timeline={{ ...timeline, redFlagPeriods: [redFlag] }}
-        outline={fakeCircuitOutline}
-        playerDriverId="ana"
-        wetTrack={wetTrack}
-        viewAt={viewAt}
-        pitCallAt={pitCallAt}
-        pitPlansFor={noPlans}
-        onCall={vi.fn()}
-        onFinish={vi.fn()}
-      />,
-    );
 
-    fireEvent.click(button('Play'));
-    afterMilliseconds(9_000);
-    expect(screen.getByText('At 5 s')).toBeTruthy();
-    fireEvent.click(button('Play'));
-    afterMilliseconds(6_000);
-    expect(screen.getByText('At 10 s')).toBeTruthy();
+    it('pauses with every car in, then opens the menu, then waits on the grid for Play', () => {
+      const onRestart = renderRace({ ana: 4 });
+      fireEvent.click(button('Play'));
+      afterMilliseconds(9_000);
+
+      expect(screen.queryByText('Restart order')).toBeNull();
+      expect(button('Play')).toBeTruthy();
+      fireEvent.click(button('Plan the restart'));
+      afterMilliseconds(100);
+
+      expect(screen.getByText('Restart order')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
+      fireEvent.click(button('Medium'));
+      fireEvent.click(button('Restart race'));
+
+      expect(onRestart).toHaveBeenCalledExactlyOnceWith(1, {
+        calledOnLap: 1,
+        stoppedAfterLap: 1,
+        plan: { startingCompound: 'medium', stops: [] },
+      });
+      expect(screen.queryByText('Restart order')).toBeNull();
+      afterMilliseconds(6_000);
+      expect(screen.getByText('At 5 s')).toBeTruthy();
+      fireEvent.click(button('Play'));
+      afterMilliseconds(6_000);
+      expect(screen.getByText('At 10 s')).toBeTruthy();
+    });
+
+    it('opens the menu from Play too, and makes no choice for the player who keeps the team’s plan', () => {
+      const onRestart = renderRace({ ana: 4 });
+      fireEvent.click(button('Play'));
+      afterMilliseconds(9_000);
+      fireEvent.click(button('Play'));
+      afterMilliseconds(100);
+      fireEvent.click(button('Restart race'));
+
+      expect(onRestart).toHaveBeenCalledExactlyOnceWith(1, null);
+    });
+
+    it('only pauses for a player whose car is out', () => {
+      renderRace({ bea: 4 });
+      fireEvent.click(button('Play'));
+      afterMilliseconds(9_000);
+
+      expect(screen.getByText('At 5 s')).toBeTruthy();
+      expect(button('Play')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Plan the restart' })).toBeNull();
+      expect(screen.queryByText('Restart order')).toBeNull();
+    });
+
+    it('is gone past by Sim to flag, without a choice', () => {
+      const onRestart = renderRace({ ana: 4 });
+      fireEvent.click(button('Sim to flag'));
+
+      expect(screen.getByText('At 20 s')).toBeTruthy();
+      expect(onRestart).not.toHaveBeenCalled();
+    });
   });
 
   it('plays the race in race seconds at the chosen speed, and holds it while paused', () => {
@@ -249,6 +346,8 @@ describe('LiveRace', () => {
         pitCallAt={pitCallAt}
         pitPlansFor={noPlans}
         onCall={vi.fn()}
+        restartMenuFor={noMenu}
+        onRestart={vi.fn()}
         onFinish={vi.fn()}
       />,
     );
@@ -280,6 +379,8 @@ describe('LiveRace', () => {
         pitCallAt={pitCallAt}
         pitPlansFor={noPlans}
         onCall={vi.fn()}
+        restartMenuFor={noMenu}
+        onRestart={vi.fn()}
         onFinish={onFinish}
       />,
     );
@@ -308,6 +409,8 @@ describe('LiveRace', () => {
         pitCallAt={pitCallAt}
         pitPlansFor={noPlans}
         onCall={vi.fn()}
+        restartMenuFor={noMenu}
+        onRestart={vi.fn()}
         onFinish={vi.fn()}
       />,
     );
@@ -330,6 +433,8 @@ describe('LiveRace', () => {
         pitCallAt={(...at) => ({ ...pitCallAt(...at), stopCostNote })}
         pitPlansFor={noPlans}
         onCall={vi.fn()}
+        restartMenuFor={noMenu}
+        onRestart={vi.fn()}
         onFinish={vi.fn()}
       />
     );
@@ -363,6 +468,8 @@ describe('LiveRace', () => {
         pitCallAt={(...at) => ({ ...pitCallAt(...at), stopCostIncludes: 'incl. 5 s penalty' })}
         pitPlansFor={noPlans}
         onCall={vi.fn()}
+        restartMenuFor={noMenu}
+        onRestart={vi.fn()}
         onFinish={vi.fn()}
       />,
     );
@@ -388,6 +495,8 @@ describe('LiveRace', () => {
         pitCallAt={pitCallAt}
         pitPlansFor={noPlans}
         onCall={vi.fn()}
+        restartMenuFor={noMenu}
+        onRestart={vi.fn()}
         onFinish={vi.fn()}
       />,
     );
@@ -443,6 +552,8 @@ describe('LiveRace', () => {
         pitCallAt={(...at) => ({ ...pitCallAt(...at), stopCost: null })}
         pitPlansFor={noPlans}
         onCall={vi.fn()}
+        restartMenuFor={noMenu}
+        onRestart={vi.fn()}
         onFinish={vi.fn()}
       />,
     );
@@ -497,6 +608,8 @@ describe('LiveRace', () => {
         pitCallAt={pitCallAt}
         pitPlansFor={noPlans}
         onCall={vi.fn()}
+        restartMenuFor={noMenu}
+        onRestart={vi.fn()}
         onFinish={vi.fn()}
       />,
     );
@@ -558,6 +671,8 @@ describe('LiveRace', () => {
         pitCallAt={pitCallAt}
         pitPlansFor={noPlans}
         onCall={vi.fn()}
+        restartMenuFor={noMenu}
+        onRestart={vi.fn()}
         onFinish={vi.fn()}
       />,
     );
@@ -612,6 +727,8 @@ describe('LiveRace', () => {
         pitCallAt={pitCallAt}
         pitPlansFor={noPlans}
         onCall={vi.fn()}
+        restartMenuFor={noMenu}
+        onRestart={vi.fn()}
         onFinish={vi.fn()}
       />,
     );
@@ -635,6 +752,8 @@ describe('LiveRace', () => {
         pitCallAt={pitCallAt}
         pitPlansFor={noPlans}
         onCall={vi.fn()}
+        restartMenuFor={noMenu}
+        onRestart={vi.fn()}
         onFinish={vi.fn()}
       />,
     );
@@ -654,6 +773,8 @@ describe('LiveRace', () => {
         pitCallAt={pitCallAt}
         pitPlansFor={noPlans}
         onCall={vi.fn()}
+        restartMenuFor={noMenu}
+        onRestart={vi.fn()}
         onFinish={vi.fn()}
       />,
     );
@@ -680,6 +801,8 @@ describe('LiveRace', () => {
         pitPlansFor={noPlans}
         onCall={vi.fn()}
         busy
+        restartMenuFor={noMenu}
+        onRestart={vi.fn()}
         onFinish={vi.fn()}
       />,
     );
@@ -700,6 +823,8 @@ describe('LiveRace', () => {
         pitCallAt={pitCallAt}
         pitPlansFor={noPlans}
         onCall={onCall}
+        restartMenuFor={noMenu}
+        onRestart={vi.fn()}
         onFinish={vi.fn()}
       />,
     );
@@ -736,6 +861,8 @@ describe('LiveRace', () => {
         pitCallAt={stayingOut}
         pitPlansFor={noPlans}
         onCall={onCall}
+        restartMenuFor={noMenu}
+        onRestart={vi.fn()}
         onFinish={vi.fn()}
       />,
     );
@@ -773,6 +900,8 @@ describe('LiveRace', () => {
           pitCallAt={withoutWarning}
           pitPlansFor={plansFor}
           onCall={onCall}
+          restartMenuFor={noMenu}
+          onRestart={vi.fn()}
           onFinish={vi.fn()}
         />,
       );
@@ -853,6 +982,8 @@ describe('LiveRace', () => {
           },
         })}
         onCall={vi.fn()}
+        restartMenuFor={noMenu}
+        onRestart={vi.fn()}
         onFinish={vi.fn()}
       />,
     );
@@ -897,6 +1028,8 @@ describe('LiveRace', () => {
               }
         }
         onCall={onCall}
+        restartMenuFor={noMenu}
+        onRestart={vi.fn()}
         onFinish={vi.fn()}
       />,
     );
@@ -944,6 +1077,8 @@ describe('LiveRace', () => {
         pitCallAt={pitCallAt}
         pitPlansFor={noPlans}
         onCall={vi.fn()}
+        restartMenuFor={noMenu}
+        onRestart={vi.fn()}
         onFinish={vi.fn()}
       />,
     );
@@ -963,6 +1098,8 @@ describe('LiveRace', () => {
         pitCallAt={pitCallAt}
         pitPlansFor={noPlans}
         onCall={vi.fn()}
+        restartMenuFor={noMenu}
+        onRestart={vi.fn()}
         onFinish={vi.fn()}
       />,
     );
@@ -982,6 +1119,8 @@ describe('LiveRace', () => {
         pitCallAt={pitCallAt}
         pitPlansFor={noPlans}
         onCall={vi.fn()}
+        restartMenuFor={noMenu}
+        onRestart={vi.fn()}
         onFinish={vi.fn()}
       />,
     );

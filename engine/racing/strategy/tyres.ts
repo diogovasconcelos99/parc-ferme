@@ -205,17 +205,17 @@ export interface TyreEstimate {
 /**
  * What a car of this race pace can expect of each compound at a circuit on a track this wet, softest
  * first, by the tyre model alone: no traffic, no noise and no out-lap on cold tyres. Intermediates and
- * full wets are left out on a dry one.
+ * full wets are left out on a dry one, unless `compounds` says which to give.
  */
 export function tyreEstimates(
   pace: number,
   circuit: Pick<Circuit, 'tyreStress' | 'referenceLapInSeconds'>,
   tyres: TyreBalance,
   wetness: number,
+  compounds: readonly TyreCompound[] = wetness > 0 ? tyreCompoundSchema.options : DRY_COMPOUNDS,
 ): TyreEstimate[] {
   const lapValues = circuitLapValues(circuit, tyres);
   const { circuitWearMultiplier } = lapValues;
-  const compounds = wetness > 0 ? tyreCompoundSchema.options : DRY_COMPOUNDS;
   return compounds.map((compound) => ({
     compound,
     newTyreLapInSeconds: lapTime(

@@ -16,6 +16,7 @@ import {
   weatherOutlookOf,
   type PlayerStrategy,
   type RaceCall,
+  type RestartChoice,
   type RaceState,
   type Strategy,
   type StrategyOption,
@@ -159,22 +160,26 @@ export function upcomingRaceWeekend(state: GameState): UpcomingRaceWeekend | und
 /**
  * Runs the next race. With a `strategy`, the player's car races that plan instead of its own AI
  * strategy, and no other car's strategy or luck changes; without one, the race runs as an AI-only
- * race. With `calls` too, the race runs with the pit calls the player made, as the live race
- * view ran it (see `runRace`). Refuses a strategy when the player is not entered this season or
- * when the strategy breaks the pit rules in the next race (see `strategyProblems`), calls
- * without a strategy, and calls the race cannot take, without recording anything.
+ * race. With `calls` too, the race runs with the pit calls the player made, as the live race view
+ * ran it (see `runRace`), and with the `restartChoices` made each time it was suspended. Refuses a
+ * strategy when the player is not entered this season or when the strategy breaks the pit rules in
+ * the next race (see `strategyProblems`), calls without a strategy, restart choices without calls,
+ * and either when the race cannot take them, without recording anything.
  */
 export function advanceRace(
   state: GameState,
   strategy?: Strategy,
   calls?: readonly RaceCall[],
+  restartChoices?: readonly RestartChoice[],
 ): GameState {
   const career = careerOf(state);
   const { world, season } = career;
   if (calls && !strategy) throw new RangeError('Calls need the plan they were made on');
+  if (restartChoices && !calls) throw new RangeError('Restart choices need the calls of the race');
   const playerStrategy = playerStrategyOf(career, strategy);
   const next = runNextRace(world, season, state.rng, {
-    playerStrategy: playerStrategy && calls ? { ...playerStrategy, calls } : playerStrategy,
+    playerStrategy:
+      playerStrategy && calls ? { ...playerStrategy, calls, restartChoices } : playerStrategy,
     crashesEnabled: career.crashesEnabled,
     pastSeasons: career.history,
   });

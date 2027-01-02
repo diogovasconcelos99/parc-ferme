@@ -11,15 +11,15 @@ import {
 } from '../../testing/fakeRace';
 import { createRace } from '../createRace';
 import { stepLap } from '../raceState';
-import type { CarState, RaceState } from '../schema';
-import { type RestartPlan, restartPlanner } from '../strategy/restartPlan';
+import type { CarState, RaceState, Strategy } from '../schema';
+import { restartPlanner } from '../strategy/restartPlan';
 import { redFlagCallOf, suspendIfStopping } from './redFlagLap';
 import type { LapRun } from './lapRun';
 
-/* The plan is tested on its own: here every team keeps its tyres and makes no more stops. */
+/* The plan is tested on its own: here every team restarts on hards, to the flag. */
 vi.mock('../strategy/restartPlan');
-const KEEP: RestartPlan = { newCompound: null, stops: [] };
-const planWith = (plan: RestartPlan) => {
+const ON_HARDS: Strategy = { startingCompound: 'hard', stops: [] };
+const planWith = (plan: Strategy) => {
   const planner = vi.fn(() => plan);
   vi.mocked(restartPlanner).mockReturnValue(planner);
   return planner;
@@ -53,7 +53,7 @@ const suspended = (race: RaceState): RaceState => {
 
 describe('suspendIfStopping', () => {
   it('lines the cars up in order of arrival, from when the last one was in', () => {
-    planWith(KEEP);
+    planWith(ON_HARDS);
     const race = flaggedRace();
     const after = suspended(race);
     const lastInSeconds = race.cars.at(-1)?.raceTimeInSeconds ?? 0;
@@ -78,7 +78,7 @@ describe('suspendIfStopping', () => {
   });
 
   it('waits for the end of the lap the leader is on, when it had started one before the crash', () => {
-    planWith(KEEP);
+    planWith(ON_HARDS);
     const race = flaggedRace({}, { calledOnLap: 3, calledAtInSeconds: 300 });
     expect(suspended(race)).toEqual(race);
 
@@ -93,7 +93,7 @@ describe('suspendIfStopping', () => {
   });
 
   it('sends in a safety car it took over from, which slowed the cars from its own call', () => {
-    planWith(KEEP);
+    planWith(ON_HARDS);
     const safetyCar = {
       calledOnLap: 3,
       calledAtInSeconds: 290,
@@ -120,7 +120,7 @@ describe('suspendIfStopping', () => {
   });
 
   it('puts a front wing and a blown tyre right, and leaves the floor and a penalty', () => {
-    planWith(KEEP);
+    planWith(ON_HARDS);
     const penalty = {
       driverId: 'a',
       givenOnLap: 3,
@@ -139,7 +139,7 @@ describe('suspendIfStopping', () => {
 
   it('puts every car on its new plan, with a change of tyres that is no pit stop', () => {
     const stops = [{ lap: 8, compound: 'soft' as const }];
-    const planner = planWith({ newCompound: 'hard', stops });
+    const planner = planWith({ startingCompound: 'hard', stops });
     const after = suspended(flaggedRace());
 
     expect(carOf(after, 'a')).toMatchObject({
@@ -147,33 +147,41 @@ describe('suspendIfStopping', () => {
       plannedStops: stops,
       stopsMade: [{ lap: 3, compound: 'hard', duringSuspension: true }],
     });
-    expect(planner).toHaveBeenCalledWith(
-      { tyresOn: { compound: 'medium', tyreAge: 3 }, usedCompounds: ['medium'] },
-      expect.any(Number),
-    );
+    expect(planner).toHaveBeenCalledWith(['medium'], expect.any(Number));
   });
 
   it('replaces the set of a stop made as the lap ended, which the car never raced on', () => {
-    const planner = planWith({ newCompound: 'soft', stops: [] });
+    const planner = planWith({ startingCompound: 'soft', stops: [] });
     const race = flaggedRace();
     expect(carOf(race, 'b').stopsMade).toEqual([{ lap: 3, compound: 'hard' }]);
 
     expect(carOf(suspended(race), 'b').stopsMade).toEqual([{ lap: 3, compound: 'soft' }]);
-    expect(planner).toHaveBeenCalledWith(
-      { tyresOn: { compound: 'hard', tyreAge: 0 }, usedCompounds: ['medium'] },
-      expect.any(Number),
-    );
+    expect(planner).toHaveBeenCalledWith(['medium'], expect.any(Number));
   });
 
-  it('keeps the tyres and their age when the plan does', () => {
-    planWith(KEEP);
-    const after = suspended(flaggedRace());
+  it('puts a player who has chosen on their own plan, and no other car', () => {
+    planWith(ON_HARDS);
+    const plan: Strategy = { startingCompound: 'soft', stops: [{ lap: 7, compound: 'medium' }] };
+    const choosing = (calledOnLap: number) => {
+      const copy = workingCopyOf(flaggedRace());
+      suspendIfStopping(copy, balance, { restartChoice: { driverId: 'a', calledOnLap, plan } });
+      return copy;
+    };
 
-    expect(carOf(after, 'a')).toMatchObject({ tyreAge: 3, stopsMade: [], plannedStops: [] });
+    const chosen = choosing(3);
+    expect(carOf(chosen, 'a')).toMatchObject({
+      tyreAge: 0,
+      plannedStops: plan.stops,
+      stopsMade: [{ lap: 3, compound: 'soft', duringSuspension: true }],
+    });
+    const byTeams = suspended(flaggedRace());
+    expect(carOf(chosen, 'c')).toEqual(carOf(byTeams, 'c'));
+    /* A choice made for a red flag called on another lap is not for this one. */
+    expect(choosing(2)).toEqual(byTeams);
   });
 
   it('clears fight-backs, blue flags and stops brought forward, and leaves retired cars be', () => {
-    planWith({ newCompound: 'hard', stops: [] });
+    planWith(ON_HARDS);
     const race = flaggedRace({
       a: { stopForPenalty: { lap: 4, plannedForLap: 6 } } as Partial<CarState>,
       c: { retiredOnLap: 3, lapsCompleted: 2 },
@@ -187,7 +195,7 @@ describe('suspendIfStopping', () => {
   });
 
   it('costs no out-lap on the restart', () => {
-    planWith({ newCompound: 'soft', stops: [] });
+    planWith({ startingCompound: 'soft', stops: [] });
     const lapAfterRestart = (outLapLossInSeconds: number) => {
       const tyres = { ...balance.tyres, outLapLossInSeconds };
       const next = stepLap(suspended(flaggedRace()), { ...balance, tyres });

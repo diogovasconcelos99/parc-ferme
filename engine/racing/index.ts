@@ -10,6 +10,8 @@ export { simulateQualifying } from './qualifying';
 export { raceOnGrid, simulateRace, type PlayerStrategy, type RaceInput } from './race';
 export {
   firstLapChangedBy,
+  firstLapChangedByRestart,
+  isOnChosenStops,
   playRace,
   playerRaceOf,
   raceWithPlayerStops,
@@ -19,6 +21,7 @@ export {
   withWeatherPlan,
   type PlayerRace,
   type RaceCall,
+  type RestartChoice,
 } from './playerRace';
 export { endsFightBack, fightBackStartedByPass } from './on-track/battles';
 export { damageLossInSecondsPerLap, wingChangeInSeconds, withDamage } from './on-track/damage';
@@ -30,6 +33,12 @@ export {
   safetyCarStopCostInSeconds,
 } from './on-track/safetyCar';
 export { isRestartLap } from './on-track/redFlag';
+export {
+  restartOutlookOf,
+  restartProblems,
+  restartTimeBehindFastestInSeconds,
+  type RestartOutlook,
+} from './strategy/restartOutlook';
 export { createRace, type RaceSetup } from './createRace';
 export { strategyProblems } from './raceActions';
 export { breaksPitRules, raceResultOf } from './raceResult';

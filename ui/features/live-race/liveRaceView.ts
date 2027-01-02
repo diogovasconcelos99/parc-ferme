@@ -185,11 +185,10 @@ export interface LiveRaceView {
    */
   readonly playerStints: readonly Stint[] | null;
   /**
-   * The player's next planned stop, "Next stop: box on lap 24 for Hard", or that none is
-   * left, and what becomes of a damaged front wing. A stop the forecast changed has what it was before.
-   * On the grid of a wet or damp start, and from a red flag to the restart, when the team plans the
-   * stops. Null once their car has broken
-   * down.
+   * The player's next planned stop, "Next stop: box on lap 24 for Hard", or that none is left, and
+   * what becomes of a damaged front wing. A stop the forecast changed has what it was before. On
+   * the grid of a wet or damp start, when the team plans the stops on lap 1, and from a red flag to
+   * the restart, when the player does, it says so instead. Null once their car has broken down.
    */
   readonly planLine: string | null;
   /**
@@ -368,7 +367,7 @@ export function liveRaceView(
     planLine: !player
       ? null
       : redFlag
-        ? 'Your team plans the rest of the race while it is suspended.'
+        ? 'You pick new tyres and the stops left once every car is in.'
         : planLineOf(playerCar, {
             timeline,
             lastLap: finalLapOf(timeline, running, playerDriverId),

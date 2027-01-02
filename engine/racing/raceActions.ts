@@ -1,5 +1,5 @@
 import type { RaceBalance } from './balance';
-import type { CarState, Circuit, RaceAction, RaceState, Strategy } from './schema';
+import type { CarState, Circuit, RaceAction, RaceState, Strategy, TyreCompound } from './schema';
 import { meetsCompoundRule } from './strategy/tyres';
 
 /**
@@ -7,26 +7,39 @@ import { meetsCompoundRule } from './strategy/tyres';
  * raced. Stops must come in lap order, one per lap, before the last lap, and the starting compound
  * and the stops' compounds together must meet the two-compound rule (see `meetsCompoundRule`). On a
  * wet start they need not: the team plans the stops again on lap 1, and counts the rule then.
+ *
+ * A plan for the laps left after a restart starts on `fromLap`, and the compounds already raced on,
+ * `usedCompounds`, count too.
  */
 export function strategyProblems(
   { startingCompound, stops }: Strategy,
   { laps }: Pick<Circuit, 'laps'>,
   pitRules: RaceBalance['pitRules'],
-  { isWetStart }: { readonly isWetStart: boolean },
+  {
+    isWetStart,
+    fromLap = 1,
+    usedCompounds = [],
+  }: {
+    readonly isWetStart: boolean;
+    readonly fromLap?: number;
+    readonly usedCompounds?: readonly TyreCompound[];
+  },
 ): string[] {
   const problems: string[] = [];
-  let previousLap = 0;
+  const lapsToStopOn =
+    fromLap < laps ? `between lap ${fromLap} and lap ${laps - 1}` : 'possible with one lap left';
+  let previousLap = fromLap - 1;
   for (const { lap } of stops) {
     if (Number.isNaN(lap)) {
-      problems.push(`A stop has no lap: choose one between lap 1 and lap ${laps - 1}`);
-    } else if (!Number.isInteger(lap) || lap < 1 || lap >= laps) {
-      problems.push(`A stop on lap ${lap} is not between lap 1 and lap ${laps - 1}`);
+      problems.push(`A stop has no lap: choose one ${lapsToStopOn}`);
+    } else if (!Number.isInteger(lap) || lap < fromLap || lap >= laps) {
+      problems.push(`A stop on lap ${lap} is not ${lapsToStopOn}`);
     } else if (lap <= previousLap) {
       problems.push(`The stop on lap ${lap} does not come after the stop before it`);
     }
     previousLap = lap;
   }
-  const compounds = [startingCompound, ...stops.map((stop) => stop.compound)];
+  const compounds = [...usedCompounds, startingCompound, ...stops.map((stop) => stop.compound)];
   if (!isWetStart && !meetsCompoundRule(compounds, pitRules)) {
     problems.push(
       `It uses ${new Set(compounds).size} dry compound(s), fewer than the ${pitRules.minimumDryCompounds} the pit rules require`,

@@ -21,6 +21,10 @@
   white-space: nowrap;
 }
 
+.raced {
+  opacity: 0.45;
+}
+
 .thin .stint {
   padding-inline: 0;
   height: 0.25rem;

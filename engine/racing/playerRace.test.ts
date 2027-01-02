@@ -5,6 +5,7 @@ import { fakeBalance } from '../testing/fakeWorld';
 import type { RaceBalance } from './balance';
 import {
   firstLapChangedBy,
+  isOnChosenStops,
   playRace,
   playerRaceOf,
   raceWithPlayerStops,
@@ -14,6 +15,7 @@ import {
   withWeatherPlan,
   type PlayerRace,
   type RaceCall,
+  type RestartChoice,
 } from './playerRace';
 import { createRace } from './createRace';
 import { raceResultOf } from './raceResult';
@@ -401,7 +403,7 @@ describe('with rain on the way', () => {
     for (const seed of SEEDS) {
       const races = racesFrom(rainyRace(seed), []);
       for (const [lapsCompleted, before] of races.slice(0, -1).entries()) {
-        const planned = withWeatherPlan(before, balance);
+        const planned = withWeatherPlan(before, balance, []);
         expect(planned.race).toBe(before.race);
         const car = playerOf(before.race);
         if (car.tyreAge > 0 || car.retiredOnLap !== null) {
@@ -422,9 +424,9 @@ describe('with rain on the way', () => {
 
   it('keeps the plan in the dry, and after the flag', () => {
     const inTheDry = playerRaceOf(raceOn(SEEDS[0] ?? 1), PLAYER);
-    expect(withWeatherPlan(inTheDry, balance).playerStops).toBe(inTheDry.playerStops);
+    expect(withWeatherPlan(inTheDry, balance, []).playerStops).toBe(inTheDry.playerStops);
     const atFlag = racesFrom(rainyRace(SEEDS[0] ?? 1), []).at(-1);
-    expect(atFlag && withWeatherPlan(atFlag, balance)).toEqual(atFlag);
+    expect(atFlag && withWeatherPlan(atFlag, balance, [])).toEqual(atFlag);
   });
 
   it('gives the same race for a call that keeps to the plan on a lap the team plans it on', () => {
@@ -432,7 +434,7 @@ describe('with rain on the way', () => {
       const start = rainyRace(seed);
       const plain = racesFrom(start, []).at(-1);
       /* On lap 1 the team plans for the rain and stays out, so staying out changes nothing. */
-      expect(withWeatherPlan(start, balance).playerStops[0]?.lap).toBeGreaterThan(1);
+      expect(withWeatherPlan(start, balance, []).playerStops[0]?.lap).toBeGreaterThan(1);
 
       expect(racesFrom(start, [stay(1)]).at(-1)?.race).toEqual(plain?.race);
     }
@@ -440,14 +442,14 @@ describe('with rain on the way', () => {
 
   it('shows after a call to box the plan the team then makes on the new tyres', () => {
     for (const seed of SEEDS) {
-      const start = withWeatherPlan(rainyRace(seed), balance);
+      const start = withWeatherPlan(rainyRace(seed), balance, []);
       const called = stopsAfterCall(start, box(1, 'medium'), balance);
       const [, after] = racesFrom(start, [box(1, 'medium')]);
       if (!after || playerOf(after.race).retiredOnLap !== null) continue;
 
       expect(called).toEqual([
         { lap: 1, compound: 'medium' },
-        ...withWeatherPlan(after, balance).playerStops,
+        ...withWeatherPlan(after, balance, []).playerStops,
       ]);
     }
   });
@@ -703,5 +705,108 @@ describe('firstLapChangedBy', () => {
   it('is the lap a call is for, or the one the safety car it is about was called on', () => {
     expect(firstLapChangedBy({ lap: 12, boxFor: null, safetyCarCalledOnLap: null })).toBe(12);
     expect(firstLapChangedBy({ lap: 12, boxFor: null, safetyCarCalledOnLap: 11 })).toBe(11);
+  });
+});
+
+describe('a race with a restart choice', () => {
+  /* The race called off on lap 5 with the leader already on lap 6, so stopped after that one. */
+  const stopping = (seed: number, wetness = 0) => {
+    const race = stepLap(stepLaps(raceOn(seed), 4), balance);
+    const calledAtInSeconds = (race.cars[0]?.raceTimeInSeconds ?? 0) + 30;
+    const weather = { showers: [], wetnessByLap: Array<number>(circuit.laps).fill(wetness) };
+    return playerRaceOf(
+      { ...race, weather, redFlag: { calledOnLap: 5, calledAtInSeconds } },
+      PLAYER,
+    );
+  };
+  const stepLaps = (race: RaceState, laps: number): RaceState =>
+    laps === 0 ? race : stepLaps(stepLap(race, balance), laps - 1);
+  const choice: RestartChoice = {
+    calledOnLap: 5,
+    stoppedAfterLap: 6,
+    plan: {
+      startingCompound: 'hard',
+      stops: [
+        { lap: 20, compound: 'soft' },
+        { lap: 30, compound: 'medium' },
+      ],
+    },
+  };
+  const racesWith = (
+    start: PlayerRace,
+    choices: readonly RestartChoice[],
+    calls: RaceCall[] = [],
+  ) => playRace(start, balance, calls, choices);
+
+  it('restarts the player on their tyre and stops, and changes nothing on any other car', () => {
+    for (const seed of SEEDS) {
+      const start = stopping(seed);
+      const [chosen, ...rest] = racesWith(start, [choice]);
+      const [byTeam] = racesWith(start, []);
+      if (!chosen || !byTeam || playerOf(chosen.race).retiredOnLap !== null) continue;
+
+      expect(chosen.playerStops).toEqual(choice.plan.stops);
+      expect(playerOf(chosen.race)).toMatchObject({ tyreAge: 0 });
+      expect(playerOf(chosen.race).stopsMade.at(-1)).toMatchObject({ lap: 6, compound: 'hard' });
+      const othersIn = ({ race }: PlayerRace) =>
+        race.cars.filter(({ entry }) => entry.driverId !== PLAYER);
+      expect(othersIn(chosen)).toEqual(othersIn(byTeam));
+      expect(isOnChosenStops(chosen, [choice])).toBe(true);
+      expect(isOnChosenStops(chosen, [])).toBe(false);
+      expect(rest.at(-1)?.race.lapsCompleted).toBe(circuit.laps);
+    }
+  });
+
+  it('keeps the chosen stops where the team would plan them again for the weather', () => {
+    for (const seed of SEEDS) {
+      const races = racesWith(stopping(seed, 0.45), [choice]);
+      const undamaged = races.filter(({ race }) => {
+        const { retiredOnLap, damage } = playerOf(race);
+        return retiredOnLap === null && damage === null && race.safetyCars.length === 0;
+      });
+      for (const playerRace of undamaged) {
+        const { lapsCompleted } = playerRace.race;
+        expect(playerRace.playerStops).toEqual(
+          choice.plan.stops.filter(({ lap }) => lap > lapsCompleted),
+        );
+        expect(withWeatherPlan(playerRace, balance, [choice])).toBe(playerRace);
+      }
+    }
+  });
+
+  it('still takes a call afterwards, which has the team plan what is left', () => {
+    const calls: RaceCall[] = [{ lap: 12, boxFor: 'medium', safetyCarCalledOnLap: null }];
+    for (const seed of SEEDS) {
+      const after = racesWith(stopping(seed), [choice], calls)[6];
+      if (!after || playerOf(after.race).retiredOnLap !== null) continue;
+
+      expect(after.race.lapsCompleted).toBe(12);
+      expect(playerOf(after.race).stopsMade.at(-1)).toEqual({ lap: 12, compound: 'medium' });
+      expect(isOnChosenStops(after, [choice])).toBe(false);
+    }
+  });
+
+  it('drops a choice for a red flag that was not called then, or a race not stopped then', () => {
+    const start = stopping(SEEDS[0] ?? 1);
+    const byTeam = racesWith(start, []);
+
+    expect(racesWith(start, [{ ...choice, calledOnLap: 6 }])).toEqual(byTeam);
+    expect(racesWith(start, [{ ...choice, stoppedAfterLap: 7 }])).toEqual(byTeam);
+  });
+
+  it('refuses stops the laps left cannot have', () => {
+    const stoppingOn =
+      (...laps: number[]) =>
+      () =>
+        racesWith(stopping(1), [
+          {
+            ...choice,
+            plan: { ...choice.plan, stops: laps.map((lap) => ({ lap, compound: 'soft' })) },
+          },
+        ]);
+
+    for (const refused of [stoppingOn(6), stoppingOn(40), stoppingOn(20, 20), stoppingOn(9.5)]) {
+      expect(refused).toThrow(RangeError);
+    }
   });
 });

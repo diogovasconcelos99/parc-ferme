@@ -6,6 +6,7 @@ import {
   lastLapBeforeCliff,
   meetsCompoundRule,
   nextCircuitIdOf,
+  isRestartLap,
   passOddsOnNextLap,
   safetyCarStopCostInSeconds,
   stintsOf,
@@ -395,12 +396,17 @@ export function liveRaceView(
   ): string {
     const state = car.lapStates[lapsCompleted];
     if (!circuit || !state || !ahead) return NO_VALUE;
+    const raceNow = timeline.raceStates[lapsCompleted];
     const weather = timeline.raceStates[0]?.weather;
     const { passChance, advantageInSeconds } = passOddsOnNextLap(
       { ...state, fightBack: fightBackOf(car.entry.driverId, lapsCompleted) },
       /* The engine reads the gap from the two race times. */
       { ...ahead, raceTimeInSeconds: state.raceTimeInSeconds - intervalInSeconds },
-      { circuit, wetness: weather ? wetnessOnLap(weather, lapsCompleted + 1) : 0 },
+      {
+        circuit,
+        wetness: weather ? wetnessOnLap(weather, lapsCompleted + 1) : 0,
+        isRestartLap: raceNow ? isRestartLap(raceNow, lapsCompleted + 1) : false,
+      },
       world.balance,
     );
     const chance = passChance === null ? NO_VALUE : percent(passChance, 1);

@@ -102,9 +102,9 @@ lives in `engine/data/balance.json` (`qualifyingNoise`, `raceNoise`, `overtaking
 and `npm run simulate -- --race-outcomes` counts the races' outcomes, the dry and the wet
 ones apart: wins from pole, the front
 row and by the fastest car, places moved, cars not classified, contact and the damage it does, penalties and the results they change,
-driver errors, safety cars, overtakes, places taken back, cars held up, lead changes, the winner's margin
+driver errors, safety cars, red flags, overtakes, places taken back, cars held up, lead changes, the winner's margin
 and gap to 10th, the winners' stops and how often the AI's undercuts work, leaving out those that
-damage, a penalty or a safety car had a part in. It also counts how many races are wet, the laps on
+damage, a penalty, a safety car or a red flag had a part in. It also counts how many races are wet, the laps on
 the wrong kind of tyre and the stops. That report and `--strategy-metrics` also check the figures
 against the tuning targets (`scripts/targets.ts`); dry and wet races have their own.
 
@@ -228,7 +228,7 @@ its title, and it counts as a start but not a DNF. Results keep the stints and g
 their `details`, written short to keep saves small: each car's strategy as raced as a strategy
 code (`engine/racing/strategy/strategyCode.ts`, "M27H" for medium, then hard from lap 28), each retired
 car's lap of retirement, the laps each finisher is down and its gap to the first car on as many laps, to the thousandth, the race's fastest lap, which
-the screen shows above the result, and the laps each safety car was out. Other laps are never stored, and results saved before the details
+the screen shows above the result, and the laps of each safety car and red flag. Other laps are never stored, and results saved before the details
 were kept show "-" in their place.
 
 Between seasons every car develops (`engine/team/development.ts`). Under one set of regulations, every

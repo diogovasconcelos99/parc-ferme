@@ -3,7 +3,7 @@
  * of tyre for it, and how often they stop.
  */
 import type { World } from '../engine';
-import { currentCompound, wetnessOnLap, type RaceState } from '../engine/racing';
+import { currentCompound, pitStopsOf, wetnessOnLap, type RaceState } from '../engine/racing';
 
 export interface WeatherOutcomes {
   /** Whether the track is wet on lap 1, and on every lap: wet enough for intermediates. */
@@ -12,7 +12,7 @@ export interface WeatherOutcomes {
   /** Laps the running cars did on tyres for a drier track, and for a wetter one, than it was. */
   readonly tooDryCarLaps: number;
   readonly tooWetCarLaps: number;
-  /** Stops made, by every car. */
+  /** Pit stops made, by every car. */
   readonly stops: number;
 }
 
@@ -51,6 +51,9 @@ export function weatherOutcomesOf(
     isWetThroughout: starts.length > 0 && wetLaps === starts.length,
     tooDryCarLaps,
     tooWetCarLaps,
-    stops: (laps.at(-1)?.cars ?? []).reduce((total, car) => total + car.stopsMade.length, 0),
+    stops: (laps.at(-1)?.cars ?? []).reduce(
+      (total, car) => total + pitStopsOf(car.stopsMade).length,
+      0,
+    ),
   };
 }

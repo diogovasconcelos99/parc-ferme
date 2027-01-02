@@ -29,6 +29,19 @@ describe('strategyCode', () => {
     expect(strategyOfCode('W9I21S')).toEqual(wet);
   });
 
+  it('marks a change of tyres while the race was suspended', () => {
+    const suspended = {
+      startingCompound: 'medium',
+      stops: [
+        { lap: 27, compound: 'hard', duringSuspension: true },
+        { lap: 40, compound: 'soft' },
+      ],
+    } as const;
+
+    expect(strategyCode(suspended)).toBe('M27RH40S');
+    expect(strategyOfCode('M27RH40S')).toEqual(suspended);
+  });
+
   it('writes codes the schema accepts', () => {
     expect(strategyCodeSchema.safeParse(strategyCode(twoStops)).success).toBe(true);
   });
@@ -40,7 +53,7 @@ describe('strategyOfCode', () => {
     expect(strategyOfCode('H')).toEqual({ startingCompound: 'hard', stops: [] });
   });
 
-  it.each(['', 'X', '18M', 'M18', 'M0H', 'M18X', 'm18h', 'M 18H'])(
+  it.each(['', 'X', '18M', 'M18', 'M0H', 'MR27H', 'M27R', 'M18X', 'm18h', 'M 18H'])(
     'refuses "%s", which is not a strategy code',
     (code) => {
       expect(strategyCodeSchema.safeParse(code).success).toBe(false);

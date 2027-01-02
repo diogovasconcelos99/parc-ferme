@@ -29,6 +29,7 @@ export {
   lastLapPitLossInSeconds,
   safetyCarStopCostInSeconds,
 } from './on-track/safetyCar';
+export { isRestartLap } from './on-track/redFlag';
 export { createRace, type RaceSetup } from './createRace';
 export { strategyProblems } from './raceActions';
 export { breaksPitRules, raceResultOf } from './raceResult';
@@ -54,6 +55,7 @@ export {
   type Circuit,
   type Entry,
   type Incident,
+  type MadeStop,
   type OvertakingMove,
   type BlueFlag,
   type Penalty,
@@ -61,6 +63,7 @@ export {
   type PointsSystem,
   type RaceResult,
   type RaceState,
+  type RedFlag,
   type SafetyCar,
   type RetirementCause,
   type Strategy,
@@ -85,7 +88,7 @@ export {
   type TimeLoss,
   type TimedPass,
 } from './sectorTimes';
-export { stintsOf, type Stint } from './strategy/stints';
+export { pitStopsOf, stintsOf, type Stint } from './strategy/stints';
 export { strategyOfCode } from './strategy/strategyCode';
 export {
   compoundsUsed,

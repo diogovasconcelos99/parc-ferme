@@ -71,6 +71,7 @@ const raceAfter = (
     seed: 1,
     lapsCompleted,
     crashesEnabled: true,
+    redFlags: [],
     safetyCars: [],
     blueFlags: [],
     penalties: [],

@@ -12,11 +12,12 @@
  * each car's. Then come each car's rolls for the damage its moves do, to itself and to the car it
  * was passing, and after them the ones for who is to blame for contact in them. The weather's rolls
  * come next, as many whatever it does. After them is how far each car's stops for the weather miss
- * their best lap. Last is what blue flags cost each pair of cars that could meet, lap by lap.
+ * their best lap. Next is what blue flags cost each pair of cars that could meet, lap by lap. The red
+ * flag's rolls are last, lap by lap: the lap's own, then each car's for its plan for the restart.
  */
 import { MOST_SPOTS_PER_CIRCUIT } from './on-track/overtakingSpots';
 import type { CarState, RaceState } from './schema';
-import { firstRaceDraw } from './weekendDraws';
+import { firstRaceDraw, STRATEGY_DRAWS_PER_CAR } from './weekendDraws';
 
 export const PACE_NOISE_DRAWS = 12;
 export const DRAWS_PER_CAR_LAP = 3;
@@ -27,6 +28,10 @@ export const ERROR_DRAWS_PER_CAR_LAP = 3;
 export const SAFETY_CAR_DRAWS_PER_LAP = 3;
 /** Where a car that breaks down on the lap stops, and how much its team must gain to box. */
 export const SAFETY_CAR_DRAWS_PER_CAR_LAP = 2;
+/** Whether a crash stops the race. */
+export const RED_FLAG_DRAWS_PER_LAP = 1;
+/** The car's plan for the restart after the lap, then one to move each of its stops. */
+export const RESTART_DRAWS_PER_CAR_LAP = STRATEGY_DRAWS_PER_CAR;
 /** The kind of damage and how bad it is, for each of the two cars. */
 export const DAMAGE_DRAWS_PER_SPOT = 4;
 /** Whose fault it was. */
@@ -148,5 +153,29 @@ export function blueFlagDrawOf(
     carCount * circuit.laps +
     2 * pairsBefore +
     (role === 'lapped' ? 0 : 1)
+  );
+}
+
+/** Where the red flag's rolls for a lap start: after the rolls for blue flags on every lap. */
+export function firstRedFlagDrawOfLap(carCount: number, laps: number, lap: number): number {
+  return (
+    firstWeatherDraw(carCount, laps) +
+    WEATHER_DRAWS +
+    carCount * laps +
+    2 * laps * carCount * carCount +
+    (lap - 1) * (RED_FLAG_DRAWS_PER_LAP + carCount * RESTART_DRAWS_PER_CAR_LAP)
+  );
+}
+
+/** Where a car's rolls for its plan for the restart after a lap start: after the lap's own. */
+export function firstRestartDrawOf(
+  { circuit, cars }: Pick<RaceState, 'circuit' | 'cars'>,
+  stoppedAfterLap: number,
+  { gridSlot }: Pick<CarState, 'gridSlot'>,
+): number {
+  return (
+    firstRedFlagDrawOfLap(cars.length, circuit.laps, stoppedAfterLap) +
+    RED_FLAG_DRAWS_PER_LAP +
+    gridSlot * RESTART_DRAWS_PER_CAR_LAP
   );
 }

@@ -3,6 +3,7 @@ import { floatAtDraw } from '../../shared';
 import type { RaceBalance } from '../balance';
 import type { BattleLap, SafetyCarCall } from '../on-track/battles';
 import { type OvertakingSpot, pitEntryAtOf } from '../on-track/overtakingSpots';
+import type { RetiringCrash } from '../on-track/redFlag';
 import {
   safetyCarBroughtOut,
   type SafetyCarCalled,
@@ -31,6 +32,27 @@ import { followingGapOf } from './passOdds';
 import { extraStopInSeconds, pitLossOf } from './pitLoss';
 import { damagePlansOf, stopsOfPlayerStayingOut, teamStopsOnLap } from './teamStops';
 
+/** The incidents of a lap that retired a car, with when each happened. */
+export function retiringCrashesOf(
+  race: Pick<WorkingRace, 'cars'>,
+  { incidents, spotTimesInSeconds }: Pick<BattleLap<LapRun>, 'incidents' | 'spotTimesInSeconds'>,
+  spots: readonly OvertakingSpot[],
+): readonly RetiringCrash[] {
+  return incidents.flatMap((incident) => {
+    const { at, cars } = incident;
+    const [first] = cars;
+    const carsRetired = cars.filter((car) => car.retired).length;
+    if (!first || carsRetired === 0) return [];
+    const gridSlot = race.cars.find(({ entry }) => entry.driverId === first.driverId)?.gridSlot;
+    const spotIndex = spots.findIndex((spot) => spot.at === at);
+    const spotTimeInSeconds =
+      gridSlot === undefined ? undefined : spotTimesInSeconds.get(gridSlot)?.[spotIndex];
+    if (spotTimeInSeconds === undefined) return [];
+    const happenedAtInSeconds = spotTimeInSeconds - first.lostTimeInSeconds;
+    return [{ happenedAtInSeconds, carsRetired, incident }];
+  });
+}
+
 /**
  * The safety car the incidents of a lap bring out, if any: none that happen once the winner has taken
  * the flag.
@@ -39,13 +61,11 @@ export function safetyCarCalledOn(
   race: WorkingRace,
   lap: number,
   {
-    battleLap: { incidents, spotTimesInSeconds },
+    crashes,
     newlyRetired,
-    spots,
   }: {
-    readonly battleLap: Pick<BattleLap<LapRun>, 'incidents' | 'spotTimesInSeconds'>;
+    readonly crashes: readonly RetiringCrash[];
     readonly newlyRetired: readonly WorkingCar[];
-    readonly spots: readonly OvertakingSpot[];
   },
   { safetyCar: balance }: Pick<RaceBalance, 'safetyCar'>,
   { finish }: LapOptions,
@@ -53,18 +73,8 @@ export function safetyCarCalledOn(
   const { chanceAfterCrash, chanceAfterMechanicalFailure } = balance;
   const causes: SafetyCarCause[] = [];
   if (chanceAfterCrash > 0) {
-    for (const { at, cars } of incidents) {
-      const [first] = cars;
-      if (!first || !cars.some((car) => car.retired)) continue;
-      const gridSlot = race.cars.find(({ entry }) => entry.driverId === first.driverId)?.gridSlot;
-      const spotIndex = spots.findIndex((spot) => spot.at === at);
-      const spotTimeInSeconds =
-        gridSlot === undefined ? undefined : spotTimesInSeconds.get(gridSlot)?.[spotIndex];
-      if (spotTimeInSeconds === undefined) continue;
-      causes.push({
-        happenedAtInSeconds: spotTimeInSeconds - first.lostTimeInSeconds,
-        chance: chanceAfterCrash,
-      });
+    for (const { happenedAtInSeconds } of crashes) {
+      causes.push({ happenedAtInSeconds, chance: chanceAfterCrash });
     }
   }
   if (chanceAfterMechanicalFailure > 0) {
@@ -156,6 +166,34 @@ function queueGapOf(
   return followingGapOf(race, lap, car, { followingGapInSeconds: queueGapInSeconds });
 }
 
+/**
+ * Every car as a lap that nobody races starts, behind the safety car or on the way to a stoppage: the
+ * ones that run it, in running order, and the others as `completeLap` takes them. Fight-backs are over.
+ */
+export function startNeutralisedLap(
+  race: WorkingRace,
+  lap: number,
+  referenceLapInSeconds: number,
+  finish: LapOptions['finish'],
+): Omit<Parameters<typeof completeLap>[1], 'finishers'> & {
+  readonly running: readonly WorkingCar[];
+} {
+  const running: WorkingCar[] = [];
+  const finishedBefore: WorkingCar[] = [];
+  const newlyRetired: WorkingCar[] = [];
+  const retiredBefore: WorkingCar[] = [];
+  for (const car of race.cars) {
+    if (car.lastLapSpotTimesInSeconds) car.lastLapSpotTimesInSeconds = undefined;
+    clearLastStop(car);
+    if (car.fightBack) car.fightBack = undefined;
+    if (car.retiredOnLap !== null) retiredBefore.push(car);
+    else if (!startsNextLap(race, car, finish)) finishedBefore.push(car);
+    else if (breaksDown(race, car, lap, referenceLapInSeconds)) newlyRetired.push(car);
+    else running.push(car);
+  }
+  return { running, finishedBefore, newlyRetired, retiredBefore };
+}
+
 /** Runs a whole lap with the safety car out, on a working copy. */
 export function advanceSafetyCarLap(
   race: WorkingRace,
@@ -169,25 +207,13 @@ export function advanceSafetyCarLap(
   const pitEntryAt = pitEntryAtOf(circuit.id);
   const isQueueing = lap >= safetyCar.joinsOnLap;
   const runs: (LapRun & SafetyCarRun)[] = [];
-  const finishedBefore: WorkingCar[] = [];
-  const newlyRetired: WorkingCar[] = [];
-  const retiredBefore: WorkingCar[] = [];
-  for (const car of race.cars) {
-    if (car.lastLapSpotTimesInSeconds) car.lastLapSpotTimesInSeconds = undefined;
-    clearLastStop(car);
-    if (car.fightBack) car.fightBack = undefined;
-    if (car.retiredOnLap !== null) {
-      retiredBefore.push(car);
-      continue;
-    }
-    if (!startsNextLap(race, car, options.finish)) {
-      finishedBefore.push(car);
-      continue;
-    }
-    if (breaksDown(race, car, lap, referenceLapInSeconds)) {
-      newlyRetired.push(car);
-      continue;
-    }
+  const { running, ...others } = startNeutralisedLap(
+    race,
+    lap,
+    referenceLapInSeconds,
+    options.finish,
+  );
+  for (const car of running) {
     /* By the time cars queue, each has reached the pit entry since the call. */
     if (!isQueueing) {
       const startInSeconds = car.raceTimeInSeconds;
@@ -221,7 +247,7 @@ export function advanceSafetyCarLap(
   );
   /* Nobody is held up behind the safety car: the lap is what it is. */
   for (const run of finishers) run.cleanAirFinishInSeconds = run.finishInSeconds;
-  completeLap(race, { finishers, finishedBefore, newlyRetired, retiredBefore }, balance);
+  completeLap(race, { finishers, ...others }, balance);
   prepareNextSafetyCarLap(race, safetyCar, balance, options);
   /* The field closes up, so lapped cars get their laps back. */
   if (race.blueFlags.length > 0) race.blueFlags = [];

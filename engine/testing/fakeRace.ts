@@ -65,7 +65,7 @@ export const circuit: Circuit = {
   rainChance: 0,
 };
 
-export const dryTrack = { circuit, wetness: 0 };
+export const dryTrack = { circuit, wetness: 0, isRestartLap: false };
 
 /* Cars a, b, c... on the grid in that order, each in its own team with the given pace (car and driver alike). */
 export const gridOf = (count: number): Entry[] =>

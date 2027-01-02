@@ -87,6 +87,11 @@ export interface SafetyCarCall<Run> {
    * does. It may change whether the run pits, and what the stop costs.
    */
   readonly onPitEntry: (run: Run, reachedInSeconds: number) => void;
+  /**
+   * A crash of the lap as it was without the call, that happens after it all the same: one bad enough
+   * to stop the race. Its cars get to the spot later than they would have, at the yellow flag pace.
+   */
+  readonly laterCrash?: Incident | undefined;
 }
 
 /** A lap once its battles are settled. */
@@ -169,7 +174,8 @@ export function endsFightBack(kind: Incident['kind']): boolean {
  * of `dirtyAirInSecondsPerLap` on it.
  *
  * From the moment the safety car is called, if it is, every car slows and nothing more happens
- * between them: whatever happened before then stays as it is without the call.
+ * between them, but for a crash bad enough to stop the race (`laterCrash`): whatever happened before
+ * then stays as it is without the call.
  */
 export function runBattleLap<Run extends BattleRun>({
   runs,
@@ -309,6 +315,25 @@ export function runBattleLap<Run extends BattleRun>({
       }),
     });
     return true;
+  };
+
+  /*
+   * Has a crash happen again, out of the lap as it was without the safety car. Returns the cars it hit,
+   * out of the queue, or none when one of them has had an incident at the spot already.
+   */
+  const repeatCrash = ({ kind, at, cars }: Incident, hitAlready: readonly Stretch<Run>[]) => {
+    const hit = cars.flatMap((car) => {
+      const stretch = order.find(({ run }) => run.car.entry.driverId === car.driverId);
+      return stretch && !hitAlready.includes(stretch) ? [{ stretch, car }] : [];
+    });
+    if (hit.length < cars.length) return [];
+    for (const { stretch, car } of hit) {
+      harm(stretch, kind, car);
+      if (car.damage) addDamage(stretch, car.damage, at);
+    }
+    incidents.push({ kind, at, cars });
+    order = order.filter((stretch) => !isOutOfQueue(stretch));
+    return hit.map(({ stretch }) => stretch);
   };
 
   /* Moves every car on to the next stretch, with the dirty air of a car it starts close behind. */
@@ -522,6 +547,9 @@ export function runBattleLap<Run extends BattleRun>({
     const queue = order;
     order = settleTraffic(queue, followingGapInSeconds, getsPast, isOutOfQueue);
     placeCaught(queue, from, spot.at);
+    if (safetyCar?.laterCrash?.at === spot.at) {
+      hitOnThisStretch.push(...repeatCrash(safetyCar.laterCrash, hitOnThisStretch));
+    }
     for (const stretch of hitOnThisStretch) {
       if (stretch.isCrashedOut) {
         crashed.push(stretch);

@@ -96,8 +96,12 @@ describe('weather', () => {
     const strategies = { b: { startingCompound: 'intermediate', stops: [] } } as const;
     const race = createRace(setupOf({ strategies }));
     const advantageOn = (wetness: number) =>
-      passOddsOnNextLap(carOf(race, 'b'), carOf(race, 'a'), { circuit, wetness }, oneCompound)
-        .advantageInSeconds;
+      passOddsOnNextLap(
+        carOf(race, 'b'),
+        carOf(race, 'a'),
+        { circuit, wetness, isRestartLap: false },
+        oneCompound,
+      ).advantageInSeconds;
 
     expect(advantageOn(0)).toBeCloseTo(-4.5);
     expect(advantageOn(0.5)).toBeCloseTo(4.5);
@@ -188,6 +192,15 @@ describe('weather', () => {
       expect(carOf(stepLap(afterStop, exact), 'a').plannedStops).toEqual([
         { lap: 5, compound: 'wet' },
       ]);
+    });
+
+    it('but not on a restart, which has its plan already', () => {
+      const exact = missingBy(0);
+      const start = inRain(createRace(setupOf()));
+      const redFlags = [{ stoppedAfterLap: 0 }] as unknown as RaceState['redFlags'];
+
+      expect(nextStops(stepLap(start, exact))).not.toEqual([undefined, undefined]);
+      expect(nextStops(stepLap({ ...start, redFlags }, exact))).toEqual([undefined, undefined]);
     });
 
     it('and leaves the plans alone once the track stays dry', () => {

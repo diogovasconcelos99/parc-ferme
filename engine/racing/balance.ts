@@ -294,6 +294,16 @@ const blueFlagBalanceSchema = z
   })
   .readonly();
 
+/** When a crash stops the race (see redFlag.ts). Mechanical failures never do. */
+const redFlagBalanceSchema = z
+  .strictObject({
+    /** The chance that contact or a driver error that retires one car stops it. 0 means never. */
+    chanceWhenOneCarRetires: z.number().min(0).max(1),
+    /** The same for contact that retires both cars. */
+    chanceWhenBothCarsRetire: z.number().min(0).max(1),
+  })
+  .readonly();
+
 /** When the safety car comes out, and what it changes (see safetyCar.ts). */
 const safetyCarBalanceSchema = z
   .strictObject({
@@ -510,6 +520,7 @@ export const raceBalanceSchema = z.strictObject({
   errors: errorBalanceSchema,
   blueFlags: blueFlagBalanceSchema,
   safetyCar: safetyCarBalanceSchema,
+  redFlags: redFlagBalanceSchema,
   weather: weatherBalanceSchema,
   tyres: tyreBalanceSchema,
   pitRules: pitRulesSchema,
@@ -524,5 +535,6 @@ export type DamageBalance = z.infer<typeof damageBalanceSchema>;
 export type PenaltyBalance = z.infer<typeof penaltyBalanceSchema>;
 export type ErrorBalance = z.infer<typeof errorBalanceSchema>;
 export type SafetyCarBalance = z.infer<typeof safetyCarBalanceSchema>;
+export type RedFlagBalance = z.infer<typeof redFlagBalanceSchema>;
 export type WeatherBalance = z.infer<typeof weatherBalanceSchema>;
 export type BattleBalance = z.infer<typeof battleBalanceSchema>;

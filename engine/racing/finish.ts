@@ -3,6 +3,10 @@
  * on then. A lap is run for the whole field at once, so a lap that a lapped car would start after the
  * flag comes up before the winner has taken it. The last laps are therefore run on a prediction of when
  * that is, and run again from where they began when it turns out wrong.
+ *
+ * A red flag is never called once the leader is on the last lap (see redFlag.ts), but one earlier in
+ * the race makes the winner finish later. No car can have finished before the race stops for it, so
+ * every car still running runs up to the stoppage, however far behind.
  */
 import type { RaceBalance } from './balance';
 import { lapInCleanAir } from './lap/cleanAirLap';
@@ -71,11 +75,14 @@ export function lapsToSettledFinish<State>(
     let run = runFrom(finishOf);
     let noSafetyCarFromInSeconds = Infinity;
     for (let runs = 1; runs < MOST_RUNS && !run.isSettled; runs++) {
-      const { flagAtInSeconds } = run;
+      const { flagAtInSeconds, lastStoppageLap } = run;
       /* Only ever earlier, so that a safety car taken back never comes out again. */
       noSafetyCarFromInSeconds = Math.min(noSafetyCarFromInSeconds, flagAtInSeconds);
       const finish = { flagAtInSeconds, noSafetyCarFromInSeconds };
-      run = runFrom(() => finish);
+      const beforeStoppage = { flagAtInSeconds: Infinity, noSafetyCarFromInSeconds };
+      run = runFrom((state) =>
+        raceOf(state).lapsCompleted < lastStoppageLap ? beforeStoppage : finish,
+      );
     }
     return run.states;
   }
@@ -92,14 +99,18 @@ export function lapsToSettledFinish<State>(
     }
     const atFlag = raceOf(state);
     const flagAtInSeconds = flagInSeconds(atFlag);
+    /* The leader was still to start the last lap when the race stopped, so no car had finished by then. */
+    const lastStoppageLap = atFlag.redFlags.at(-1)?.stoppedAfterLap ?? 0;
     const isSettled =
-      starts.every(({ race, finish }) =>
-        race.cars.every(
-          (car) =>
-            startsNextLap(race, car, finish) === startsNextLap(race, car, { flagAtInSeconds }),
-        ),
-      ) && atFlag.safetyCars.every((safetyCar) => safetyCar.calledAtInSeconds < flagAtInSeconds);
-    return { states, flagAtInSeconds, isSettled };
+      starts.every(({ race, finish }) => {
+        const actual = {
+          flagAtInSeconds: race.lapsCompleted < lastStoppageLap ? Infinity : flagAtInSeconds,
+        };
+        return race.cars.every(
+          (car) => startsNextLap(race, car, finish) === startsNextLap(race, car, actual),
+        );
+      }) && atFlag.safetyCars.every((safetyCar) => safetyCar.calledAtInSeconds < flagAtInSeconds);
+    return { states, flagAtInSeconds, lastStoppageLap, isSettled };
   }
 }
 

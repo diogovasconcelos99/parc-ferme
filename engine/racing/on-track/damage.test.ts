@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DamageBalance } from '../balance';
 import {
   damageAfterStop,
+  damageAfterSuspension,
   damageFromContact,
   damageLossInSecondsPerLap,
   wingChangeInSeconds,
@@ -104,5 +105,19 @@ describe('damageAfterStop', () => {
   it('is null once nothing is left', () => {
     expect(damageAfterStop(damageOf({ blownTyreInSecondsPerLap: 20 }), 5, balance)).toBeNull();
     expect(damageAfterStop(null, 5, balance)).toBeNull();
+  });
+});
+
+describe('damageAfterSuspension', () => {
+  it('leaves only the floor damage', () => {
+    const all = damageOf({
+      permanentInSecondsPerLap: 0.3,
+      frontWingInSecondsPerLap: 1,
+      blownTyreInSecondsPerLap: 20,
+    });
+
+    expect(damageAfterSuspension(all)).toEqual(damageOf({ permanentInSecondsPerLap: 0.3 }));
+    expect(damageAfterSuspension(damageOf({ frontWingInSecondsPerLap: 1 }))).toBeNull();
+    expect(damageAfterSuspension(null)).toBeNull();
   });
 });

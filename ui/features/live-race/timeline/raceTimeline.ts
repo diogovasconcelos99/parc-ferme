@@ -50,7 +50,8 @@ export interface CarTimeline {
   readonly stopped: StoppedCar | null;
   /**
    * The car's in-laps, in order: the laps at whose end it stopped, each of which carries the stop's
-   * whole pit loss. A stop planned for the lap a car broke down on was never made, so is not here.
+   * whole pit loss. A change of tyres in a race suspension is not one. A stop planned for the lap a car
+   * broke down on was never made, so is not here.
    */
   readonly inLaps: readonly number[];
   /**
@@ -186,7 +187,9 @@ export function raceTimelineOf(laps: readonly RaceState[]): RaceTimeline {
       return car;
     });
     const lineTimesInSeconds = lapStates.map((car) => car.raceTimeInSeconds);
-    const inLaps = (lapStates.at(-1)?.stopsMade ?? []).map((stop) => stop.lap);
+    const inLaps = (lapStates.at(-1)?.stopsMade ?? [])
+      .filter((stop) => !stop.duringSuspension)
+      .map((stop) => stop.lap);
     return {
       entry: finalCar.entry,
       lapStates,

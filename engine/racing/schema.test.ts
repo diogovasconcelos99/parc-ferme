@@ -19,6 +19,7 @@ const details: RaceDetails = {
   lapsDown: [0, 1],
   gapsToLeaderInSeconds: [0, 4.5],
   fastestLap: null,
+  redFlags: [],
   safetyCars: [],
   penalties: [],
   wetRace: false,

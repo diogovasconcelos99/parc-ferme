@@ -13,6 +13,7 @@
  */
 import type { World } from '../engine';
 import {
+  pitStopsOf,
   simulateRace,
   strategyOfCode,
   strategyOptions,
@@ -248,7 +249,7 @@ export function stopsByCircuit(results: readonly RaceResult[]): CircuitStops[] {
     const circuit = byCircuit.get(circuitId) ?? { counts: [0, 0, 0], compounds: new Map() };
     for (const code of details.strategyCodes.slice(0, classified.length)) {
       const { startingCompound, stops } = strategyOfCode(code);
-      const column = Math.min(Math.max(stops.length, 1), 3) - 1;
+      const column = Math.min(Math.max(pitStopsOf(stops).length, 1), 3) - 1;
       circuit.counts[column] = (circuit.counts[column] ?? 0) + 1;
       const compounds = [startingCompound, ...stops.map((stop) => stop.compound)]
         .map((compound) => compound[0]?.toUpperCase())

@@ -49,6 +49,7 @@ export const raceRoundEast =
       lapsCompleted: raceCar.retiredOnLap === null ? lapsCompleted : raceCar.retiredOnLap - 1,
     })),
     safetyCars: [],
+    redFlags: [],
     blueFlags: [],
     penalties: [],
     fastestLap: null,

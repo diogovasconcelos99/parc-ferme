@@ -56,6 +56,7 @@ export const fakeBalance: Balance = {
     spinLostTime: { minimumLostTimeInSeconds: 3, maximumLostTimeInSeconds: 20 },
   },
   blueFlags: { lappedCarLossInSeconds: 0, lappingCarLossInSeconds: 0, lossVariation: 0 },
+  redFlags: { chanceWhenOneCarRetires: 0, chanceWhenBothCarsRetire: 0 },
   safetyCar: {
     chanceAfterCrash: 0,
     chanceAfterMechanicalFailure: 0,

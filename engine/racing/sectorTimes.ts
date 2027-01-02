@@ -8,8 +8,10 @@ import type { RaceBalance } from './balance';
 import { overtakingSpotsOf } from './on-track/overtakingSpots';
 import { lapNoiseDeviationInSeconds } from './raceNoise';
 import { firstSectorDraw, SECTOR_DRAWS_PER_CAR_LAP } from './raceDraws';
+import { isRestartLap } from './on-track/redFlag';
 import { lastLapPitLossInSeconds } from './on-track/safetyCar';
 import type { CarDamage, CarState, Incident, OvertakingMove, RaceState } from './schema';
+import { pitStopsOf } from './strategy/stints';
 import { circuitLapValues } from './strategy/tyres';
 
 /** The timing points in each of a lap's three sectors, its end included. */
@@ -88,7 +90,8 @@ interface SpotSplit extends LapSplit {
  * line. Cars that broke down on the lap, or before it, have none.
  *
  * A stop's pit loss goes in the last stretch before the line on the in-lap, and the out-lap loss
- * in the first stretch of the out-lap, unless the whole out-lap is behind the safety car. Off the pit
+ * in the first stretch of the out-lap, unless the whole out-lap is behind the safety car or it is a
+ * restart. A lap the race is suspended after ends, for every car, as it starts again. Off the pit
  * lane, cars are in the same order at every timing point as if they ran the lap at an even speed: two
  * cars swap once if they swap at the line, and never otherwise.
  *
@@ -132,14 +135,16 @@ export function lapTimingPointsOf(
       const start = startTimes.get(driverId);
       if (start === undefined) throw new RangeError(`${driverId} did not start lap ${lap}`);
       const lapInSeconds = car.raceTimeInSeconds - start;
-      const isInLap = stoppedOn(car, lap);
+      const isInLap = boxedOn(car, lap);
       const lapParts = {
         start,
         lapInSeconds,
         sectorEnds,
         variationInSeconds: sectorVariation(after, car, lapNoiseInSeconds),
         outLapLossInSeconds:
-          stoppedOn(car, lap - 1) && !isBehindSafetyCar ? (tyres.outLapLossInSeconds ?? 0) : 0,
+          boxedOn(car, lap - 1) && !isBehindSafetyCar && !isRestartLap(after, lap)
+            ? (tyres.outLapLossInSeconds ?? 0)
+            : 0,
         pitLossInSeconds: isInLap ? lastLapPitLossInSeconds(after, car, safetyCar) : 0,
       };
       const raceKnots = [
@@ -257,8 +262,9 @@ function timeAtSpotInSeconds(car: CarState, circuitId: string, share: number): n
   return car.lastLapSpotTimesInSeconds?.[spotIndex];
 }
 
-function stoppedOn(car: CarState, lap: number): boolean {
-  return car.stopsMade.some((stop) => stop.lap === lap);
+/* Whether a car made a pit stop on a lap: a change of tyres in a race suspension is not one. */
+function boxedOn(car: CarState, lap: number): boolean {
+  return pitStopsOf(car.stopsMade).some((stop) => stop.lap === lap);
 }
 
 /* How far into the lap's time each timing point is: evenly spaced within its sector. */

@@ -1,5 +1,5 @@
 /** Two cars fighting for a place through their pit stops: the undercut and the overcut. */
-import type { RaceState } from '../engine/racing';
+import { pitStopsOf, type RaceState } from '../engine/racing';
 
 /** The gaps the undercut and overcut successes are broken down by, in seconds: up to each. */
 export const GAP_BANDS: readonly { readonly label: string; readonly upToInSeconds: number }[] = [
@@ -32,14 +32,17 @@ export function aheadOnceBothStopped(
   };
   const before = laps[fromLap - 1];
   if (!before) throw new RangeError(`The race has no lap ${fromLap}`);
-  const stopsBefore = carIn(before, driverId).stopsMade.length;
+  const stopsBefore = pitStopsOf(carIn(before, driverId).stopsMade).length;
   let ahead: boolean | null = null;
   for (const race of laps.slice(fromLap)) {
     const car = carIn(race, driverId);
     const target = carIn(race, targetDriverId);
     if (car.retiredOnLap !== null || target.retiredOnLap !== null) return null;
     ahead = race.cars.indexOf(car) < race.cars.indexOf(target);
-    if (car.stopsMade.length > stopsBefore && target.stopsMade.length > stopsBefore) break;
+    const haveBothStopped = [car, target].every(
+      ({ stopsMade }) => pitStopsOf(stopsMade).length > stopsBefore,
+    );
+    if (haveBothStopped) break;
   }
   return ahead;
 }

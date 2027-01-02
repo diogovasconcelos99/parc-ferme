@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Strategy } from '../schema';
-import { stintsOf } from './stints';
+import { pitStopsOf, stintsOf } from './stints';
 
 const twoStops: Strategy = {
   startingCompound: 'soft',
@@ -34,5 +34,14 @@ describe('stintsOf', () => {
     expect(() => stintsOf(twoStops, 39)).toThrow(RangeError);
     const outOfOrder: Strategy = { ...twoStops, stops: [...twoStops.stops].reverse() };
     expect(() => stintsOf(outOfOrder, 60)).toThrow(RangeError);
+  });
+});
+
+describe('pitStopsOf', () => {
+  it('leaves out a change of tyres while the race was suspended', () => {
+    const [first, second] = twoStops.stops;
+    if (!first || !second) throw new Error('The strategy has two stops');
+
+    expect(pitStopsOf([first, { ...second, duringSuspension: true }])).toEqual([first]);
   });
 });

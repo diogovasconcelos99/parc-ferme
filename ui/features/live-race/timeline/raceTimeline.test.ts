@@ -56,6 +56,18 @@ describe('raceTimelineOf', () => {
     ]);
   });
 
+  it('counts no in-lap for a change of tyres in a race suspension', () => {
+    const laps = fakeRaceLaps.map((race) => ({
+      ...race,
+      cars: race.cars.map((car) => ({
+        ...car,
+        stopsMade: car.stopsMade.map((stop) => ({ ...stop, duringSuspension: true as const })),
+      })),
+    }));
+
+    expect(raceTimelineOf(laps).cars.map(({ inLaps }) => inLaps)).toEqual([[], [], []]);
+  });
+
   it('has the safety car coming out among its moments', () => {
     const { safetyCarPeriods, momentsInSeconds } = raceTimelineOf(fakeSafetyCarRaceLaps);
 

@@ -24,7 +24,7 @@ import { isWetRace } from './weather/weather';
  * `qualifyingFailures` is recorded as given. The details hold each car's starting compound and
  * the stops it made, as a strategy code, each retired car's lap of retirement, the laps each car at
  * the flag is down, each classified car's gap to the first on as many laps, the race's fastest lap,
- * its penalties and whether it was a wet race. Gaps are
+ * its safety cars, red flags and penalties, and whether it was a wet race. Gaps are
  * taken to the thousandth, as they are shown, before penalties are added: a car level with another
  * after them stays ahead if it crossed the line first. Throws before the flag, or when the qualifying
  * failures are not the back of the grid, in its order.
@@ -78,6 +78,10 @@ export function raceResultOf(
         lapTimeInSeconds: fastestLap.lapTimeInSeconds,
       },
       safetyCars: race.safetyCars.map(({ calledOnLap, lastLap }) => ({ calledOnLap, lastLap })),
+      redFlags: race.redFlags.map(({ calledOnLap, stoppedAfterLap }) => ({
+        calledOnLap,
+        stoppedAfterLap,
+      })),
       penalties: race.penalties,
       wetRace: isWetRace(race.weather, tyres),
     },

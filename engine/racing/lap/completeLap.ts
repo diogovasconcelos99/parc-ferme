@@ -8,6 +8,7 @@ import {
   penaltyForContact,
   pendingPenaltyInSeconds,
 } from '../on-track/penalties';
+import { slowsFromInSeconds } from '../on-track/redFlag';
 import { isSlowedBySafetyCar } from '../on-track/safetyCar';
 import { blameDrawOf } from '../raceDraws';
 import { stopsWithNextBroughtForward } from '../strategy/strategyOptions';
@@ -35,13 +36,14 @@ export function completeLap(
   },
   balance: Pick<RaceBalance, 'damage'>,
 ): void {
-  const { safetyCar, circuit } = race;
+  const { safetyCar, redFlag, circuit } = race;
   const lap = race.lapsCompleted + 1;
   for (const run of finishers) {
     const { car, finishInSeconds, pitting: isPitting } = run;
-    if (!safetyCar || !isSlowedBySafetyCar(safetyCar, { lap, endedAtInSeconds: finishInSeconds })) {
-      recordIfFastest(race, run, lap);
-    }
+    const isSlowed =
+      (safetyCar && isSlowedBySafetyCar(safetyCar, { lap, endedAtInSeconds: finishInSeconds })) ||
+      (redFlag && finishInSeconds > slowsFromInSeconds(race, redFlag));
+    if (!isSlowed) recordIfFastest(race, run, lap);
     car.cleanAirLastLapInSeconds = run.cleanAirFinishInSeconds - run.startInSeconds;
     car.lapsCompleted = lap;
     car.raceTimeInSeconds = finishInSeconds;
@@ -99,7 +101,8 @@ function recordIfFastest(
 
 /**
  * Gives the penalties for the contacts of the lap just completed, to cars still running. Their teams
- * bring the next stop forward to serve them, unless the safety car is out, when the plan stays.
+ * bring the next stop forward to serve them, unless the safety car is out, when the plan stays, or the
+ * race is to stop, when they plan again.
  */
 export function givePenalties(
   race: WorkingRace,
@@ -124,7 +127,7 @@ export function givePenalties(
     const isFirstToServe = pendingPenaltyInSeconds(race.penalties, penalty.driverId) === 0;
     race.penalties = [...race.penalties, penalty];
     const compound = currentCompound(carAtFault);
-    if (race.safetyCar || !isFirstToServe || compound === null) continue;
+    if (race.safetyCar || race.redFlag || !isFirstToServe || compound === null) continue;
     const { tyreAge, plannedStops } = carAtFault;
     const earlierStops = stopsWithNextBroughtForward(
       {

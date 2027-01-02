@@ -692,6 +692,8 @@ function raceOutcomeRows(
       'Cars that stop under a safety car',
       outcomes.safetyCarStopShare === null ? NO_VALUE : percent(outcomes.safetyCarStopShare, 1),
     ],
+    ['Red flags a race', outcomes.redFlagsPerRace.toFixed(2)],
+    ['Races with a red flag', percent(outcomes.redFlagRaceShare, 1)],
     ['Overtakes a race, from lap 2', decimal(outcomes.overtakesPerRace)],
     ['Net swaps a race, from lap 2', decimal(outcomes.netOvertakesPerRace)],
     ['Net swaps a race, lap 1 included', decimal(outcomes.netOvertakesPerRaceWithLapOne)],

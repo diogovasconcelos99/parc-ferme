@@ -11,7 +11,7 @@
 import type { SafetyCarBalance, TyreBalance } from '../balance';
 import type { CarState, RaceState, SafetyCar } from '../schema';
 
-/** Something on a lap that may bring out the safety car. */
+/** Something on a lap that may bring out the safety car, or a red flag. */
 export interface SafetyCarCause {
   readonly happenedAtInSeconds: number;
   /** The chance that it does. */
@@ -29,10 +29,9 @@ export interface SafetyCarRolls {
 export type SafetyCarCalled = Pick<SafetyCar, 'calledOnLap' | 'calledAtInSeconds' | 'lastLap'>;
 
 /**
- * The safety car a lap's incidents bring out, or undefined when none does. The one roll is shared
- * out between them in the order they happened, so each keeps its own chance. The laps it stays out
- * count the one it is called on, and it stays to the flag when the race has fewer left. The last lap
- * never gets one.
+ * The safety car a lap's incidents bring out, or undefined when none does. The laps it
+ * stays out count the one it is called on, and it stays to the flag when the race has fewer left. The
+ * last lap never gets one.
  */
 export function safetyCarBroughtOut(
   causes: readonly SafetyCarCause[],
@@ -41,12 +40,7 @@ export function safetyCarBroughtOut(
   { shortestStayInLaps, longestStayInLaps }: SafetyCarBalance,
 ): SafetyCarCalled | undefined {
   if (lap >= raceLaps) return undefined;
-  const inOrder = [...causes].sort((a, b) => a.happenedAtInSeconds - b.happenedAtInSeconds);
-  let chanceOfNone = 1;
-  const cause = inOrder.find(({ chance }) => {
-    chanceOfNone *= 1 - chance;
-    return rolls.call < 1 - chanceOfNone;
-  });
+  const cause = firstToTakeEffect(causes, rolls.call);
   if (!cause) return undefined;
   const extraLaps = Math.floor(
     Math.min(...rolls.laps) * (longestStayInLaps - shortestStayInLaps + 1),
@@ -56,6 +50,22 @@ export function safetyCarBroughtOut(
     calledAtInSeconds: cause.happenedAtInSeconds,
     lastLap: Math.min(lap + shortestStayInLaps + extraLaps - 1, raceLaps),
   };
+}
+
+/**
+ * The first of a lap's causes to take effect, or undefined when none does. The one roll, uniform in
+ * [0, 1), is shared out between them in the order they happened, so each keeps its own chance.
+ */
+export function firstToTakeEffect(
+  causes: readonly SafetyCarCause[],
+  roll: number,
+): SafetyCarCause | undefined {
+  const inOrder = [...causes].sort((a, b) => a.happenedAtInSeconds - b.happenedAtInSeconds);
+  let chanceOfNone = 1;
+  return inOrder.find(({ chance }) => {
+    chanceOfNone *= 1 - chance;
+    return roll < 1 - chanceOfNone;
+  });
 }
 
 /** A car at the end of the lap the safety car was called on. */

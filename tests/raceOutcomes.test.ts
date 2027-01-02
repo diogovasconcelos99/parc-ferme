@@ -44,6 +44,7 @@ const raceOf = (...cars: CarState[]): RaceState => ({
   seed: 1,
   lapsCompleted: 1,
   crashesEnabled: true,
+  redFlags: [],
   safetyCars: [],
   blueFlags: [],
   penalties: [],
@@ -62,6 +63,7 @@ describe('safetyCarStopsOf', () => {
   };
   const after = (lastLap: number, ...cars: CarState[]): RaceState => ({
     ...raceOf(...cars),
+    redFlags: [],
     safetyCars: [{ ...safetyCar, lastLap }],
   });
   const stoppedOnLap = (id: string, lap: number): CarState => ({
@@ -116,6 +118,23 @@ describe('undercutsOf', () => {
     expect(undercutsOf(lapsWith([safetyCarCalledOn(2)]))).toEqual([]);
     expect(undercutsOf(lapsWith([safetyCarCalledOn(3)]))).toEqual([]);
     expect(undercutsOf(lapsWith([safetyCarCalledOn(4)]))).toHaveLength(1);
+  });
+
+  it('leaves out one that a red flag interrupts, but not one it comes out after', () => {
+    const undercutsWith = (calledOnLap: number, stoppedAfterLap = calledOnLap) => {
+      const redFlag = {
+        calledOnLap,
+        calledAtInSeconds: 50,
+        stoppedAfterLap,
+        arrivalTimesInSeconds: {},
+        restartsAtInSeconds: 60,
+      };
+      return undercutsOf(lapsWith([]).map((race) => ({ ...race, redFlags: [redFlag] })));
+    };
+
+    expect(undercutsWith(1)).toEqual([]);
+    expect(undercutsWith(3)).toEqual([]);
+    expect(undercutsWith(4)).toHaveLength(1);
   });
 
   /* The laps above with the race after `index` laps changed: 0 is the start. */

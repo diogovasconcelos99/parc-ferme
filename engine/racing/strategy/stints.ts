@@ -1,5 +1,5 @@
 /** A car's race as stints: the laps it ran on each set of tyres. */
-import type { Strategy, TyreCompound } from '../schema';
+import type { MadeStop, Strategy, TyreCompound } from '../schema';
 
 /** The laps a car ran on one set of tyres. */
 export interface Stint {
@@ -28,4 +28,9 @@ export function stintsOf({ startingCompound, stops }: Strategy, lapsCompleted: n
   }
   stints.push({ compound, laps: lapsCompleted - lapsBefore });
   return stints;
+}
+
+/** The pit stops among the stops a car made: not its changes of tyres while the race was suspended. */
+export function pitStopsOf(stopsMade: readonly MadeStop[]): readonly MadeStop[] {
+  return stopsMade.filter((stop) => !stop.duringSuspension);
 }

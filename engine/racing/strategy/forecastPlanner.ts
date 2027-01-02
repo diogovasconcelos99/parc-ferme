@@ -60,6 +60,12 @@ interface NewSet extends StintEnd {
   readonly compound: TyreCompound;
 }
 
+/*
+ * The best new sets with so many stops left, by `newSetKey`. Null when no plan can meet the rules, and
+ * undefined until it is worked out.
+ */
+type NewSets = (NewSet | null | undefined)[];
+
 /* What the planning for one forecast shares. */
 interface Tables {
   readonly circuit: Circuit;
@@ -69,8 +75,8 @@ interface Tables {
   readonly tyreTotals: Readonly<Record<TyreCompound, Float64Array>>;
   /* By compound, what water adds to its lap times from lap 1 to a lap, by that lap. */
   readonly wetTotals: Readonly<Record<TyreCompound, Float64Array>>;
-  /* By the stops left, the lap and the dry compounds used. Null when no plan can meet the rules. */
-  readonly newSets: Map<number, NewSet | null>;
+  /* By the stops left, each worked out the first time it is asked for. */
+  readonly newSets: NewSets[];
 }
 
 /*
@@ -157,7 +163,7 @@ function tablesOf(forecast: Forecast, circuit: Circuit, balance: RaceBalance): T
         wetTrackLossInSeconds(compound, wetnessOnLap(forecast, lapsBefore + 1), balance.tyres) -
         wetTrackLossInSeconds(compound, 0, balance.tyres),
     ),
-    newSets: new Map(),
+    newSets: [],
   };
   tablesByForecast.set(forecast, tables);
   return tables;
@@ -175,7 +181,7 @@ function bestStintEnd(
   stopsLeft: number,
   { firstStopLap, damage }: { readonly firstStopLap: number; readonly damage: CarDamage | null },
 ): StintEnd | null {
-  const { circuit, balance } = tables;
+  const { circuit, balance, stopCostInSeconds: stopCost } = tables;
   const { laps } = circuit;
   const tyreTotals = tables.tyreTotals[compound];
   const wetTotals = tables.wetTotals[compound];
@@ -195,10 +201,13 @@ function bestStintEnd(
   let timeInSeconds = used === RULES_MET ? timeTo(laps) : Infinity;
   let stopLap: number | null = null;
   if (stopsLeft > 0) {
+    /* Most plans are known by now, so they are read here: this runs for every lap of every stint. */
+    const newSets = newSetsOf(tables, stopsLeft - 1);
     for (let lap = firstStopLap; lap < laps; lap++) {
-      const next = bestNewSet(tables, lap + 1, used, stopsLeft - 1);
+      let next = newSets[newSetKey(lap + 1, used)];
+      if (next === undefined) next = bestNewSet(tables, lap + 1, used, stopsLeft - 1);
       if (!next) continue;
-      let withStop = timeTo(lap) + tables.stopCostInSeconds + next.timeInSeconds;
+      let withStop = timeTo(lap) + stopCost + next.timeInSeconds;
       if (wingLoss > 0) {
         /* A new wing at the stop, or the damaged one to the flag. */
         withStop +=
@@ -213,6 +222,17 @@ function bestStintEnd(
   return timeInSeconds === Infinity ? null : { timeInSeconds, stopLap };
 }
 
+function newSetKey(fromLap: number, used: CompoundsUsed): number {
+  return fromLap * (RULES_MET + 1) + used;
+}
+
+function newSetsOf({ circuit, newSets }: Tables, stopsLeft: number): NewSets {
+  /* Filled from the start, as an array with holes is slower to read. */
+  return (newSets[stopsLeft] ??= new Array<NewSet | null | undefined>(
+    newSetKey(circuit.laps + 1, 0),
+  ).fill(undefined));
+}
+
 /* The quickest new set to race from a lap on, with its stops still to come. */
 function bestNewSet(
   tables: Tables,
@@ -220,9 +240,10 @@ function bestNewSet(
   used: CompoundsUsed,
   stopsLeft: number,
 ): NewSet | null {
-  const { circuit, balance, newSets } = tables;
-  const key = (stopsLeft * (circuit.laps + 2) + fromLap) * (RULES_MET + 1) + used;
-  const known = newSets.get(key);
+  const { balance } = tables;
+  const newSets = newSetsOf(tables, stopsLeft);
+  const key = newSetKey(fromLap, used);
+  const known = newSets[key];
   if (known !== undefined) return known;
   let best: NewSet | null = null;
   for (const compound of tyreCompoundSchema.options) {
@@ -236,7 +257,7 @@ function bestNewSet(
     );
     if (end && (!best || end.timeInSeconds < best.timeInSeconds)) best = { ...end, compound };
   }
-  newSets.set(key, best);
+  newSets[key] = best;
   return best;
 }
 

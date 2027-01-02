@@ -1,7 +1,7 @@
 import type { RaceBalance } from '../balance';
 import { isRestartLap } from '../on-track/redFlag';
 import type { CarState, PlannedStop, RaceState } from '../schema';
-import { circuitLapValues } from '../strategy/tyres';
+import type { CircuitLapValues } from '../strategy/tyres';
 import { wetnessOnLap } from '../weather/weather';
 import { lapNoiseInSeconds } from './lapNoise';
 import { isStoppingOn } from './lapRun';
@@ -34,15 +34,16 @@ export interface CleanAirLap {
 
 /**
  * A car's lap with nobody in its way, its lap noise and any stop planned on it included. Each one
- * starts from the car after the one before, so this looks as many laps ahead as needed.
+ * starts from the car after the one before, so this looks as many laps ahead as needed. The caller
+ * works out the circuit's `lapValues` once for all of them.
  */
 export function lapInCleanAir(
   race: Pick<RaceState, 'circuit' | 'seed' | 'cars' | 'weather' | 'penalties' | 'redFlags'>,
   car: CarToCome,
   lap: number,
+  lapValues: CircuitLapValues,
   balance: RaceBalance,
 ): CleanAirLap {
-  const lapValues = circuitLapValues(race.circuit, balance.tyres);
   const stop = isStoppingOn(car, lap) ? car.plannedStops[0] : undefined;
   const lapWithoutNoiseInSeconds = nextLapWithoutNoiseInSeconds(
     car,

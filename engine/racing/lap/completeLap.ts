@@ -47,11 +47,11 @@ export function completeLap(
     car.cleanAirLastLapInSeconds = run.cleanAirFinishInSeconds - run.startInSeconds;
     car.lapsCompleted = lap;
     car.raceTimeInSeconds = finishInSeconds;
-    const [stop, ...laterStops] = run.plannedStops;
+    const stop = isPitting ? run.plannedStops[0] : undefined;
     car.damage = run.damage;
-    if (isPitting && stop) {
+    if (stop) {
       car.stopsMade = [...car.stopsMade, stop];
-      car.plannedStops = laterStops;
+      car.plannedStops = run.plannedStops.slice(1);
       car.tyreAge = 0;
       const extraInSeconds = extraStopInSeconds(race, lap, car, balance);
       if (extraInSeconds > 0) car.lastLapExtraStopInSeconds = extraInSeconds;

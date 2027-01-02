@@ -9,17 +9,7 @@ import {
 } from '../../../engine';
 import { namesOf } from '../../shared/names';
 import { ana, bea, carl, dan, fakeCareer, fakeNames } from '../../testing/fakeCareer';
-import {
-  checkPlan,
-  MOST_PLANNED_STOPS,
-  canAddStop,
-  raceStrategyView,
-  strategySummary,
-  withStartingCompound,
-  withStopAdded,
-  withStopChanged,
-  withStopRemoved,
-} from './raceStrategyView';
+import { checkPlan, raceStrategyView } from './raceStrategyView';
 
 vi.mock('../../../engine');
 vi.mock('../../shared/names');
@@ -230,63 +220,5 @@ describe('checkPlan', () => {
       timeBehindFastestInSeconds: null,
     });
     expect(strategyTimeBehindFastestInSeconds).not.toHaveBeenCalled();
-  });
-});
-
-describe('editing a plan', () => {
-  it('says a plan without stops has none', () => {
-    expect(strategySummary({ startingCompound: 'hard', stops: [] })).toBe(
-      'start on Hard, no stops',
-    );
-  });
-
-  it('changes the starting compound, or one stop, leaving the rest', () => {
-    expect(withStartingCompound(twoStops, 'soft')).toEqual({
-      ...twoStops,
-      startingCompound: 'soft',
-    });
-    expect(withStopChanged(twoStops, 1, { lap: 50 }).stops).toEqual([
-      { lap: 20, compound: 'hard' },
-      { lap: 50, compound: 'hard' },
-    ]);
-    expect(withStopChanged(twoStops, 0, { compound: 'soft' }).stops).toEqual([
-      { lap: 20, compound: 'soft' },
-      { lap: 45, compound: 'hard' },
-    ]);
-  });
-
-  it('adds a stop halfway from the last one to the flag, on the compound the car is on', () => {
-    expect(withStopAdded(twoStops, 70).stops[2]).toEqual({ lap: 57, compound: 'hard' });
-    expect(withStopAdded({ startingCompound: 'soft', stops: [] }, 70).stops).toEqual([
-      { lap: 35, compound: 'soft' },
-    ]);
-  });
-
-  it(`adds no stop past ${MOST_PLANNED_STOPS}`, () => {
-    const full = withStopAdded(twoStops, 70);
-
-    expect(full.stops).toHaveLength(MOST_PLANNED_STOPS);
-    expect(withStopAdded(full, 70)).toBe(full);
-  });
-
-  it.each([
-    ['one lap short of the flag', 69],
-    ['past the flag', 99],
-    ['not typed yet', Number.NaN],
-  ])('adds no stop after one that is %s', (_, lap) => {
-    const plan: Strategy = { startingCompound: 'soft', stops: [{ lap, compound: 'medium' }] };
-
-    expect(canAddStop(plan, 70)).toBe(false);
-    expect(withStopAdded(plan, 70)).toBe(plan);
-  });
-
-  it('adds a stop on the last lap that can have one', () => {
-    const plan: Strategy = { startingCompound: 'soft', stops: [{ lap: 68, compound: 'medium' }] };
-
-    expect(withStopAdded(plan, 70).stops[1]?.lap).toBe(69);
-  });
-
-  it('removes one stop by its index', () => {
-    expect(withStopRemoved(twoStops, 0).stops).toEqual([{ lap: 45, compound: 'hard' }]);
   });
 });

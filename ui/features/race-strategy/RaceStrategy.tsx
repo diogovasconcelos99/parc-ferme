@@ -1,31 +1,21 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { stintsOf, type Strategy } from '../../../engine';
-import { COMPOUND_LETTERS, COMPOUND_NAMES } from '../../shared/compounds';
-import { CompoundBadge } from '../../shared/components/CompoundBadge';
-import { CompoundButtons } from '../../shared/components/CompoundButtons';
+import { useEffect, useRef, useState } from 'react';
+import type { Strategy } from '../../../engine';
+import { Button } from '../../shared/components/Button';
+import { Fact } from '../../shared/components/Fact';
+import { PlanEditor } from '../../shared/components/PlanEditor';
+import panels from '../../shared/components/PlanPanels.module.css';
 import { RainIcon } from '../../shared/components/RainIcon';
 import { Screen } from '../../shared/components/Screen';
 import screen from '../../shared/components/Screen.module.css';
-import { StintBar } from '../../shared/components/StintBar';
+import { SuggestedPlans } from '../../shared/components/SuggestedPlans';
 import { Table } from '../../shared/components/Table';
-import {
-  NO_QUALIFYING_TIME_MARK,
-  NO_QUALIFYING_TIME_TITLE,
-  secondsBehind,
-} from '../../shared/format';
-import {
-  canAddStop,
-  withStartingCompound,
-  withStopAdded,
-  withStopChanged,
-  withStopRemoved,
-  type PlanCheck,
-  type RaceStrategyView,
-} from './raceStrategyView';
+import { Marker, NumberCell, NumberHeader, TableRow } from '../../shared/components/TableCells';
+import { TyreTable } from '../../shared/components/TyreTable';
+import { NO_QUALIFYING_TIME_MARK, NO_QUALIFYING_TIME_TITLE } from '../../shared/format';
+import { withStartingCompound, type PlanCheck } from '../../shared/plans';
+import type { RaceStrategyView } from './raceStrategyView';
 import styles from './RaceStrategy.module.css';
-import { Button } from '../../shared/components/Button';
 import { StartingTyre, StopsToCome, TrackScale } from './WetStart';
-import { Marker, TableRow, NumberCell, NumberHeader } from '../../shared/components/TableCells';
 
 /* On a wet start any tyre will do, and there are no stops to time yet. */
 const NOTHING_TO_CHECK: PlanCheck = { problems: [], timeBehindFastestInSeconds: null };
@@ -60,7 +50,7 @@ export function RaceStrategy({
   const teamPlan: Strategy = wetStart ? { ...view.teamStrategy, stops: [] } : view.teamStrategy;
   const [plan, setPlan] = useState<Strategy>(teamPlan);
   const gridPanel = useRef<HTMLElement>(null);
-  const { problems, timeBehindFastestInSeconds } = wetStart ? NOTHING_TO_CHECK : checkPlan(plan);
+  const check = wetStart ? NOTHING_TO_CHECK : checkPlan(plan);
 
   /* The grid scrolls in its column, so it starts where the player's car can be seen. */
   useEffect(() => {
@@ -79,7 +69,7 @@ export function RaceStrategy({
           <Button
             variant="primary"
             onClick={() => onStart(plan)}
-            disabled={busy || problems.length > 0}
+            disabled={busy || check.problems.length > 0}
           >
             Start race
           </Button>
@@ -88,7 +78,7 @@ export function RaceStrategy({
       wide
       fillsWindow
     >
-      <dl className={styles.facts}>
+      <dl className={panels.facts}>
         <Fact label="Grid">P{view.gridPosition}</Fact>
         <Fact label="Laps">{view.laps}</Fact>
         <Fact label="Est. time lost per stop">{view.stopCostInSeconds.toFixed(1)} s</Fact>
@@ -101,7 +91,7 @@ export function RaceStrategy({
         )}
       </dl>
 
-      <div className={`${styles.columns} ${screen.fill}`}>
+      <div className={`${panels.columns} ${screen.fill}`}>
         {wetStart ? (
           <>
             <StartingTyre
@@ -110,124 +100,42 @@ export function RaceStrategy({
               onPick={(compound) => setPlan(withStartingCompound(plan, compound))}
               onReset={() => setPlan(teamPlan)}
             />
-            <div className={styles.tyresAndPlans}>
+            <div className={panels.tyresAndPlans}>
               <TrackScale trackNow={view.trackNow} {...wetStart} />
               <StopsToCome />
             </div>
           </>
         ) : (
           <>
-            <section className={styles.panel} aria-labelledby="your-plan">
-              <div className={styles.panelHeader}>
-                <h2 id="your-plan">Your plan</h2>
-                <Button variant="action-link" onClick={() => setPlan(view.teamStrategy)}>
-                  Reset to team plan
-                </Button>
-              </div>
-              <p className={styles.quiet}>Team plan: {view.teamStrategySummary}</p>
-              {isDrivable(plan, view.laps) && <StintBar stints={stintsOf(plan, view.laps)} />}
-              <div className={styles.comparison}>
-                {problems.length > 0 ? (
-                  <ul className={styles.problems} aria-label="Problems with the plan">
-                    {problems.map((problem) => (
-                      <li key={problem}>{problem}</li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className={styles.behind}>
-                    <PlanComparison seconds={timeBehindFastestInSeconds} />
+            <PlanEditor
+              plan={plan}
+              teamPlan={teamPlan}
+              teamPlanSummary={view.teamStrategySummary}
+              laps={view.laps}
+              check={check}
+              note={
+                view.rainExpected !== null && (
+                  <p className={styles.rainNote}>
+                    If rain is on the way, your team plans the stops again on lap 1, when the
+                    forecast comes in.
                   </p>
-                )}
-              </div>
-              {view.rainExpected !== null && (
-                <p className={styles.rainNote}>
-                  If rain is on the way, your team plans the stops again on lap 1, when the forecast
-                  comes in.
-                </p>
-              )}
-
-              <div className={styles.stint}>
-                <strong>Start</strong>
-                <span className={styles.quiet}>Lap 1</span>
-                <CompoundButtons
-                  groupLabel="Starting tyre"
-                  value={plan.startingCompound}
-                  onPick={(compound) => setPlan(withStartingCompound(plan, compound))}
-                />
-              </div>
-              {plan.stops.map((stop, index) => {
-                const name = `Stop ${index + 1}`;
-                return (
-                  <div key={index} className={styles.stint}>
-                    <strong>{name}</strong>
-                    <div>
-                      <span className={styles.quiet}>box on lap</span>
-                      <LapStepper
-                        name={name}
-                        lap={stop.lap}
-                        lastLap={view.laps - 1}
-                        onLap={(lap) => setPlan(withStopChanged(plan, index, { lap }))}
-                      />
-                    </div>
-                    <CompoundButtons
-                      groupLabel={`${name} tyre`}
-                      value={stop.compound}
-                      onPick={(compound) => setPlan(withStopChanged(plan, index, { compound }))}
-                    />
-                    <Button
-                      variant="action-link"
-                      aria-label={`Remove ${name.toLowerCase()}`}
-                      onClick={() => setPlan(withStopRemoved(plan, index))}
-                    >
-                      Remove
-                    </Button>
-                  </div>
-                );
-              })}
-              <Button
-                onClick={() => setPlan(withStopAdded(plan, view.laps))}
-                disabled={!canAddStop(plan, view.laps)}
-              >
-                Add stop
-              </Button>
-            </section>
-
-            <div className={styles.tyresAndPlans}>
+                )
+              }
+              onPlan={setPlan}
+            />
+            <div className={panels.tyresAndPlans}>
               <TyreTable tyres={view.tyres} />
-              <section className={styles.panel} aria-labelledby="suggested-plans">
-                <div className={styles.panelHeader}>
-                  <h2 id="suggested-plans">Suggested plans</h2>
-                </div>
-                <ul className={styles.plans}>
-                  {view.options.map((option) => (
-                    <li key={option.summary}>
-                      <button
-                        type="button"
-                        className={styles.plan}
-                        aria-label={`Use ${option.summary}`}
-                        aria-pressed={isSamePlan(option.strategy, plan)}
-                        title={option.summary}
-                        onClick={() => setPlan(option.strategy)}
-                      >
-                        <span className={styles.planLine}>
-                          <span>{shortPlan(option.strategy)}</span>
-                          <span className={styles.quiet}>
-                            {option.timeBehindFastestInSeconds === 0
-                              ? 'fastest'
-                              : secondsBehind(option.timeBehindFastestInSeconds)}
-                          </span>
-                        </span>
-                        <StintBar thin stints={stintsOf(option.strategy, view.laps)} />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
+              <SuggestedPlans
+                options={view.options}
+                plan={plan}
+                laps={view.laps}
+                onPlan={setPlan}
+              />
             </div>
           </>
         )}
 
-        <section ref={gridPanel} className={styles.panel}>
+        <section ref={gridPanel} className={panels.panel}>
           <Table>
             <caption>Grid</caption>
             <thead>
@@ -260,135 +168,4 @@ export function RaceStrategy({
       </div>
     </Screen>
   );
-}
-
-/* How a plan that may be raced compares with the fastest option, to the tenth shown. */
-function PlanComparison({ seconds }: { readonly seconds: number | null }) {
-  const behind = secondsBehind(seconds);
-  if (behind === secondsBehind(0))
-    return <span className={styles.match}>Matches the fastest plan</span>;
-  return (
-    <>
-      Behind the fastest plan: <strong>{behind}</strong>
-    </>
-  );
-}
-
-/* What each compound offers the player's car. Its wear holds only until its cliff. */
-function TyreTable({ tyres }: Pick<RaceStrategyView, 'tyres'>) {
-  return (
-    <section className={styles.panel} aria-labelledby="tyres">
-      <div className={styles.panelHeader}>
-        <h2 id="tyres">Tyres</h2>
-        <span className={styles.quiet}>Estimates for your car in clean air</span>
-      </div>
-      <Table>
-        <thead>
-          <tr>
-            <th scope="col">Tyre</th>
-            <NumberHeader>New tyre lap</NumberHeader>
-            <NumberHeader>Loss per lap</NumberHeader>
-            <NumberHeader>Cliff after</NumberHeader>
-          </tr>
-        </thead>
-        <tbody>
-          {tyres.map(({ compound, newTyreLap, lossPerLap, cliffAfter }) => (
-            <tr key={compound}>
-              <td>
-                <span className={styles.tyre}>
-                  <CompoundBadge compound={compound} />
-                  <span aria-hidden="true">{COMPOUND_NAMES[compound]}</span>
-                </span>
-              </td>
-              <NumberCell>
-                <strong>{newTyreLap}</strong>
-              </NumberCell>
-              <NumberCell>{lossPerLap}</NumberCell>
-              <NumberCell>{cliffAfter}</NumberCell>
-            </tr>
-          ))}
-        </tbody>
-      </Table>
-    </section>
-  );
-}
-
-function Fact({
-  label,
-  className,
-  children,
-}: {
-  readonly label: string;
-  readonly className?: string | undefined;
-  readonly children: ReactNode;
-}) {
-  return (
-    <div className={`${styles.fact} ${className ?? ''}`}>
-      <dt>{label}</dt>
-      <dd>{children}</dd>
-    </div>
-  );
-}
-
-interface LapStepperProps {
-  /** The stop's name, such as "Stop 1". */
-  readonly name: string;
-  readonly lap: number;
-  readonly lastLap: number;
-  readonly onLap: (lap: number) => void;
-}
-
-/* The lap to pit on: typed, or moved a lap at a time within the race. */
-function LapStepper({ name, lap, lastLap, onLap }: LapStepperProps) {
-  const step = (change: number) =>
-    onLap(Math.min(lastLap, Math.max(1, (Number.isNaN(lap) ? 0 : lap) + change)));
-  return (
-    <span className={styles.stepper}>
-      <Button aria-label={`${name} a lap earlier`} disabled={lap <= 1} onClick={() => step(-1)}>
-        −
-      </Button>
-      <input
-        type="number"
-        aria-label={`${name} lap`}
-        min={1}
-        max={lastLap}
-        value={Number.isNaN(lap) ? '' : lap}
-        onChange={(event) => onLap(event.target.valueAsNumber)}
-      />
-      <Button aria-label={`${name} a lap later`} disabled={lap >= lastLap} onClick={() => step(1)}>
-        +
-      </Button>
-    </span>
-  );
-}
-
-/* Whether a plan's stops fall in order within the race, so that its stints can be drawn. */
-function isDrivable({ stops }: Strategy, laps: number): boolean {
-  return stops.every(
-    ({ lap }, index) => Number.isInteger(lap) && lap > (stops[index - 1]?.lap ?? 0) && lap < laps,
-  );
-}
-
-function isSamePlan(one: Strategy, other: Strategy): boolean {
-  return (
-    one.startingCompound === other.startingCompound &&
-    one.stops.length === other.stops.length &&
-    one.stops.every(
-      (stop, index) =>
-        stop.lap === other.stops[index]?.lap && stop.compound === other.stops[index]?.compound,
-    )
-  );
-}
-
-/*
- * A plan in few words, its compounds by letter so that they do not rest on colour alone:
- * "S-S-M · box laps 20, 39".
- */
-function shortPlan({ startingCompound, stops }: Strategy): string {
-  const compounds = [startingCompound, ...stops.map(({ compound }) => compound)]
-    .map((compound) => COMPOUND_LETTERS[compound])
-    .join('-');
-  if (stops.length === 0) return `${compounds} · no stops`;
-  const laps = stops.map(({ lap }) => lap).join(', ');
-  return `${compounds} · box ${stops.length === 1 ? 'lap' : 'laps'} ${laps}`;
 }

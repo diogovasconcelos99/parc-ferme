@@ -2,8 +2,9 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Strategy } from '../../../engine';
+import type { PlanCheck } from '../../shared/plans';
 import { RaceStrategy } from './RaceStrategy';
-import type { PlanCheck, RaceStrategyView } from './raceStrategyView';
+import type { RaceStrategyView } from './raceStrategyView';
 
 afterEach(cleanup);
 

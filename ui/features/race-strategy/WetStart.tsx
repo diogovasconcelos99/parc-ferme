@@ -2,9 +2,9 @@ import type { TyreCompound } from '../../../engine';
 import { Button } from '../../shared/components/Button';
 import { CompoundBadge } from '../../shared/components/CompoundBadge';
 import { CompoundIcon } from '../../shared/components/CompoundIcon';
+import panels from '../../shared/components/PlanPanels.module.css';
 import { COMPOUND_NAMES } from '../../shared/compounds';
 import type { WetStartView } from './raceStrategyView';
-import panels from './RaceStrategy.module.css';
 import styles from './WetStart.module.css';
 
 /* From here on the scale's mark has its label on its other side. */

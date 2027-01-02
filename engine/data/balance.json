@@ -86,8 +86,8 @@
     "mostGainToBoxForWeatherInSeconds": 4
   },
   "redFlags": {
-    "chanceWhenOneCarRetires": 0,
-    "chanceWhenBothCarsRetire": 0
+    "chanceWhenOneCarRetires": 0.15,
+    "chanceWhenBothCarsRetire": 0.42
   },
   "weather": {
     "rainChanceMultiplier": 0.98,

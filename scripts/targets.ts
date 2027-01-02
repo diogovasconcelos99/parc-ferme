@@ -1,13 +1,14 @@
 /**
  * What race and pit call results should look like, as ranges the reports check the simulation
  * against. They guide tuning: nothing in the engine reads them, and no test fails on a miss. Dry
- * and wet races have their own, and the pit call ones are for dry races.
+ * and wet races have their own, red flags a season are counted over both, and the pit call ones are
+ * for dry races.
  */
 import { decimal, NO_VALUE, percent } from '../ui/shared/format';
 import type { CallMetrics } from './callMetrics';
 import { CALL_POLICIES } from './callPolicies';
 import { GAP_BANDS } from './pitstopBattles';
-import type { RaceOutcomes } from './raceOutcomes';
+import type { RaceOutcomes, RaceOutcomesByWeather } from './raceOutcomes';
 import { RETAKE_LAPS } from './retakes';
 import type { Table } from './table';
 
@@ -31,6 +32,7 @@ export const TARGETS = {
   frontRowWinShare: { min: 0.65, max: 0.75 },
   averagePlacesMoved: { min: 2.5, max: 3.3 },
   overtakesPerRace: { min: 25, max: 50 },
+  redFlagRaceShare: { min: 0.08, max: 0.12 },
   retakeShare: { min: 0.85 },
   aiUndercutSuccessShare: { min: 0.4, max: 0.5 },
   closeUndercutSuccessShare: { min: 0.65, max: 0.75 },
@@ -50,8 +52,14 @@ export const WET_RACE_TARGETS = {
   averagePlacesMoved: { min: 3, max: 4 },
   overtakesPerRace: { min: 30, max: 60 },
   safetyCarRaceShare: { min: 0.4, max: 0.55 },
+  redFlagRaceShare: { min: 0.12, max: 0.18 },
   errorRetirementsPerRace: { min: 0.4, max: 0.8 },
   wrongTyresShare: { max: 0.07 },
+} as const satisfies Record<string, TargetRange>;
+
+/** What a whole season should look like, its dry and wet races together. */
+export const SEASON_TARGETS = {
+  redFlagsPerSeason: { min: 2.5, max: 3.5 },
 } as const satisfies Record<string, TargetRange>;
 
 /** The undercut policy the close-gap target is read from: pitting two laps early. */
@@ -96,6 +104,12 @@ export function raceTargetChecks(outcomes: RaceOutcomes): TargetCheck[] {
       value: outcomes.overtakesPerRace,
       range: TARGETS.overtakesPerRace,
       format: decimal,
+    },
+    {
+      label: 'Races with a red flag',
+      value: outcomes.redFlagRaceShare,
+      range: TARGETS.redFlagRaceShare,
+      format: share,
     },
     {
       label: `Places retaken by the quicker car, within ${RETAKE_LAPS} laps`,
@@ -147,6 +161,12 @@ export function wetRaceTargetChecks(outcomes: RaceOutcomes): TargetCheck[] {
       format: share,
     },
     {
+      label: 'Races with a red flag',
+      value: outcomes.redFlagRaceShare,
+      range: WET_RACE_TARGETS.redFlagRaceShare,
+      format: share,
+    },
+    {
       label: 'Cars retired by driver errors a race',
       value: outcomes.errorRetirementsPerRace,
       range: WET_RACE_TARGETS.errorRetirementsPerRace,
@@ -157,6 +177,24 @@ export function wetRaceTargetChecks(outcomes: RaceOutcomes): TargetCheck[] {
       value: tooDryTyresShare + tooWetTyresShare,
       range: WET_RACE_TARGETS.wrongTyresShare,
       format: share,
+    },
+  ];
+}
+
+/** The checks for whole seasons. */
+export function seasonTargetChecks({ dry, wet }: RaceOutcomesByWeather): TargetCheck[] {
+  const redFlagsPerSeason = [dry, wet]
+    .filter((outcomes) => outcomes !== null)
+    .map(({ redFlagsPerRace, weather }) => redFlagsPerRace * weather.racesPerSeason);
+  return [
+    {
+      label: 'Red flags a season',
+      value:
+        redFlagsPerSeason.length === 0
+          ? null
+          : redFlagsPerSeason.reduce((total, redFlags) => total + redFlags, 0),
+      range: SEASON_TARGETS.redFlagsPerSeason,
+      format: twoDecimals,
     },
   ];
 }

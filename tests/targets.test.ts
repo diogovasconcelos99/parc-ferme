@@ -5,6 +5,7 @@ import {
   callTargetChecks,
   meetsTarget,
   raceTargetChecks,
+  seasonTargetChecks,
   targetsTable,
   TARGETS,
   WET_RACE_TARGETS,
@@ -76,6 +77,7 @@ describe('targets', () => {
     const wet = outcomes({
       fastestCarWinShare: 0.5,
       safetyCarRaceShare: 0.5,
+      redFlagRaceShare: 0.1,
       errorRetirementsPerRace: 0.6,
       weather: { tooDryTyresShare: 0.02, tooWetTyresShare: 0.03 } as RaceOutcomes['weather'],
     });
@@ -88,19 +90,37 @@ describe('targets', () => {
       2.8,
       30,
       0.5,
+      0.1,
       0.6,
       expect.closeTo(0.05),
     ]);
-    /* Half the wins from pole and 2.8 places moved are on target in the dry, but not in the wet. */
+    /*
+     * Half the wins from pole, 2.8 places moved and red flags in a tenth of the races are on target
+     * in the dry, but not in the wet.
+     */
     expect(checks.map(({ value, range }) => meetsTarget(value, range))).toEqual([
       false,
       true,
       false,
       true,
       true,
+      false,
       true,
       true,
     ]);
+  });
+
+  it('adds up the red flags a season of dry and wet races', () => {
+    const racesWith = (redFlagsPerRace: number, racesPerSeason: number) =>
+      outcomes({ redFlagsPerRace, weather: { racesPerSeason } as RaceOutcomes['weather'] });
+    const valueOf = (byWeather: Parameters<typeof seasonTargetChecks>[0]) =>
+      seasonTargetChecks(byWeather)[0]?.value;
+    const dry = racesWith(0.1, 18);
+    const wet = racesWith(0.2, 5);
+
+    expect(valueOf({ dry, wet })).toBeCloseTo(2.8);
+    expect(valueOf({ dry, wet: null })).toBeCloseTo(1.8);
+    expect(valueOf({ dry: null, wet: null })).toBeNull();
   });
 
   it('reads the close undercut, the best policy and the informed call', () => {

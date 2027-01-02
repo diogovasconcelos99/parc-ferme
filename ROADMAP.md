@@ -167,7 +167,7 @@ choice of tyres and stops after a red flag, when it has stopped already.
 - [x] Penalties for causing contact
 - [x] Weather, with the calls and AI reactions it brings
 - [x] Lapped cars: a car about to be lapped is shown blue flags and lets the leaders by, which can cost both of them time, and a lapped car finishes on the lap it is on when the winner takes the flag (changes results)
-- [ ] Red flags: a serious crash can stop the race, every team can change tyres while it is stopped, and the race restarts from the grid in the order the cars were running (changes results)
+- [x] Red flags: a serious crash can stop the race, every team can change tyres while it is stopped, and the race restarts from the grid in the order the cars were running (changes results)
 
 **Done when:** race events change results and the player has to react to them.
 

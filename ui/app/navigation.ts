@@ -3,7 +3,7 @@
  * A plain reducer with no React and no game state, so every navigation rule can be tested on
  * its own. App dispatches these actions and renders whatever the state says.
  */
-import { withCall, type RaceCall, type Strategy } from '../../engine';
+import { withCall, type RaceCall, type RestartChoice, type Strategy } from '../../engine';
 import { openProfile, type Profile } from './profileStack';
 
 export type ScreenName =
@@ -55,6 +55,11 @@ export interface Navigation {
   readonly livePlan: Strategy | null;
   /** The player's pit calls in the race on Live race so far, in order (see `withCall`). */
   readonly liveCalls: readonly RaceCall[];
+  /**
+   * What the player chose each time that race was suspended, in order: nothing where they kept the
+   * team's plan.
+   */
+  readonly liveRestartChoices: readonly RestartChoice[];
 }
 
 export const START: Navigation = {
@@ -65,6 +70,7 @@ export const START: Navigation = {
   raceRound: null,
   livePlan: null,
   liveCalls: [],
+  liveRestartChoices: [],
 };
 
 export type NavigationAction =
@@ -76,6 +82,16 @@ export type NavigationAction =
   | { readonly kind: 'start-race'; readonly plan: Strategy }
   /** Makes a pit call in the race on Live race, in place of any call already made for its lap. */
   | { readonly kind: 'pit-call'; readonly call: RaceCall }
+  /**
+   * Starts the race on Live race again after a suspension, on the player's choice, or on the plan
+   * of their team with none. Calls for laps after it go: they were made before the race was
+   * stopped.
+   */
+  | {
+      readonly kind: 'restart-race';
+      readonly stoppedAfterLap: number;
+      readonly choice: RestartChoice | null;
+    }
   /** Shows the race just run, in the current season. */
   | { readonly kind: 'race-run' }
   /** Shows one round of the season on view. */
@@ -109,9 +125,24 @@ export function navigate(state: Navigation, action: NavigationAction): Navigatio
     case 'play':
       return { ...state, screen: action.screen, profiles: [], viewedYear: null, offersOpen: false };
     case 'start-race':
-      return { ...state, screen: 'live-race', profiles: [], livePlan: action.plan, liveCalls: [] };
+      return {
+        ...state,
+        screen: 'live-race',
+        profiles: [],
+        livePlan: action.plan,
+        liveCalls: [],
+        liveRestartChoices: [],
+      };
     case 'pit-call':
       return { ...state, liveCalls: withCall(state.liveCalls, action.call) };
+    case 'restart-race':
+      return {
+        ...state,
+        liveCalls: state.liveCalls.filter(({ lap }) => lap <= action.stoppedAfterLap),
+        liveRestartChoices: action.choice
+          ? [...state.liveRestartChoices, action.choice]
+          : state.liveRestartChoices,
+      };
     case 'race-run':
       return {
         ...state,
@@ -120,6 +151,7 @@ export function navigate(state: Navigation, action: NavigationAction): Navigatio
         raceRound: null,
         livePlan: null,
         liveCalls: [],
+        liveRestartChoices: [],
       };
     case 'open-race':
       return { ...state, screen: 'race-result', raceRound: action.round };

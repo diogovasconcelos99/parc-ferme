@@ -22,6 +22,12 @@ export interface CarSuspension {
   readonly startsAgainAtInSeconds: number;
 }
 
+/**
+ * How long before the restart the live race shows every car in the pit lane, in race seconds. The race
+ * starts again at the moment the last car is in, so without it there would be no time to pause at then.
+ */
+const EVERY_CAR_IN_BEFORE_RESTART_IN_SECONDS = 0.001;
+
 /** How long after a restart the screen still tells of it, in race seconds. */
 export const RESTART_SHOWN_FOR_IN_SECONDS = 6;
 
@@ -45,6 +51,11 @@ export function redFlagAt(
     ({ calledAtInSeconds, restartsAtInSeconds }) =>
       raceTimeInSeconds >= calledAtInSeconds && raceTimeInSeconds < restartsAtInSeconds,
   );
+}
+
+/** When the live race shows every car in the pit lane, just before the restart, in seconds. */
+export function everyCarInAtInSeconds({ restartsAtInSeconds }: RedFlagPeriod): number {
+  return restartsAtInSeconds - EVERY_CAR_IN_BEFORE_RESTART_IN_SECONDS;
 }
 
 /** Whether the race has only just started again after a red flag. */

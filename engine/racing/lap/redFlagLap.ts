@@ -16,9 +16,10 @@ import {
 } from '../on-track/redFlag';
 import { slowedFinishInSeconds } from '../on-track/safetyCar';
 import { firstRedFlagDrawOfLap, firstRestartDrawOf } from '../raceDraws';
-import type { MadeStop, PlannedStop, RedFlagCalled } from '../schema';
-import { type RestartPlan, restartPlanner } from '../strategy/restartPlan';
-import { circuitLapValues, compoundsUsed, currentCompound } from '../strategy/tyres';
+import type { MadeStop, PlannedStop, RedFlagCalled, Strategy } from '../schema';
+import { compoundsRacedOn } from '../strategy/restartOutlook';
+import { restartPlanner } from '../strategy/restartPlan';
+import { circuitLapValues } from '../strategy/tyres';
 import { forecastOf } from '../weather/forecast';
 import { completeLap } from './completeLap';
 import {
@@ -161,14 +162,19 @@ export function advanceRedFlagLap(
   race: WorkingRace,
   redFlag: RedFlagCalled,
   balance: RaceBalance,
-  { finish }: LapOptions,
+  options: LapOptions,
 ): void {
   const { circuit } = race;
   const slowFromInSeconds = slowsFromInSeconds(race, redFlag);
   const lap = race.lapsCompleted + 1;
   const { referenceLapInSeconds } = circuitLapValues(circuit, balance.tyres);
   const pitEntryAt = pitEntryAtOf(circuit.id);
-  const { running, ...others } = startNeutralisedLap(race, lap, referenceLapInSeconds, finish);
+  const { running, ...others } = startNeutralisedLap(
+    race,
+    lap,
+    referenceLapInSeconds,
+    options.finish,
+  );
   const runs = running.map((car): LapRun => {
     const { raceTimeInSeconds: startInSeconds, damage } = car;
     const timeAt = (share: number) =>
@@ -203,7 +209,7 @@ export function advanceRedFlagLap(
   if (race.blueFlags.length > 0) race.blueFlags = [];
   race.lastLapMoves = [];
   race.lastLapIncidents = [];
-  suspendIfStopping(race, balance);
+  suspendIfStopping(race, balance, options);
 }
 
 /**
@@ -212,9 +218,16 @@ export function advanceRedFlagLap(
  * lined up from the moment the last of them was in, so no race time goes backwards. Lapped cars have
  * their laps back.
  *
+ * Every car gets a new set of tyres, on its team's plan or, for a player who has chosen, on theirs.
+ * A choice made for a red flag called on another lap is not for this one.
+ *
  * A pending penalty stays, as this is no pit stop.
  */
-export function suspendIfStopping(race: WorkingRace, balance: RaceBalance): void {
+export function suspendIfStopping(
+  race: WorkingRace,
+  balance: RaceBalance,
+  { restartChoice }: Pick<LapOptions, 'restartChoice'> = {},
+): void {
   const { redFlag, lapsCompleted: lap } = race;
   if (!redFlag) return;
   const queue = race.cars.filter((car) => startsNextLap(race, car));
@@ -235,8 +248,10 @@ export function suspendIfStopping(race: WorkingRace, balance: RaceBalance): void
 
   const planOf = restartPlansOf(race, lap, balance);
   for (const [place, car] of queue.entries()) {
-    /* Every car follows its team's plan, the player's too. A choice of theirs would replace it here. */
-    applyRestartPlan(car, lap, planOf(car));
+    const isChosen =
+      restartChoice?.driverId === car.entry.driverId &&
+      restartChoice.calledOnLap === redFlag.calledOnLap;
+    applyRestartPlan(car, lap, isChosen ? restartChoice.plan : planOf(car));
     car.damage = damageAfterSuspension(car.damage);
     car.raceTimeInSeconds = restartsAtInSeconds + place * balance.start.gapInSecondsPerGridSlot;
     /* Cleared rather than deleted: deleting a property slows the object down for good. */
@@ -261,50 +276,28 @@ function restartPlansOf(
   race: WorkingRace,
   lap: number,
   balance: RaceBalance,
-): (car: WorkingCar) => RestartPlan {
+): (car: WorkingCar) => Strategy {
   const { circuit, seed } = race;
-  const planner = restartPlanner(
-    { circuit, seed, forecast: forecastOf(race.weather) },
-    lap + 1,
-    balance,
-  );
-  return (car) => {
-    const { entry, startingCompound, stopsMade, tyreAge } = car;
-    const compound = currentCompound(car);
-    if (compound === null) throw new RangeError(`${entry.driverId} has no starting tyre`);
-    return planner(
-      {
-        tyresOn: { compound, tyreAge },
-        usedCompounds: compoundsUsed({
-          startingCompound,
-          stopsMade: withoutStopOn(stopsMade, lap),
-        }),
-      },
-      firstRestartDrawOf(race, lap, car),
-    );
-  };
+  const forecast = forecastOf(race.weather);
+  const planner = restartPlanner({ circuit, seed, forecast, fromLap: lap + 1 }, balance);
+  return (car) => planner(compoundsRacedOn(car, lap), firstRestartDrawOf(race, lap, car));
 }
 
 /*
- * Puts a car on its plan. One that boxed as the lap ended keeps that pit stop, but the set it changes
- * again takes the place of the one fitted there, which it never raced on.
+ * Puts a car on a plan, on a new set. One that boxed as the lap ended keeps that pit stop, but the
+ * new set takes the place of the one fitted there, which it never raced on.
  */
-function applyRestartPlan(car: WorkingCar, lap: number, { newCompound, stops }: RestartPlan): void {
-  car.plannedStops = stops;
-  if (newCompound === null) return;
-  const earlierStops = withoutStopOn(car.stopsMade, lap);
+function applyRestartPlan(
+  car: WorkingCar,
+  lap: number,
+  { startingCompound: compound, stops }: Strategy,
+): void {
+  const earlierStops = car.stopsMade.filter((stop) => stop.lap !== lap);
   const hasBoxed = earlierStops.length < car.stopsMade.length;
-  car.stopsMade = [
-    ...earlierStops,
-    hasBoxed
-      ? { lap, compound: newCompound }
-      : { lap, compound: newCompound, duringSuspension: true },
-  ];
+  const change: MadeStop = hasBoxed ? { lap, compound } : { lap, compound, duringSuspension: true };
+  car.stopsMade = [...earlierStops, change];
   car.tyreAge = 0;
-}
-
-function withoutStopOn(stopsMade: readonly MadeStop[], lap: number): readonly MadeStop[] {
-  return stopsMade.filter((stop) => stop.lap !== lap);
+  car.plannedStops = stops;
 }
 
 function stopsAfter(stops: readonly PlannedStop[], lap: number): readonly PlannedStop[] {

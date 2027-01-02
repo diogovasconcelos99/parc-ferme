@@ -186,16 +186,23 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
   crash every car keeps to the **yellow flag pace** and nobody passes. The race stops at the end of
   the lap the leader is on, when every car drives into the pit lane. In the live race it slows the
   playback to 1x, and nobody may box from then until the **restart**. `[racing]`
-- **Race suspension**: the race standing still after a red flag, with the cars in the pit lane in the
-  order they arrived. It adds no race time. Lapped cars get their laps back, and each car can change
-  tyres for free. That is no pit stop: it costs no time and serves no penalty. The live race shows
-  the new tyres only from the restart. `[racing]`
+- **Race suspension**: the race standing still after a red flag, with the cars in the pit lane in
+  the order they arrived. It adds no race time. Lapped cars get their laps back, and every car gets
+  a new set of tyres for free. That is no pit stop: it costs no time and serves no penalty. In the
+  live race the playback pauses once the last car is in, until the player goes on to the
+  **restart menu**, and the other cars' new tyres show only from the restart. `[racing]`
 - **Restart**: the standing start after a race suspension, in the order the cars arrived in the pit
-  lane, for the laps still to run. The live race pauses with the cars on the grid, as at the
-  start, until the player presses Play. `[racing]`
-- **Restart plan**: what a team plans in a race suspension for the rest of the race: the tyre to restart
-  on, which can be the set on the car, and the stops after it. Teams pick at random among plans close
-  to the quickest, as before the race. `[racing]`
+  lane, for the laps still to run. After the restart menu the live race is paused with the cars on
+  the grid, as at the start, until the player presses Play. `[racing]`
+- **Restart plan**: what a team plans in a race suspension for the rest of the race: the tyre to
+  restart on, always a new set, and the stops after it. Teams pick at random among plans close to
+  the quickest, as before the race. The player makes their own in the restart menu, starting from
+  their team's. `[racing]`
+- **Restart menu**: the screen where the player picks their restart plan, in place of the live race
+  while it is suspended. They open it with **Plan the restart** on the pit wall, or Play, once every
+  car is in, and the race waits for them. Plans for it count the compounds already raced on
+  for the two-compound rule. It does not open when the player's car is out, or on Sim to flag, which
+  leave the plan to the team. `[live-race]`
 - **Race state**: a race in progress: lap, gaps, each car's tyres and its strategy. It moves on
   only through race actions, so the same seed and actions always give the same race. `[racing]`
 - **Race action**: a choice that changes a race state, such as choosing the starting compound or
@@ -206,10 +213,10 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
   `[racing]`
 - **Quick sim**: running a race to the flag at once, without playing it on screen, every car on its
   strategy. `[racing]`
-- **Live race view**: the player's race played on screen on its **race clock**, at 1x (a second
-  on screen is a second of the race) up to 32x. No decision stops the race: the player makes each
-  one while it runs. **Sim to flag** leaves it at once, running the rest of the race as a quick sim.
-  `[racing]`
+- **Live race view**: the player's race played on screen on its **race clock**, at 1x (a second on
+  screen is a second of the race) up to 32x. No decision stops the race but the one in the **restart
+  menu**: the player makes every other while it runs. **Sim to flag** leaves it at once, running the
+  rest of the race as a quick sim. `[racing]`
 
 ## Seasons
 

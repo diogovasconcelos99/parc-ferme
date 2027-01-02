@@ -7,12 +7,19 @@ import { NumberCell, NumberHeader } from './TableCells';
 import styles from './TyreTable.module.css';
 
 /** What each compound offers the player's car. Its wear holds only until its cliff. */
-export function TyreTable({ tyres }: { readonly tyres: readonly TyreRow[] }) {
+export function TyreTable({
+  tyres,
+  note = 'Estimates for your car in clean air',
+}: {
+  readonly tyres: readonly TyreRow[];
+  /** What the figures are for. */
+  readonly note?: string;
+}) {
   return (
     <section className={panels.panel} aria-labelledby="tyres">
       <div className={panels.panelHeader}>
         <h2 id="tyres">Tyres</h2>
-        <span className={panels.quiet}>Estimates for your car in clean air</span>
+        <span className={panels.quiet}>{note}</span>
       </div>
       <Table>
         <thead>

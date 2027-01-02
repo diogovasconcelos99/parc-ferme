@@ -89,7 +89,7 @@ export function advanceRacedLap(
   givePenalties(race, spots, balance);
   if (race.safetyCar && !race.redFlag)
     prepareNextSafetyCarLap(race, race.safetyCar, balance, options);
-  suspendIfStopping(race, balance);
+  suspendIfStopping(race, balance, options);
 }
 
 /* Every car's lap before traffic: whether it breaks down, and otherwise its time in clean air. */

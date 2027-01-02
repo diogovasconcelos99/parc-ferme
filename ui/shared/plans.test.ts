@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
-import type { Strategy } from '../../engine';
+import { describe, expect, it, vi } from 'vitest';
+import { stintsOf, type Strategy } from '../../engine';
 import {
   canAddStop,
   isDrivable,
   isSamePlan,
   MOST_PLANNED_STOPS,
+  plannedStints,
   shortPlan,
   strategySummary,
   withStartingCompound,
@@ -12,6 +13,8 @@ import {
   withStopChanged,
   withStopRemoved,
 } from './plans';
+
+vi.mock('../../engine');
 
 const twoStops: Strategy = {
   startingCompound: 'medium',
@@ -109,4 +112,38 @@ it('writes a plan short, by the letters of its tyres', () => {
     'M-H · box lap 20',
     'M · no stops',
   ]);
+});
+
+describe('a plan for a restart', () => {
+  const plan: Strategy = { startingCompound: 'hard', stops: [{ lap: 32, compound: 'soft' }] };
+  const noStops: Strategy = { startingCompound: 'hard', stops: [] };
+
+  it('is told as one', () => {
+    expect(strategySummary(plan, 28)).toBe('restart on Hard, box on lap 32 for Soft');
+    expect(strategySummary(noStops, 28)).toBe('restart on Hard, no stops');
+  });
+
+  it('only stops after the laps already raced', () => {
+    expect(isDrivable(plan, 50, 28)).toBe(true);
+    expect(isDrivable(plan, 50, 32)).toBe(false);
+  });
+
+  it('gets its first stop halfway through the laps left, when there is room for one', () => {
+    expect(withStopAdded(noStops, 50, 28).stops).toEqual([{ lap: 39, compound: 'hard' }]);
+    expect(canAddStop(noStops, 50, 48)).toBe(true);
+    expect(canAddStop(noStops, 50, 49)).toBe(false);
+  });
+});
+
+it('has the stints of a plan from the restart to the flag', () => {
+  vi.mocked(stintsOf).mockReturnValue([{ compound: 'hard', laps: 22 }]);
+
+  const stops = [{ lap: 32, compound: 'soft' }] as const;
+  expect(plannedStints({ startingCompound: 'hard', stops }, 50, 28)).toEqual([
+    { compound: 'hard', laps: 22 },
+  ]);
+  expect(stintsOf).toHaveBeenCalledExactlyOnceWith(
+    { startingCompound: 'hard', stops: [{ lap: 4, compound: 'soft' }] },
+    22,
+  );
 });

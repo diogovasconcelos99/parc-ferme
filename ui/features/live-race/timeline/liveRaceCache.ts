@@ -1,11 +1,14 @@
 import {
+  currentCompound,
   firstLapChangedBy,
+  firstLapChangedByRestart,
   isFinishNear,
   playRace,
   playerRaceOf,
   raceAtStart,
   raceWithPlayerStops,
   stopsAfterCall,
+  isOnChosenStops,
   withCall,
   withWeatherPlan,
   type Career,
@@ -13,15 +16,20 @@ import {
   type PlayerRace,
   type RaceCall,
   type RaceState,
+  type RestartChoice,
   type Strategy,
 } from '../../../../engine';
 import { raceTimelineOf, type RaceTimeline } from './raceTimeline';
 import { weatherCallsOf, type ForecastPlan } from './weatherCalls';
 
-/* A race worked out to the flag with the player's calls, and the race after each lap. */
+/*
+ * A race worked out to the flag with the player's calls and restart choices, and the race after
+ * each lap.
+ */
 interface WorkedOutRace {
   readonly plan: Strategy;
   readonly calls: readonly RaceCall[];
+  readonly restartChoices: readonly RestartChoice[];
   /** The race after each lap, from the grid: index k is the race after k laps. */
   readonly playerRaces: readonly PlayerRace[];
   readonly timeline: RaceTimeline;
@@ -30,26 +38,28 @@ interface WorkedOutRace {
 }
 
 /*
- * Game states are immutable, and the next race is fully seeded by the state, the plan and the
- * player's calls, so the race worked out for them never changes. The screen draws many times while
- * the race plays, and this works the race out once per call: started as `advanceRace` would start
- * it, run to the flag, and run again from the first lap a new call is for, keeping the laps before
- * it, or from where the finish comes near, if that is sooner: a late call can change when the winner
- * takes the flag, and with it which cars run the laps before the call. A state no longer referenced drops out with its race.
+ * Game states are immutable, and the next race is fully seeded by the state, the plan, the player's
+ * calls and their restart choices, so the race worked out for them never changes. The screen draws
+ * many times while the race plays, and this works the race out once per call or choice: started as
+ * `advanceRace` would start it, run to the flag, and run again from the first lap a new call is
+ * for, keeping the laps before it, or from where the finish comes near, if that is sooner: a late
+ * call can change when the winner takes the flag, and with it which cars run the laps before the
+ * call. A state no longer referenced drops out with its race.
  */
 const cache = new WeakMap<GameState, WorkedOutRace>();
 
 /**
- * The player's next race on the race clock, with their car on `plan` and their pit calls so far,
- * in lap order: the very race `advanceRace` runs with that plan and those calls. Each lap shows the
- * player's stops as their team plans them for the weather and the calls for the two laps after it, if
- * any, leave them: past the pit entry, a call is already for the lap after the one the car is on.
- * Throws as `raceAtStart` and `playRace` do.
+ * The player's next race on the race clock, with their car on `plan`, their pit calls so far, in
+ * lap order, and what they chose in each race suspension: the very race `advanceRace` runs with
+ * them all. Each lap shows the player's stops as their team plans them for the weather and the
+ * calls for the two laps after it, if any, leave them: past the pit entry, a call is already for
+ * the lap after the one the car is on. Throws as `raceAtStart` and `playRace` do.
  */
 export function liveRaceOf(
   game: GameState,
   plan: Strategy,
   calls: readonly RaceCall[],
+  restartChoices: readonly RestartChoice[],
 ): RaceTimeline {
   const career = game.career;
   if (!career) throw new RangeError('No career has been started');
@@ -58,7 +68,7 @@ export function liveRaceOf(
   const cached = cache.get(game);
   const changedLap =
     cached && cached.plan === plan
-      ? firstChangedLap(cached.calls, calls)
+      ? firstChangedLap(cached, { calls, restartChoices })
       : Number.NEGATIVE_INFINITY;
   if (cached && changedLap === Number.POSITIVE_INFINITY) return cached.timeline;
 
@@ -69,9 +79,11 @@ export function liveRaceOf(
       : [playerRaceOf(raceAtStart(game, plan), career.playerDriverId)];
   const from = keptLaps.at(-1);
   if (!from) throw new RangeError('A race starts from its grid');
-  const playerRaces = [...keptLaps, ...playRace(from, balance, calls)];
+  const playerRaces = [...keptLaps, ...playRace(from, balance, calls, restartChoices)];
 
-  const asTeamPlans = playerRaces.map((playerRace) => withWeatherPlan(playerRace, balance));
+  const asTeamPlans = playerRaces.map((playerRace) =>
+    withWeatherPlan(playerRace, balance, restartChoices),
+  );
   const withNextLapsCalls = asTeamPlans.map((playerRace) =>
     calls
       .filter((call) => call.lap === playerRace.race.lapsCompleted + 1)
@@ -96,10 +108,14 @@ export function liveRaceOf(
   });
   const timeline: RaceTimeline = {
     ...raceTimelineOf(laps),
-    weatherCalls: weatherCallsOf(asTeamPlans, calls),
+    /* A stop the player chose in a race suspension is not their team's to ask about. */
+    weatherCalls: weatherCallsOf(
+      asTeamPlans.filter((playerRace) => !isOnChosenStops(playerRace, restartChoices)),
+      calls,
+    ),
     forecastPlan: forecastPlanOf(playerRaces[0], asTeamPlans[0], calls),
   };
-  cache.set(game, { plan, calls, playerRaces, timeline, plansAfter: new Map() });
+  cache.set(game, { plan, calls, restartChoices, playerRaces, timeline, plansAfter: new Map() });
   return timeline;
 }
 
@@ -114,10 +130,11 @@ export function planAfterCall(
   game: GameState,
   plan: Strategy,
   calls: readonly RaceCall[],
+  restartChoices: readonly RestartChoice[],
   call: RaceCall,
   { runsLap }: { readonly runsLap: boolean },
 ): Strategy {
-  liveRaceOf(game, plan, calls);
+  liveRaceOf(game, plan, calls, restartChoices);
   const race = cache.get(game);
   const from = race?.playerRaces[firstLapChangedBy(call) - 1];
   if (!race || !from || !game.career) throw new RangeError(`There is no lap ${call.lap} to call`);
@@ -137,16 +154,37 @@ export function planAfterCall(
   return planAfter;
 
   function asItStarts(before: PlayerRace): PlayerRace {
-    const asTeamPlans = withWeatherPlan(before, balance);
+    const asTeamPlans = withWeatherPlan(before, balance, restartChoices);
     return { ...asTeamPlans, playerStops: stopsAfterCall(asTeamPlans, call, balance) };
   }
 
   function afterTheLap(before: PlayerRace): PlayerRace | undefined {
     const redFlags = { chanceWhenOneCarRetires: 0, chanceWhenBothCarsRetire: 0 };
-    const laps = playRace(before, { ...balance, redFlags }, withCall(calls, call));
+    const laps = playRace(before, { ...balance, redFlags }, withCall(calls, call), restartChoices);
     const after = laps.find(({ race: { lapsCompleted } }) => lapsCompleted === call.lap);
-    return after && withWeatherPlan(after, balance);
+    return after && withWeatherPlan(after, balance, restartChoices);
   }
+}
+
+/**
+ * What the player restarts on if they choose nothing: the plan their team made as the race was
+ * suspended after `stoppedAfterLap`, or the player's own once they have chosen. A call already made
+ * for a lap after it is left out, as it was made for a race that had not stopped. Throws as
+ * `liveRaceOf` does, and for a lap the race does not have.
+ */
+export function restartPlanOf(
+  game: GameState,
+  plan: Strategy,
+  calls: readonly RaceCall[],
+  restartChoices: readonly RestartChoice[],
+  stoppedAfterLap: number,
+): Strategy {
+  liveRaceOf(game, plan, calls, restartChoices);
+  const after = cache.get(game)?.playerRaces[stoppedAfterLap];
+  const car = after?.race.cars.find(({ entry }) => entry.driverId === after.playerDriverId);
+  const startingCompound = car && currentCompound(car);
+  if (!after || !startingCompound) throw new RangeError(`No restart after lap ${stoppedAfterLap}`);
+  return { startingCompound, stops: after.playerStops };
 }
 
 /* The laps up to the first one after which the finish is near, or all of them when none is. */
@@ -194,10 +232,13 @@ function forecastPlanOf(
 }
 
 /*
- * The first lap two lists of calls run differently, a call one has and the other lacks included, or
- * infinity when they are the same.
+ * The first lap a race runs differently on with other calls or restart choices, one it has and the
+ * other lacks included, or infinity when they are the same.
  */
-function firstChangedLap(a: readonly RaceCall[], b: readonly RaceCall[]): number {
+function firstChangedLap(
+  a: Pick<WorkedOutRace, 'calls' | 'restartChoices'>,
+  b: Pick<WorkedOutRace, 'calls' | 'restartChoices'>,
+): number {
   const isIn = (calls: readonly RaceCall[], call: RaceCall) =>
     calls.some(
       ({ lap, boxFor, safetyCarCalledOnLap }) =>
@@ -205,6 +246,17 @@ function firstChangedLap(a: readonly RaceCall[], b: readonly RaceCall[]): number
         boxFor === call.boxFor &&
         safetyCarCalledOnLap === call.safetyCarCalledOnLap,
     );
-  const changed = [...a.filter((call) => !isIn(b, call)), ...b.filter((call) => !isIn(a, call))];
-  return Math.min(...changed.map(firstLapChangedBy));
+  const changedCalls = [
+    ...a.calls.filter((call) => !isIn(b.calls, call)),
+    ...b.calls.filter((call) => !isIn(a.calls, call)),
+  ];
+  /* A choice is made once and kept, so the same one is the same object. */
+  const changedChoices = [
+    ...a.restartChoices.filter((choice) => !b.restartChoices.includes(choice)),
+    ...b.restartChoices.filter((choice) => !a.restartChoices.includes(choice)),
+  ];
+  return Math.min(
+    ...changedCalls.map(firstLapChangedBy),
+    ...changedChoices.map(firstLapChangedByRestart),
+  );
 }

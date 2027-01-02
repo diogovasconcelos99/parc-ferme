@@ -87,6 +87,8 @@ export function App({ store, teams }: AppProps) {
       teams,
       onRace: (round) => dispatch({ kind: 'open-race', round }),
       onPitCall: (call) => dispatch({ kind: 'pit-call', call }),
+      onRestartRace: (stoppedAfterLap, choice) =>
+        dispatch({ kind: 'restart-race', stoppedAfterLap, choice }),
     });
 
   /* Mounted whenever there are offers, open or not, so that closing it gives focus back. */

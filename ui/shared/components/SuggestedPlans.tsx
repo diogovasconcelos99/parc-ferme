@@ -1,6 +1,6 @@
-import { stintsOf, type Strategy } from '../../../engine';
+import type { Strategy } from '../../../engine';
 import { secondsBehind } from '../format';
-import { isSamePlan, shortPlan, type StrategyOptionRow } from '../plans';
+import { isSamePlan, plannedStints, shortPlan, type StrategyOptionRow } from '../plans';
 import panels from './PlanPanels.module.css';
 import { StintBar } from './StintBar';
 import styles from './SuggestedPlans.module.css';
@@ -11,11 +11,19 @@ interface SuggestedPlansProps {
   /** The player's plan: the suggestion it matches is marked. */
   readonly plan: Strategy;
   readonly laps: number;
+  /** The laps raced before these plans, when they are for a restart. */
+  readonly lapsBefore?: number;
   readonly onPlan: (plan: Strategy) => void;
 }
 
 /** The plans the player can load with one click, each with its stops, stints and time. */
-export function SuggestedPlans({ options, plan, laps, onPlan }: SuggestedPlansProps) {
+export function SuggestedPlans({
+  options,
+  plan,
+  laps,
+  lapsBefore = 0,
+  onPlan,
+}: SuggestedPlansProps) {
   return (
     <section className={panels.panel} aria-labelledby="suggested-plans">
       <div className={panels.panelHeader}>
@@ -40,7 +48,7 @@ export function SuggestedPlans({ options, plan, laps, onPlan }: SuggestedPlansPr
                     : secondsBehind(option.timeBehindFastestInSeconds)}
                 </span>
               </span>
-              <StintBar thin stints={stintsOf(option.strategy, laps)} />
+              <StintBar thin stints={plannedStints(option.strategy, laps, lapsBefore)} />
             </button>
           </li>
         ))}

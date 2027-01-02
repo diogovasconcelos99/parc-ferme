@@ -192,7 +192,7 @@ describe('wet races on the seed calendar', () => {
         const start = playerRaceOf(race, player);
         const before = [start, ...playRace(start, balance, [])].find((playerRace) => {
           const car = playerRace.race.cars.find(({ entry }) => entry.driverId === player);
-          const [stop] = withWeatherPlan(playerRace, balance).playerStops;
+          const [stop] = withWeatherPlan(playerRace, balance, []).playerStops;
           return (
             car?.retiredOnLap === null &&
             stop?.lap === playerRace.race.lapsCompleted + 1 &&

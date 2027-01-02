@@ -122,6 +122,7 @@ the screen, its view and the only `index.ts` left at the top. `live-race` is the
 | `circuit-map/`   | The circuit's drawing, and where each car and the safety car are on it |
 | `timing-tower/`  | The timing table, compact and full                                     |
 | `pit-wall/`      | The player's choice to box or stay out, and the stops their team plans |
+| `restart-menu/`  | The player's choice of tyre and stops while the race is suspended      |
 | `toasts/`        | News of the race as it happens                                         |
 | `weather-strip/` | The bar showing rain and how wet the track is, over the whole race     |
 

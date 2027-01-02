@@ -940,8 +940,8 @@ describe('liveRaceView with a red flag', () => {
     expect(at(331).rows.find(({ driverId }) => driverId === 'bea')?.lastLap).toBe('1:40.500');
   });
 
-  it('leaves the plan to the team until the restart', () => {
-    expect(at(150).planLine).toBe('Your team plans the rest of the race while it is suspended.');
+  it('says the player plans the rest until the restart', () => {
+    expect(at(150).planLine).toBe('You pick new tyres and the stops left once every car is in.');
     expect(at(230).planLine).toBe('No more stops planned.');
   });
 });

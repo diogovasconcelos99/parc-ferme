@@ -2,7 +2,13 @@
  * What the player can do to the game, and where each action leads. An action that changes the game
  * goes through `run`, so a refused one is shown, and only an accepted one moves on.
  */
-import { SIT_OUT, type GameState, type RaceCall, type Strategy } from '../../engine';
+import {
+  SIT_OUT,
+  type GameState,
+  type RaceCall,
+  type RestartChoice,
+  type Strategy,
+} from '../../engine';
 import { playerMarketOf } from '../features/market-offers';
 import type { GameStore } from './gameStore';
 import type { NavigationAction, ScreenName } from './navigation';
@@ -33,9 +39,14 @@ export function gameActions({ store, game, dispatch, run }: GameActionsContext) 
     simRace: () => run(() => store.recordRace(), raceRun),
     /* Start race plays the race on Live race; nothing is recorded until the player leaves it. */
     startRace: (plan: Strategy) => dispatch({ kind: 'start-race', plan }),
-    /* Leaving Live race records the race on the plan and calls it was played with. */
-    finishRace: (plan: Strategy, calls: readonly RaceCall[]) =>
-      run(() => store.recordRace(plan, calls), raceRun),
+    /*
+     * Leaving Live race records the race on the plan, calls and restart choices it was played with.
+     */
+    finishRace: (
+      plan: Strategy,
+      calls: readonly RaceCall[],
+      restartChoices: readonly RestartChoice[],
+    ) => run(() => store.recordRace(plan, calls, restartChoices), raceRun),
     simToSeasonEnd: () => run(() => store.simToSeasonEnd(), play('standings')),
     simSeasons: () => run(() => store.simSeasons(DEBUG_SIM_SEASONS), play('history')),
     /* A player on the market decides on their offers first; either choice starts the season. */

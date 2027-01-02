@@ -11,6 +11,7 @@ import { circuitPathsOf } from '../ui/features/live-race/circuit-map/circuitPath
 import { raceEventsOf } from '../ui/features/live-race/toasts/raceEvents';
 import { lapTimesInMilliseconds } from '../ui/features/live-race/timeline/fastestLaps';
 import { raceAt, raceTimelineOf } from '../ui/features/live-race/timeline/raceTimeline';
+import { everyCarInAtInSeconds } from '../ui/features/live-race/timeline/redFlagPeriods';
 import { withTimingPoints } from '../ui/features/live-race/timeline/timingPoints';
 import { worldOfManyCrashes, worldOfRedFlags } from './worldsOfRedFlags';
 
@@ -74,11 +75,12 @@ describe.each([
       const dotsAt = (seconds: number) => carPlacesAt(timeline, paths, seconds, '');
       const arrivals = Object.values(arrivalTimesInSeconds);
       const step = (restartsAtInSeconds - calledAtInSeconds) / 12;
-      for (let at = calledAtInSeconds; at < restartsAtInSeconds; at += step) {
+      for (let at = calledAtInSeconds; at < everyCarInAtInSeconds(redFlag); at += step) {
         const stillOut =
           raceAt(timeline, at).running.length - arrivals.filter((t) => t <= at).length;
         expect(dotsAt(at)).toHaveLength(stillOut);
       }
+      expect(dotsAt(everyCarInAtInSeconds(redFlag))).toHaveLength(0);
       const grid = dotsAt(restartsAtInSeconds);
       expect(grid).toHaveLength(arrivals.length);
       expect(grid.every(({ inPitLane }) => !inPitLane)).toBe(true);

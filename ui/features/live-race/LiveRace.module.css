@@ -312,6 +312,12 @@
   height: 5.5rem;
 }
 
+.restartPlanDue {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
 /* A choice to make takes the room of the stints too, as each of its two plans has its own. */
 .choice {
   grid-column: 2 / -1;

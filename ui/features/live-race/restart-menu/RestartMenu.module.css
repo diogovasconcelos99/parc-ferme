@@ -1,0 +1,14 @@
+.compounds {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 1lh;
+}
+
+/* The track and the forecast, in a box as the race's figures are. */
+.forecast {
+  margin-bottom: var(--space-4);
+  padding: var(--space-2) var(--space-4) var(--space-3);
+  border-radius: var(--radius-button);
+  background: var(--color-row-stripe);
+}

@@ -33,6 +33,8 @@ const fakeGame = (label: string) => ({ label, career: { label } }) as unknown as
 const newGame = fakeGame('new');
 const afterStart = fakeGame('started');
 const playerPlan: Strategy = { startingCompound: 'soft', stops: [{ lap: 20, compound: 'hard' }] };
+const call = { lap: 12, boxFor: null, safetyCarCalledOnLap: null };
+const restartChoice = { calledOnLap: 20, stoppedAfterLap: 21, plan: playerPlan };
 const afterRace = fakeGame('raced');
 /** What the store saves for a game: its label, so a test can read back which one was saved. */
 const savedAs = (game: GameState) => `saved:${(game as unknown as { label: string }).label}`;
@@ -259,20 +261,19 @@ describe('actions', () => {
       [
         'recordRace',
         (s) => s.recordRace(),
-        () => expect(advanceRace).toHaveBeenCalledWith(afterStart, undefined, undefined),
+        () => expect(advanceRace).toHaveBeenCalledWith(afterStart, undefined, undefined, undefined),
       ],
       [
         'recordRace with a plan',
         (s) => s.recordRace(playerPlan),
-        () => expect(advanceRace).toHaveBeenCalledWith(afterStart, playerPlan, undefined),
+        () =>
+          expect(advanceRace).toHaveBeenCalledWith(afterStart, playerPlan, undefined, undefined),
       ],
       [
-        'recordRace with a plan and calls',
-        (s) => s.recordRace(playerPlan, [{ lap: 12, boxFor: null, safetyCarCalledOnLap: null }]),
+        'recordRace with a plan, calls and restart choices',
+        (s) => s.recordRace(playerPlan, [call], [restartChoice]),
         () =>
-          expect(advanceRace).toHaveBeenCalledWith(afterStart, playerPlan, [
-            { lap: 12, boxFor: null, safetyCarCalledOnLap: null },
-          ]),
+          expect(advanceRace).toHaveBeenCalledWith(afterStart, playerPlan, [call], [restartChoice]),
       ],
       [
         'simToSeasonEnd',

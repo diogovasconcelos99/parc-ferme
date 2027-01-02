@@ -21,6 +21,7 @@
 import type { CircuitPaths, MapPath } from './circuitPaths';
 import { pointAtDistance, pointBesidePath } from './circuitPaths';
 import type { MapPoint } from './geometry';
+import { everyCarInAtInSeconds, redFlagAt } from '../timeline/redFlagPeriods';
 import {
   lapStartInSeconds as startOfLap,
   raceAt,
@@ -86,7 +87,7 @@ interface Stretch {
 
 /**
  * Every running car on the map at `raceTimeInSeconds`, in race order: none once every car has taken
- * the flag or broken down. Positions count the cars that have already taken the flag, and those waiting
+ * the flag or broken down, or is in the pit lane for a restart. Positions count the cars that have already taken the flag, and those waiting
  * in the pit lane for a restart, which are not on the map either.
  */
 export function carPlacesAt(
@@ -95,6 +96,8 @@ export function carPlacesAt(
   raceTimeInSeconds: number,
   playerDriverId: string,
 ): readonly CarPlace[] {
+  const redFlag = redFlagAt(timeline.redFlagPeriods, raceTimeInSeconds);
+  if (redFlag && raceTimeInSeconds >= everyCarInAtInSeconds(redFlag)) return [];
   const places: CarPlace[] = [];
   raceAt(timeline, raceTimeInSeconds).running.forEach(({ car, lapsCompleted }, index) => {
     const isWaiting = car.suspensions.some(

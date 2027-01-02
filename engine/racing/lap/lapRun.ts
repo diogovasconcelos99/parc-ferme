@@ -8,7 +8,7 @@ import {
   SAFETY_CAR_DRAWS_PER_CAR_LAP,
   SAFETY_CAR_DRAWS_PER_LAP,
 } from '../raceDraws';
-import type { CarDamage, CarState, PlannedStop, RaceState } from '../schema';
+import type { CarDamage, CarState, PlannedStop, RaceState, Strategy } from '../schema';
 
 /** A race state while a lap is being worked out: the same data, which `advanceLap` may change. */
 export type WorkingCar = { -readonly [Key in keyof CarState]: CarState[Key] };
@@ -60,6 +60,16 @@ export interface LapOptions {
   readonly calledDriverId?: string | undefined;
   /** The player's call in place of what their team would do about the safety car, if any. */
   readonly safetyCarCall?: PlayerSafetyCarCall | undefined;
+  /**
+   * A driver on the stops they chose in a race suspension: their team does not plan them again for
+   * the weather.
+   */
+  readonly chosenStopsDriverId?: string | undefined;
+  /**
+   * What the player restarts on if the race is suspended at the end of this lap, in place of their
+   * team's plan.
+   */
+  readonly restartChoice?: PlayerRestartChoice | undefined;
   /** When the winner takes the flag, near the end of the race. Without it every car runs the lap. */
   readonly finish?: FinishOptions | undefined;
 }
@@ -70,6 +80,14 @@ export interface FinishOptions {
   readonly flagAtInSeconds: number;
   /** Nothing that happens from then on brings out the safety car. */
   readonly noSafetyCarFromInSeconds: number;
+}
+
+/** The tyre and stops a player chose in a race suspension. */
+export interface PlayerRestartChoice {
+  readonly driverId: string;
+  /** The lap the red flag was called on: the choice is for no other. */
+  readonly calledOnLap: number;
+  readonly plan: Strategy;
 }
 
 /** What a player has their team do about a safety car, which the team then does not weigh itself. */

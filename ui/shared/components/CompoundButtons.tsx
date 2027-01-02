@@ -7,7 +7,7 @@ interface CompoundButtonsProps {
   /** What the choice is for, such as "Starting tyre". */
   readonly groupLabel: string;
   /** The compounds to choose from, in order: the dry ones unless told otherwise. */
-  readonly compounds?: readonly TyreCompound[];
+  readonly compounds?: readonly TyreCompound[] | undefined;
   readonly value?: TyreCompound | undefined;
   readonly disabled?: boolean;
   /** What a compound's button is called: its name unless told otherwise. */

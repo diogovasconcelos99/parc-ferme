@@ -1,5 +1,9 @@
-/** The player's plans for a race: how they are edited, compared and written on screen. */
-import type { Strategy, TyreCompound } from '../../engine';
+/**
+ * The player's plans for a race: how they are edited, compared and written on screen. One made
+ * while the race is suspended is for the laps left: `lapsBefore` is how many were raced before it,
+ * 0 for a whole race, and its starting compound is the one it restarts on.
+ */
+import { stintsOf, type Stint, type Strategy, type TyreCompound } from '../../engine';
 import { COMPOUND_LETTERS, COMPOUND_NAMES } from './compounds';
 
 /** The most stops the player may plan. The AI never plans more than two. */
@@ -36,14 +40,14 @@ export interface PlanCheck {
 
 /**
  * A plan in words: its starting compound, then each stop by the lap it boxes on, such as
- * "start on Soft, box on lap 26 for Medium".
+ * "start on Soft, box on lap 26 for Medium", or "restart on Soft, no stops" after a suspension.
  */
-export function strategySummary({ startingCompound, stops }: Strategy): string {
+export function strategySummary({ startingCompound, stops }: Strategy, lapsBefore = 0): string {
   const boxing = stops.map(
     ({ lap, compound }) => `box on lap ${lap} for ${COMPOUND_NAMES[compound]}`,
   );
   return [
-    `start on ${COMPOUND_NAMES[startingCompound]}`,
+    `${lapsBefore > 0 ? 'restart' : 'start'} on ${COMPOUND_NAMES[startingCompound]}`,
     ...(boxing.length === 0 ? ['no stops'] : boxing),
   ].join(', ');
 }
@@ -69,8 +73,8 @@ export function withStopChanged(
  * Whether the plan has room for another stop: fewer than `MOST_PLANNED_STOPS`, and a lap to pit on
  * between its last stop and the flag. A last stop with no lap yet has to be given one first.
  */
-export function canAddStop({ stops }: Strategy, laps: number): boolean {
-  const lastStopLap = stops[stops.length - 1]?.lap ?? 0;
+export function canAddStop({ stops }: Strategy, laps: number, lapsBefore = 0): boolean {
+  const lastStopLap = stops[stops.length - 1]?.lap ?? lapsBefore;
   return stops.length < MOST_PLANNED_STOPS && lastStopLap < laps - 1;
 }
 
@@ -79,10 +83,10 @@ export function canAddStop({ stops }: Strategy, laps: number): boolean {
  * flag, onto the compound the car would be on. The pit rules may then need the compound changed.
  * The plan comes back unchanged when `canAddStop` says no.
  */
-export function withStopAdded(plan: Strategy, laps: number): Strategy {
-  if (!canAddStop(plan, laps)) return plan;
+export function withStopAdded(plan: Strategy, laps: number, lapsBefore = 0): Strategy {
+  if (!canAddStop(plan, laps, lapsBefore)) return plan;
   const lastStop = plan.stops[plan.stops.length - 1];
-  const fromLap = lastStop?.lap ?? 0;
+  const fromLap = lastStop?.lap ?? lapsBefore;
   const lap = fromLap + Math.max(1, Math.floor((laps - fromLap) / 2));
   const compound = lastStop?.compound ?? plan.startingCompound;
   return { ...plan, stops: [...plan.stops, { lap, compound }] };
@@ -94,10 +98,23 @@ export function withStopRemoved(plan: Strategy, stopIndex: number): Strategy {
 }
 
 /** Whether a plan's stops fall in order within the race, so that its stints can be drawn. */
-export function isDrivable({ stops }: Strategy, laps: number): boolean {
+export function isDrivable({ stops }: Strategy, laps: number, lapsBefore = 0): boolean {
   return stops.every(
-    ({ lap }, index) => Number.isInteger(lap) && lap > (stops[index - 1]?.lap ?? 0) && lap < laps,
+    ({ lap }, index) =>
+      Number.isInteger(lap) && lap > (stops[index - 1]?.lap ?? lapsBefore) && lap < laps,
   );
+}
+
+/**
+ * The stints of a plan, from the start or the restart to the flag. Throws for one not `isDrivable`.
+ */
+export function plannedStints(
+  { startingCompound, stops }: Strategy,
+  laps: number,
+  lapsBefore = 0,
+): readonly Stint[] {
+  const stopsFromRestart = stops.map((stop) => ({ ...stop, lap: stop.lap - lapsBefore }));
+  return stintsOf({ startingCompound, stops: stopsFromRestart }, laps - lapsBefore);
 }
 
 export function isSamePlan(one: Strategy, other: Strategy): boolean {

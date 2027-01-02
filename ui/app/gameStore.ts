@@ -13,6 +13,7 @@ import {
   type GameState,
   type PlayerChoice,
   type RaceCall,
+  type RestartChoice,
   type Strategy,
   type World,
 } from '../../engine';
@@ -63,11 +64,15 @@ export interface GameStore {
   setCrashesEnabled(crashesEnabled: boolean): Promise<void>;
   /**
    * Runs the next race, records its result and saves. With a `strategy`, the player's car races
-   * that plan; without one, its own AI strategy. With `calls`, the race runs with the player's
-   * pit calls, as it was watched (see `advanceRace`). Rejects without a career, after the last
-   * race, for a plan or calls the engine refuses or while saving.
+   * that plan; without one, its own AI strategy. With `calls`, the race runs with the player's pit
+   * calls and `restartChoices`, as it was watched (see `advanceRace`). Rejects without a career,
+   * after the last race, for a plan, calls or choices the engine refuses or while saving.
    */
-  recordRace(strategy?: Strategy, calls?: readonly RaceCall[]): Promise<void>;
+  recordRace(
+    strategy?: Strategy,
+    calls?: readonly RaceCall[],
+    restartChoices?: readonly RestartChoice[],
+  ): Promise<void>;
   /** Runs every remaining race of the season, then saves once. Same guards as `recordRace`. */
   simToSeasonEnd(): Promise<void>;
   /**
@@ -184,8 +189,8 @@ export function createGameStore(world: World, newSeed: () => number, slot: SaveS
     async setCrashesEnabled(crashesEnabled) {
       await commit(setCrashesEnabled(playing(), crashesEnabled));
     },
-    async recordRace(strategy, calls) {
-      await commit(advanceRace(playing(), strategy, calls));
+    async recordRace(strategy, calls, restartChoices) {
+      await commit(advanceRace(playing(), strategy, calls, restartChoices));
     },
     async simToSeasonEnd() {
       await commit(advanceToSeasonEnd(playing()));

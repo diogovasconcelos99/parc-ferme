@@ -150,6 +150,13 @@ the pit wall shows the plans boxing and staying out leave side by side, with wha
 and the team's choice ticked, for the player to change or let be. The speed is then the player's to raise.
 Laps and sectors it slowed count towards no best.
 
+A red flag slows the race down to 1x too. A red strip over the table says so until the restart, the
+track has red edges, and nobody may box. Each car drives into the pit lane at the end of the lap, where
+the table has "PIT LANE" for its gap, and its dot goes as it reaches the line. When the last car is in,
+every car is on the grid on its team's plan, the player's included, its new tyres now in the table. The
+race pauses there, as at the start, until the player presses Play. The time a car waits in the pit lane counts towards
+no lap, and a safety car that was out goes in as the red flag is called (`timeline/redFlagPeriods.ts`).
+
 A driver given a penalty has it told in a toast and marked in the table, "+5", until they have served it
 at a stop. For the player, the pit wall counts it in what a stop costs, and says when the team has brought
 the next stop forward for it. Under their position it gives the place they would have with every penalty
@@ -184,7 +191,7 @@ still come first. The panel shows the tyres' age and
 their cliff, and warns when the plan races on fewer compounds than the pit rules ask for, more
 strongly on the last lap a stop can be made: the player may still do it, and the car is then
 disqualified after the flag (`breaksPitRules`), marked DSQ in the table with the reason in the
-panel. The race never stops by itself; AI cars keep their pre-race plans.
+panel. The race never stops by itself for a call; AI cars keep their pre-race plans.
 
 The race is worked out lap by lap ahead of the clock, from the same starting state the quick sim
 runs (`raceAtStart`), with the player's calls (`playRace`), and again from the lap a new call is
@@ -220,7 +227,8 @@ round that decides the drivers' title.
 
 The race result shows each car's stints (compound and laps completed, such as "S 26 · M 32") and
 each finisher's gap to the winner, in laps for a lapped car ("+1 lap"), or the lap a retired car broke down on. The laps the safety car was
-out go under the title. A car that took the
+out go under the title, with the laps red flags stopped the race after, and a small flag marks each set of
+tyres fitted while it was stopped. A car that took the
 flag against the pit rules is disqualified (DSQ): `raceResultOf` lists it in the result's
 `disqualified` (missing when no car is, and in results saved before), after the retired cars, with
 no position or points, so the cars behind move up; its Gap reads "Pit rules", with the reason in

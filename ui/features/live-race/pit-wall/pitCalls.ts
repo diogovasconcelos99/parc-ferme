@@ -9,6 +9,7 @@ import { pitEntryAtInSeconds } from '../circuit-map/carPlaces';
 import type { CircuitPaths } from '../circuit-map/circuitPaths';
 import { finalLapOf } from '../timeline/lapsDown';
 import { raceAt, type RaceTimeline } from '../timeline/raceTimeline';
+import { redFlagAt } from '../timeline/redFlagPeriods';
 import { safetyCarAt } from '../timeline/safetyCarPeriods';
 
 /** What a call made now is for: all of it but the player's choice. */
@@ -19,7 +20,8 @@ export type CallSlot = Pick<RaceCall, 'lap' | 'safetyCarCalledOnLap'>;
  * reaches the pit entry, the next one after. From the moment the safety car is called until the car
  * next reaches the pit entry, it is about the safety car, on the very lap its team weighs a stop on.
  * Null once the car has broken down or taken the flag, or when that lap is its last as things stand,
- * where no stop can be made: a lapped car runs fewer than the race.
+ * where no stop can be made: a lapped car runs fewer than the race. Null too from a red flag to the
+ * restart, as nobody boxes until then.
  */
 export function nextCallAt(
   timeline: RaceTimeline,
@@ -27,6 +29,7 @@ export function nextCallAt(
   playerDriverId: string,
   raceTimeInSeconds: number,
 ): CallSlot | null {
+  if (redFlagAt(timeline.redFlagPeriods, raceTimeInSeconds)) return null;
   const { running } = raceAt(timeline, raceTimeInSeconds);
   const player = running.find(({ car }) => car.entry.driverId === playerDriverId);
   if (!player) return null;
@@ -64,6 +67,25 @@ export function pitChoicesInSeconds(
   return [...calls, ...damages, ...forWeather]
     .filter((seconds) => nextCallAt(timeline, paths, playerDriverId, seconds) !== null)
     .sort((a, b) => a - b);
+}
+
+/**
+ * When the race slows down for the player to follow, in seconds, in order: at each choice they have to
+ * make, and as a red flag stops the race while their car is running.
+ */
+export function slowDownsInSeconds(
+  timeline: RaceTimeline,
+  paths: CircuitPaths,
+  playerDriverId: string,
+): number[] {
+  const redFlags = timeline.redFlagPeriods
+    .map(({ calledAtInSeconds }) => calledAtInSeconds)
+    .filter((seconds) =>
+      raceAt(timeline, seconds).running.some(({ car }) => car.entry.driverId === playerDriverId),
+    );
+  return [...pitChoicesInSeconds(timeline, paths, playerDriverId), ...redFlags].sort(
+    (a, b) => a - b,
+  );
 }
 
 /**

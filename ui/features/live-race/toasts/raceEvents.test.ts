@@ -6,6 +6,7 @@ import { penaltyEventsOf } from '../timeline/penalties';
 import { raceEventsOf, SOON_BEATEN_IN_SECONDS } from './raceEvents';
 import { rainEventsOf } from '../timeline/rain';
 import type { RaceTimeline } from '../timeline/raceTimeline';
+import type { RedFlagPeriod } from '../timeline/redFlagPeriods';
 import type { SafetyCarPeriod } from '../timeline/safetyCarPeriods';
 import { teamMessagesOf } from '../timeline/weatherCalls';
 
@@ -25,8 +26,10 @@ beforeEach(() => {
   vi.mocked(teamMessagesOf).mockReturnValue([]);
 });
 
-const timelineWith = (safetyCarPeriods: readonly SafetyCarPeriod[]) =>
-  ({ safetyCarPeriods }) as unknown as RaceTimeline;
+const timelineWith = (
+  safetyCarPeriods: readonly SafetyCarPeriod[],
+  redFlagPeriods: readonly Partial<RedFlagPeriod>[] = [],
+) => ({ laps: 6, safetyCarPeriods, redFlagPeriods }) as unknown as RaceTimeline;
 const fastestLap = (lap: number, timeInSeconds: number) => ({
   id: `fastest ${lap}`,
   driverId: 'ana',
@@ -77,6 +80,7 @@ const period = (staysToFlag: boolean): SafetyCarPeriod => ({
   lastLapStartsAtInSeconds: 345,
   endsAtInSeconds: 525,
   staysToFlag,
+  endsInRedFlag: false,
 });
 
 it('tells the safety car right after what brought it out, then the green flag', () => {
@@ -94,6 +98,27 @@ it('tells the safety car right after what brought it out, then the green flag', 
   ]);
   /* Out to the flag, there is no racing to go back to. */
   expect(eventsOf(true)).toHaveLength(2);
+});
+
+it('tells a red flag and the restart, and no green flag for the safety car it took over from', () => {
+  vi.mocked(raceIncidentsOf).mockReturnValue([
+    { id: 'crash', title: 'Crash', lap: 2, timeInSeconds: 180, cars: [] },
+  ]);
+  vi.mocked(fastestLapsOf).mockReturnValue([]);
+  const redFlag = {
+    calledOnLap: 2,
+    calledAtInSeconds: 180,
+    stoppedAfterLap: 3,
+    restartsAtInSeconds: 400,
+  };
+  const takenOver = { ...period(false), endsAtInSeconds: 180, endsInRedFlag: true };
+
+  expect(raceEventsOf(timelineWith([takenOver], [redFlag]), wetTrack)).toMatchObject([
+    { safetyCar: 'called', timeInSeconds: 150 },
+    { id: 'crash' },
+    { redFlag: 'called', lap: 3, timeInSeconds: 180 },
+    { redFlag: 'restart', lap: 4, lapsLeft: 3, timeInSeconds: 400 },
+  ]);
 });
 
 it('tells of the cars the leader laps among the rest', () => {

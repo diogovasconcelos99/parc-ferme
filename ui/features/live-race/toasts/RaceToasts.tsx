@@ -7,7 +7,7 @@ import type { RaceIncident } from './incidents';
 import type { LiveRaceRow, StopCosts } from '../liveRaceView';
 import type { PenaltyEvent } from '../timeline/penalties';
 import { subscribeToEvents, type PreciseRaceTime } from '../timeline/raceClock';
-import type { RaceEvent, SafetyCarEvent } from './raceEvents';
+import type { RaceEvent, RedFlagEvent, SafetyCarEvent } from './raceEvents';
 import type { RainEvent } from '../timeline/rain';
 import type { TeamMessage } from '../timeline/weatherCalls';
 import { TRACK_CONDITION_NAMES } from '../../../shared/trackCondition';
@@ -116,6 +116,7 @@ function RaceToast({
   }, [id, paused, onExpire]);
 
   if ('safetyCar' in event) return <SafetyCarToast event={event} stopCosts={stopCosts} />;
+  if ('redFlag' in event) return <RedFlagToast event={event} />;
   if ('rainsUntilLap' in event) return <RainToast rain={event} />;
   if ('message' in event) return <TeamMessageToast teamMessage={event} />;
   if ('penaltyInSeconds' in event) return <PenaltyToast penalty={event} rows={rows} />;
@@ -142,6 +143,21 @@ function SafetyCarToast({
   ) : (
     <Toast title="Green flag" titleClassName={styles.greenFlag} lap={lap}>
       Boxing costs {stopCosts.racing} again
+    </Toast>
+  );
+}
+
+/* Like the safety car's, it leaves what brought it out to the toast under it. */
+function RedFlagToast({ event: { redFlag, lap, lapsLeft } }: { readonly event: RedFlagEvent }) {
+  return redFlag === 'called' ? (
+    <Toast title="Red flag" titleClassName={styles.redFlag} lap={lap}>
+      <span className={styles.sentences}>
+        The race stops at the end of this lap. New tyres are free until the restart.
+      </span>
+    </Toast>
+  ) : (
+    <Toast title="Restart" titleClassName={styles.greenFlag} lap={lap}>
+      Standing start, {lapsLeft} {lapsLeft === 1 ? 'lap' : 'laps'} left
     </Toast>
   );
 }

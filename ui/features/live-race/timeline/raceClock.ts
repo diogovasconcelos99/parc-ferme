@@ -113,14 +113,15 @@ export interface RaceClock {
  * Runs the race clock from the start, paused, at 1x. While playing, each animation frame moves it
  * on by the screen time since the last frame, and it stops at the finish. At each of
  * `slowDownsAtInSeconds`, in order, it goes on at 1x until the player picks another speed: a frame
- * never moves past one, so nothing after it is missed at a higher speed. The screen is drawn again
- * only when the clock passes one of `momentsInSeconds`, not on every frame; what reads
+ * never moves past one, so nothing after it is missed at a higher speed. At each of
+ * `pausesAtInSeconds` it pauses, until the player presses Play. The screen is drawn again only when the clock passes one of `momentsInSeconds`, not on every frame; what reads
  * `preciseTime` through `usePreciseRaceTime` is drawn again on every frame.
  */
 export function useRaceClock(
   momentsInSeconds: readonly number[],
   finishInSeconds: number,
   slowDownsAtInSeconds: readonly number[],
+  pausesAtInSeconds: readonly number[],
 ): RaceClock {
   const [playing, setPlaying] = useState(false);
   const [started, setStarted] = useState(false);
@@ -145,17 +146,20 @@ export function useRaceClock(
         speed: speedNow,
         finishInSeconds,
       });
-      const slowDownAtInSeconds = slowDownsAtInSeconds.find(
-        (atInSeconds) => atInSeconds > previousInSeconds && atInSeconds <= nextInSeconds,
-      );
-      if (slowDownAtInSeconds !== undefined) {
+      const firstPassed = (timesInSeconds: readonly number[]) =>
+        timesInSeconds.find(
+          (atInSeconds) => atInSeconds > previousInSeconds && atInSeconds <= nextInSeconds,
+        ) ?? Infinity;
+      const slowDownAtInSeconds = firstPassed(slowDownsAtInSeconds);
+      const pauseAtInSeconds = firstPassed(pausesAtInSeconds);
+      const raceTimeInSeconds = Math.min(slowDownAtInSeconds, pauseAtInSeconds, nextInSeconds);
+      if (slowDownAtInSeconds === raceTimeInSeconds) {
         speedNow = SLOWED_SPEED;
         setSpeed(SLOWED_SPEED);
       }
-      const raceTimeInSeconds = slowDownAtInSeconds ?? nextInSeconds;
       preciseClock.moveTo(raceTimeInSeconds);
       setShownTimeInSeconds(latestMoment(momentsInSeconds, raceTimeInSeconds));
-      if (raceTimeInSeconds >= finishInSeconds) {
+      if (raceTimeInSeconds >= finishInSeconds || pauseAtInSeconds === raceTimeInSeconds) {
         setPlaying(false);
         return;
       }
@@ -163,7 +167,15 @@ export function useRaceClock(
     };
     frame = requestAnimationFrame(onFrame);
     return () => cancelAnimationFrame(frame);
-  }, [playing, speed, momentsInSeconds, finishInSeconds, slowDownsAtInSeconds, preciseClock]);
+  }, [
+    playing,
+    speed,
+    momentsInSeconds,
+    finishInSeconds,
+    slowDownsAtInSeconds,
+    pausesAtInSeconds,
+    preciseClock,
+  ]);
 
   return {
     shownTimeInSeconds,

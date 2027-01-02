@@ -79,6 +79,8 @@ export function weatherCallsOf(
     if (stop?.lap !== lap || lap > lastLap) return [];
     const car = race.cars.find(({ entry }) => entry.driverId === playerDriverId);
     const from = car && currentCompound(car);
+    /* No car can box from a red flag to the restart. */
+    if (race.redFlag && car && car.raceTimeInSeconds >= race.redFlag.calledAtInSeconds) return [];
     if (!from || car.retiredOnLap !== null || !isChangeForWeather(from, stop.compound)) return [];
     const isCalled = calls.some((call) => call.lap === lap);
     const isSafetyCarsLap = race.safetyCar?.firstPitEntryLaps[playerDriverId] === lap;

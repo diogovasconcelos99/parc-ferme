@@ -56,6 +56,10 @@
   color: var(--color-positive);
 }
 
+.redFlag {
+  color: var(--color-negative);
+}
+
 .blueFlag {
   color: var(--color-blue-flag);
 }

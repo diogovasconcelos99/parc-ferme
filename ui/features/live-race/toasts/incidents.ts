@@ -40,7 +40,7 @@ const RETIREMENT_CAUSES: Readonly<Record<keyof typeof TIME_LOSS_TITLES, Retireme
 
 /** Every incident of a race that cost a car time or its race, in the order they happen on screen. */
 export function raceIncidentsOf(timeline: RaceTimeline): readonly RaceIncident[] {
-  const contactsAndErrors = timeline.raceStates.flatMap((state) =>
+  const contactsAndErrors = timeline.lapEndStates.flatMap((state) =>
     lapIncidentsOf(state)
       .filter(({ harmedCars }) => harmedCars.length > 0)
       .map(({ kind, timeInSeconds, harmedCars }) =>

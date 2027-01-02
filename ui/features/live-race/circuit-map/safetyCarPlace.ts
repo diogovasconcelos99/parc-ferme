@@ -6,7 +6,7 @@
  */
 import { pointAtDistance, type CircuitPaths } from './circuitPaths';
 import type { MapPoint } from './geometry';
-import type { CarTimeline, RaceTimeline } from '../timeline/raceTimeline';
+import { lapStartInSeconds, type CarTimeline, type RaceTimeline } from '../timeline/raceTimeline';
 import { safetyCarAt } from '../timeline/safetyCarPeriods';
 
 /* How far ahead of the leader it runs, in grid units: right in front, where the two may just touch. */
@@ -72,5 +72,5 @@ function leaderLapEndInSeconds(cars: readonly CarTimeline[], lap: number): numbe
 
 /* When the first car starts a lap. Infinity when none does. */
 function leaderLapStartInSeconds(cars: readonly CarTimeline[], lap: number): number {
-  return Math.min(...cars.map((car) => car.lineTimesInSeconds[lap - 1] ?? Infinity));
+  return Math.min(...cars.map((car) => lapStartInSeconds(car, lap) ?? Infinity));
 }

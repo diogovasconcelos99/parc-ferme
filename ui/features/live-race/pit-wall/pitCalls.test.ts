@@ -3,9 +3,15 @@ import { fakeCircuitOutline } from '../../../testing/fakeCircuitOutline';
 import { fakeCircuitRaceLaps } from '../../../testing/fakeCircuitRaceLaps';
 import { fakeLappedRaceLaps } from '../../../testing/fakeLappedRaceLaps';
 import { fakeSafetyCarRaceLaps } from '../../../testing/fakeSafetyCarRaceLaps';
+import { fakeRedFlagRaceLaps } from '../../../testing/fakeRedFlagRaceLaps';
 import { pitEntryAtInSeconds } from '../circuit-map/carPlaces';
 import { circuitPathsOf } from '../circuit-map/circuitPaths';
-import { nextCallAt, playerPitEntriesInSeconds, pitChoicesInSeconds } from './pitCalls';
+import {
+  nextCallAt,
+  playerPitEntriesInSeconds,
+  pitChoicesInSeconds,
+  slowDownsInSeconds,
+} from './pitCalls';
 import { raceTimelineOf, type TimelineDamage } from '../timeline/raceTimeline';
 
 /*
@@ -139,5 +145,22 @@ describe('playerPitEntriesInSeconds', () => {
   it('lists every time the player’s car reaches the pit entry, in order', () => {
     expect(playerPitEntriesInSeconds(timeline, paths, 'ana')).toEqual([90.625, 190.625, 290.625]);
     expect(playerPitEntriesInSeconds(timeline, paths, 'nobody')).toEqual([]);
+  });
+});
+
+describe('with a red flag', () => {
+  const stopped = raceTimelineOf(fakeRedFlagRaceLaps);
+
+  it('takes no call from the red flag to the restart', () => {
+    const lapsAt = [149, 150, 229, 230].map(
+      (seconds) => nextCallAt(stopped, paths, 'bea', seconds)?.lap,
+    );
+
+    expect(lapsAt).toEqual([2, undefined, undefined, 3]);
+  });
+
+  it('slows the race down as it is called, unless the player is out', () => {
+    expect(slowDownsInSeconds(stopped, paths, 'bea')).toEqual([150]);
+    expect(slowDownsInSeconds(stopped, paths, 'carl')).toEqual([]);
   });
 });

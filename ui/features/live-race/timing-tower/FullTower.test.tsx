@@ -35,7 +35,7 @@ afterEach(cleanup);
 
 describe('FullTower', () => {
   it('says a car is in the box in place of both its interval and its gap', () => {
-    render(<FullTower rows={[row]} inBoxDriverIds={new Set(['ana'])} debug={false} />);
+    render(<FullTower rows={[row]} inPitLane={new Map([['ana', 'stop']])} debug={false} />);
 
     /* The last three cells: interval, gap and the flag's. */
     expect(rowCells('ANA').slice(-3)).toEqual(['IN BOX', 'IN BOX', '']);

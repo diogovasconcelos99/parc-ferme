@@ -78,12 +78,12 @@ export function rainyLapsOf({ startsAtLap, endsAtLap }: RainSpell): {
  * forecast has it. Rain from before the race is not told, nor any after the last car has retired.
  */
 export function rainEventsOf(timeline: RaceTimeline, wetTrack: WetTrack): readonly RainEvent[] {
-  const { laps, raceStates } = timeline;
+  const { laps, raceStates, lapEndStates } = timeline;
   const forecast = raceForecastOf(timeline);
   return rainSpellsOf(forecast, laps).flatMap((spell) => {
     const { first, last } = rainyLapsOf(spell);
     const lapStart = lapEndInSeconds(raceStates, first - 1);
-    const lapEnd = lapEndInSeconds(raceStates, first);
+    const lapEnd = lapEndInSeconds(lapEndStates, first);
     if (spell.startsAtLap === 0 || lapStart === null || lapEnd === null) return [];
 
     let wettest = trackConditionOf(wetnessOnLap(forecast, first), wetTrack);

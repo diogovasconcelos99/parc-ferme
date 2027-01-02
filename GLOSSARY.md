@@ -184,12 +184,15 @@ Terms for the race model of Milestone 4. The code takes them up as that mileston
   Never for a mechanical failure, nor with the leader on the last lap. A crash can also stop the race when the
   safety car has just come out for an earlier one on the same lap. From the
   crash every car keeps to the **yellow flag pace** and nobody passes. The race stops at the end of
-  the lap the leader is on, when every car drives into the pit lane. `[racing]`
+  the lap the leader is on, when every car drives into the pit lane. In the live race it slows the
+  playback to 1x, and nobody may box from then until the **restart**. `[racing]`
 - **Race suspension**: the race standing still after a red flag, with the cars in the pit lane in the
   order they arrived. It adds no race time. Lapped cars get their laps back, and each car can change
-  tyres for free. That is no pit stop: it costs no time and serves no penalty. `[racing]`
+  tyres for free. That is no pit stop: it costs no time and serves no penalty. The live race shows
+  the new tyres only from the restart. `[racing]`
 - **Restart**: the standing start after a race suspension, in the order the cars arrived in the pit
-  lane, for the laps still to run. `[racing]`
+  lane, for the laps still to run. The live race pauses with the cars on the grid, as at the
+  start, until the player presses Play. `[racing]`
 - **Restart plan**: what a team plans in a race suspension for the rest of the race: the tyre to restart
   on, which can be the set on the car, and the stops after it. Teams pick at random among plans close
   to the quickest, as before the race. `[racing]`

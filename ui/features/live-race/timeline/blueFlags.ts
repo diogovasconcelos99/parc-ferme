@@ -5,6 +5,7 @@
  */
 import type { BlueFlag } from '../../../../engine';
 import { raceAt, type RaceTimeline } from './raceTimeline';
+import { redFlagAt } from './redFlagPeriods';
 import { safetyCarAt } from './safetyCarPeriods';
 
 /** A car being lapped. */
@@ -33,11 +34,14 @@ export const BLUE_FLAG_SHOWN_FOR_IN_SECONDS = 10;
 /* Laps from the start of the flag's own in which the other car goes past, or it never does. */
 const LAPS_TO_GO_PAST = 2;
 
-type Lapped = Pick<RaceTimeline, 'raceStates' | 'cars' | 'timingPointsPerLap' | 'safetyCarPeriods'>;
+type Lapped = Pick<
+  RaceTimeline,
+  'raceStates' | 'cars' | 'timingPointsPerLap' | 'safetyCarPeriods' | 'redFlagPeriods'
+>;
 
 /**
  * Every car shown a blue flag and then lapped, in the order it happens. A car the other never gets
- * past, or only with the safety car out, is left out.
+ * past, or only with the safety car or a red flag out, is left out.
  */
 export function lappingsOf(timeline: Lapped): readonly Lapping[] {
   return timeline.raceStates
@@ -83,7 +87,7 @@ export function lappedByLeaderEventsOf(timeline: RaceTimeline): readonly LappedB
  * timing points, both go at an even pace.
  */
 function lappingOf(
-  { cars, timingPointsPerLap, safetyCarPeriods }: Lapped,
+  { cars, timingPointsPerLap, safetyCarPeriods, redFlagPeriods }: Lapped,
   { lappedDriverId, lappingDriverId, lap, lapsAhead }: BlueFlag,
 ): Lapping | null {
   const timesOf = (driverId: string) =>
@@ -108,6 +112,7 @@ function lappingOf(
       const startInSeconds = before?.lappedInSeconds ?? lappedInSeconds;
       const timeInSeconds = startInSeconds + share * (lappedInSeconds - startInSeconds);
       if (safetyCarAt(safetyCarPeriods, timeInSeconds)) return null;
+      if (redFlagAt(redFlagPeriods, timeInSeconds)) return null;
       /* The stretch it goes past on ends at `point`. */
       const lappedCarLap = Math.max(lap, Math.ceil(point / timingPointsPerLap));
       return {

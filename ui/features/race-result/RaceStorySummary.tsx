@@ -6,7 +6,8 @@ import styles from './RaceStorySummary.module.css';
 /** The player's race above the full result: a headline and a figure for each part of it. */
 export function RaceStorySummary({ story }: { readonly story: RaceStory }) {
   const { headline, result, points, teammate, stints } = story;
-  const stops = stints.length - 1;
+  /* A set fitted in a race suspension is no pit stop. */
+  const stops = stints.slice(1).filter((stint) => !stint.fittedInSuspension).length;
 
   return (
     <section className={styles.story} aria-label="Your race">
@@ -33,7 +34,8 @@ export function RaceStorySummary({ story }: { readonly story: RaceStory }) {
                 {index > 0 && ' '}
                 {/* A stop wraps as a whole: its lap stays with the tyre it was for. */}
                 <span className={styles.leg}>
-                  {index > 0 && `→ box on lap ${lapsIn(stints.slice(0, index))} → `}
+                  {index > 0 &&
+                    `→ ${stint.fittedInSuspension ? 'red flag' : 'box'} on lap ${lapsIn(stints.slice(0, index))} → `}
                   <CompoundBadge compound={stint.compound} />
                 </span>
               </Fragment>

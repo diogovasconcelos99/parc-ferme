@@ -60,7 +60,7 @@ describe('useRaceClock', () => {
   });
 
   it('tells what subscribes to the precise time on every frame, between moments too', () => {
-    const { result } = renderHook(() => useRaceClock(moments, 10, NEVER));
+    const { result } = renderHook(() => useRaceClock(moments, 10, NEVER, NEVER));
     const onMove = vi.fn();
     result.current.preciseTime.subscribe(onMove);
 
@@ -73,7 +73,7 @@ describe('useRaceClock', () => {
   });
 
   it('keeps the shown time on moments, and the precise time to the frame', () => {
-    const { result } = renderHook(() => useRaceClock(moments, 10, NEVER));
+    const { result } = renderHook(() => useRaceClock(moments, 10, NEVER, NEVER));
 
     act(() => result.current.play());
     afterMilliseconds(6_000);
@@ -83,7 +83,7 @@ describe('useRaceClock', () => {
   });
 
   it('stops telling once unsubscribed, and keeps the same precise time across draws', () => {
-    const { result, rerender } = renderHook(() => useRaceClock(moments, 10, NEVER));
+    const { result, rerender } = renderHook(() => useRaceClock(moments, 10, NEVER, NEVER));
     const { preciseTime } = result.current;
     const onMove = vi.fn();
     const unsubscribe = preciseTime.subscribe(onMove);
@@ -98,7 +98,7 @@ describe('useRaceClock', () => {
   });
 
   it('draws a reader of the precise time again as the clock moves', () => {
-    const clock = renderHook(() => useRaceClock(moments, 10, NEVER));
+    const clock = renderHook(() => useRaceClock(moments, 10, NEVER, NEVER));
     const reader = renderHook(() => usePreciseRaceTime(clock.result.current.preciseTime));
     expect(reader.result.current).toBe(0);
 
@@ -109,7 +109,7 @@ describe('useRaceClock', () => {
   });
 
   it('jumps to the finish and stops there, saying it skipped', () => {
-    const { result } = renderHook(() => useRaceClock(moments, 10, NEVER));
+    const { result } = renderHook(() => useRaceClock(moments, 10, NEVER, NEVER));
     const onMove = vi.fn();
     result.current.preciseTime.subscribe(onMove);
 
@@ -123,10 +123,27 @@ describe('useRaceClock', () => {
     expect(onMove).toHaveBeenLastCalledWith(true);
   });
 
+  it('pauses at a moment to pause at, until Play is pressed, and keeps its speed', () => {
+    const pauses = [4];
+    const { result } = renderHook(() => useRaceClock([4, 100], 100, NEVER, pauses));
+    const now = () => result.current.preciseTime.raceTimeInSeconds();
+    act(() => result.current.chooseSpeed(8));
+    act(() => result.current.play());
+
+    afterMilliseconds(60_000);
+    expect(now()).toBe(4);
+    expect(result.current).toMatchObject({ speed: 8, playing: false, shownTimeInSeconds: 4 });
+    act(() => result.current.play());
+    afterMilliseconds(1_000);
+
+    expect(now()).toBeGreaterThan(8);
+    expect(result.current.playing).toBe(true);
+  });
+
   describe('with a moment to slow down at', () => {
     const slowDowns = [4];
     const playingAt = (speed: 1 | 32) => {
-      const { result } = renderHook(() => useRaceClock([4, 100], 100, slowDowns));
+      const { result } = renderHook(() => useRaceClock([4, 100], 100, slowDowns, NEVER));
       act(() => result.current.chooseSpeed(speed));
       act(() => result.current.play());
       return result;

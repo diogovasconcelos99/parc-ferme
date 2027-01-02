@@ -1,9 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
+import { fakeRedFlagRaceLaps } from '../../../testing/fakeRedFlagRaceLaps';
 import { overtakingSpotsOf, pitEntryAtOf } from '../../../../engine';
 import { fakeCircuitRaceLaps, fakeCrashRaceLaps } from '../../../testing/fakeCircuitRaceLaps';
 import { fakeRaceLaps } from '../../../testing/fakeRaceLaps';
 import { fakeSafetyCarRaceLaps } from '../../../testing/fakeSafetyCarRaceLaps';
-import { hasTakenFlag, raceAt, raceTimelineOf } from './raceTimeline';
+import {
+  hasTakenFlag,
+  raceAt,
+  raceTimelineOf,
+  carStateAt,
+  lapStartInSeconds,
+  pointTimeAt,
+} from './raceTimeline';
 
 vi.mock('../../../../engine');
 
@@ -202,5 +210,40 @@ describe('a car that retires', () => {
       lastLapEndsAtInSeconds: 204,
       stopped: { share: 0.5, clearedAtInSeconds: 254 },
     });
+  });
+});
+
+describe('a race with a red flag', () => {
+  const stopped = raceTimelineOf(fakeRedFlagRaceLaps);
+  const bea = stopped.cars.find(({ entry }) => entry.driverId === 'bea');
+  if (!bea) throw new Error('Bea is in the fake race');
+
+  it('ends the lap as each car comes in, and starts the next one from the restart', () => {
+    expect(bea.lineTimesInSeconds).toEqual([2, 102, 230, 331, 432]);
+    expect([1, 2, 3, 4].map((lap) => lapStartInSeconds(bea, lap))).toEqual([2, 102, 230.5, 331]);
+    expect(raceAt(stopped, 220).running.map(({ lapsCompleted }) => lapsCompleted)).toEqual([2, 1]);
+  });
+
+  it('keeps the old tyres until the restart, when every car has its new ones', () => {
+    const stopsAt = (seconds: number) => carStateAt(bea, 2, seconds)?.stopsMade;
+
+    expect(stopsAt(229.9)).toEqual([]);
+    expect(stopsAt(230)).toEqual([{ lap: 2, compound: 'medium', duringSuspension: true }]);
+    expect(bea.inLaps).toEqual([]);
+  });
+
+  it('measures the gaps at that line from the restart once the race is on again', () => {
+    expect(pointTimeAt(stopped, bea, 2, 229.9)).toBe(230);
+    expect(pointTimeAt(stopped, bea, 2, 230)).toBe(230.5);
+    expect(pointTimeAt(stopped, bea, 3, 400)).toBe(331);
+  });
+
+  it('draws the screen again at the call, the restart and when that is no longer news', () => {
+    expect(stopped.momentsInSeconds).toEqual(expect.arrayContaining([150, 230, 236]));
+  });
+
+  it('has a crashed car cleared away by the restart', () => {
+    const [carl] = stopped.cars.filter(({ stopped: place }) => place !== null);
+    expect(carl?.stopped).toEqual({ share: 0.5, clearedAtInSeconds: 230 });
   });
 });

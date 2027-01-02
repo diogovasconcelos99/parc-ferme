@@ -49,7 +49,7 @@ export function fightBacksOf({
   const passes = timeline.passes.filter(
     (pass) => pass.lap === lap && pass.attackerTimeInSeconds <= raceTimeInSeconds,
   );
-  const afterLap = timeline.raceStates[lap];
+  const afterLap = timeline.lapEndStates[lap];
   const incidents = (afterLap ? lapIncidentsOf(afterLap) : []).filter(
     ({ kind, timeInSeconds }) => endsFightBack(kind) && timeInSeconds <= raceTimeInSeconds,
   );

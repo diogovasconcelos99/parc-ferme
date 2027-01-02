@@ -22,11 +22,16 @@
 }
 
 /* Under the track and wider than it, so only its edges show. */
-.yellowEdges {
+.yellowEdges,
+.redEdges {
   fill: none;
   stroke: var(--color-warning);
   stroke-width: 24;
   stroke-linejoin: round;
+}
+
+.redEdges {
+  stroke: var(--color-red-flag);
 }
 
 .pitLane {

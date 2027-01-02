@@ -15,6 +15,7 @@ import {
 } from '../../../../engine';
 import { damagesOf } from './damage';
 import {
+  lapStartInSeconds,
   momentsOf,
   type CarTimeline,
   type RaceTimeline,
@@ -50,7 +51,7 @@ export function withTimingPoints(
 ): RaceTimeline {
   const cached = cache.get(timeline);
   if (cached) return cached;
-  const lapTimes = timeline.raceStates.slice(1).map((after, index) => {
+  const lapTimes = timeline.lapEndStates.slice(1).map((after, index) => {
     const before = timeline.raceStates[index] ?? after;
     return lapTimingPointsOf(before, after, sectorEnds, balance);
   });
@@ -60,11 +61,11 @@ export function withTimingPoints(
     timingTimesInSeconds: timingTimesOf(car, lapTimes, shares),
     pitLossesInSeconds: pitLossesOf(timeline, car, balance),
   }));
-  const timeLosses = timeline.raceStates.flatMap((state) =>
+  const timeLosses = timeline.lapEndStates.flatMap((state) =>
     lapTimeLossesOf(state).map((loss) => ({ ...loss, lap: state.lapsCompleted })),
   );
   const passes = passesOf(timeline, cars, shares, timeLosses);
-  const damages = damagesOf(timeline.raceStates, balance.damage);
+  const damages = damagesOf(timeline.lapEndStates, balance.damage);
   const timed = {
     ...timeline,
     timingPointsPerLap: TIMING_POINTS_PER_LAP,
@@ -73,7 +74,7 @@ export function withTimingPoints(
     passes,
     timeLosses,
     damages,
-    momentsInSeconds: momentsOf(cars, passes, timeline.safetyCarPeriods, damages),
+    momentsInSeconds: momentsOf(cars, { ...timeline, passes, damages }),
   };
   cache.set(timeline, timed);
   return timed;
@@ -108,7 +109,7 @@ function timingTimesOf(
    * last point before where it stops, and the points past that are never reached.
    */
   if (car.lastLapEndsAtInSeconds !== null) {
-    const lapStart = times.at(-1) ?? 0;
+    const lapStart = lapStartInSeconds(car, car.lineTimesInSeconds.length) ?? 0;
     const lapInSeconds = car.lastLapEndsAtInSeconds - lapStart;
     times.push(...shares.slice(0, -1).map((share) => lapStart + lapInSeconds * share));
   }
@@ -117,13 +118,13 @@ function timingTimesOf(
 
 /* Every pass of the race, placed among the timing points. */
 function passesOf(
-  { raceStates }: RaceTimeline,
+  { lapEndStates }: RaceTimeline,
   cars: readonly CarTimeline[],
   shares: readonly number[],
   timeLosses: readonly TimelineTimeLoss[],
 ): TimelinePass[] {
   const carsById = new Map(cars.map((car) => [car.entry.driverId, car]));
-  return raceStates.slice(1).flatMap((after, index) => {
+  return lapEndStates.slice(1).flatMap((after, index) => {
     const lap = index + 1;
     return lapPassesOf(after).map((pass): TimelinePass => {
       const approachShare = Math.max(pass.share - APPROACH_SHARE, 0);
@@ -171,7 +172,9 @@ function timeAtShare(
   const next = shares.findIndex((point) => point >= share);
   let fromShare = shares[next - 1] ?? 0;
   let toShare = shares[next] ?? 1;
-  let fromTime = car?.timingTimesInSeconds[first + next] ?? 0;
+  let fromTime =
+    (car && (next === 0 ? lapStartInSeconds(car, lap) : car.timingTimesInSeconds[first + next])) ??
+    0;
   let toTime = car?.timingTimesInSeconds[first + next + 1] ?? fromTime;
   if (pass.share < toShare) {
     toShare = pass.share;

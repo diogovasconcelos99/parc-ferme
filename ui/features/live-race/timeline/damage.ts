@@ -11,7 +11,12 @@ import {
   type Career,
   type RaceState,
 } from '../../../../engine';
-import type { CarTimeline, RaceTimeline, TimelineDamage } from './raceTimeline';
+import {
+  carStateAt,
+  type CarTimeline,
+  type RaceTimeline,
+  type TimelineDamage,
+} from './raceTimeline';
 
 type DamageBalance = Career['world']['balance']['damage'];
 
@@ -131,7 +136,7 @@ export function damageAt(
     )
     .reduce<CarDamage | null>(
       (total, { damage }) => withDamage(total, damage),
-      car.lapStates[lapsCompleted]?.damage ?? null,
+      carStateAt(car, lapsCompleted, raceTimeInSeconds)?.damage ?? null,
     );
 }
 

@@ -4,10 +4,10 @@
  */
 import { TIMING_POINTS_PER_SECTOR } from '../../../../engine';
 import { NO_VALUE } from '../../../shared/format';
-import type { CarTimeline, RaceTimeline } from '../timeline/raceTimeline';
+import { lapStartInSeconds, type CarTimeline, type RaceTimeline } from '../timeline/raceTimeline';
 import { isSlowedLap } from '../timeline/safetyCarPeriods';
 
-/** How a sector time compares with those set so far, unless the safety car slowed it. */
+/** How a sector time compares with those set so far, unless the safety car or a red flag slowed it. */
 export type SectorMark = 'race-best' | 'personal-best' | 'neutral' | 'slowed';
 
 export interface SectorCell {
@@ -38,7 +38,7 @@ interface Runner {
  * Each running car's three sector cells, by driver id. Empty cells for a timeline without sector
  * timing points. The cars that broke down keep the bests they set, but the sectors of the lap a
  * car broke down on count towards none: its times are estimates. Neither does a sector the safety
- * car slowed any part of. A race's best only equalled stays with whoever set it first.
+ * car or a red flag slowed any part of. A race's best only equalled stays with whoever set it first.
  */
 export function sectorCellsOf(
   running: readonly Runner[],
@@ -46,13 +46,14 @@ export function sectorCellsOf(
   {
     timingPointsPerLap,
     safetyCarPeriods,
-  }: Pick<RaceTimeline, 'timingPointsPerLap' | 'safetyCarPeriods'>,
+    redFlagPeriods,
+  }: Pick<RaceTimeline, 'timingPointsPerLap' | 'safetyCarPeriods' | 'redFlagPeriods'>,
 ): (driverId: string) => readonly SectorCell[] {
   const cells = new Map<string, readonly SectorCell[]>();
   if (timingPointsPerLap === TIMING_POINTS_PER_SECTOR * SECTORS) {
     const isSlowed = (car: CarTimeline, index: number) =>
       isSlowedLap(
-        safetyCarPeriods,
+        { safetyCarPeriods, redFlagPeriods },
         Math.floor(index / SECTORS) + 1,
         sectorEndInSeconds(car, index),
       );
@@ -130,8 +131,9 @@ function sectorsPassed({ pointsPassed }: Runner): number {
  * add up to the lap time shown beside them.
  */
 function sectorMilliseconds(car: CarTimeline, index: number): number {
-  const lapStart = sectorEndInSeconds(car, index - (index % SECTORS) - 1);
+  const lapStart = lapStartInSeconds(car, Math.floor(index / SECTORS) + 1) ?? 0;
   const millisecondsIntoLap = (sectorIndex: number) =>
     Math.round((sectorEndInSeconds(car, sectorIndex) - lapStart) * 1000);
-  return millisecondsIntoLap(index) - millisecondsIntoLap(index - 1);
+  const isFirst = index % SECTORS === 0;
+  return millisecondsIntoLap(index) - (isFirst ? 0 : millisecondsIntoLap(index - 1));
 }

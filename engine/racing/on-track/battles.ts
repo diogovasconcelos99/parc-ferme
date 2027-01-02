@@ -98,8 +98,8 @@ export interface SafetyCarCall<Run> {
 export interface BattleLap<Run extends BattleRun> {
   /** The cars still running: those not pitting, in their order at the line, then those pitting. */
   readonly finishers: readonly Run[];
-  /** Each car's race time at each spot, by grid slot. */
-  readonly spotTimesInSeconds: ReadonlyMap<number, readonly number[]>;
+  /** Each car's race time at each spot, by grid slot. Undefined for a car not on the lap. */
+  readonly spotTimesInSeconds: readonly (readonly number[] | undefined)[];
   /** Every pass and denied pass of the lap, in the order they happened. */
   readonly moves: readonly OvertakingMove[];
   /** The lap's contacts and errors, in the order they happened. */
@@ -112,7 +112,7 @@ export interface BattleLap<Run extends BattleRun> {
    */
   readonly lostTimesInSeconds: ReadonlyMap<number, number>;
   /** The fight-backs still on after the lap, by grid slot. */
-  readonly fightBacks: ReadonlyMap<number, FightBack>;
+  readonly fightBacks: readonly (FightBack | undefined)[];
 }
 
 /* A car over one stretch: one object a car for the whole lap, set again for each stretch. */
@@ -606,22 +606,25 @@ export function runBattleLap<Run extends BattleRun>({
     run.finishInSeconds = finishInSeconds + run.pitLossInSeconds;
     finishers.push(run);
   }
-  const spotTimesInSeconds = new Map<number, readonly number[]>();
+  /* Lists by grid slot, as a map for every lap is slower. */
+  let slots = 0;
+  for (const { car } of runs) slots = Math.max(slots, car.gridSlot + 1);
+  const spotTimesInSeconds = new Array<readonly number[] | undefined>(slots).fill(undefined);
   for (const stretch of order) {
-    spotTimesInSeconds.set(stretch.car.gridSlot, stretch.spotTimesInSeconds);
+    spotTimesInSeconds[stretch.car.gridSlot] = stretch.spotTimesInSeconds;
   }
   for (const stretch of crashed) {
-    spotTimesInSeconds.set(stretch.car.gridSlot, stretch.spotTimesInSeconds);
+    spotTimesInSeconds[stretch.car.gridSlot] = stretch.spotTimesInSeconds;
   }
   /*
    * A fight-back that started on an earlier lap has used up one of its laps. A stop ends it, but only
    * from the pit entry: ending it any sooner would change what has already happened on the lap.
    */
-  const fightBacks = new Map<number, FightBack>();
+  const fightBacks: (FightBack | undefined)[] = [];
   for (const { run, car, fightBack, isFightBackNew } of order) {
     if (!fightBack || run.pitting) continue;
     const lapsLeft = isFightBackNew ? fightBack.lapsLeft : fightBack.lapsLeft - 1;
-    if (lapsLeft > 0) fightBacks.set(car.gridSlot, { ...fightBack, lapsLeft });
+    if (lapsLeft > 0) fightBacks[car.gridSlot] = { ...fightBack, lapsLeft };
   }
   return {
     fightBacks,

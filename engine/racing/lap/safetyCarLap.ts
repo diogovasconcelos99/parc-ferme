@@ -46,7 +46,7 @@ export function retiringCrashesOf(
     const gridSlot = race.cars.find(({ entry }) => entry.driverId === first.driverId)?.gridSlot;
     const spotIndex = spots.findIndex((spot) => spot.at === at);
     const spotTimeInSeconds =
-      gridSlot === undefined ? undefined : spotTimesInSeconds.get(gridSlot)?.[spotIndex];
+      gridSlot === undefined ? undefined : spotTimesInSeconds[gridSlot]?.[spotIndex];
     if (spotTimeInSeconds === undefined) return [];
     const happenedAtInSeconds = spotTimeInSeconds - first.lostTimeInSeconds;
     return [{ happenedAtInSeconds, carsRetired, incident }];

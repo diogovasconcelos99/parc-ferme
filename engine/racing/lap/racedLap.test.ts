@@ -131,12 +131,12 @@ describe('a raced lap with battles', () => {
   const settleAs = (changesOf: (runs: readonly BattleRun[]) => Partial<BattleLap<BattleRun>>) =>
     vi.mocked(runBattleLap).mockImplementationOnce((({ runs }: { runs: readonly BattleRun[] }) => ({
       finishers: runs,
-      spotTimesInSeconds: new Map(),
+      spotTimesInSeconds: [],
       moves: [],
       incidents: [],
       crashed: [],
       lostTimesInSeconds: new Map(),
-      fightBacks: new Map(),
+      fightBacks: [],
       ...changesOf(runs),
     })) as unknown as typeof runBattleLap);
   const retiring = (driverId: string, kind: Incident['kind'] = 'contact'): Incident => ({
@@ -152,7 +152,7 @@ describe('a raced lap with battles', () => {
       incidents,
       crashed: runs.filter(isOut),
       finishers: runs.filter((run) => !isOut(run)),
-      spotTimesInSeconds: new Map(runs.map(({ car }) => [car.gridSlot, [30]])),
+      spotTimesInSeconds: runs.map(() => [30]),
     };
   };
 
@@ -185,11 +185,8 @@ describe('a raced lap with battles', () => {
     const fightBack = { againstDriverId: 'a', lapsLeft: 3 };
     settleAs(() => ({
       moves: [move],
-      spotTimesInSeconds: new Map([
-        [0, [30]],
-        [1, [31]],
-      ]),
-      fightBacks: new Map([[1, fightBack]]),
+      spotTimesInSeconds: [[30], [31]],
+      fightBacks: [undefined, fightBack],
     }));
 
     advanceRacedLap(race, withBattles, {});

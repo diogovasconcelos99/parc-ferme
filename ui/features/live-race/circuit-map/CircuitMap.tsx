@@ -29,14 +29,17 @@ const DOT_RADIUS = 18;
 /* A blue flag's ring, clear of the dot, as team colours can be blue too. */
 const BLUE_FLAG_RING_RADIUS = DOT_RADIUS + 6;
 
+const NO_DRIVER_IDS: ReadonlySet<string> = new Set();
+
 /**
  * The circuit from above, with a dot for each running car where the race clock has it, in its
  * team's colours and labelled with its position. The player's is on top, with a pulse under every
- * dot to find it by. A car about to be lapped has a blue ring until the other is past. A car that retires is dimmed beside the track with a warning mark until it is
- * cleared away. While the safety car is out the track has yellow edges, and its marker leads the
- * queue. From a red flag to the restart the edges are red, and each car leaves the map as it gets to the
- * line in the pit lane. The outline is drawn once; only the dots move. Each dot names its position on
- * hover; the table beside it says the same for screen readers.
+ * dot to find it by. A car being lapped has a blue ring from before the other goes past until after.
+ * A car that retires is dimmed beside the track with a warning mark until it is cleared away. While
+ * the safety car is out the track has yellow edges, and its marker leads the queue. From a red flag to
+ * the restart the edges are red, and each car leaves the map as it gets to the line in the pit lane.
+ * The outline is drawn once; only the dots move. Each dot names its position on hover; the table
+ * beside it says the same for screen readers.
  */
 export function CircuitMap({ paths, timeline, preciseTime, playerDriverId }: CircuitMapProps) {
   const raceTimeInSeconds = usePreciseRaceTime(preciseTime);
@@ -46,7 +49,13 @@ export function CircuitMap({ paths, timeline, preciseTime, playerDriverId }: Cir
     [timeline],
   );
   const lappings = useMemo(() => lappingsOf(timeline), [timeline]);
-  const blueFlagged = blueFlaggedDriverIdsAt(lappings, raceTimeInSeconds);
+  const edges = redFlagAt(timeline.redFlagPeriods, raceTimeInSeconds)
+    ? 'red'
+    : safetyCarAt(timeline.safetyCarPeriods, raceTimeInSeconds)
+      ? 'yellow'
+      : null;
+  /* None with the safety car or a red flag out, even for a car only just lapped. */
+  const blueFlagged = edges ? NO_DRIVER_IDS : blueFlaggedDriverIdsAt(lappings, raceTimeInSeconds);
   /*
    * The leader after the cars it is passing, so it is on top; a car shown a blue flag over those, as
    * the one lapping it is so close that it would hide it; the player's car over every other.
@@ -58,11 +67,6 @@ export function CircuitMap({ paths, timeline, preciseTime, playerDriverId }: Cir
     .sort((first, second) => layerOf(first) - layerOf(second));
   const playerPlace = places.find(({ isPlayer }) => isPlayer);
   const stoppedCars = stoppedCarPlacesAt(timeline, paths, raceTimeInSeconds, playerDriverId);
-  const edges = redFlagAt(timeline.redFlagPeriods, raceTimeInSeconds)
-    ? 'red'
-    : safetyCarAt(timeline.safetyCarPeriods, raceTimeInSeconds)
-      ? 'yellow'
-      : null;
   const safetyCarPoint = safetyCarPlaceAt(timeline, paths, raceTimeInSeconds);
 
   return (

@@ -155,8 +155,10 @@ export function waveBlueFlags(
     );
     const lossOf = (lossInSeconds: number, role: 'lapped' | 'lapping') => {
       const draw = blueFlagDrawOf(race, lap, { lapped: lapped.car, lapping: lapping.car }, role);
-      const { lossVariation } = blueFlagBalance;
-      return lossInSeconds * (1 + lossVariation * (2 * floatAtDraw(race.seed, draw) - 1));
+      const { lossVariationInSeconds } = blueFlagBalance;
+      const variation = lossVariationInSeconds * (2 * floatAtDraw(race.seed, draw) - 1);
+      /* Letting a car by never gains either of them time. */
+      return Math.max(lossInSeconds + variation, 0);
     };
     const lappedCarLostTimeInSeconds = lossOf(blueFlagBalance.lappedCarLossInSeconds, 'lapped');
     addLoss(lapped, at, lappedCarLostTimeInSeconds);

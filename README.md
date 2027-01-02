@@ -140,9 +140,8 @@ flag, and one that retires stays beside the track, where it stopped, for about a
 drawn whole beside it. The table changes only as cars cross the line or break down, while the dots
 move on every frame.
 
-A car about to be lapped has a light blue ring on the map until the other car is past
-(`timeline/blueFlags.ts`). When the leader laps a car a toast says so, the lapped driver first: "STR
-lapped by NOR".
+A car being lapped has a light blue ring on the map, from 20 s of race time before the other car goes
+past until 10 s after (`timeline/blueFlags.ts`), though never with the safety car or a red flag out.
 
 With the safety car out, the header over the table says so, and when it goes in at the end of the lap.
 The track has yellow edges, and an SC marker waits at the end of the pit lane, leads the queue and goes

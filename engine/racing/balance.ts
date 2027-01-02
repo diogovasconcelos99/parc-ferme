@@ -285,12 +285,12 @@ const errorBalanceSchema = z
 /** What a car about to be lapped and the one lapping it lose as it lets it by (see blueFlags.ts). */
 const blueFlagBalanceSchema = z
   .strictObject({
-    /** What a lapped car loses, in seconds on average. 0 means a race has no blue flags at all. */
+    /** What a lapped car loses, in seconds, before the variation. 0 means no blue flags at all. */
     lappedCarLossInSeconds: z.number().min(0),
-    /** What the car lapping it loses, in seconds on average. */
+    /** What the car lapping it loses, in seconds, before the variation. */
     lappingCarLossInSeconds: z.number().min(0),
-    /** How far either way from the average each loss can be, as a share of it, every amount as likely. */
-    lossVariation: z.number().min(0).max(1),
+    /** How far either way from its average each loss can be, in seconds, though never below 0. */
+    lossVariationInSeconds: z.number().min(0),
   })
   .readonly();
 

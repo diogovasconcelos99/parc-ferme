@@ -67,8 +67,8 @@
   },
   "blueFlags": {
     "lappedCarLossInSeconds": 0.5,
-    "lappingCarLossInSeconds": 0.1,
-    "lossVariation": 0.5
+    "lappingCarLossInSeconds": 0,
+    "lossVariationInSeconds": 0.1
   },
   "safetyCar": {
     "chanceAfterCrash": 0.5,

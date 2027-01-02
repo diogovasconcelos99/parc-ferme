@@ -1,5 +1,4 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { lappedByLeaderEventsOf } from '../timeline/blueFlags';
 import { fastestLapsOf } from '../timeline/fastestLaps';
 import { raceIncidentsOf } from './incidents';
 import { penaltyEventsOf } from '../timeline/penalties';
@@ -10,7 +9,6 @@ import type { RedFlagPeriod } from '../timeline/redFlagPeriods';
 import type { SafetyCarPeriod } from '../timeline/safetyCarPeriods';
 import { teamMessagesOf } from '../timeline/weatherCalls';
 
-vi.mock('../timeline/blueFlags');
 vi.mock('../timeline/fastestLaps');
 vi.mock('./incidents');
 vi.mock('../timeline/penalties');
@@ -20,7 +18,6 @@ vi.mock('../timeline/weatherCalls');
 const wetTrack = { wetFrom: 0.25, veryWetFrom: 0.65 };
 
 beforeEach(() => {
-  vi.mocked(lappedByLeaderEventsOf).mockReturnValue([]);
   vi.mocked(penaltyEventsOf).mockReturnValue([]);
   vi.mocked(rainEventsOf).mockReturnValue([]);
   vi.mocked(teamMessagesOf).mockReturnValue([]);
@@ -118,22 +115,6 @@ it('tells a red flag and the restart, and no green flag for the safety car it to
     { id: 'crash' },
     { redFlag: 'called', lap: 3, timeInSeconds: 180 },
     { redFlag: 'restart', lap: 4, lapsLeft: 3, timeInSeconds: 400 },
-  ]);
-});
-
-it('tells of the cars the leader laps among the rest', () => {
-  vi.mocked(raceIncidentsOf).mockReturnValue([
-    { id: 'spin', title: 'Spin', lap: 2, timeInSeconds: 150, cars: [] },
-  ]);
-  vi.mocked(fastestLapsOf).mockReturnValue([fastestLap(2, 140)]);
-  vi.mocked(lappedByLeaderEventsOf).mockReturnValue([
-    { id: 'lapped', lappedDriverId: 'bea', lappingDriverId: 'ana', lap: 2, timeInSeconds: 145 },
-  ]);
-
-  expect(raceEventsOf(timelineWith([]), wetTrack).map(({ id }) => id)).toEqual([
-    'fastest 2',
-    'lapped',
-    'spin',
   ]);
 });
 

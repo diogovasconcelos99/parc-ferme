@@ -39,7 +39,7 @@ const rows = [
 ];
 
 const tower = (mode: TowerMode, shown: readonly LiveRaceRow[] = rows) =>
-  render(<CompactTower rows={shown} inBoxDriverIds={new Set()} mode={mode} onMode={vi.fn()} />);
+  render(<CompactTower rows={shown} inPitLane={new Map()} mode={mode} onMode={vi.fn()} />);
 const values = () => ['LEA', 'SEC', 'Lap 4'].map((name) => rowCells(name)[2]);
 
 afterEach(cleanup);
@@ -60,7 +60,7 @@ describe('CompactTower', () => {
     render(
       <CompactTower
         rows={rows}
-        inBoxDriverIds={new Set()}
+        inPitLane={new Map()}
         overtakingDriverIds={new Set(['sec'])}
         mode="interval"
         onMode={vi.fn()}
@@ -72,7 +72,7 @@ describe('CompactTower', () => {
 
   it('asks for the mode pressed', () => {
     const onMode = vi.fn();
-    render(<CompactTower rows={rows} inBoxDriverIds={new Set()} mode="interval" onMode={onMode} />);
+    render(<CompactTower rows={rows} inPitLane={new Map()} mode="interval" onMode={onMode} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Gap' }));
 
@@ -111,9 +111,27 @@ describe('CompactTower', () => {
 
   it('says a car is in the box in place of its value, whatever the mode', () => {
     render(
-      <CompactTower rows={rows} inBoxDriverIds={new Set(['sec'])} mode="gap" onMode={vi.fn()} />,
+      <CompactTower
+        rows={rows}
+        inPitLane={new Map([['sec', 'stop']])}
+        mode="gap"
+        onMode={vi.fn()}
+      />,
     );
 
     expect(values()).toEqual(['Leader', 'IN BOX', 'Lap 4']);
+  });
+
+  it('says a car that a red flag brought in is in the pit lane', () => {
+    render(
+      <CompactTower
+        rows={rows}
+        inPitLane={new Map([['sec', 'red-flag']])}
+        mode="gap"
+        onMode={vi.fn()}
+      />,
+    );
+
+    expect(values()).toEqual(['Leader', 'PIT LANE', 'Lap 4']);
   });
 });

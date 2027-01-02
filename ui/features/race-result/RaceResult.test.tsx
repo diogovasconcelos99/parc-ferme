@@ -17,6 +17,7 @@ const race: RaceResultView = {
   story: null,
   fastestLap: null,
   safetyCarLaps: null,
+  redFlagLine: null,
   rows: [
     {
       position: 1,
@@ -293,4 +294,29 @@ describe('RaceResult', () => {
 
     expect(onTeam).toHaveBeenCalledExactlyOnceWith('beta');
   });
+});
+
+it("tells a set fitted under a red flag apart from the player's pit stops", () => {
+  const stints = [
+    { compound: 'soft', laps: 9 },
+    { compound: 'hard', laps: 19 },
+    { compound: 'medium', laps: 30, fittedInSuspension: true },
+  ] as const;
+  const fact = { value: 'P1', detail: '' };
+  const story = { headline: 'You won', result: fact, points: fact, teammate: null, stints };
+  render(
+    <RaceResult
+      race={{ ...race, story, redFlagLine: 'Red flag: lap 28' }}
+      onCalendar={vi.fn()}
+      onStandings={vi.fn()}
+      onDriver={vi.fn()}
+      onTeam={vi.fn()}
+    />,
+  );
+
+  expect(screen.getByText(/Red flag: lap 28/)).toBeTruthy();
+  expect(screen.getByText('1 stop')).toBeTruthy();
+  const summary = shownText(screen.getByRole('region', { name: 'Your race' }));
+  expect(summary).toContain('box on lap 9');
+  expect(summary).toContain('red flag on lap 28');
 });

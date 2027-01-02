@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CarState } from '../../../../engine';
 import { fakeSafetyCarRaceLaps } from '../../../testing/fakeSafetyCarRaceLaps';
+import { fakeRedFlagRaceLaps } from '../../../testing/fakeRedFlagRaceLaps';
 import { damageAt, damageToAnswerAt } from '../timeline/damage';
 import { raceTimelineOf } from '../timeline/raceTimeline';
 import { isTeamsChoice, lapBeforePenalty, playerCarAt } from './teamStops';
@@ -274,5 +275,37 @@ describe('isTeamsChoice', () => {
 
   it('is none without a safety car', () => {
     expect(isTeamsChoice(timeline, bea, [], { lap: 2, raceTimeInSeconds: 140 })).toBe(false);
+  });
+});
+
+describe('playerCarAt with a red flag', () => {
+  const stopped = raceTimelineOf(fakeRedFlagRaceLaps);
+  const player = stopped.cars.find(({ entry }) => entry.driverId === 'bea');
+  if (!player) throw new Error('Bea is in the fake race');
+  const carAt = (lapsCompleted: number, raceTimeInSeconds: number) =>
+    playerCarAt(stopped, { car: player, lapsCompleted }, racingAt(raceTimeInSeconds));
+
+  it('tells nothing of the new tyres and plan until the restart', () => {
+    const old = { stopsMade: [], plannedStops: [{ lap: 3, compound: 'hard' }] };
+
+    expect(carAt(1, 160)).toMatchObject(old);
+    expect(carAt(2, 229.9)).toMatchObject(old);
+    expect(carAt(2, 230)).toMatchObject({
+      stopsMade: [{ lap: 2, compound: 'medium' }],
+      plannedStops: [],
+    });
+  });
+
+  it('drops a stop the race stops before', () => {
+    const lapStates = player.lapStates.map((state) => ({
+      ...state,
+      plannedStops: [{ lap: 2, compound: 'hard' as const }],
+    }));
+    const stopsAt = (seconds: number) =>
+      playerCarAt(stopped, { car: { ...player, lapStates }, lapsCompleted: 1 }, racingAt(seconds))
+        ?.plannedStops;
+
+    expect(stopsAt(149)).toHaveLength(1);
+    expect(stopsAt(150)).toEqual([]);
   });
 });

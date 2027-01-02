@@ -4,6 +4,7 @@ import { stubById } from '../../testing/engineStubs';
 import { fakeCareer, fakeNames } from '../../testing/fakeCareer';
 import { fakeLappedRaceLaps } from '../../testing/fakeLappedRaceLaps';
 import { fakeRaceLaps } from '../../testing/fakeRaceLaps';
+import { fakeRedFlagRaceLaps } from '../../testing/fakeRedFlagRaceLaps';
 import { fakeSafetyCarRaceLaps } from '../../testing/fakeSafetyCarRaceLaps';
 import {
   breaksPitRules,
@@ -906,5 +907,41 @@ describe('with the safety car out', () => {
       stopCostIncludes: 'incl. new wing',
       isStopCheaper: true,
     });
+  });
+});
+
+describe('liveRaceView with a red flag', () => {
+  const stopped = raceTimelineOf(fakeRedFlagRaceLaps);
+  const at = (seconds: number) => liveRaceView(career, stopped, seconds, true);
+
+  it('says where the race is, on the lap it stops on until the restart', () => {
+    expect(
+      [149, 150, 215, 230, 236].map((seconds) => [at(seconds).redFlagLine, at(seconds).lapLine]),
+    ).toEqual([
+      [null, 'Lap 2 of 4'],
+      ['Red flag', 'Lap 2 of 4'],
+      ['Race suspended', 'Lap 2 of 4'],
+      ['Standing restart', 'Lap 3 of 4'],
+      [null, 'Lap 3 of 4'],
+    ]);
+  });
+
+  it('hides the new tyres until the restart, and then gives the gaps on the grid', () => {
+    const rowAt = (seconds: number) => {
+      const row = at(seconds).rows.find(({ driverId }) => driverId === 'bea');
+      return [row?.compound, row?.tyreAge, row?.interval];
+    };
+
+    expect(rowAt(220)).toEqual(['soft', 1, '+2.000 s']);
+    expect(rowAt(230)).toEqual(['medium', 0, '+0.500 s']);
+  });
+
+  it('times the restart lap without the wait', () => {
+    expect(at(331).rows.find(({ driverId }) => driverId === 'bea')?.lastLap).toBe('1:40.500');
+  });
+
+  it('leaves the plan to the team until the restart', () => {
+    expect(at(150).planLine).toBe('Your team plans the rest of the race while it is suspended.');
+    expect(at(230).planLine).toBe('No more stops planned.');
   });
 });

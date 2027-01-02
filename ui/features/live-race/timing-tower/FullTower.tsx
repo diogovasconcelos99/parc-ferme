@@ -8,17 +8,17 @@ import tower from './Tower.module.css';
 import {
   DriverCell,
   FlagCell,
-  InBox,
+  pitLaneMark,
   PositionCell,
   rowClassNameOf,
-  showsInBox,
+  type PitLaneReason,
   withoutUnit,
 } from './towerParts';
 
 interface FullTowerProps {
   readonly rows: readonly LiveRaceRow[];
-  /** The cars in the pit lane now. */
-  readonly inBoxDriverIds: ReadonlySet<string>;
+  /** The cars in the pit lane now, by driver id, with why. */
+  readonly inPitLane: ReadonlyMap<string, PitLaneReason>;
   /** The cars that have just overtaken, which are highlighted. */
   readonly overtakingDriverIds?: ReadonlySet<string>;
   /** Shows the columns kept for balancing the game. */
@@ -29,7 +29,7 @@ interface FullTowerProps {
  * Every column of the timing, in the compact tower's rows: each column is as wide as its widest
  * value, so nothing moves as the race runs.
  */
-export function FullTower({ rows, inBoxDriverIds, overtakingDriverIds, debug }: FullTowerProps) {
+export function FullTower({ rows, inPitLane, overtakingDriverIds, debug }: FullTowerProps) {
   return (
     <div className={styles.tower}>
       <div className={`${tower.scroll} ${styles.scroll}`}>
@@ -61,7 +61,7 @@ export function FullTower({ rows, inBoxDriverIds, overtakingDriverIds, debug }: 
                   key={label}
                   scope="col"
                   className={styles.sector}
-                  title="Purple: best of the race. Green: the driver's best. Yellow: neither. Grey: slowed by the safety car."
+                  title="Purple: best of the race. Green: the driver's best. Yellow: neither. Grey: slowed by the safety car or a red flag."
                 >
                   {label}
                 </th>
@@ -109,7 +109,7 @@ export function FullTower({ rows, inBoxDriverIds, overtakingDriverIds, debug }: 
               <FullRow
                 key={row.driverId}
                 row={row}
-                inBox={inBoxDriverIds.has(row.driverId)}
+                inPitLane={inPitLane.get(row.driverId)}
                 overtaking={overtakingDriverIds?.has(row.driverId) ?? false}
                 debug={debug}
               />
@@ -128,12 +128,12 @@ const TYRE_SETS_SHOWN = 2;
 
 function FullRow({
   row,
-  inBox,
+  inPitLane,
   overtaking,
   debug,
 }: {
   readonly row: LiveRaceRow;
-  readonly inBox: boolean;
+  readonly inPitLane: PitLaneReason | undefined;
   readonly overtaking: boolean;
   readonly debug: boolean;
 }) {
@@ -163,10 +163,8 @@ function FullRow({
           <td className={styles.debug}>{row.passChance}</td>
         </>
       )}
-      <td className={styles.number}>
-        {showsInBox(row, inBox) ? <InBox /> : withoutUnit(row.interval)}
-      </td>
-      <td className={styles.number}>{showsInBox(row, inBox) ? <InBox /> : withoutUnit(row.gap)}</td>
+      <td className={styles.number}>{pitLaneMark(row, inPitLane) ?? withoutUnit(row.interval)}</td>
+      <td className={styles.number}>{pitLaneMark(row, inPitLane) ?? withoutUnit(row.gap)}</td>
       <FlagCell row={row} />
     </tr>
   );
@@ -199,6 +197,6 @@ function MarkedTime({
 const MARKS = {
   'race-best': { className: styles.raceBest, meaning: 'Best of the race' },
   'personal-best': { className: styles.personalBest, meaning: "Driver's best" },
-  slowed: { className: styles.slowedSector, meaning: 'Slowed by the safety car' },
+  slowed: { className: styles.slowedSector, meaning: 'Slowed by the safety car or a red flag' },
   neutral: { className: styles.neutralSector, meaning: 'No best' },
 };

@@ -32,6 +32,17 @@ describe('StintList', () => {
     expect(container.querySelector('[title]')?.getAttribute('title')).toBe('S 3 · M 12 · H 40');
   });
 
+  it('has a red flag before a set fitted in a race suspension', () => {
+    const [soft, medium] = stints;
+    render(<StintList stints={[soft, { ...medium, fittedInSuspension: true }]} />);
+
+    expect(screen.getAllByRole('img').map((icon) => icon.getAttribute('aria-label'))).toEqual([
+      'Soft',
+      'Fitted under a red flag',
+      'Medium',
+    ]);
+  });
+
   it('shows a dash when there are no stints', () => {
     const { container } = render(<StintList stints={[]} />);
 

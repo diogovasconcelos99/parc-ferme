@@ -5,6 +5,7 @@ import { isSlowedLap, safetyCarAt, safetyCarPeriodsOf } from './safetyCarPeriods
 
 const FINISH = 725.5;
 const periods = safetyCarPeriodsOf(fakeSafetyCarRaceLaps, FINISH);
+const slowDowns = { safetyCarPeriods: periods, redFlagPeriods: [] };
 
 /* The fake race with its safety car called at another time or staying for other laps. */
 const periodWith = (safetyCar: Partial<RaceState['safetyCars'][number]>) =>
@@ -29,6 +30,7 @@ describe('safetyCarPeriodsOf', () => {
         lastLapStartsAtInSeconds: 345,
         endsAtInSeconds: 525,
         staysToFlag: false,
+        endsInRedFlag: false,
       },
     ]);
   });
@@ -67,9 +69,41 @@ describe('safetyCarAt', () => {
 
 describe('isSlowedLap', () => {
   it('counts a lap only partly slowed, but not one ended before the call or raced after it', () => {
-    expect(isSlowedLap(periods, 2, 149)).toBe(false);
-    expect(isSlowedLap(periods, 2, 215)).toBe(true);
-    expect(isSlowedLap(periods, 4, 525.5)).toBe(true);
-    expect(isSlowedLap(periods, 5, 625)).toBe(false);
+    expect(isSlowedLap(slowDowns, 2, 149)).toBe(false);
+    expect(isSlowedLap(slowDowns, 2, 215)).toBe(true);
+    expect(isSlowedLap(slowDowns, 4, 525.5)).toBe(true);
+    expect(isSlowedLap(slowDowns, 5, 625)).toBe(false);
+  });
+});
+
+describe('a red flag', () => {
+  const calledAtInSeconds = 180;
+  const redFlag = {
+    calledOnLap: 2,
+    calledAtInSeconds,
+    stoppedAfterLap: 2,
+    arrivalTimesInSeconds: { ana: 215, bea: 230 },
+    restartsAtInSeconds: 230,
+  };
+
+  it('ends the safety car it takes over from as it is called', () => {
+    const raced = fakeSafetyCarRaceLaps.map((race) => ({ ...race, redFlags: [redFlag] }));
+    const takenOver = safetyCarPeriodsOf(raced, FINISH);
+
+    expect(takenOver).toMatchObject([{ endsAtInSeconds: 180, endsInRedFlag: true }]);
+    expect(
+      [150, 179.9, 180].map((seconds) => safetyCarAt(takenOver, seconds)?.calledOnLap),
+    ).toEqual([2, 2, undefined]);
+  });
+
+  it('slows the laps from its call to the restart', () => {
+    const slowedBy = {
+      safetyCarPeriods: [],
+      redFlagPeriods: [{ ...redFlag, suspendedAtInSeconds: 215 }],
+    };
+
+    expect(isSlowedLap(slowedBy, 2, 179)).toBe(false);
+    expect(isSlowedLap(slowedBy, 2, 215)).toBe(true);
+    expect(isSlowedLap(slowedBy, 3, 330)).toBe(false);
   });
 });

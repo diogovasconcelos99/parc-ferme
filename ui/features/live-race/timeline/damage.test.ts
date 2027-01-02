@@ -193,6 +193,7 @@ describe('damageAt', () => {
       {
         car: {
           entry: { driverId: 'bea' },
+          suspensions: [],
           lapStates: [{ damage: null }, { damage: bentWing }, { damage: null }],
         } as unknown as CarTimeline,
         lapsCompleted,

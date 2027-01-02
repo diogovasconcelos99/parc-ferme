@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { StopwatchIcon } from '../../../shared/components/StopwatchIcon';
 import { TeamColourBar } from '../../../shared/components/TeamColourBar';
 import { finishCell } from '../../../shared/format';
@@ -73,13 +74,20 @@ export function FlagCell({ row }: { readonly row: LiveRaceRow }) {
   return <td className={styles.flagCell}>{row.tookFlag && <ChequeredFlagIcon />}</td>;
 }
 
-export function InBox() {
-  return <span className={styles.inBox}>IN BOX</span>;
-}
+/** Why a car is in the pit lane: to stop, or as a red flag has stopped the race. */
+export type PitLaneReason = 'stop' | 'red-flag';
 
-/** True where the gap makes way for IN BOX: a car still racing, in the pit lane. */
-export function showsInBox(row: LiveRaceRow, inBox: boolean): boolean {
-  return inBox && row.position !== null && !row.tookFlag;
+/**
+ * What takes the place of a car's gap while it is in the pit lane, IN BOX or PIT LANE. Null for one on
+ * track, or out of the race.
+ */
+export function pitLaneMark(row: LiveRaceRow, reason: PitLaneReason | undefined): ReactNode {
+  if (!reason || row.position === null || row.tookFlag) return null;
+  return reason === 'stop' ? (
+    <span className={styles.inBox}>IN BOX</span>
+  ) : (
+    <span className={styles.inPitLane}>PIT LANE</span>
+  );
 }
 
 /** A gap for a column that is all seconds, so the unit is left off. */

@@ -7,10 +7,10 @@ import tower from './Tower.module.css';
 import {
   DriverCell,
   FlagCell,
-  InBox,
+  pitLaneMark,
   PositionCell,
   rowClassNameOf,
-  showsInBox,
+  type PitLaneReason,
   withoutUnit,
 } from './towerParts';
 
@@ -26,8 +26,8 @@ const MODES: readonly { readonly mode: TowerMode; readonly label: string }[] = [
 
 interface CompactTowerProps {
   readonly rows: readonly LiveRaceRow[];
-  /** The cars in the pit lane now. */
-  readonly inBoxDriverIds: ReadonlySet<string>;
+  /** The cars in the pit lane now, by driver id, with why. */
+  readonly inPitLane: ReadonlyMap<string, PitLaneReason>;
   /** The cars that have just overtaken, which are highlighted. */
   readonly overtakingDriverIds?: ReadonlySet<string>;
   readonly mode: TowerMode;
@@ -40,7 +40,7 @@ interface CompactTowerProps {
  */
 export function CompactTower({
   rows,
-  inBoxDriverIds,
+  inPitLane,
   overtakingDriverIds,
   mode,
   onMode,
@@ -75,7 +75,7 @@ export function CompactTower({
               <TowerRow
                 key={row.driverId}
                 row={row}
-                inBox={inBoxDriverIds.has(row.driverId)}
+                inPitLane={inPitLane.get(row.driverId)}
                 overtaking={overtakingDriverIds?.has(row.driverId) ?? false}
                 mode={mode}
               />
@@ -89,12 +89,12 @@ export function CompactTower({
 
 function TowerRow({
   row,
-  inBox,
+  inPitLane,
   overtaking,
   mode,
 }: {
   readonly row: LiveRaceRow;
-  readonly inBox: boolean;
+  readonly inPitLane: PitLaneReason | undefined;
   readonly overtaking: boolean;
   readonly mode: TowerMode;
 }) {
@@ -103,7 +103,7 @@ function TowerRow({
       <PositionCell row={row} overtaking={overtaking} />
       <DriverCell row={row} className={styles.driverCell} />
       <td className={styles.valueCell}>
-        {showsInBox(row, inBox) ? <InBox /> : <Value row={row} mode={mode} />}
+        {pitLaneMark(row, inPitLane) ?? <Value row={row} mode={mode} />}
       </td>
       <td className={styles.tyreCell}>
         {row.compound ? <CompoundBadge compound={row.compound} /> : '-'}

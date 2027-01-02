@@ -125,6 +125,7 @@ describe('raceResultView', () => {
       },
       fastestLap: null,
       safetyCarLaps: null,
+      redFlagLine: null,
     });
   });
 
@@ -159,6 +160,49 @@ describe('raceResultView', () => {
     expect(raceResultView({ ...career, season: fakeSeason(2027, [race]) }, 1)?.safetyCarLaps).toBe(
       shown,
     );
+  });
+
+  it('lists the laps red flags stopped the race after, and marks the sets fitted then', () => {
+    const resultWith = (stoppedAfterLaps: readonly number[]) => {
+      const race = {
+        ...fakeRace('north', [bea], [bea]),
+        details: {
+          strategyCodes: ['S'],
+          retiredOnLaps: [],
+          retirementCauses: [],
+          lapsDown: [0],
+          gapsToLeaderInSeconds: [0],
+          fastestLap: null,
+          redFlags: stoppedAfterLaps.map((lap) => ({ calledOnLap: 1, stoppedAfterLap: lap })),
+          safetyCars: [],
+          penalties: [],
+          wetRace: false,
+        },
+      };
+      return raceResultView({ ...career, season: fakeSeason(2027, [race]) }, 1);
+    };
+    vi.mocked(strategyOfCode).mockReturnValue({
+      startingCompound: 'soft',
+      stops: [
+        { lap: 9, compound: 'hard' },
+        { lap: 28, compound: 'medium', duringSuspension: true },
+      ],
+    });
+    vi.mocked(stintsOf).mockReturnValue([
+      { compound: 'soft', laps: 9 },
+      { compound: 'hard', laps: 19 },
+      { compound: 'medium', laps: 30 },
+    ]);
+
+    expect(resultWith([])?.redFlagLine).toBeNull();
+    expect(resultWith([9, 28, 40])?.redFlagLine).toBe('Red flags: laps 9, 28 and 40');
+    const oneRedFlag = resultWith([28]);
+    expect(oneRedFlag?.redFlagLine).toBe('Red flag: lap 28');
+    expect(oneRedFlag?.rows[0]?.stints).toEqual([
+      { compound: 'soft', laps: 9 },
+      { compound: 'hard', laps: 19 },
+      { compound: 'medium', laps: 30, fittedInSuspension: true },
+    ]);
   });
 
   it("gives the race's fastest lap, with who set it", () => {
@@ -323,7 +367,7 @@ describe('raceResultView', () => {
     const rowsOf = () =>
       raceResultView(fakeCareer({ season: fakeSeason(2027, [race]) }), 1)?.rows ?? [];
     /* A stand-in strategy for each code, so the test can follow it into `stintsOf`. */
-    const strategyOf = (code: string) => ({ code }) as unknown as Strategy;
+    const strategyOf = (code: string) => ({ code, stops: [] }) as unknown as Strategy;
 
     beforeEach(() => {
       vi.mocked(strategyOfCode).mockImplementation(strategyOf);

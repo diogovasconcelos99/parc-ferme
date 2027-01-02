@@ -6,7 +6,8 @@
  */
 import type { CarState, RaceCall } from '../../../../engine';
 import { damageAt, damageToAnswerAt } from '../timeline/damage';
-import type { CarTimeline, RaceTimeline } from '../timeline/raceTimeline';
+import { carStateAt, type CarTimeline, type RaceTimeline } from '../timeline/raceTimeline';
+import { redFlagAt } from '../timeline/redFlagPeriods';
 import { safetyCarAt } from '../timeline/safetyCarPeriods';
 import type { WeatherCall } from '../timeline/weatherCalls';
 
@@ -15,7 +16,7 @@ interface PlayerOnTrack {
   readonly lapsCompleted: number;
 }
 
-type Damages = Pick<RaceTimeline, 'safetyCarPeriods' | 'damages'>;
+type Damages = Pick<RaceTimeline, 'safetyCarPeriods' | 'redFlagPeriods' | 'damages'>;
 
 /** The time on the race clock, and whether the race is under way: both are 0 s on the grid. */
 export interface RaceNow {
@@ -26,7 +27,8 @@ export interface RaceNow {
 /**
  * The player's car as it stands at `raceTimeInSeconds`: as it last crossed the line, with any damage
  * done since and the stops its team now plans. On the grid, those are the ones from before the race, as
- * the forecast is not out yet.
+ * the forecast is not out yet. From a red flag to the restart, they are the ones left of its old plan:
+ * the race stops before any other, and its team plans again before the restart.
  */
 export function playerCarAt(
   timeline: Damages & Pick<RaceTimeline, 'forecastPlan'>,
@@ -38,6 +40,11 @@ export function playerCarAt(
     return { ...onGrid, plannedStops: timeline.forecastPlan?.onGrid ?? onGrid.plannedStops };
   }
   const damaged = withDamageSinceLine(timeline, player, raceTimeInSeconds);
+  const redFlag = redFlagAt(timeline.redFlagPeriods, raceTimeInSeconds);
+  if (damaged && redFlag) {
+    const plannedStops = damaged.plannedStops.filter(({ lap }) => lap > redFlag.stoppedAfterLap);
+    return { ...damaged, plannedStops };
+  }
   return damaged && withSafetyCarStop(timeline, player, damaged, raceTimeInSeconds);
 }
 
@@ -51,7 +58,7 @@ function withDamageSinceLine(
   raceTimeInSeconds: number,
 ): CarState | undefined {
   const { car, lapsCompleted } = player;
-  const lineState = car.lapStates[lapsCompleted];
+  const lineState = carStateAt(car, lapsCompleted, raceTimeInSeconds);
   if (!lineState) return undefined;
   const isSafetyCarComingBy = (lap: number) =>
     timeline.safetyCarPeriods.some(
@@ -71,8 +78,12 @@ function withDamageSinceLine(
   if (damage === atLine.damage) return atLine;
   const lap = lapsCompleted + 1;
   const afterLap = car.lapStates[lap];
+  /* A red flag on the lap has the team plan again, out or not by now. */
+  const isRedFlagBy = timeline.redFlagPeriods.some(
+    ({ calledOnLap, stoppedAfterLap }) => calledOnLap <= lap && lap <= stoppedAfterLap,
+  );
   /* The state after the lap may hold the answer to a safety car that is not out yet. */
-  if (!afterLap || isSafetyCarComingBy(lap)) return { ...atLine, damage };
+  if (!afterLap || isSafetyCarComingBy(lap) || isRedFlagBy) return { ...atLine, damage };
   return { ...atLine, damage, plannedStops: stopsFrom(afterLap, lap, atLine) };
 }
 
@@ -92,6 +103,14 @@ function withSafetyCarStop(
   if (!afterLap || lap <= lapsCompleted) return carNow;
   /* The car may already be boxing on an earlier lap, before the one its team weighs a stop on. */
   const stopsBefore = carNow.plannedStops.filter((planned) => planned.lap < lap);
+  if (safetyCar?.endsInRedFlag) {
+    /* The race has no answer for a car the red flag stops short of the pit entry. */
+    const box = afterLap.stopsMade.filter((made) => made.lap === lap && !made.duringSuspension);
+    const laterStops = carNow.plannedStops.filter((planned) => planned.lap > lap);
+    return box.length === 0
+      ? carNow
+      : { ...carNow, plannedStops: [...stopsBefore, ...box, ...laterStops] };
+  }
   const atLapStart = car.lapStates[lap - 1];
   return { ...carNow, plannedStops: [...stopsBefore, ...stopsFrom(afterLap, lap, atLapStart)] };
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fakeCircuitOutline } from '../../../testing/fakeCircuitOutline';
 import { fakeCircuitRaceLaps, fakeCrashRaceLaps } from '../../../testing/fakeCircuitRaceLaps';
+import { fakeRedFlagRaceLaps } from '../../../testing/fakeRedFlagRaceLaps';
 import { carPlacesAt, pitStaysOf, stoppedCarPlacesAt } from './carPlaces';
 import { circuitPathsOf } from './circuitPaths';
 import { raceTimelineOf, type RaceTimeline } from '../timeline/raceTimeline';
@@ -214,6 +215,60 @@ describe('stoppedCarPlacesAt', () => {
     /* Carl, at the end of lap 2, by the line at the top. */
     expect(stoppedCarPlacesAt(fakeRaceTimeline, paths, 210, 'bea')).toEqual([
       { driverId: 'carl', point: [500, 58], isPlayer: false },
+    ]);
+  });
+});
+
+describe('a race with a red flag', () => {
+  const stopped = raceTimelineOf(fakeRedFlagRaceLaps);
+  const driversAt = (seconds: number) => placesAt(seconds, stopped).map(({ driverId }) => driverId);
+
+  it('takes each car into the pit lane, and off the map as it gets to the line', () => {
+    expect(placeOf('ana', 214.9, stopped)).toMatchObject({ inPitLane: true });
+    expect(placeOf('ana', 214.999, stopped)?.point[0]).toBeCloseTo(500, 0);
+    expect(driversAt(214.9)).toEqual(['ana', 'bea']);
+    expect(driversAt(215)).toEqual(['bea']);
+    expect(placesAt(229, stopped)).toMatchObject([{ driverId: 'bea', position: 2 }]);
+  });
+
+  it('has every car on the grid from the restart, at its offset behind the line', () => {
+    /* Bea starts 0.5 s after Ana: 16 behind the line, at the pace of her lap. */
+    const [ana, bea] = placesAt(230, stopped);
+
+    expect(ana).toMatchObject({ point: [500, 100], inPitLane: false });
+    expect(bea?.inPitLane).toBe(false);
+    expect(bea?.point[0]).toBeCloseTo(484, 0);
+  });
+
+  it('has the cars in the pit lane from the pit entry to the restart', () => {
+    const stays = pitStaysOf(stopped, paths);
+
+    expect(
+      stays.map(({ driverId, reason, toInSeconds }) => [driverId, reason, toInSeconds]),
+    ).toEqual([
+      ['ana', 'red-flag', 230],
+      ['bea', 'red-flag', 230],
+    ]);
+    expect(placeOf('ana', (stays[0]?.fromInSeconds ?? 0) + 0.01, stopped)?.inPitLane).toBe(true);
+  });
+
+  it('has a car boxing as the red flag comes out in its box until then', () => {
+    const boxed = raceTimelineOf(
+      fakeRedFlagRaceLaps.map((race) => ({
+        ...race,
+        redFlags: race.redFlags.map((redFlag) => ({ ...redFlag, calledAtInSeconds: 210 })),
+        cars: race.cars.map((raced) =>
+          raced.entry.driverId === 'ana' && race.lapsCompleted >= 2
+            ? { ...raced, stopsMade: [{ lap: 2, compound: 'hard' as const }] }
+            : raced,
+        ),
+      })),
+    );
+    const stays = pitStaysOf(boxed, paths).filter(({ driverId }) => driverId === 'ana');
+
+    expect(stays).toMatchObject([
+      { reason: 'stop', toInSeconds: 210 },
+      { reason: 'red-flag', fromInSeconds: 210, toInSeconds: 230 },
     ]);
   });
 });

@@ -10,6 +10,7 @@ import { pitStaysOf } from './circuit-map/carPlaces';
 import { CompactTower, type TowerMode } from './timing-tower/CompactTower';
 import { FastestLapLine } from './timing-tower/FastestLapLine';
 import { FullTower } from './timing-tower/FullTower';
+import type { PitLaneReason } from './timing-tower/towerParts';
 import { useOvertakingDriverIds } from './timing-tower/overtakes';
 import { PauseIcon, PlayIcon } from './PlaybackIcons';
 import { circuitPathsOf } from './circuit-map/circuitPaths';
@@ -23,7 +24,7 @@ import type { LiveRaceRow, LiveRaceView, PitCallView } from './liveRaceView';
 import {
   nextCallAt,
   playerPitEntriesInSeconds,
-  pitChoicesInSeconds,
+  slowDownsInSeconds,
   type CallSlot,
 } from './pit-wall/pitCalls';
 import { WeatherStrip } from './weather-strip/WeatherStrip';
@@ -94,7 +95,9 @@ interface LiveRaceProps {
  * about to be beaten, penalties, the safety car, rain starting and what the team plans for it pop up as
  * toasts over the map as they happen. Rain starting only tells: it never slows the race down. A strip across the top of the pit wall has
  * how wet the track is and, from lap 1, the forecast for the whole race. The tower's header says when
- * the safety car is out and when it goes in. A penalty still to be served
+ * the safety car is out and when it goes in. A red flag slows the race down to 1x too: the header says so
+ * until the restart, each car's gap makes way for PIT LANE as it comes in, and no call can be made. The
+ * race then pauses with the cars on the grid, on the plan each team has made, until the player presses Play. A penalty still to be served
  * is marked in the tower, and the pit wall has the place it would leave the player in and counts it in
  * what a stop costs. The player leaves only through Race
  * result, at the flag, which records the race with the calls made, so how it was watched never
@@ -131,20 +134,30 @@ export function LiveRace({
     [timeline, paths, playerDriverId, pitStays],
   );
   const slowDownsAtInSeconds = useMemo(
-    () => pitChoicesInSeconds(timeline, paths, playerDriverId),
+    () => slowDownsInSeconds(timeline, paths, playerDriverId),
     [timeline, paths, playerDriverId],
   );
-  const clock = useRaceClock(momentsInSeconds, timeline.finishInSeconds, slowDownsAtInSeconds);
+  /* As at the start of the race, the cars wait on the grid at a restart for the player to press Play. */
+  const pausesAtInSeconds = useMemo(
+    () => timeline.redFlagPeriods.map(({ restartsAtInSeconds }) => restartsAtInSeconds),
+    [timeline],
+  );
+  const clock = useRaceClock(
+    momentsInSeconds,
+    timeline.finishInSeconds,
+    slowDownsAtInSeconds,
+    pausesAtInSeconds,
+  );
   const view = viewAt(clock.shownTimeInSeconds, clock.started);
   const overtakingDriverIds = useOvertakingDriverIds(clock.preciseTime, timeline.passes);
   const raceEvents = useMemo(() => raceEventsOf(timeline, wetTrack), [timeline, wetTrack]);
-  const inBoxDriverIds = new Set(
+  const inPitLane = new Map(
     pitStays
       .filter(
         ({ fromInSeconds, toInSeconds }) =>
           clock.shownTimeInSeconds >= fromInSeconds && clock.shownTimeInSeconds < toInSeconds,
       )
-      .map(({ driverId }) => driverId),
+      .map(({ driverId, reason }) => [driverId, reason] as const),
   );
   const callSlot = nextCallAt(timeline, paths, playerDriverId, clock.shownTimeInSeconds);
   const pitCall = pitCallAt(clock.shownTimeInSeconds, clock.started, callSlot?.lap ?? null);
@@ -168,6 +181,14 @@ export function LiveRace({
   const [debug, setDebug] = useState(false);
   const [towerMode, setTowerMode] = useState<TowerMode>('interval');
   const player = view.rows.find((row) => row.isPlayer);
+  const isStopped = view.redFlagLine === 'Red flag' || view.redFlagLine === 'Race suspended';
+  const stripClassName = isStopped
+    ? `${styles.flagOut} ${styles.redFlagOut}`
+    : view.redFlagLine !== null
+      ? `${styles.flagOut} ${styles.restarting}`
+      : view.safetyCarLine !== null
+        ? styles.flagOut
+        : '';
 
   return (
     <Screen
@@ -215,10 +236,10 @@ export function LiveRace({
       <div className={`${styles.race} ${screen.fill}`}>
         <div className={styles.tower}>
           <div className={styles.header}>
-            <label
-              className={`${styles.progress} ${view.safetyCarLine === null ? '' : styles.safetyCarOut}`}
-            >
-              <span className={styles.brand}>{view.safetyCarLine ?? 'Parc Fermé'}</span>
+            <label className={`${styles.progress} ${stripClassName}`}>
+              <span className={styles.brand}>
+                {view.redFlagLine ?? view.safetyCarLine ?? 'Parc Fermé'}
+              </span>
               <strong>{view.lapLine}</strong>
               <progress value={view.lap} max={view.laps} />
             </label>
@@ -237,14 +258,14 @@ export function LiveRace({
           {fullTiming ? (
             <FullTower
               rows={view.rows}
-              inBoxDriverIds={inBoxDriverIds}
+              inPitLane={inPitLane}
               overtakingDriverIds={overtakingDriverIds}
               debug={debug}
             />
           ) : (
             <CompactTower
               rows={view.rows}
-              inBoxDriverIds={inBoxDriverIds}
+              inPitLane={inPitLane}
               overtakingDriverIds={overtakingDriverIds}
               mode={towerMode}
               onMode={setTowerMode}
@@ -345,6 +366,15 @@ export function LiveRace({
                   </div>
                 </section>
               )}
+              {isStopped && player && player.position !== null && (
+                <div>
+                  <p>
+                    <strong>Red flag: no stops until the restart.</strong>
+                  </p>
+                  <p>New tyres are free while the race is suspended.</p>
+                  <p>{carsInLine(view.rows, inPitLane)}</p>
+                </div>
+              )}
               {view.disqualifiedLine !== null && (
                 <p className={styles.warning} role="status">
                   {view.disqualifiedLine}
@@ -361,6 +391,16 @@ export function LiveRace({
       </div>
     </Screen>
   );
+}
+
+/* "5 of 19 cars in the pit lane.", of the cars still running. */
+function carsInLine(
+  rows: readonly LiveRaceRow[],
+  inPitLane: ReadonlyMap<string, PitLaneReason>,
+): string {
+  const running = rows.filter(({ position }) => position !== null);
+  const carsIn = running.filter(({ driverId }) => inPitLane.has(driverId)).length;
+  return `${carsIn} of ${running.length} cars in the pit lane.`;
 }
 
 /* A car's current set: the compound's letter ringed in its colour, then the laps on it. */

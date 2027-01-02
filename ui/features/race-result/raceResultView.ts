@@ -5,11 +5,12 @@ import {
   stintsOf,
   strategyOfCode,
   type Career,
+  type RacedStrategy,
   type RetirementCause,
   type Season,
-  type Stint,
   type Strategy,
 } from '../../../engine';
+import type { RacedStint } from '../../shared/components/StintList';
 import { disqualifiedLine, PIT_RULES_GAP } from '../../shared/compounds';
 import {
   lapsDownGap,
@@ -42,7 +43,7 @@ interface ResultRow {
    * The car's stints and the laps completed on each. Empty for a result recorded before stints
    * were kept.
    */
-  readonly stints: readonly Stint[];
+  readonly stints: readonly RacedStint[];
   /**
    * The race distance for the winner ("58 laps"), the gap to the winner for the other finishers
    * ("+12.3 s", or "+1 lap" for a lapped car), why and on which lap a retired car retired
@@ -90,6 +91,8 @@ export interface RaceResultView {
   readonly fastestLap: FastestLapView | null;
   /** The laps the safety car was out, "8–11 and 25–28". Null for a race without one. */
   readonly safetyCarLaps: string | null;
+  /** The laps a red flag stopped the race after: "Red flag: lap 28". Null for a race without one. */
+  readonly redFlagLine: string | null;
 }
 
 /**
@@ -172,7 +175,10 @@ export function raceResultView(
       stints:
         strategy === undefined
           ? []
-          : stintsOf(strategy, retiredOnLap === undefined ? laps - lapsDown : retiredOnLap - 1),
+          : racedStintsOf(
+              strategy,
+              retiredOnLap === undefined ? laps - lapsDown : retiredOnLap - 1,
+            ),
       gap: isDisqualified
         ? PIT_RULES_GAP
         : gapCell({ position, retiredOnLap, retirementCause, lapsDown, gapInSeconds, laps }),
@@ -217,6 +223,7 @@ export function raceResultView(
     rounds: season.calendar.length,
     rows,
     safetyCarLaps: safetyCarLapsOf(details?.safetyCars ?? []),
+    redFlagLine: redFlagLineOf(details?.redFlags ?? []),
     story: storyOf(),
     fastestLap: details?.fastestLap
       ? {
@@ -234,12 +241,32 @@ export function raceResultView(
 function safetyCarLapsOf(
   safetyCars: readonly { readonly calledOnLap: number; readonly lastLap: number }[],
 ): string | null {
-  const stays = safetyCars.map(({ calledOnLap, lastLap }) =>
-    calledOnLap === lastLap ? `${lastLap}` : `${calledOnLap}–${lastLap}`,
+  return inWords(
+    safetyCars.map(({ calledOnLap, lastLap }) =>
+      calledOnLap === lastLap ? `${lastLap}` : `${calledOnLap}–${lastLap}`,
+    ),
   );
-  const last = stays.pop();
+}
+
+/* When the race was stopped, "Red flag: lap 28" or "Red flags: laps 9, 28 and 40". */
+function redFlagLineOf(redFlags: readonly { readonly stoppedAfterLap: number }[]): string | null {
+  const laps = inWords(redFlags.map(({ stoppedAfterLap }) => `${stoppedAfterLap}`));
+  if (laps === null) return null;
+  return redFlags.length === 1 ? `Red flag: lap ${laps}` : `Red flags: laps ${laps}`;
+}
+
+/* "9, 28 and 40", or null for none. */
+function inWords(items: readonly string[]): string | null {
+  const last = items.at(-1);
   if (last === undefined) return null;
-  return stays.length === 0 ? last : `${stays.join(', ')} and ${last}`;
+  return items.length === 1 ? last : `${items.slice(0, -1).join(', ')} and ${last}`;
+}
+
+/* A car's stints, with the sets fitted in a race suspension marked. */
+function racedStintsOf(strategy: RacedStrategy, lapsCompleted: number): RacedStint[] {
+  return stintsOf(strategy, lapsCompleted).map((stint, index) =>
+    strategy.stops[index - 1]?.duringSuspension ? { ...stint, fittedInSuspension: true } : stint,
+  );
 }
 
 /*

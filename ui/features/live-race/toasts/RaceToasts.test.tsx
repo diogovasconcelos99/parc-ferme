@@ -398,3 +398,28 @@ describe('RaceToasts', () => {
     expect(shownTexts()).toEqual([`Box for the rain? Lap 13${message}`]);
   });
 });
+
+it('says when a red flag stops the race, then how long is left from the restart', () => {
+  const { preciseTime, moveTo } = fakeClock();
+  const redFlag = { lapsLeft: 1, lap: 7, timeInSeconds: 10 };
+  render(
+    <RaceToasts
+      events={[
+        { ...redFlag, id: 'red', redFlag: 'called' },
+        { ...redFlag, id: 'restart', redFlag: 'restart', lap: 8, timeInSeconds: 20 },
+      ]}
+      preciseTime={preciseTime}
+      paused={false}
+      rows={rows}
+      stopCosts={stopCosts}
+    />,
+  );
+
+  moveTo(10);
+  moveTo(20);
+
+  expect(shownTexts()).toEqual([
+    'Restart Lap 8Standing start, 1 lap left',
+    'Red flag Lap 7The race stops at the end of this lap. New tyres are free until the restart.',
+  ]);
+});

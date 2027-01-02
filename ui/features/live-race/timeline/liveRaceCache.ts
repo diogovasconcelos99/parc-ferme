@@ -107,7 +107,7 @@ export function liveRaceOf(
  * The player's whole race, as their team plans it, with `call` in place of the call of its kind made
  * for that lap, if any: what it would leave them with. With `runsLap`, that is once the lap has been
  * run, for a call about something that has happened on it or a lap before. Without, it is as the lap
- * starts, so that it gives away nothing still to happen on it.
+ * starts, so that it gives away nothing still to happen on it. Neither tells of a red flag to come.
  * Throws as `liveRaceOf` does, and for a call on a lap the race does not have.
  */
 export function planAfterCall(
@@ -142,7 +142,8 @@ export function planAfterCall(
   }
 
   function afterTheLap(before: PlayerRace): PlayerRace | undefined {
-    const laps = playRace(before, balance, withCall(calls, call));
+    const redFlags = { chanceWhenOneCarRetires: 0, chanceWhenBothCarsRetire: 0 };
+    const laps = playRace(before, { ...balance, redFlags }, withCall(calls, call));
     const after = laps.find(({ race: { lapsCompleted } }) => lapsCompleted === call.lap);
     return after && withWeatherPlan(after, balance);
   }

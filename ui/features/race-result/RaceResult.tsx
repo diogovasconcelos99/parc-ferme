@@ -32,6 +32,7 @@ export function RaceResult({ race, onCalendar, onStandings, onDriver, onTeam }: 
         `Round ${race.round} of ${race.rounds}`,
         race.country,
         ...(race.safetyCarLaps === null ? [] : [`Safety car: laps ${race.safetyCarLaps}`]),
+        ...(race.redFlagLine === null ? [] : [race.redFlagLine]),
       ].join(' · ')}
       headerActions={
         <>

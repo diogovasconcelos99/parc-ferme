@@ -5,6 +5,7 @@ import { fakeCircuitOutline } from '../../../testing/fakeCircuitOutline';
 import { fakeCircuitRaceLaps, fakeCrashRaceLaps } from '../../../testing/fakeCircuitRaceLaps';
 import { fakeLappedRaceLaps } from '../../../testing/fakeLappedRaceLaps';
 import { fakeSafetyCarRaceLaps } from '../../../testing/fakeSafetyCarRaceLaps';
+import { fakeRedFlagRaceLaps } from '../../../testing/fakeRedFlagRaceLaps';
 import { CircuitMap } from './CircuitMap';
 import { circuitPathsOf } from './circuitPaths';
 import { blueFlaggedDriverIdsAt } from '../timeline/blueFlags';
@@ -136,4 +137,17 @@ describe('CircuitMap', () => {
     expect(dotsShown(container)).toEqual([]);
     expect(container.querySelector('svg polygon')).not.toBeNull();
   });
+});
+
+it('gives the track edges from a red flag to the restart, and brings the cars back then', () => {
+  const { container, moveTo } = renderMap(149, raceTimelineOf(fakeRedFlagRaceLaps));
+  const trackLines = () => container.querySelectorAll('polygon').length;
+
+  expect(trackLines()).toBe(1);
+  moveTo(229);
+  expect(trackLines()).toBe(2);
+  expect(dotsShown(container)).toEqual(['Position 2, your car', 'Stopped car']);
+  moveTo(230);
+  expect(trackLines()).toBe(1);
+  expect(dotsShown(container)).toEqual(['Position 1', 'Position 2, your car']);
 });

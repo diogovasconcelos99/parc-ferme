@@ -88,9 +88,14 @@
   fill: var(--color-text);
 }
 
-.inBox {
+.inBox,
+.inPitLane {
   color: var(--color-accent-tint);
   font-weight: var(--font-weight-bold);
+}
+
+.inPitLane {
+  color: var(--color-negative);
 }
 
 /* The player's row, as in every other table. */

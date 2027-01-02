@@ -16,6 +16,14 @@ import {
   type TimedPass,
   type TimeLoss,
 } from '../../../../engine';
+import {
+  carSuspensionsOf,
+  lapEndStatesOf,
+  redFlagPeriodsOf,
+  RESTART_SHOWN_FOR_IN_SECONDS,
+  type CarSuspension,
+  type RedFlagPeriod,
+} from './redFlagPeriods';
 import { safetyCarPeriodsOf, type SafetyCarPeriod } from './safetyCarPeriods';
 import type { ForecastPlan, WeatherCall } from './weatherCalls';
 
@@ -24,11 +32,17 @@ export interface CarTimeline {
   readonly entry: Entry;
   /**
    * The car after each lap it completed: index k is the car once it has completed k laps, 0 is the
-   * car on the grid.
+   * car on the grid. After a lap the race was suspended on, that is the car as it starts again:
+   * `carStateAt` has it as it came in until then.
    */
   readonly lapStates: readonly CarState[];
-  /** When the car crosses the line at the end of each lap, in seconds: index k as `lapStates`. */
+  /**
+   * When the car crosses the line at the end of each lap, in seconds: index k as `lapStates`. It
+   * starts the next lap then, but for one after a restart: `lapStartInSeconds` has both.
+   */
   readonly lineTimesInSeconds: readonly number[];
+  /** Every time the car waited in the pit lane for the race to start again, in order. */
+  readonly suspensions: readonly CarSuspension[];
   /**
    * When the car passes each timing point, in seconds, from the grid at index 0: lap L ends at
    * index L times the race's points per lap. A car that breaks down also has the points it passed
@@ -110,8 +124,13 @@ export interface RaceTimeline {
   readonly timingPointsPerLap: number;
   /** How far into the lap's time, and so round the track, each of them is: the last is 1. */
   readonly timingPointShares: readonly number[];
-  /** The race from the grid to the flag: index k is the race after k laps. */
+  /**
+   * The race from the grid to the flag: index k is the race after k laps, as it starts again when it
+   * was suspended then.
+   */
   readonly raceStates: readonly RaceState[];
+  /** The same as each lap ended: every car at the time it crossed the line, suspended or not. */
+  readonly lapEndStates: readonly RaceState[];
   /**
    * Every pass of the race, lap by lap in the order the race settled them. None until
    * `withTimingPoints`, or in a race without battles.
@@ -123,6 +142,8 @@ export interface RaceTimeline {
   readonly damages: readonly TimelineDamage[];
   /** Every time the safety car is out, in order. */
   readonly safetyCarPeriods: readonly SafetyCarPeriod[];
+  /** Every red flag, in order. */
+  readonly redFlagPeriods: readonly RedFlagPeriod[];
   /** Every lap the player's team would box on for the weather, in order. None until `liveRaceOf`. */
   readonly weatherCalls: readonly WeatherCall[];
   /**
@@ -134,8 +155,8 @@ export interface RaceTimeline {
   readonly cars: readonly CarTimeline[];
   /**
    * Every time on the clock at which what the view shows changes, in seconds, in order: a car
-   * passing a timing point or another car, being damaged, or breaking down, or the safety car coming out. Ties are
-   * kept once.
+   * passing a timing point or another car, being damaged, or breaking down, the safety car coming out, or a red flag and its
+   * restart. Ties are kept once.
    */
   readonly momentsInSeconds: readonly number[];
   /** When the last car takes the flag or breaks down, in seconds: the end of the race on screen. */
@@ -167,7 +188,7 @@ export interface RaceMoment {
 /**
  * A race on its clock, from its state after every lap: `laps[k]` is the race after k laps, from
  * the grid (k = 0) to the flag. A car crosses the line at the end of a lap at the race time it has
- * after that lap, and a car that retires stops when the race has it stop. Throws for an empty list.
+ * after that lap, or as it came in when the race was suspended then, and a car that retires stops when the race has it stop. Throws for an empty list.
  */
 export function raceTimelineOf(laps: readonly RaceState[]): RaceTimeline {
   const [grid] = laps;
@@ -177,6 +198,7 @@ export function raceTimelineOf(laps: readonly RaceState[]): RaceTimeline {
     (state) => new Map(state.cars.map((car) => [car.entry.driverId, car])),
   );
 
+  const lapEndStates = lapEndStatesOf(laps);
   const { pitLossInSeconds } = grid.circuit;
   const cars = last.cars.map((finalCar): CarTimeline => {
     const { driverId } = finalCar.entry;
@@ -186,7 +208,12 @@ export function raceTimelineOf(laps: readonly RaceState[]): RaceTimeline {
       if (!car) throw new RangeError(`${driverId} is missing from a lap`);
       return car;
     });
-    const lineTimesInSeconds = lapStates.map((car) => car.raceTimeInSeconds);
+    const suspensions = carSuspensionsOf(laps, lapStates);
+    const lineTimesInSeconds = lapStates.map(
+      (car, lap) =>
+        suspensions.find(({ afterLap }) => afterLap === lap)?.arrivedAs.raceTimeInSeconds ??
+        car.raceTimeInSeconds,
+    );
     const inLaps = (lapStates.at(-1)?.stopsMade ?? [])
       .filter((stop) => !stop.duringSuspension)
       .map((stop) => stop.lap);
@@ -194,12 +221,13 @@ export function raceTimelineOf(laps: readonly RaceState[]): RaceTimeline {
       entry: finalCar.entry,
       lapStates,
       lineTimesInSeconds,
+      suspensions,
       /* With the line as the only timing point. */
       timingTimesInSeconds: lineTimesInSeconds,
       retiredOnLap,
       retirementCause:
         retiredOnLap === null ? null : (finalCar.retirementCause ?? ('mechanical' as const)),
-      ...retirementOf(laps, finalCar, lineTimesInSeconds.at(-1) ?? 0),
+      ...retirementOf(laps, lapEndStates, finalCar, lapStates.at(-1)?.raceTimeInSeconds ?? 0),
       inLaps,
       pitLossesInSeconds: inLaps.map(() => pitLossInSeconds),
     };
@@ -208,31 +236,36 @@ export function raceTimelineOf(laps: readonly RaceState[]): RaceTimeline {
   /* The safety car comes and goes while cars are running, so it never ends the race. */
   const finishInSeconds = momentsOf(cars).at(-1) ?? 0;
   const safetyCarPeriods = safetyCarPeriodsOf(laps, finishInSeconds);
+  const redFlagPeriods = redFlagPeriodsOf(laps);
   return {
     laps: grid.circuit.laps,
     timingPointsPerLap: 1,
     timingPointShares: [1],
     raceStates: laps,
+    lapEndStates,
     cars,
     passes: [],
     timeLosses: [],
     damages: [],
     safetyCarPeriods,
+    redFlagPeriods,
     weatherCalls: [],
     forecastPlan: null,
-    momentsInSeconds: momentsOf(cars, [], safetyCarPeriods),
+    momentsInSeconds: momentsOf(cars, { safetyCarPeriods, redFlagPeriods }),
     finishInSeconds,
   };
 }
 
 /*
  * When and where a car retires: at the time the race has for it, at the overtaking spot where it
- * crashed, or, for one that broke down, as far round as the cars about it had got.
+ * crashed, or, for one that broke down, as far round as the cars about it had got. It has been
+ * cleared away by the restart when the race is stopped.
  */
 function retirementOf(
   laps: readonly RaceState[],
+  lapEnds: readonly RaceState[],
   car: CarState,
-  lapStartInSeconds: number,
+  startInSeconds: number,
 ): Pick<CarTimeline, 'retiresAtInSeconds' | 'lastLapEndsAtInSeconds' | 'stopped'> {
   const { retiredOnLap } = car;
   if (retiredOnLap === null) {
@@ -243,14 +276,25 @@ function retirementOf(
       ? crashOf(laps[retiredOnLap], car)
       : {
           stoppedAtInSeconds: car.failedAtInSeconds,
-          share: shareReachedAt(laps, retiredOnLap, car, car.failedAtInSeconds - lapStartInSeconds),
+          share: shareReachedAt(
+            laps[retiredOnLap - 1],
+            lapEnds[retiredOnLap],
+            car,
+            car.failedAtInSeconds - startInSeconds,
+          ),
         };
+  const restart = redFlagPeriodsOf(laps).find(
+    ({ restartsAtInSeconds }) => restartsAtInSeconds > stoppedAtInSeconds,
+  );
   return {
     retiresAtInSeconds: stoppedAtInSeconds,
-    lastLapEndsAtInSeconds: lapStartInSeconds + (stoppedAtInSeconds - lapStartInSeconds) / share,
+    lastLapEndsAtInSeconds: startInSeconds + (stoppedAtInSeconds - startInSeconds) / share,
     stopped: {
       share,
-      clearedAtInSeconds: stoppedAtInSeconds + leaderLapInSeconds(laps, retiredOnLap),
+      clearedAtInSeconds: Math.min(
+        stoppedAtInSeconds + leaderLapInSeconds(laps[retiredOnLap - 1], lapEnds[retiredOnLap]),
+        restart?.restartsAtInSeconds ?? Infinity,
+      ),
     },
   };
 }
@@ -279,21 +323,20 @@ const SHORTEST_SHARE = 0.001;
  * counts as far as the race timed it on track, so a stop called for later never moves the place.
  */
 function shareReachedAt(
-  laps: readonly RaceState[],
-  lap: number,
+  raceBefore: RaceState | undefined,
+  after: RaceState | undefined,
   { entry }: CarState,
   elapsedInSeconds: number,
 ): number {
-  const before = laps[lap - 1]?.cars ?? [];
-  const after = laps[lap];
   if (!after) return 1;
+  const before = raceBefore?.cars ?? [];
   const place = before.findIndex((car) => car.entry.driverId === entry.driverId);
   const nearestFirst = before
     .map((car, otherPlace) => ({ car, away: Math.abs(otherPlace - place) }))
     .sort((a, b) => a.away - b.away);
   for (const { car } of nearestFirst) {
     const ranTo = after.cars.find((other) => other.entry.driverId === car.entry.driverId);
-    if (!ranTo || ranTo.lapsCompleted < lap) continue;
+    if (!ranTo || ranTo.lapsCompleted < after.lapsCompleted) continue;
     let from = { share: 0, elapsed: 0 };
     for (const to of placesTimedOnTrack(after, ranTo, car.raceTimeInSeconds)) {
       if (elapsedInSeconds <= to.elapsed && to.elapsed > from.elapsed) {
@@ -327,18 +370,28 @@ function placesTimedOnTrack(
 }
 
 /**
- * Every time a car passes a timing point or another car, is damaged or breaks down, or the safety car
- * comes out, in order, ties kept once. It goes in as a car crosses the line, which is one already.
+ * Every time a car passes a timing point or another car, is damaged or breaks down, the safety car
+ * comes out, or a red flag does, the race starts again and that is no longer news, in order, ties kept
+ * once. The safety car goes in as a car crosses the line, or as a red flag takes over, which are
+ * moments already.
  */
 export function momentsOf(
   cars: readonly CarTimeline[],
-  passes: readonly TimelinePass[] = [],
-  safetyCarPeriods: readonly SafetyCarPeriod[] = [],
-  damages: readonly TimelineDamage[] = [],
+  {
+    passes = [],
+    safetyCarPeriods = [],
+    redFlagPeriods = [],
+    damages = [],
+  }: Partial<Pick<RaceTimeline, 'passes' | 'safetyCarPeriods' | 'redFlagPeriods' | 'damages'>> = {},
 ): readonly number[] {
   const moments = new Set<number>([
     ...passes.map((pass) => pass.attackerTimeInSeconds),
     ...safetyCarPeriods.map((period) => period.calledAtInSeconds),
+    ...redFlagPeriods.flatMap(({ calledAtInSeconds, restartsAtInSeconds }) => [
+      calledAtInSeconds,
+      restartsAtInSeconds,
+      restartsAtInSeconds + RESTART_SHOWN_FOR_IN_SECONDS,
+    ]),
     ...damages.map((damage) => damage.timeInSeconds),
   ]);
   for (const car of cars) {
@@ -383,6 +436,52 @@ export function raceAt(timeline: RaceTimeline, raceTimeInSeconds: number): RaceM
   applyPasses(running, timeline.passes, raceTimeInSeconds);
   /* `cars` keeps the retirements the latest first already, as the finished race does. */
   return { running, retired };
+}
+
+/**
+ * When a car starts a lap, in seconds: as it ends the one before, or, when the race was suspended
+ * then, as it starts again. Undefined for a lap the car never starts.
+ */
+export function lapStartInSeconds(
+  { lineTimesInSeconds, suspensions }: Pick<CarTimeline, 'lineTimesInSeconds' | 'suspensions'>,
+  lap: number,
+): number | undefined {
+  return (
+    suspensions.find(({ afterLap }) => afterLap === lap - 1)?.startsAgainAtInSeconds ??
+    lineTimesInSeconds[lap - 1]
+  );
+}
+
+/**
+ * A car as it last crossed the line, at `raceTimeInSeconds`, or as it starts again once a race
+ * suspended then has: until the restart nothing tells of what its team does in the pit lane.
+ */
+export function carStateAt(
+  { lapStates, suspensions }: Pick<CarTimeline, 'lapStates' | 'suspensions'>,
+  lapsCompleted: number,
+  raceTimeInSeconds: number,
+): CarState | undefined {
+  const suspension = suspensions.find(({ afterLap }) => afterLap === lapsCompleted);
+  return suspension && raceTimeInSeconds < suspension.restartsAtInSeconds
+    ? suspension.arrivedAs
+    : lapStates[lapsCompleted];
+}
+
+/**
+ * When a car passed a timing point, as gaps at `raceTimeInSeconds` are measured, in seconds: once the
+ * race has started again, the line it was suspended at counts from the restart.
+ */
+export function pointTimeAt(
+  { timingPointsPerLap }: Pick<RaceTimeline, 'timingPointsPerLap'>,
+  { timingTimesInSeconds, suspensions }: Pick<CarTimeline, 'timingTimesInSeconds' | 'suspensions'>,
+  point: number,
+  raceTimeInSeconds: number,
+): number | undefined {
+  const restarted = suspensions.find(
+    ({ afterLap, restartsAtInSeconds }) =>
+      afterLap * timingPointsPerLap === point && raceTimeInSeconds >= restartsAtInSeconds,
+  );
+  return restarted?.startsAgainAtInSeconds ?? timingTimesInSeconds[point];
 }
 
 /** Whether a running car has taken the flag: it has completed every lap it runs. */
@@ -435,10 +534,13 @@ function pointsPassedAt(
  * How long the leader took over a lap, in seconds: the first running car after it, against its
  * time a lap before. Nothing when every car broke down on that lap.
  */
-function leaderLapInSeconds(laps: readonly RaceState[], lap: number): number {
-  const leader = laps[lap]?.cars.find((car) => car.retiredOnLap === null);
+function leaderLapInSeconds(
+  raceBefore: RaceState | undefined,
+  after: RaceState | undefined,
+): number {
+  const leader = after?.cars.find((car) => car.retiredOnLap === null);
   const before =
-    leader && laps[lap - 1]?.cars.find((car) => car.entry.driverId === leader.entry.driverId);
+    leader && raceBefore?.cars.find((car) => car.entry.driverId === leader.entry.driverId);
   return leader && before ? leader.raceTimeInSeconds - before.raceTimeInSeconds : 0;
 }
 

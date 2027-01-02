@@ -1,0 +1,13 @@
+.icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.pole {
+  stroke: var(--color-text);
+  stroke-width: 1.5;
+}
+
+.cloth {
+  fill: var(--color-red-flag);
+}

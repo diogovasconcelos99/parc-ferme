@@ -7,7 +7,7 @@ import { shownText } from '../../testing/shownText';
 import { rowCells } from '../../testing/tables';
 import { LiveRace } from './LiveRace';
 import type { LiveRaceView, PitCallView } from './liveRaceView';
-import { nextCallAt, playerPitEntriesInSeconds, pitChoicesInSeconds } from './pit-wall/pitCalls';
+import { nextCallAt, playerPitEntriesInSeconds, slowDownsInSeconds } from './pit-wall/pitCalls';
 import type { RaceTimeline } from './timeline/raceTimeline';
 
 vi.mock('./pit-wall/pitCalls');
@@ -24,7 +24,9 @@ const timeline: RaceTimeline = {
   passes: [],
   timeLosses: [],
   damages: [],
+  lapEndStates: [],
   safetyCarPeriods: [],
+  redFlagPeriods: [],
   weatherCalls: [],
   forecastPlan: null,
   momentsInSeconds: [5, 10, 20],
@@ -53,6 +55,7 @@ const viewAt = (raceTimeInSeconds: number, started: boolean): LiveRaceView => ({
   damage: { lossPerLap: 'None', kinds: null, severity: 'none' },
   placeWithPenalties: null,
   safetyCarLine: null,
+  redFlagLine: null,
   playerStints: null,
   disqualifiedLine: null,
   penaltiesLine: null,
@@ -129,7 +132,7 @@ const afterMilliseconds = (milliseconds: number) =>
 
 beforeEach(() => {
   vi.mocked(nextCallAt).mockReturnValue(null);
-  vi.mocked(pitChoicesInSeconds).mockReturnValue([]);
+  vi.mocked(slowDownsInSeconds).mockReturnValue([]);
   vi.mocked(playerPitEntriesInSeconds).mockReturnValue([]);
   vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
 });
@@ -182,6 +185,57 @@ describe('LiveRace', () => {
     expect(onFinish).not.toHaveBeenCalled();
     fireEvent.click(button('Race result'));
     expect(onFinish).toHaveBeenCalledOnce();
+  });
+
+  it('says under a red flag that nobody boxes, and how many cars are in the pit lane', () => {
+    render(
+      <LiveRace
+        timeline={timeline}
+        outline={fakeCircuitOutline}
+        playerDriverId="ana"
+        wetTrack={wetTrack}
+        viewAt={(...at) => ({ ...running(...at), redFlagLine: 'Red flag' })}
+        pitCallAt={pitCallAt}
+        pitPlansFor={noPlans}
+        onCall={vi.fn()}
+        onFinish={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Red flag')).toBeTruthy();
+    expect(screen.getByText('Red flag: no stops until the restart.')).toBeTruthy();
+    expect(screen.getByText('0 of 1 cars in the pit lane.')).toBeTruthy();
+  });
+
+  it('pauses at the restart after a red flag, until Play is pressed', () => {
+    const redFlag = {
+      calledOnLap: 1,
+      calledAtInSeconds: 1,
+      stoppedAfterLap: 1,
+      arrivalTimesInSeconds: {},
+      suspendedAtInSeconds: 2,
+      restartsAtInSeconds: 5,
+    };
+    render(
+      <LiveRace
+        timeline={{ ...timeline, redFlagPeriods: [redFlag] }}
+        outline={fakeCircuitOutline}
+        playerDriverId="ana"
+        wetTrack={wetTrack}
+        viewAt={viewAt}
+        pitCallAt={pitCallAt}
+        pitPlansFor={noPlans}
+        onCall={vi.fn()}
+        onFinish={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(button('Play'));
+    afterMilliseconds(9_000);
+    expect(screen.getByText('At 5 s')).toBeTruthy();
+    fireEvent.click(button('Play'));
+    afterMilliseconds(6_000);
+    expect(screen.getByText('At 10 s')).toBeTruthy();
   });
 
   it('plays the race in race seconds at the chosen speed, and holds it while paused', () => {
@@ -699,7 +753,7 @@ describe('LiveRace', () => {
     const onCall = vi.fn();
     /* Called at 10 s, with the player's car at the pit entry at 15 s. */
     const renderRace = () => {
-      vi.mocked(pitChoicesInSeconds).mockReturnValue([10]);
+      vi.mocked(slowDownsInSeconds).mockReturnValue([10]);
       vi.mocked(playerPitEntriesInSeconds).mockReturnValue([15]);
       vi.mocked(nextCallAt).mockImplementation((_timeline, _paths, _driverId, seconds) => ({
         lap: seconds < 15 ? 7 : 8,
@@ -761,7 +815,7 @@ describe('LiveRace', () => {
   });
 
   it("shows both plans once the player's car is damaged, slowing down to 1x, until the pit entry", () => {
-    vi.mocked(pitChoicesInSeconds).mockReturnValue([10]);
+    vi.mocked(slowDownsInSeconds).mockReturnValue([10]);
     vi.mocked(nextCallAt).mockImplementation((_timeline, _paths, _driverId, seconds) => ({
       lap: seconds < 15 ? 7 : 8,
       safetyCarCalledOnLap: null,
@@ -817,7 +871,7 @@ describe('LiveRace', () => {
 
   it('offers every tyre for a stop for the weather, telling the player and slowing down to 1x', () => {
     const onCall = vi.fn();
-    vi.mocked(pitChoicesInSeconds).mockReturnValue([10]);
+    vi.mocked(slowDownsInSeconds).mockReturnValue([10]);
     vi.mocked(nextCallAt).mockReturnValue({ lap: 7, safetyCarCalledOnLap: null });
     const forRain = {
       lap: 7,

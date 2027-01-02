@@ -89,7 +89,7 @@ export {
   type TimedPass,
 } from './sectorTimes';
 export { pitStopsOf, stintsOf, type Stint } from './strategy/stints';
-export { strategyOfCode } from './strategy/strategyCode';
+export { strategyOfCode, type RacedStrategy } from './strategy/strategyCode';
 export {
   compoundsUsed,
   isChangeForWeather,

@@ -8,6 +8,7 @@ import type { MapPoint } from './geometry';
 import { blueFlaggedDriverIdsAt, lappingsOf } from '../timeline/blueFlags';
 import { usePreciseRaceTime, type PreciseRaceTime } from '../timeline/raceClock';
 import type { RaceTimeline } from '../timeline/raceTimeline';
+import { redFlagAt } from '../timeline/redFlagPeriods';
 import { safetyCarAt } from '../timeline/safetyCarPeriods';
 import { safetyCarPlaceAt } from './safetyCarPlace';
 
@@ -33,7 +34,8 @@ const BLUE_FLAG_RING_RADIUS = DOT_RADIUS + 6;
  * team's colours and labelled with its position. The player's is on top, with a pulse under every
  * dot to find it by. A car about to be lapped has a blue ring until the other is past. A car that retires is dimmed beside the track with a warning mark until it is
  * cleared away. While the safety car is out the track has yellow edges, and its marker leads the
- * queue. The outline is drawn once; only the dots move. Each dot names its position on
+ * queue. From a red flag to the restart the edges are red, and each car leaves the map as it gets to the
+ * line in the pit lane. The outline is drawn once; only the dots move. Each dot names its position on
  * hover; the table beside it says the same for screen readers.
  */
 export function CircuitMap({ paths, timeline, preciseTime, playerDriverId }: CircuitMapProps) {
@@ -56,7 +58,11 @@ export function CircuitMap({ paths, timeline, preciseTime, playerDriverId }: Cir
     .sort((first, second) => layerOf(first) - layerOf(second));
   const playerPlace = places.find(({ isPlayer }) => isPlayer);
   const stoppedCars = stoppedCarPlacesAt(timeline, paths, raceTimeInSeconds, playerDriverId);
-  const isSafetyCarOut = safetyCarAt(timeline.safetyCarPeriods, raceTimeInSeconds) !== undefined;
+  const edges = redFlagAt(timeline.redFlagPeriods, raceTimeInSeconds)
+    ? 'red'
+    : safetyCarAt(timeline.safetyCarPeriods, raceTimeInSeconds)
+      ? 'yellow'
+      : null;
   const safetyCarPoint = safetyCarPlaceAt(timeline, paths, raceTimeInSeconds);
 
   return (
@@ -66,7 +72,7 @@ export function CircuitMap({ paths, timeline, preciseTime, playerDriverId }: Cir
       role="img"
       aria-label="Circuit map: where each car is on its lap"
     >
-      <Outline paths={paths} isSafetyCarOut={isSafetyCarOut} />
+      <Outline paths={paths} edges={edges} />
       {stoppedCars.map(({ driverId, point, isPlayer }) => (
         <g key={driverId} transform={translateTo(point)}>
           <title>{isPlayer ? 'Stopped: your car' : 'Stopped car'}</title>
@@ -168,20 +174,25 @@ function translateTo([x, y]: MapPoint): string {
 
 /*
  * The track, the pit lane and the start/finish mark: drawn again only for another circuit, or as the
- * safety car comes and goes.
+ * safety car or a red flag comes and goes.
  */
 const Outline = memo(function Outline({
   paths,
-  isSafetyCarOut,
+  edges,
 }: {
   readonly paths: CircuitPaths;
-  readonly isSafetyCarOut: boolean;
+  readonly edges: 'yellow' | 'red' | null;
 }) {
   const [markStart, markEnd] = startFinishMarkOf(paths.track);
   return (
     <g>
       <polyline className={styles.pitLane} points={pointsOf(paths.pitLane)} />
-      {isSafetyCarOut && <polygon className={styles.yellowEdges} points={pointsOf(paths.track)} />}
+      {edges && (
+        <polygon
+          className={edges === 'red' ? styles.redEdges : styles.yellowEdges}
+          points={pointsOf(paths.track)}
+        />
+      )}
       <polygon className={styles.track} points={pointsOf(paths.track)} />
       <line
         className={styles.startFinish}

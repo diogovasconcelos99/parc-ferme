@@ -18,7 +18,7 @@ function timelineOf(incidentsByLap: readonly LapIncidents[], cars: Partial<CarTi
     { length: incidentsByLap.length + 1 },
     (_, lapsCompleted) => ({ lapsCompleted }) as RaceState,
   );
-  return { raceStates, cars } as unknown as RaceTimeline;
+  return { lapEndStates: raceStates, cars } as unknown as RaceTimeline;
 }
 
 const delayed = (driverId: string) => ({ driverId, retired: false, lostTimeInSeconds: 4 });

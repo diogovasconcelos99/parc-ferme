@@ -25,7 +25,7 @@ import { finalLapOf, stintsToFlag } from '../timeline/lapsDown';
 import { penaltyAtStopOn } from '../timeline/penalties';
 import type { CallSlot } from './pitCalls';
 import { raceForecastOf } from '../timeline/rain';
-import { raceAt, type RaceTimeline } from '../timeline/raceTimeline';
+import { pointTimeAt, raceAt, type RaceTimeline } from '../timeline/raceTimeline';
 import { safetyCarAt } from '../timeline/safetyCarPeriods';
 import { trackReasonOf, weatherCallAt } from '../timeline/weatherCalls';
 
@@ -217,8 +217,8 @@ function placeAfterLosing(
   const player = running[index];
   if (!player) return null;
   const overtakenBy = running.slice(index + 1).filter(({ car, pointsPassed }) => {
-    const timeOf = ({ timingTimesInSeconds }: typeof car) =>
-      timingTimesInSeconds[pointsPassed] ?? 0;
+    const timeOf = (timed: typeof car) =>
+      pointTimeAt(timeline, timed, pointsPassed, raceTimeInSeconds) ?? 0;
     return timeOf(car) - timeOf(player.car) < lostInSeconds;
   });
   return index + 1 + overtakenBy.length;

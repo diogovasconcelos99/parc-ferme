@@ -38,7 +38,16 @@ import { fightBacksOf, type FightBack } from './timeline/fightBacks';
 import { sectorCellsOf, type SectorCell, type SectorMark } from './timing-tower/sectorCells';
 import { finalLapOf, lapsDownOf, stintsToFlag } from './timeline/lapsDown';
 import { penaltyAtStopOn, pendingPenaltyAt, placeWithPenalties } from './timeline/penalties';
-import { hasTakenFlag, raceAt, type CarTimeline, type RaceTimeline } from './timeline/raceTimeline';
+import {
+  carStateAt,
+  hasTakenFlag,
+  lapStartInSeconds,
+  pointTimeAt,
+  raceAt,
+  type CarTimeline,
+  type RaceTimeline,
+} from './timeline/raceTimeline';
+import { isJustRestarted, redFlagAt, type RedFlagPeriod } from './timeline/redFlagPeriods';
 import { isSlowedLap, safetyCarAt, type SafetyCarPeriod } from './timeline/safetyCarPeriods';
 import { weatherStripView, type WeatherStripView } from './weather-strip/weatherStripView';
 import { isTeamsChoice, lapBeforePenalty, playerCarAt, type RaceNow } from './pit-wall/teamStops';
@@ -100,7 +109,7 @@ export interface LiveRaceRow {
    * ("2.6% (-0.20 s)"). The gap it is worked out from is the one `interval` shows, so it changes
    * with it through the lap. A car too far behind to try has no chance, only the difference
    * ("- (-0.20 s)"). NO_VALUE for the leader, a car that has broken down, a car that has run every
-   * lap, and every car while the safety car is out, when nobody may pass.
+   * lap, and every car while the safety car or a red flag is out, when nobody may pass.
    */
   readonly passChance: string;
   /**
@@ -160,6 +169,11 @@ export interface LiveRaceView {
    * again. Null otherwise, and at the flag.
    */
   readonly safetyCarLine: string | null;
+  /**
+   * "Red flag" from the call, "Race suspended" once the leader is in the pit lane, and "Standing
+   * restart" for a few seconds from the restart. Null otherwise, and at the flag.
+   */
+  readonly redFlagLine: 'Red flag' | 'Race suspended' | 'Standing restart' | null;
   /** The lap the leader is on, for the progress bar: 0 on the grid, never past `laps`. */
   readonly lap: number;
   readonly laps: number;
@@ -173,7 +187,8 @@ export interface LiveRaceView {
   /**
    * The player's next planned stop, "Next stop: box on lap 24 for Hard", or that none is
    * left, and what becomes of a damaged front wing. A stop the forecast changed has what it was before.
-   * On the grid of a wet or damp start, when the team plans the stops. Null once their car has broken
+   * On the grid of a wet or damp start, and from a red flag to the restart, when the team plans the
+   * stops. Null once their car has broken
    * down.
    */
   readonly planLine: string | null;
@@ -233,6 +248,7 @@ export function liveRaceView(
   const disqualified = running.filter(isDisqualified);
   const leader = classified[0];
   const safetyCar = safetyCarAt(timeline.safetyCarPeriods, raceTimeInSeconds);
+  const redFlag = redFlagAt(timeline.redFlagPeriods, raceTimeInSeconds);
   const sectorsOf = sectorCellsOf(running, retired, timeline);
   const codes = driverCodesOf(
     timeline.cars.map(({ entry }) => ({
@@ -251,7 +267,9 @@ export function liveRaceView(
   const runningRows = classified.map(({ car, lapsCompleted, pointsPassed }, index) => {
     const ahead = classified[index - 1];
     const lapsDown = lapsDownByPlace[index] ?? 0;
-    const timeAt = (other: CarTimeline) => other.timingTimesInSeconds[pointsPassed] ?? 0;
+    const state = carStateAt(car, lapsCompleted, raceTimeInSeconds);
+    const timeAt = (other: CarTimeline) =>
+      pointTimeAt(timeline, other, pointsPassed, raceTimeInSeconds) ?? 0;
     const intervalInSeconds = ahead ? timeAt(car) - timeAt(ahead.car) : null;
     const tookFlag = hasTakenFlag({ car, lapsCompleted });
     return {
@@ -260,17 +278,17 @@ export function liveRaceView(
       raceTime:
         index === 0 && tookFlag ? raceTimeOf(car.lineTimesInSeconds[lapsCompleted] ?? 0) : null,
       position: index + 1,
-      placesGained: (car.lapStates[lapsCompleted]?.gridSlot ?? index) - index,
+      placesGained: (state?.gridSlot ?? index) - index,
       disqualified: false,
       penaltyInSeconds: pendingPenaltyAt(timeline, car.entry.driverId, raceTimeInSeconds),
-      stints: stintsSoFar(car.lapStates[lapsCompleted], lapsCompleted),
-      ...tyreSetOf(car.lapStates[lapsCompleted]),
+      stints: stintsSoFar(state, lapsCompleted),
+      ...tyreSetOf(state),
       sectors: sectorsOf(car.entry.driverId),
       lastLap: lastLapOf(car, lapsCompleted),
       lastLapBest: lastLapBestOf(timeline, car, lapsCompleted, fastestLap),
-      cleanAirLap: cleanAirLapOf(car.lapStates[lapsCompleted]),
+      cleanAirLap: cleanAirLapOf(state),
       passChance:
-        ahead && intervalInSeconds !== null && !safetyCar && !tookFlag
+        ahead && intervalInSeconds !== null && !safetyCar && !redFlag && !tookFlag
           ? passChanceOf(
               car,
               lapsCompleted,
@@ -336,7 +354,7 @@ export function liveRaceView(
   const lap = finished
     ? timeline.laps
     : started
-      ? Math.min((leader?.lapsCompleted ?? 0) + 1, timeline.laps)
+      ? Math.min((leader?.lapsCompleted ?? 0) + (isSuspended(redFlag) ? 0 : 1), timeline.laps)
       : 0;
   return {
     year: season.year,
@@ -344,22 +362,20 @@ export function liveRaceView(
     country: names.circuitCountry(circuitId),
     round: season.results.length + 1,
     rounds: season.calendar.length,
-    lapLine: lapLineOf({
-      started,
-      finished,
-      leaderLapsCompleted: leader?.lapsCompleted ?? 0,
-      laps: timeline.laps,
-    }),
+    lapLine: lapLineOf({ started, finished, lap, laps: timeline.laps }),
     safetyCarLine: safetyCar && !finished ? safetyCarLineOf(safetyCar, raceTimeInSeconds) : null,
-    planLine: player
-      ? planLineOf(playerCar, {
-          timeline,
-          lastLap: finalLapOf(timeline, running, playerDriverId),
-          started,
-          penaltyInSeconds: playerRow?.penaltyInSeconds ?? 0,
-          balance: world.balance.damage,
-        })
-      : null,
+    redFlagLine: finished ? null : redFlagLineOf(),
+    planLine: !player
+      ? null
+      : redFlag
+        ? 'Your team plans the rest of the race while it is suspended.'
+        : planLineOf(playerCar, {
+            timeline,
+            lastLap: finalLapOf(timeline, running, playerDriverId),
+            started,
+            penaltyInSeconds: playerRow?.penaltyInSeconds ?? 0,
+            balance: world.balance.damage,
+          }),
     placeWithPenalties:
       playerRow && penalisedPlace !== null && !finished
         ? placeWithPenaltiesOf(playerRow, penalisedPlace)
@@ -380,6 +396,16 @@ export function liveRaceView(
         : null,
     finished,
   };
+
+  function isSuspended(period: RedFlagPeriod | undefined): boolean {
+    return period !== undefined && raceTimeInSeconds >= period.suspendedAtInSeconds;
+  }
+
+  function redFlagLineOf(): LiveRaceView['redFlagLine'] {
+    if (redFlag) return isSuspended(redFlag) ? 'Race suspended' : 'Red flag';
+    const isRestart = isJustRestarted(timeline.redFlagPeriods, raceTimeInSeconds);
+    return isRestart && !safetyCar ? 'Standing restart' : null;
+  }
 
   function disqualifiedLineOf(runner: (typeof running)[number] | undefined): string | null {
     const state = runner?.car.lapStates[runner.lapsCompleted];
@@ -463,19 +489,22 @@ function raceTimeOf(seconds: number): string {
   return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`;
 }
 
-/* How long a car took over its last completed lap: from the line before it to the line after. */
-function lastLapOf({ lineTimesInSeconds }: CarTimeline, lapsCompleted: number): string {
-  const start = lineTimesInSeconds[lapsCompleted - 1];
-  const end = lineTimesInSeconds[lapsCompleted];
+/*
+ * How long a car took over its last completed lap: from the line before it, or the restart, to the
+ * line after.
+ */
+function lastLapOf(car: CarTimeline, lapsCompleted: number): string {
+  const start = lapStartInSeconds(car, lapsCompleted);
+  const end = car.lineTimesInSeconds[lapsCompleted];
   return start === undefined || end === undefined ? NO_VALUE : lapTime(end - start);
 }
 
 /*
  * Whether a car's last completed lap is the race's fastest so far, or else its own best, of the laps
- * the safety car did not slow.
+ * neither the safety car nor a red flag slowed.
  */
 function lastLapBestOf(
-  { safetyCarPeriods }: RaceTimeline,
+  timeline: RaceTimeline,
   car: CarTimeline,
   lapsCompleted: number,
   fastestLap: FastestLap | undefined,
@@ -484,8 +513,7 @@ function lastLapBestOf(
   if (fastestLap?.driverId === car.entry.driverId && fastestLap.lap === lapsCompleted) {
     return 'race-best';
   }
-  const isSlowed = (lap: number) =>
-    isSlowedLap(safetyCarPeriods, lap, car.lineTimesInSeconds[lap] ?? 0);
+  const isSlowed = (lap: number) => isSlowedLap(timeline, lap, car.lineTimesInSeconds[lap] ?? 0);
   if (isSlowed(lapsCompleted)) return null;
   const lapTimes = lapTimesInMilliseconds(car, lapsCompleted);
   const racedLapTimes = lapTimes.filter((_, index) => !isSlowed(index + 1));
@@ -520,21 +548,21 @@ function playerStintsOf(car: CarState | undefined, lastLap: number): readonly St
   return stintsToFlag({ startingCompound, stops: [...stopsMade, ...plannedStops] }, lastLap);
 }
 
-/* Where the race is, from the leader's laps: the lap it is on, never past the last. */
+/* Where the race is, from the lap the leader is on. */
 function lapLineOf({
   started,
   finished,
-  leaderLapsCompleted,
+  lap,
   laps,
 }: {
   readonly started: boolean;
   readonly finished: boolean;
-  readonly leaderLapsCompleted: number;
+  readonly lap: number;
   readonly laps: number;
 }): string {
   if (finished) return 'Finished';
   if (!started) return 'On the grid';
-  return `Lap ${Math.min(leaderLapsCompleted + 1, laps)} of ${laps}`;
+  return `Lap ${lap} of ${laps}`;
 }
 
 /* What the tower says while the safety car is out: racing is announced a lap ahead, as it goes in. */

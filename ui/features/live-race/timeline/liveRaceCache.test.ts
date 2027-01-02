@@ -222,11 +222,12 @@ describe('planAfterCall', () => {
       ],
     });
     expect(withCall).toHaveBeenCalledExactlyOnceWith([], call);
-    expect(playRace).toHaveBeenLastCalledWith(
-      playerRaceAfter(0),
-      game.career?.world.balance,
-      callsWithIt,
-    );
+    /* With no red flag, as the plan would tell that one is coming. */
+    const withoutRedFlags = {
+      ...game.career?.world.balance,
+      redFlags: { chanceWhenOneCarRetires: 0, chanceWhenBothCarsRetire: 0 },
+    };
+    expect(playRace).toHaveBeenLastCalledWith(playerRaceAfter(0), withoutRedFlags, callsWithIt);
   });
 
   it('is worked out once, leaving the race on screen as it is', () => {

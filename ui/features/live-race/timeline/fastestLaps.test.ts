@@ -11,6 +11,7 @@ const car = (driverId: string, lineTimesInSeconds: readonly number[]) =>
   ({
     entry: { driverId, teamId: 'alpha' },
     lineTimesInSeconds,
+    suspensions: [],
     lapStates: lineTimesInSeconds.map(() => ({})),
   }) as unknown as CarTimeline;
 const fastestLapsAmong = (...cars: readonly CarTimeline[]) => fastestLapsIn({ cars });
@@ -57,4 +58,13 @@ describe('lapTimesInMilliseconds', () => {
   it('times the laps completed so far, the first from the grid', () => {
     expect(lapTimesInMilliseconds(car('ana', [0.5, 90.5, 180, 270]), 2)).toEqual([90_000, 89_500]);
   });
+});
+
+it('times the lap after a race suspension from the restart', () => {
+  const waited = {
+    ...car('ana', [0, 90, 180]),
+    suspensions: [{ afterLap: 1, startsAgainAtInSeconds: 110 }],
+  } as unknown as CarTimeline;
+
+  expect(lapTimesInMilliseconds(waited, 2)).toEqual([90_000, 70_000]);
 });

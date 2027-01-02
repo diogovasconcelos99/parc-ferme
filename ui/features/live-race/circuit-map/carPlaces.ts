@@ -6,7 +6,10 @@
  * - an in-lap is the track up to the pit entry, then the pit lane up to its point beside the line,
  *   both at the pace of a lap without the stop; the car stands there for the rest of the lap;
  * - an out-lap is the pit lane from beside the line to the pit exit, then the track to the line;
- * - lap 1 starts behind the line, where the car's grid offset puts it at the pace of its first lap.
+ * - the lap a red flag stops the race on ends in the pit lane too, without a stop: the car leaves the
+ *   map as it gets beside the line, and is on the grid from the restart;
+ * - lap 1, and the first lap after a restart, start behind the line, where the car's grid offset puts it
+ *   at the pace of that lap.
  *
  * A car that passes another, or is passed, is also held to where the two are just short of the pass
  * and at it, so their dots cross there. A car that loses time to contact or an error of its own
@@ -18,7 +21,12 @@
 import type { CircuitPaths, MapPath } from './circuitPaths';
 import { pointAtDistance, pointBesidePath } from './circuitPaths';
 import type { MapPoint } from './geometry';
-import { raceAt, type CarTimeline, type RaceTimeline } from '../timeline/raceTimeline';
+import {
+  lapStartInSeconds as startOfLap,
+  raceAt,
+  type CarTimeline,
+  type RaceTimeline,
+} from '../timeline/raceTimeline';
 
 /** A running car on the map. */
 export interface CarPlace {
@@ -78,7 +86,8 @@ interface Stretch {
 
 /**
  * Every running car on the map at `raceTimeInSeconds`, in race order: none once every car has taken
- * the flag or broken down. Positions count the cars that have already taken the flag.
+ * the flag or broken down. Positions count the cars that have already taken the flag, and those waiting
+ * in the pit lane for a restart, which are not on the map either.
  */
 export function carPlacesAt(
   timeline: RaceTimeline,
@@ -88,6 +97,11 @@ export function carPlacesAt(
 ): readonly CarPlace[] {
   const places: CarPlace[] = [];
   raceAt(timeline, raceTimeInSeconds).running.forEach(({ car, lapsCompleted }, index) => {
+    const isWaiting = car.suspensions.some(
+      ({ afterLap, restartsAtInSeconds }) =>
+        afterLap === lapsCompleted && raceTimeInSeconds < restartsAtInSeconds,
+    );
+    if (isWaiting) return;
     const run = lapRunOf(timeline, paths, car, lapsCompleted + 1);
     /* No lap ahead and no breakdown to come: the car has taken the flag. */
     if (!run) return;
@@ -119,8 +133,12 @@ export function pitEntryAtInSeconds(
   return valueAt(run.knots, 'distance', 'seconds', run.distanceAt(paths.pitEntryAlongTrack));
 }
 
-/** One visit to the pit lane: from the pit entry on the in-lap to the pit exit on the out-lap. */
+/**
+ * One visit to the pit lane: for a stop, from the pit entry on the in-lap to the pit exit on the
+ * out-lap; for a red flag, from the pit entry, or the call for a car already past it, to the restart.
+ */
 export interface PitStay {
+  readonly reason: 'stop' | 'red-flag';
   readonly driverId: string;
   readonly fromInSeconds: number;
   readonly toInSeconds: number;
@@ -128,22 +146,47 @@ export interface PitStay {
 
 /**
  * Every car's visits to the pit lane, on the race clock. A car that breaks down or takes the flag
- * before it has an out-lap leaves at the line.
+ * before it has an out-lap leaves at the line. A stop on the lap a red flag stops the race on lasts until
+ * the call.
  */
 export function pitStaysOf(timeline: RaceTimeline, paths: CircuitPaths): readonly PitStay[] {
-  return timeline.cars.flatMap((car) =>
-    car.inLaps.flatMap((inLap) => {
+  return timeline.cars.flatMap((car) => [...stopsOf(car), ...suspensionsOf(car)]);
+
+  function suspensionsOf(car: CarTimeline): PitStay[] {
+    return car.suspensions.flatMap(({ afterLap, restartsAtInSeconds }) => {
+      const entryInSeconds = pitEntryAtInSeconds(timeline, paths, car, afterLap);
+      const redFlag = timeline.redFlagPeriods.find((period) => period.stoppedAfterLap === afterLap);
+      if (entryInSeconds === null || !redFlag) return [];
+      return [
+        {
+          reason: 'red-flag' as const,
+          driverId: car.entry.driverId,
+          fromInSeconds: Math.max(entryInSeconds, redFlag.calledAtInSeconds),
+          toInSeconds: restartsAtInSeconds,
+        },
+      ];
+    });
+  }
+
+  function stopsOf(car: CarTimeline): PitStay[] {
+    return car.inLaps.flatMap((inLap) => {
       const fromInSeconds = pitEntryAtInSeconds(timeline, paths, car, inLap);
       if (fromInSeconds === null) return [];
+      const { driverId } = car.entry;
+      const redFlag = timeline.redFlagPeriods.find((period) => period.stoppedAfterLap === inLap);
+      if (redFlag) {
+        const toInSeconds = Math.max(fromInSeconds, redFlag.calledAtInSeconds);
+        return [{ reason: 'stop' as const, driverId, fromInSeconds, toInSeconds }];
+      }
       const outLap = lapRunOf(timeline, paths, car, inLap + 1);
       const laneOut = outLap?.stretches[0];
       const toInSeconds =
         outLap && laneOut
           ? valueAt(outLap.knots, 'distance', 'seconds', lengthOf(laneOut))
           : (car.lineTimesInSeconds[inLap] ?? fromInSeconds);
-      return [{ driverId: car.entry.driverId, fromInSeconds, toInSeconds }];
-    }),
-  );
+      return [{ reason: 'stop' as const, driverId, fromInSeconds, toInSeconds }];
+    });
+  }
 }
 
 /* A time on the clock and how far along its way round the lap the car is then. */
@@ -158,13 +201,14 @@ interface Knot {
  * timeline does not have for the car.
  */
 function lapRunOf(timeline: RaceTimeline, paths: CircuitPaths, car: CarTimeline, lap: number) {
-  const lapStartInSeconds = car.lineTimesInSeconds[lap - 1];
+  const lapStartInSeconds = startOfLap(car, lap);
   const lapEndInSeconds = car.lineTimesInSeconds[lap] ?? car.lastLapEndsAtInSeconds;
   if (lapStartInSeconds === undefined || lapEndInSeconds === null) return null;
 
   const stretches = stretchesOf(paths, car, lap);
   const total = stretches.reduce((sum, stretch) => sum + lengthOf(stretch), 0);
-  const isInLap = car.inLaps.includes(lap);
+  const isInLap = endsInPitLane(car, lap);
+  const isStopping = car.inLaps.includes(lap);
   const pitLossInSeconds = car.pitLossesInSeconds[car.inLaps.indexOf(lap)] ?? 0;
   const pitLength = isInLap ? lengthOf(stretches.at(-1) as Stretch) : 0;
   const beforePit = total - pitLength;
@@ -215,8 +259,10 @@ function lapRunOf(timeline: RaceTimeline, paths: CircuitPaths, car: CarTimeline,
       racePitEntryInSeconds ?? last.seconds + (beforePit - last.distance) / distancePerSecond;
     knots.push({ seconds: Math.min(reachesPit, lapEndInSeconds), distance: beforePit });
     /* Where it stops: it stands here until the lap ends. */
-    const reachesStop = reachesPit + pitLength / distancePerSecond;
-    knots.push({ seconds: Math.min(reachesStop, lapEndInSeconds), distance: total });
+    if (isStopping) {
+      const reachesStop = reachesPit + pitLength / distancePerSecond;
+      knots.push({ seconds: Math.min(reachesStop, lapEndInSeconds), distance: total });
+    }
   }
   knots.push({ seconds: lapEndInSeconds, distance: total });
   return { stretches, knots, distanceAt };
@@ -307,11 +353,17 @@ function valueAt(knots: readonly Knot[], from: keyof Knot, to: keyof Knot, value
   return start[to] + ((value - start[from]) / span) * (end[to] - start[to]);
 }
 
+/* Whether a car drives into the pit lane at the end of a lap, to stop or for a red flag. */
+function endsInPitLane(car: CarTimeline, lap: number): boolean {
+  return car.inLaps.includes(lap) || car.suspensions.some(({ afterLap }) => afterLap === lap);
+}
+
 /* A car's way round `lap`: out of the pit lane after a stop, and into it before one. */
 function stretchesOf(paths: CircuitPaths, car: CarTimeline, lap: number): readonly Stretch[] {
   const { track, pitLane, pitEntryAlongTrack, pitExitAlongTrack, lineAlongPitLane } = paths;
-  const isOutLap = car.inLaps.includes(lap - 1);
-  const isInLap = car.inLaps.includes(lap);
+  const isRestart = car.suspensions.some(({ afterLap }) => afterLap === lap - 1);
+  const isOutLap = car.inLaps.includes(lap - 1) && !isRestart;
+  const isInLap = endsInPitLane(car, lap);
   const stretches: Stretch[] = [];
   if (isOutLap) {
     stretches.push({ path: pitLane, from: lineAlongPitLane, to: pitLane.length, inPitLane: true });

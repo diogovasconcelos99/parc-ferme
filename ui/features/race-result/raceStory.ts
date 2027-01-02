@@ -1,4 +1,5 @@
-import type { RetirementCause, Stint } from '../../../engine';
+import type { RetirementCause } from '../../../engine';
+import type { RacedStint } from '../../shared/components/StintList';
 import { NO_VALUE, ordinal, RETIREMENT_CAUSE_TITLES } from '../../shared/format';
 
 /** A figure about the player's race, with the line under it. */
@@ -15,7 +16,7 @@ export interface RaceStory {
   /** Null when no other car of the player's team raced. */
   readonly teammate: StoryFact | null;
   /** The player's sets of tyres in order. Empty for a result recorded before stints were kept. */
-  readonly stints: readonly Stint[];
+  readonly stints: readonly RacedStint[];
 }
 
 interface StoryCar {
@@ -24,7 +25,7 @@ interface StoryCar {
   readonly grid: number;
   readonly driverName: string;
   readonly points: number;
-  readonly stints: readonly Stint[];
+  readonly stints: readonly RacedStint[];
   readonly gap: string;
   readonly gapTitle: string | null;
   readonly penaltyInSeconds: number;

@@ -5,7 +5,13 @@
  */
 import { pendingPenaltyInSeconds, type Penalty } from '../../../../engine';
 import { lapsDownOf } from './lapsDown';
-import { hasTakenFlag, type CarTimeline, type RaceMoment, type RaceTimeline } from './raceTimeline';
+import {
+  hasTakenFlag,
+  pointTimeAt,
+  type CarTimeline,
+  type RaceMoment,
+  type RaceTimeline,
+} from './raceTimeline';
 
 type Penalised = Pick<RaceTimeline, 'raceStates' | 'cars'>;
 
@@ -89,13 +95,15 @@ export function placeWithPenalties(
   driverId: string,
   raceTimeInSeconds: number,
 ): number | null {
-  const leaderTimes = running[0]?.car.timingTimesInSeconds ?? [];
+  const leader = running[0]?.car;
+  const leaderTimes = leader?.timingTimesInSeconds ?? [];
+  const timeAt = (car: CarTimeline | undefined, point: number) =>
+    (car && pointTimeAt(timeline, car, point, raceTimeInSeconds)) ?? 0;
   const lapsDownByPlace = lapsDownOf(timeline, running);
   let gapAheadInSeconds = 0;
   const cars = running.map((runner, index) => {
     const { car, pointsPassed } = runner;
-    const gapInSeconds =
-      (car.timingTimesInSeconds[pointsPassed] ?? 0) - (leaderTimes[pointsPassed] ?? 0);
+    const gapInSeconds = timeAt(car, pointsPassed) - timeAt(leader, pointsPassed);
     /*
      * It has yet to get where the leader was back then, so it is at least that far behind. A lapped car
      * that has finished never will.

@@ -114,6 +114,8 @@ export function createRace(setup: RaceSetup): RaceState {
     fastestLap: null,
     crashesEnabled,
     weather,
+    /* Here from the start, as the cars' fields above are: adding it mid-race slows down every race. */
+    redFlag: undefined,
   };
 }
 

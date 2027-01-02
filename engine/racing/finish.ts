@@ -126,12 +126,13 @@ function flagInSeconds({ cars, circuit }: RaceState): number {
  */
 export function predictedFlagInSeconds(race: RaceState, balance: RaceBalance): number {
   const { circuit, lapsCompleted } = race;
+  const lapValues = circuitLapValues(circuit, balance.tyres);
   let flagAtInSeconds = Infinity;
   for (const car of race.cars) {
     if (!startsNextLap(race, car)) continue;
     let ahead: Parameters<typeof lapInCleanAir>[1] = car;
     for (let lap = lapsCompleted + 1; lap <= circuit.laps; lap++) {
-      ahead = lapInCleanAir(race, ahead, lap, balance).carAfter;
+      ahead = lapInCleanAir(race, ahead, lap, lapValues, balance).carAfter;
     }
     flagAtInSeconds = Math.min(flagAtInSeconds, ahead.raceTimeInSeconds);
   }

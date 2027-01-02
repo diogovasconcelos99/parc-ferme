@@ -428,7 +428,7 @@ export interface StopOnLap {
  * The plans of `stopOnLapPlanner` for the laps after a stop, kept for every race at a circuit. An
  * undamaged car on new tyres has only so many of them, unlike one on worn tyres or with damage.
  */
-const plansOnNewTyresOf = oncePerCircuit<RaceBalance, Map<string, RepairPlan | null>>(
+const plansOnNewTyresOf = oncePerCircuit<RaceBalance, Map<number | string, RepairPlan | null>>(
   () => new Map(),
 );
 
@@ -543,6 +543,30 @@ interface WeatherStop {
   readonly plan: ForecastPlan;
 }
 
+/*
+ * A number of its own for each plan an undamaged car can ask for at a circuit, whatever order it used
+ * its compounds in. Teams look plans up far more often than they work them out, and a number is much
+ * quicker to make than a string.
+ */
+function planKey(
+  { laps }: Pick<Circuit, 'laps'>,
+  lap: number,
+  { compound, tyreAge }: TyresOn,
+  usedCompounds: readonly TyreCompound[],
+  mostStops: number,
+): number {
+  const compounds = tyreCompoundSchema.options;
+  const compoundIndex = compounds.indexOf(compound);
+  /* One bit for each compound used. */
+  let used = 1 << compoundIndex;
+  for (const usedCompound of usedCompounds) used |= 1 << compounds.indexOf(usedCompound);
+  /* A set is never older than the race is long. */
+  let key = lap * (laps + 1) + tyreAge;
+  key = key * (MOST_STOPS + 1) + mostStops;
+  key = key * compounds.length + compoundIndex;
+  return key * (1 << compounds.length) + used;
+}
+
 /* `stopOnLapPlanner` for a track that is dry to the flag. */
 function dryStopOnLapPlanner(
   circuit: Circuit,
@@ -551,7 +575,7 @@ function dryStopOnLapPlanner(
   const lapTimes = lapTimesByTyreAge(circuit, balance.tyres);
   const stopCost = stopCostInSeconds(circuit, balance.tyres);
   const plansOnNewTyres = plansOnNewTyresOf(circuit, balance);
-  const plansSoFar = new Map<string, RepairPlan | null>();
+  const plansSoFar = new Map<number | string, RepairPlan | null>();
 
   /* The quickest plan that meets the rules for the laps after `lap`, with `mostStops` at most. */
   const quickestPlanAfter = (
@@ -561,14 +585,15 @@ function dryStopOnLapPlanner(
     mostStops: number,
     damage: CarDamage | null = null,
   ): RepairPlan | null => {
-    const used = [...new Set([...usedCompounds, compound])].sort();
     const wingLoss = damage?.frontWingInSecondsPerLap ?? 0;
     const tyreLoss = damage?.blownTyreInSecondsPerLap ?? 0;
-    const key = [lap, compound, tyreAge, mostStops, wingLoss, tyreLoss, ...used].join(' ');
+    const undamagedKey = planKey(circuit, lap, { compound, tyreAge }, usedCompounds, mostStops);
+    const key = damage === null ? undamagedKey : `${undamagedKey} ${wingLoss} ${tyreLoss}`;
     const plans = tyreAge === 0 && damage === null ? plansOnNewTyres : plansSoFar;
     const planned = plans.get(key);
     if (planned !== undefined) return planned;
     const lapsLeft = circuit.laps - lap;
+    const used = [...usedCompounds, compound];
     let quickest: RepairPlan | null = null;
     for (const later of LATER_COMPOUND_SETS) {
       if (later.length > mostStops || later.length + 1 > lapsLeft) continue;

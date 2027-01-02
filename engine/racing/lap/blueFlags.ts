@@ -49,9 +49,10 @@ export function waveBlueFlags(
   race: WorkingRace,
   lap: number,
   runs: readonly LapRun[],
-  { referenceLapInSeconds }: CircuitLapValues,
+  lapValues: CircuitLapValues,
   balance: RaceBalance,
 ): void {
+  const { referenceLapInSeconds } = lapValues;
   const { blueFlags: blueFlagBalance, overtaking } = balance;
   if (blueFlagBalance.lappedCarLossInSeconds === 0) return;
   const quickestLapInSeconds = referenceLapInSeconds * QUICKEST_LAP_SHARE;
@@ -90,6 +91,8 @@ export function waveBlueFlags(
         );
       }
     }
+    /* Nearly every car ends here: no car that lapped it is just ahead. */
+    if (heldUntilInSeconds === -Infinity) continue;
     const steppedAsideInSeconds = (lapped.blueFlagLosses ?? []).reduce(
       (sum, { lostTimeInSeconds }) => sum + lostTimeInSeconds,
       0,
@@ -122,7 +125,7 @@ export function waveBlueFlags(
     if (!laps) lapsToCome.set(run, (laps = []));
     while (laps.length < lapsAhead) {
       const before = laps.at(-1)?.carAfter ?? afterThisLap(run);
-      const toCome = lapInCleanAir(race, before, lap + laps.length + 1, balance);
+      const toCome = lapInCleanAir(race, before, lap + laps.length + 1, lapValues, balance);
       laps.push({
         startInSeconds: before.raceTimeInSeconds,
         lapsAhead: laps.length + 1,
@@ -186,7 +189,8 @@ function afterThisLap({
  * lapped by it again.
  */
 function keepBlueFlags(race: WorkingRace, lap: number, runs: readonly LapRun[]): void {
-  const runByDriverId = new Map(runs.map((run) => [run.car.entry.driverId, run]));
+  const runByDriverId = new Map<string, LapRun>();
+  for (const run of runs) runByDriverId.set(run.car.entry.driverId, run);
   const kept = race.blueFlags.filter((flag) => {
     const lapped = runByDriverId.get(flag.lappedDriverId);
     const lapping = runByDriverId.get(flag.lappingDriverId);

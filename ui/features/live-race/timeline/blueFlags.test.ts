@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { BlueFlag, RaceState } from '../../../../engine';
 import { fakeLappedRaceLaps } from '../../../testing/fakeLappedRaceLaps';
 import {
-  BLUE_FLAG_SHOWN_FOR_IN_SECONDS,
+  BLUE_FLAG_SHOWN_AFTER_IN_SECONDS,
+  BLUE_FLAG_SHOWN_BEFORE_IN_SECONDS,
   blueFlaggedDriverIdsAt,
-  lappedByLeaderEventsOf,
   lappingsOf,
 } from './blueFlags';
 import { raceTimelineOf } from './raceTimeline';
@@ -43,7 +43,6 @@ describe('lappingsOf', () => {
       {
         lappedDriverId: 'carl',
         lappingDriverId: 'ana',
-        lappingCarLap: 3,
         timeInSeconds: expect.closeTo(PASSED_AT_IN_SECONDS),
       },
     ]);
@@ -51,7 +50,7 @@ describe('lappingsOf', () => {
 
   it('has a car that goes past a lap later than predicted', () => {
     expect(lappingsOf(raceWith(flagOf({ lap: 1 })))).toMatchObject([
-      { lappingCarLap: 3, timeInSeconds: expect.closeTo(PASSED_AT_IN_SECONDS) },
+      { timeInSeconds: expect.closeTo(PASSED_AT_IN_SECONDS) },
     ]);
   });
 
@@ -72,31 +71,14 @@ describe('lappingsOf', () => {
 });
 
 describe('blueFlaggedDriverIdsAt', () => {
-  it('has a car from a little before the other goes past until it does', () => {
-    const lappings = [
-      { lappedDriverId: 'carl', lappingDriverId: 'ana', lappingCarLap: 3, timeInSeconds: 211 },
-    ];
+  it('has a car from a little before the other goes past until a little after', () => {
+    const lappings = [{ lappedDriverId: 'carl', lappingDriverId: 'ana', timeInSeconds: 211 }];
     const shownAt = (timeInSeconds: number) => [...blueFlaggedDriverIdsAt(lappings, timeInSeconds)];
 
-    expect(shownAt(211 - BLUE_FLAG_SHOWN_FOR_IN_SECONDS - 0.1)).toEqual([]);
-    expect(shownAt(211 - BLUE_FLAG_SHOWN_FOR_IN_SECONDS)).toEqual(['carl']);
-    expect(shownAt(210.9)).toEqual(['carl']);
-    expect(shownAt(211)).toEqual([]);
-  });
-});
-
-describe('lappedByLeaderEventsOf', () => {
-  it('tells of a car the leader laps, on the lap the leader is on', () => {
-    expect(lappedByLeaderEventsOf(raceWith(flagOf()))).toMatchObject([
-      { lappedDriverId: 'carl', lappingDriverId: 'ana', lap: 3 },
-    ]);
-  });
-
-  it('does not tell of a car lapped by another', () => {
-    /* Bea starts lap 4 at 390 s, 10 s after Carl starts lap 3, and is past him on it. */
-    const raced = raceWith(flagOf({ lappingDriverId: 'bea', lap: 3 }));
-
-    expect(lappingsOf(raced)).toHaveLength(1);
-    expect(lappedByLeaderEventsOf(raced)).toEqual([]);
+    expect(shownAt(211 - BLUE_FLAG_SHOWN_BEFORE_IN_SECONDS - 0.1)).toEqual([]);
+    expect(shownAt(211 - BLUE_FLAG_SHOWN_BEFORE_IN_SECONDS)).toEqual(['carl']);
+    expect(shownAt(211)).toEqual(['carl']);
+    expect(shownAt(211 + BLUE_FLAG_SHOWN_AFTER_IN_SECONDS - 0.1)).toEqual(['carl']);
+    expect(shownAt(211 + BLUE_FLAG_SHOWN_AFTER_IN_SECONDS)).toEqual([]);
   });
 });

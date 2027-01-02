@@ -129,6 +129,16 @@ describe('CircuitMap', () => {
     expect(ringedDots()).toBe(0);
   });
 
+  it('puts no blue flag ring round a car while the safety car is out', () => {
+    vi.mocked(blueFlaggedDriverIdsAt).mockReturnValue(new Set(['ana', 'bea', 'carl']));
+    const { container, moveTo } = renderMap(140, raceTimelineOf(fakeSafetyCarRaceLaps));
+    const rings = () => container.querySelectorAll('[class*="blueFlagRing"]');
+    expect(rings()).not.toHaveLength(0);
+
+    moveTo(400);
+    expect(rings()).toHaveLength(0);
+  });
+
   it('shows no dots once every car is home', () => {
     const { container, moveTo } = renderMap(150);
 

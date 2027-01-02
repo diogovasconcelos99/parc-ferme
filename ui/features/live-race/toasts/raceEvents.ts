@@ -1,6 +1,5 @@
 /** What the live race tells the player about as it happens, as toasts. */
 import type { WetTrack } from '../../../shared/trackCondition';
-import { lappedByLeaderEventsOf, type LappedByLeaderEvent } from '../timeline/blueFlags';
 import { fastestLapsOf, type FastestLap } from '../timeline/fastestLaps';
 import { raceIncidentsOf, type RaceIncident } from './incidents';
 import { penaltyEventsOf, type PenaltyEvent } from '../timeline/penalties';
@@ -35,8 +34,7 @@ export type RaceEvent =
   | SafetyCarEvent
   | RedFlagEvent
   | RainEvent
-  | TeamMessage
-  | LappedByLeaderEvent;
+  | TeamMessage;
 
 /**
  * Someone always sets the fastest lap on lap 1, and it can change hands car by car as the field
@@ -51,9 +49,9 @@ const FIRST_LAP_TOLD = 2;
 export const SOON_BEATEN_IN_SECONDS = 10;
 
 /**
- * The race's incidents, its new fastest laps that are not soon beaten, its penalties, the cars its leader
- * laps, its safety cars and red flags, rain starting and what the player's team says about the weather, in the order they happen on
- * screen: the safety car or the red flag just after the incident that brings it out.
+ * The race's incidents, its new fastest laps that are not soon beaten, its penalties, its safety
+ * cars and red flags, rain starting and what the player's team says about the weather, in the order
+ * they happen on screen: the safety car or the red flag just after the incident that brings it out.
  */
 export function raceEventsOf(timeline: RaceTimeline, wetTrack: WetTrack): readonly RaceEvent[] {
   const fastestLaps = fastestLapsOf(timeline).filter(({ lap, timeInSeconds }, index, all) => {
@@ -65,7 +63,6 @@ export function raceEventsOf(timeline: RaceTimeline, wetTrack: WetTrack): readon
     ...raceIncidentsOf(timeline),
     ...fastestLaps,
     ...penaltyEventsOf(timeline),
-    ...lappedByLeaderEventsOf(timeline),
     ...safetyCarEventsOf(timeline),
     ...redFlagEventsOf(timeline),
     ...rainEventsOf(timeline, wetTrack),

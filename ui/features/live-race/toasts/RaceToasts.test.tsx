@@ -107,31 +107,6 @@ describe('RaceToasts', () => {
     expect(shownTexts()).toEqual(['Contact Lap 7ANA front wing, lost 5.2 sBEA lost 3.1 s']);
   });
 
-  it('says who the leader has lapped, the lapped driver first', () => {
-    const { preciseTime, moveTo } = fakeClock();
-    render(
-      <RaceToasts
-        events={[
-          {
-            id: 'lapped',
-            lappedDriverId: 'bea',
-            lappingDriverId: 'ana',
-            lap: 7,
-            timeInSeconds: 10,
-          },
-        ]}
-        preciseTime={preciseTime}
-        paused={false}
-        rows={rows}
-        stopCosts={stopCosts}
-      />,
-    );
-
-    moveTo(10);
-
-    expect(shownTexts()).toEqual(['Blue flag Lap 7BEAlapped byANA']);
-  });
-
   it('says only what is damaged on a car that lost no time', () => {
     const { preciseTime, moveTo } = fakeClock();
     const crash = incidentAt(10, {

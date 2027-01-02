@@ -4,7 +4,7 @@
  * past the other, and so when, comes from their times round the lap.
  */
 import type { BlueFlag } from '../../../../engine';
-import { raceAt, type RaceTimeline } from './raceTimeline';
+import type { RaceTimeline } from './raceTimeline';
 import { redFlagAt } from './redFlagPeriods';
 import { safetyCarAt } from './safetyCarPeriods';
 
@@ -12,24 +12,14 @@ import { safetyCarAt } from './safetyCarPeriods';
 export interface Lapping {
   readonly lappedDriverId: string;
   readonly lappingDriverId: string;
-  /** The lap the lapping car is on as it goes past. */
-  readonly lappingCarLap: number;
   /** When it goes past, in seconds. */
   readonly timeInSeconds: number;
 }
 
-/** The leader lapping a car, as told in a toast. */
-export interface LappedByLeaderEvent {
-  readonly id: string;
-  readonly lappedDriverId: string;
-  readonly lappingDriverId: string;
-  /** The lap the leader is on, which is the race's. */
-  readonly lap: number;
-  readonly timeInSeconds: number;
-}
-
 /** How long before the other car goes past a car is shown its blue flag, in race seconds. */
-export const BLUE_FLAG_SHOWN_FOR_IN_SECONDS = 10;
+export const BLUE_FLAG_SHOWN_BEFORE_IN_SECONDS = 20;
+/** How long it stays up once the other car is past, in race seconds. */
+export const BLUE_FLAG_SHOWN_AFTER_IN_SECONDS = 10;
 
 /* Laps from the start of the flag's own in which the other car goes past, or it never does. */
 const LAPS_TO_GO_PAST = 2;
@@ -50,7 +40,7 @@ export function lappingsOf(timeline: Lapped): readonly Lapping[] {
     .sort((a, b) => a.timeInSeconds - b.timeInSeconds);
 }
 
-/** The drivers shown a blue flag at a time on the race clock: until the other car is past. */
+/** The drivers shown a blue flag at a time on the race clock, before and after the other goes past. */
 export function blueFlaggedDriverIdsAt(
   lappings: readonly Lapping[],
   raceTimeInSeconds: number,
@@ -59,27 +49,11 @@ export function blueFlaggedDriverIdsAt(
     lappings
       .filter(
         ({ timeInSeconds }) =>
-          raceTimeInSeconds >= timeInSeconds - BLUE_FLAG_SHOWN_FOR_IN_SECONDS &&
-          raceTimeInSeconds < timeInSeconds,
+          raceTimeInSeconds >= timeInSeconds - BLUE_FLAG_SHOWN_BEFORE_IN_SECONDS &&
+          raceTimeInSeconds < timeInSeconds + BLUE_FLAG_SHOWN_AFTER_IN_SECONDS,
       )
       .map(({ lappedDriverId }) => lappedDriverId),
   );
-}
-
-/** Every time the race's leader laps a car. */
-export function lappedByLeaderEventsOf(timeline: RaceTimeline): readonly LappedByLeaderEvent[] {
-  return lappingsOf(timeline)
-    .filter(({ lappingDriverId, timeInSeconds }) => {
-      const [leader] = raceAt(timeline, timeInSeconds).running;
-      return leader?.car.entry.driverId === lappingDriverId;
-    })
-    .map(({ lappedDriverId, lappingDriverId, lappingCarLap: lap, timeInSeconds }) => ({
-      id: `lapped-${lappedDriverId}-${lap}`,
-      lappedDriverId,
-      lappingDriverId,
-      lap,
-      timeInSeconds,
-    }));
 }
 
 /*
@@ -113,14 +87,7 @@ function lappingOf(
       const timeInSeconds = startInSeconds + share * (lappedInSeconds - startInSeconds);
       if (safetyCarAt(safetyCarPeriods, timeInSeconds)) return null;
       if (redFlagAt(redFlagPeriods, timeInSeconds)) return null;
-      /* The stretch it goes past on ends at `point`. */
-      const lappedCarLap = Math.max(lap, Math.ceil(point / timingPointsPerLap));
-      return {
-        lappedDriverId,
-        lappingDriverId,
-        lappingCarLap: lappedCarLap + lapsAhead,
-        timeInSeconds,
-      };
+      return { lappedDriverId, lappingDriverId, timeInSeconds };
     }
     before = { behindInSeconds, lappedInSeconds };
   }

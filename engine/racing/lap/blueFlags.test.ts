@@ -21,7 +21,7 @@ const withBlueFlags = (blueFlags: Partial<RaceBalance['blueFlags']> = {}): RaceB
   blueFlags: {
     lappedCarLossInSeconds: 0.5,
     lappingCarLossInSeconds: 0.1,
-    lossVariation: 0,
+    lossVariationInSeconds: 0,
     ...blueFlags,
   },
   overtaking: {
@@ -164,13 +164,28 @@ describe('waveBlueFlags', () => {
   });
 
   it('draws each loss within its variation, the same every time', () => {
-    const balance = withBlueFlags({ lossVariation: 0.5 });
+    const balance = withBlueFlags({ lossVariationInSeconds: 0.05 });
     const [flag] = wave(lapOf(aboutToBeLapped), balance).flags;
 
-    expect(Math.abs((flag?.lappedCarLostTimeInSeconds ?? 0) - 0.5)).toBeLessThanOrEqual(0.25);
+    expect(Math.abs((flag?.lappedCarLostTimeInSeconds ?? 0) - 0.5)).toBeLessThanOrEqual(0.05);
     expect(Math.abs((flag?.lappingCarLostTimeInSeconds ?? 0) - 0.1)).toBeLessThanOrEqual(0.05);
     expect(flag?.lappedCarLostTimeInSeconds).not.toBe(0.5);
     expect(wave(lapOf(aboutToBeLapped), balance).flags).toEqual([flag]);
+  });
+
+  it('varies a loss of 0 too, but never has a car gain time', () => {
+    const balance = withBlueFlags({ lappingCarLossInSeconds: 0, lossVariationInSeconds: 0.1 });
+    const losses = Array.from({ length: 50 }, (_, seed) => {
+      const lap = lapOf(aboutToBeLapped);
+      return (
+        wave({ ...lap, race: { ...lap.race, seed } }, balance).flags[0]
+          ?.lappingCarLostTimeInSeconds ?? NaN
+      );
+    });
+
+    expect(Math.min(...losses)).toBe(0);
+    expect(Math.max(...losses)).toBeGreaterThan(0.05);
+    expect(Math.max(...losses)).toBeLessThanOrEqual(0.1);
   });
 
   it('does nothing when a lapped car loses no time', () => {

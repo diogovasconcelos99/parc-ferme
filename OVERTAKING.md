@@ -242,14 +242,15 @@ spots. It cannot be denied, risks no contact and loses no time. Today's cars are
 
 ### Blue flags
 
-A car about to be lapped steps aside where the other reaches it, the **meeting point**, and both lose
-a little time: 0.5 s for the lapped car and 0.1 s for the other, on average. This is not a move: it has no
+A car about to be lapped steps aside where the other reaches it, the **meeting point**, and both can
+lose a little time: 0.4 to 0.6 s for the lapped car and 0 to 0.1 s for the other. This is not a move: it has no
 roll and no risk of contact. A career whose balance has the lapped car lose nothing has no blue flags.
 
 - The two cars are on different laps of the race, so the meeting point is worked out in advance from
   the laps both are about to run in clean air. A car within a second behind at the end of the lap
   counts as having got there.
-- Each loss varies by up to `lossVariation` of its average either way.
+- Each loss varies by up to `lossVariationInSeconds` either way, but is never below 0. The lapping car's
+  is 0 before that, so about half the time it loses nothing.
 - A lapped car then stays behind the one that lapped it. It goes back past only if it is at least
   2.5 s a lap quicker, as in passing anywhere, or if the other stops or has an incident.
 - A car lets another by once. If it gets back at least 3 s in front, it can be lapped again.
@@ -295,8 +296,8 @@ rest being racing incidents, `contactPenaltyInSeconds` (5), `retiringContactPena
 `retirementChancePerRace` (0.014), `pastCliffTimeLossMultiplier` (2.5), `pastCliffRetirementMultiplier`
 (1.2), `wetTimeLossMultiplier` (3), `wetRetirementMultiplier` (3), `wrongTyreMultiplier` (2),
 `wideMomentLostTime` (0.5 to 5 s) and `spinLostTime` (2 to 10 s). Blue flags have theirs under
-`blueFlags`: `lappedCarLossInSeconds` (0.5; 0 turns them off), `lappingCarLossInSeconds` (0.1) and
-`lossVariation` (0.5).
+`blueFlags`: `lappedCarLossInSeconds` (0.5; 0 turns them off), `lappingCarLossInSeconds` (0) and
+`lossVariationInSeconds` (0.1).
 
 The safety car closes the field up, so it sets how much passing follows a restart. Its values are under
 `safetyCar`: `chanceAfterCrash` (0.5), `chanceAfterMechanicalFailure` (0.1), a stay of 3 to 5 laps,
